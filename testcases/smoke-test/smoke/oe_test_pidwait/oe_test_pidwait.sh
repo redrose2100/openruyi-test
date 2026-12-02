@@ -21,11 +21,10 @@ source "$OET_PATH"/libs/locallibs/common_lib.sh
 
 function pre_test(){
     LOG_INFO "Start to prepare the test environment."
-    DNF_INSTALL "glibc-devel gcc procps"
-    ver1=$(rpm -qi glibc-devel | grep -oP 'Version\s+:\s+\K[\d.]+')
-    echo "glibc-devel:$ver1"
-    ver2=$(rpm -qi gcc | grep -oP 'Version\s+:\s+\K[\d.]+')
-    echo "gcc:$ver2"
+    # top 与 pidwait 都由 openRuyi 的 procps 包提供，glibc-devel/gcc 与本用例无关。
+    DNF_INSTALL procps
+    command -v top pidwait
+    CHECK_RESULT $? 0 0 "top or pidwait is unavailable after installing procps"
     LOG_INFO "End to prepare the test environment."
 }
 

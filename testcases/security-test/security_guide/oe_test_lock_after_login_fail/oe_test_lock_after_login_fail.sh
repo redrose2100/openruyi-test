@@ -34,6 +34,8 @@ function pre_test() {
             echo 'PubkeyAuthentication yes' >>/etc/ssh/sshd_config
         systemctl restart sshd
     fi
+    # 避免节点 2 家目录残留属主为 root 的 .ssh，导致 ssh-copy-id 写入失败。
+    SSH_CMD "rm -rf /home/${NODE2_USER}/.ssh" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
     LOG_INFO "End of environmental preparation!"
 }
 

@@ -34,8 +34,8 @@ function run_test() {
 
     # 测试 crictl imagefsinfo --output go-template
     # 原实现的模板字段 ".ImageFilesystem" 在 1.36 的响应结构里不存在，
-    # 正确字段是 .status.imageFilesystem（顶层键为 status）
-    crictl imagefsinfo --output go-template --template "{{.status.imageFilesystem}}"
+    # 正确字段是 .status.imageFilesystems（复数，顶层键为 status）
+    crictl imagefsinfo --output go-template --template "{{.status.imageFilesystems}}"
     CHECK_RESULT $? 0 0 "crictl imagefsinfo --output go-template failed"
 
     # 测试 crictl imagefsinfo --output table
@@ -50,7 +50,7 @@ function post_test() {
     LOG_INFO "start environment cleanup."
     # 测试后环境恢复：
     # 卸载安装的软件包
-    DNF_REMOVE "cri-tools"
+    DNF_REMOVE 1 "cri-tools"
     LOG_INFO "End of environment cleanup!"
 }
 

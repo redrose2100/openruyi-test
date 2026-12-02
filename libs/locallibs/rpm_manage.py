@@ -104,9 +104,48 @@ def local_cmd(cmd, conn=None):
         return 143, "local cmd timeout"
 
 
+def _proc_cmdline(pid):
+    try:
+        with open("/proc/%d/cmdline" % pid, "rb") as f:
+            return f.read().replace(b"\0", b" ").decode("utf-8", "replace")
+    except Exception:
+        return ""
+
+
+def _proc_ppid(pid):
+    try:
+        with open("/proc/%d/stat" % pid, "r") as f:
+            content = f.read()
+        # comm 字段可能含空格/括号，从最后一个 ')' 之后再切分
+        fields = content[content.rfind(")") + 2:].split()
+        return int(fields[1])
+    except Exception:
+        return 0
+
+
 def quit_parent_process(signal_name):
+    """向用例主 shell 发送信号（NOPKG -> exit 255，PKGCONFLICT -> exit 247）。
+
+    DNF_INSTALL 用 ``tmpfile2=$(python3 rpm_manage.py ...)`` 调用本脚本，
+    命令替换会 fork 出一个 bash 子 shell，os.getppid() 拿到的是这个子 shell，
+    它没有安装 SIGRTMIN trap，默认动作是终止——信号因此被吞掉，主用例脚本
+    不会 exit 255。结果就是「仓库缺包」被记成用例 failed 而不是 skipped，
+    后续命令才以 command not found 失败（报告 159 的 pgrep/docker/pidwait 等）。
+
+    因此若直接父进程与祖父进程是同一个用例脚本（即命令替换子 shell），
+    信号改发给祖父进程——真正的用例主 shell。
+    """
     parent_pid = os.getppid()
-    os.kill(parent_pid, signal_name)
+    target_pid = parent_pid
+    try:
+        grand_pid = _proc_ppid(parent_pid)
+        parent_cmd = _proc_cmdline(parent_pid)
+        grand_cmd = _proc_cmdline(grand_pid)
+        if grand_pid and parent_cmd and parent_cmd == grand_cmd:
+            target_pid = grand_pid
+    except Exception:
+        target_pid = parent_pid
+    os.kill(target_pid, signal_name)
 
 
 # 禁止被 DNF_REMOVE 卸载的系统关键包（精确包名）。

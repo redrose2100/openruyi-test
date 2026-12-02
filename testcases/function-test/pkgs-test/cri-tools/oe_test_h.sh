@@ -39,7 +39,7 @@ function run_test() {
 function post_test() {
     LOG_INFO "start environment cleanup."
     # 卸载安装的软件包
-    DNF_REMOVE "cri-tools"
+    DNF_REMOVE 1 "cri-tools"
     LOG_INFO "End of environment cleanup!"
 }
 

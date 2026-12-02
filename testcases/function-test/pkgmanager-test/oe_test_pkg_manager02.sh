@@ -59,9 +59,12 @@ function run_test() {
     yum makecache
     get_related_lists
     SSH_CMD "rm -rf /etc/yum.repos.d/* " "${NODE2_IPV4}"
-    SSH_SCP /etc/yum.repos.d "${NODE2_USER}"@"${NODE2_IPV4}":/etc/ "${NODE2_PASSWORD}" 22
+    # 非 root 用户无法直接写 /etc 与 /home，先上传到 /tmp，再由 SSH_CMD 提权落位。
+    SSH_SCP /etc/yum.repos.d "${NODE2_USER}"@"${NODE2_IPV4}":/tmp/yum.repos.d "${NODE2_PASSWORD}" 22
+    SSH_CMD "cp -rf /tmp/yum.repos.d/* /etc/yum.repos.d/ && rm -rf /tmp/yum.repos.d" "${NODE2_IPV4}"
     SSH_CMD "test -d /home/pkg_manager_folder && rm -rf /home/pkg_manager_folder/ " "${NODE2_IPV4}"
-    SSH_SCP /home/pkg_manager_folder "${NODE2_USER}"@"${NODE2_IPV4}":/home/ "${NODE2_PASSWORD}" 22
+    SSH_SCP /home/pkg_manager_folder "${NODE2_USER}"@"${NODE2_IPV4}":/tmp/ "${NODE2_PASSWORD}" 22
+    SSH_CMD "mv /tmp/pkg_manager_folder /home/" "${NODE2_IPV4}"
     CHECK_RESULT $? 0 0 "Failed to get lists !"
     # Upgrade packages
     upgrade_test_pkg

@@ -44,7 +44,7 @@ function post_test() {
     # 必须在 DNF_REMOVE 之前执行，否则 crictl 二进制已不存在
     crictl config --set debug=false,pull-image-on-create=false >/dev/null 2>&1
     # 卸载安装的软件包
-    DNF_REMOVE "cri-tools"
+    DNF_REMOVE 1 "cri-tools"
     LOG_INFO "End of environment cleanup!"
 }
 

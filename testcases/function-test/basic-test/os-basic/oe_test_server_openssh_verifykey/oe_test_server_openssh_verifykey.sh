@@ -27,9 +27,10 @@ function pre_test() {
 
 function run_test() {
 	LOG_INFO "Start to run test."
-	sed -i 's/PasswordAuthentication yes/PasswordAuthentication no/g' /etc/ssh/sshd_config
+	# 默认配置里该项多为注释状态，连同注释行一起改写，确保生效。
+	sed -i 's/#\?PasswordAuthentication .*/PasswordAuthentication no/' /etc/ssh/sshd_config
 	CHECK_RESULT $?
-	if [ "$(getenforce)" != "Disabled" ];then
+	if command -v getenforce >/dev/null 2>&1 && [ "$(getenforce)" != "Disabled" ] && command -v setsebool >/dev/null 2>&1; then
 		setsebool -P use_nfs_home_dirs 1
 		CHECK_RESULT $?
 	fi
@@ -38,15 +39,17 @@ function run_test() {
 	# 禁用密码认证后，密钥认证仍应成功（本用例验证的是密钥对代替密码认证）
 	SSH_CMD "ls" "${NODE1_IPV4}" "${NODE1_PASSWORD}" "${NODE1_USER}"
 	CHECK_RESULT $? 0 0
-	# 确认 sshd 生效配置中 PasswordAuthentication 已为 no
-	grep -i "^PasswordAuthentication no$" /etc/ssh/sshd_config
+	# 确认 sshd 生效配置中 PasswordAuthentication 已为 no。
+	# 直接 grep 配置文件不可靠：openRuyi 默认只在 sshd_config.d 或注释行里声明，
+	# 用 sshd -T 读取合并后的生效配置。
+	sshd -T 2>/dev/null | grep -i "^passwordauthentication no$"
 	CHECK_RESULT $? 0 0
 	LOG_INFO "End to run test."
 }
 
 function post_test() {
 	LOG_INFO "Start to restore the test environment."
-	sed -i 's/PasswordAuthentication no/PasswordAuthentication yes/g' /etc/ssh/sshd_config
+	sed -i 's/#\?PasswordAuthentication .*/PasswordAuthentication yes/' /etc/ssh/sshd_config
 	systemctl reload sshd
 	systemctl restart sshd
 	DNF_REMOVE "$@"

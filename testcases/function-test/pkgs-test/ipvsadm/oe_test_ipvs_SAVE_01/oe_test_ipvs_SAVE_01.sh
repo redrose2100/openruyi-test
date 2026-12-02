@@ -28,7 +28,9 @@ function run_test() {
     LOG_INFO "Start to run test."
     SSH_SCP ../common/SAVE_RESROER.sh "${NODE2_USER}"@"${NODE2_IPV4}":/tmp/SAVE_RESROER.sh "${NODE2_PASSWORD}"
     SSH_CMD "bash -x /tmp/SAVE_RESROER.sh start" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
-    SSH_SCP "${NODE2_USER}"@"${NODE2_IPV4}":/etc/sysconfig/ipvsadm ./ipvsadm "${NODE2_PASSWORD}"
+    # /etc/sysconfig/ipvsadm 普通用户不可读，先由 SSH_CMD(sudo) 复制到 /tmp 再下载。
+    SSH_CMD "cp -f /etc/sysconfig/ipvsadm /tmp/ipvsadm_case && chmod 644 /tmp/ipvsadm_case" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    SSH_SCP "${NODE2_USER}"@"${NODE2_IPV4}":/tmp/ipvsadm_case ./ipvsadm "${NODE2_PASSWORD}"
     CHECK_RESULT "$(wc -l ./ipvsadm | grep -wcE '2')" 1
     SLEEP_WAIT 5
     SSH_SCP "${NODE2_USER}"@"${NODE2_IPV4}":/tmp/ipvsadm_restore.txt ./ipvsadm_restore.txt "${NODE2_PASSWORD}"

@@ -58,7 +58,7 @@ function post_test() {
     # 测试后环境恢复：
         # 卸载安装的软件包
         # 清理测试中间产物文件
-    DNF_REMOVE "cri-tools"
+    DNF_REMOVE 1 "cri-tools"
     LOG_INFO "End of environment cleanup!"
 }
 

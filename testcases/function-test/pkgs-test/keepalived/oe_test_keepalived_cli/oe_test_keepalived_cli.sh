@@ -41,7 +41,9 @@ function pre_test() {
     getenforce 2>/dev/null > /tmp/keepalived_se_state.node2;
     systemctl stop firewalld;
     setenforce 0;" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
-    SSH_SCP /etc/keepalived/keepalived.conf "${NODE2_USER}"@"${NODE2_IPV4}":/etc/keepalived/keepalived.conf "${NODE2_PASSWORD}"
+    # SSH_SCP 以非 root 用户写入，先落到 /tmp，再由 SSH_CMD（sudo）拷入 /etc。
+    SSH_SCP /etc/keepalived/keepalived.conf "${NODE2_USER}"@"${NODE2_IPV4}":/tmp/keepalived.conf "${NODE2_PASSWORD}"
+    SSH_CMD "mkdir -p /etc/keepalived && cp -f /tmp/keepalived.conf /etc/keepalived/keepalived.conf" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
     SSH_CMD "sed -i 's/MASTER/BACKUP/g' /etc/keepalived/keepalived.conf;
     sed -i 's/TEST_NETCARD/${remote_net_card}/g' /etc/keepalived/keepalived.conf;
     sed -i 's/priority\ 150/priority\ 100/g' /etc/keepalived/keepalived.conf;
