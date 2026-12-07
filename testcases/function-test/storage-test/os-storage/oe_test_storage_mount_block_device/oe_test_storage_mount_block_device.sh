@@ -24,17 +24,21 @@ function pre_test() {
     LOG_INFO "Start environment preparation."
     DNF_INSTALL "xfsprogs"
     check_free_disk
-    echo "n
-
-p
-
-
-+500M
-w" | fdisk /dev/"${local_disk}"
+    # fdisk 交互顺序：n -> 分区类型(p) -> 分区号(回车默认1) -> 起始扇区(回车) -> 末扇区(+500M) -> w。
+    # 原输入多了一个 p，会被当作“分区号”，触发一次 Value out of range。
+    printf 'n\np\n\n\n+500M\nw\n' | fdisk /dev/"${local_disk}"
+    # 分区写盘后内核设备节点要等 udev 刷新；原脚本在 mkfs 之后才 settle，
+    # 导致 mkfs.xfs 报 /dev/vdb1: No such file or directory。
+    partprobe /dev/"${local_disk}" >/dev/null 2>&1 || true
+    for _i in $(seq 1 30); do
+        [ -b /dev/"${local_disk}"1 ] && break
+        udevadm settle
+        SLEEP_WAIT 1
+    done
+    test -b /dev/"${local_disk}"1
+    CHECK_RESULT $? 0 0 "/dev/${local_disk}1 was not created after fdisk"
     mkfs.xfs -f /dev/"${local_disk}"1
     CHECK_RESULT $?
-    sleep 2
-    udevadm settle
     mkdir /tmp/data
     cp /etc/fstab /etc/fstab.bak
     LOG_INFO "Environmental preparation is over."
