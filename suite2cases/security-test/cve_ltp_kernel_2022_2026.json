@@ -1,0 +1,75 @@
+{
+    "path": "$OET_PATH/testcases/security-test/cve_ltp_kernel",
+    "cases": [
+        {
+            "name": "test_CVE-2022-0185",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2022-0847",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2022-23222",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2022-2590",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2022-4378",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2023-0461",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2023-1829",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2023-31248",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2025-21756",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2025-38236",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2026-31431",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2026-43284",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2026-46300",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2026-46300_skb_segment",
+            "machine num": 1,
+            "add disk": []
+        }
+    ]
+}
