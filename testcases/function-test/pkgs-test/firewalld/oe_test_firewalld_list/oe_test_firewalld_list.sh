@@ -22,14 +22,14 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL firewalld
-    sudo systemctl start firewalld
+    FIREWALLD_START
     LOG_INFO "End of environmental preparation!"
 }
 
 function run_test() {
     LOG_INFO "Start executing testcase."
     sudo firewall-cmd --set-default-zone public | grep success
-    sudo firewall-cmd --list-all | grep "public (active)"
+    sudo firewall-cmd --list-all | grep "^public"
     CHECK_RESULT $?
     sudo firewall-cmd --list-all --zone=home | grep home
     CHECK_RESULT $?

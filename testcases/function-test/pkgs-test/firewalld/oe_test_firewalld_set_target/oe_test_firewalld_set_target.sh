@@ -22,7 +22,7 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL firewalld
-    sudo systemctl start firewalld
+    FIREWALLD_START
     zone_name="home"
     home_method=$(sudo firewall-cmd --zone=${zone_name} --list-all | grep target | awk '{print $2}')
     LOG_INFO "End of environmental preparation!"
@@ -33,7 +33,7 @@ function run_test() {
     sudo firewall-cmd --zone=${zone_name} --set-target=ACCEPT --permanent
     CHECK_RESULT $?
     firewall-cmd --reload
-    systemctl restart firewalld
+    FIREWALLD_RESTART
     sudo firewall-cmd --zone=${zone_name} --list-all | grep ACCEPT
     CHECK_RESULT $?
     sudo firewall-cmd --zone=${zone_name} --set-target="${home_method}" --permanent

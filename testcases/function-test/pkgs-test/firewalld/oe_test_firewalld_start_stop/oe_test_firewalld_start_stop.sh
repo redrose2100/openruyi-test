@@ -22,7 +22,7 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL firewalld
-    sudo systemctl start firewalld
+    FIREWALLD_START
     firewalld_status_1=$(sudo firewall-cmd --state)
     LOG_INFO "End of environmental preparation!"
 }
@@ -42,7 +42,7 @@ function run_test() {
         sudo systemctl unmask firewalld
         sudo systemctl status firewalld | grep masked
         CHECK_RESULT $? 0 1
-        sudo systemctl start firewalld
+        FIREWALLD_START
         sudo systemctl enable firewalld
         sudo systemctl status firewalld | grep enabled
         sudo firewall-cmd --state | grep running
@@ -51,7 +51,7 @@ function run_test() {
         sudo systemctl unmask firewalld
         sudo systemctl status firewalld | grep masked
         CHECK_RESULT $? 0 1
-        sudo systemctl start firewalld
+        FIREWALLD_START
         sudo systemctl enable firewalld
         sudo systemctl status firewalld | grep enabled
         CHECK_RESULT $?
@@ -73,7 +73,7 @@ function run_test() {
 function post_test() {
     LOG_INFO "start environment cleanup."
     sudo systemctl unmask firewalld
-    sudo systemctl restart firewalld
+    FIREWALLD_RESTART
     DNF_REMOVE "$@"
     LOG_INFO "Finish environment cleanup!"
 }

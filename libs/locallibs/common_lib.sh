@@ -223,3 +223,78 @@ function main() {
         CASE_RESULT $?
     fi
 }
+
+# firewalld 新版本启动后 firewall-cmd 未必立即可用；用例侧统一等待就绪。
+function FIREWALLD_WAIT_READY() {
+    local timeout=${1:-60}
+    local elapsed=0
+    while [ "${elapsed}" -lt "${timeout}" ]; do
+        if sudo firewall-cmd --state 2>/dev/null | grep -q '^running$'; then
+            return 0
+        fi
+        sleep 1
+        elapsed=$((elapsed + 1))
+    done
+    LOG_ERROR "firewalld did not become running within ${timeout}s"
+    sudo firewall-cmd --state 2>&1 || true
+    return 1
+}
+
+function FIREWALLD_START() {
+    sudo systemctl start firewalld
+    FIREWALLD_WAIT_READY "${1:-60}"
+}
+
+function FIREWALLD_RESTART() {
+    sudo systemctl restart firewalld
+    FIREWALLD_WAIT_READY "${1:-60}"
+}
+
+function FIREWALLD_START_REMOTE() {
+    local node=${1:-2}
+    local timeout=${2:-60}
+    P_SSH_CMD --node "${node}" --cmd "systemctl start firewalld; i=0; while [ \$i -lt ${timeout} ]; do firewall-cmd --state 2>/dev/null | grep -q '^running\$' && exit 0; sleep 1; i=\$((i + 1)); done; firewall-cmd --state; exit 1"
+}
+
+function ensure_ssh_client() {
+    command -v ssh >/dev/null 2>&1 && return 0
+    DNF_INSTALL "openssh-clients"
+    command -v ssh >/dev/null 2>&1
+}
+
+function FIREWALLD_SKIP_IF_LOCKDOWN_REMOVED() {
+    if sudo firewall-cmd --query-lockdown 2>&1 | grep -q "deprecated and removed"; then
+        LOG_INFO "Lockdown feature is deprecated and removed, skip testcase."
+        exit 255
+    fi
+}
+
+function FIREWALLD_KERNEL_LOG() {
+    if [ -f /var/log/messages ]; then
+        cat /var/log/messages
+    else
+        journalctl -k --no-pager --since "10 min ago" 2>/dev/null
+    fi
+}
+
+function FIREWALLD_AUDIT_LOG() {
+    if [ -f /var/log/audit/audit.log ]; then
+        cat /var/log/audit/audit.log
+    elif command -v ausearch >/dev/null 2>&1; then
+        ausearch -m NETFILTER_PKT --raw 2>/dev/null
+    else
+        journalctl -k --no-pager --since "10 min ago" 2>/dev/null
+    fi
+}
+
+function AUDITD_START() {
+    command -v auditctl >/dev/null 2>&1 || DNF_INSTALL "audit"
+    sudo systemctl start auditd 2>/dev/null || true
+    local elapsed=0
+    while [ "${elapsed}" -lt 30 ]; do
+        [ -f /var/log/audit/audit.log ] && return 0
+        sleep 1
+        elapsed=$((elapsed + 1))
+    done
+    return 0
+}

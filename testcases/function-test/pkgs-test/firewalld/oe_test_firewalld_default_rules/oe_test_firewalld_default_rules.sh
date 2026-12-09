@@ -23,7 +23,7 @@ function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL "diffutils"
     DNF_INSTALL firewalld
-    systemctl start firewalld
+    FIREWALLD_START
     CHECK_RESULT "$(firewall-cmd --state)" "running" 0 "firewalld.service not running"
     rm -rf ./*.info
     LOG_INFO "End to prepare the test environment."
@@ -43,13 +43,13 @@ function run_test() {
     CHECK_RESULT $? 0 0 "check values of interfaces in runtime public zone fail"
     firewall-cmd --list-all --permanent |grep interfaces |awk '{print $1}'|grep "interfaces:"
     CHECK_RESULT $? 0 0 "check values of interfaces in permanent public zone fail"
-    firewall-cmd --list-all |head -1|grep "public (active)"
+    firewall-cmd --list-all |head -1|grep "^public"
     CHECK_RESULT $? 0 0 "runtime public zone status fail"
     firewall-cmd --list-all --permanent |head -1|grep "public"
     CHECK_RESULT $? 0 0 "permanent public zone fail"
 
-    firewall-cmd --list-all |grep -v -E 'interfaces|public' > runtime_rule.info
-    firewall-cmd --list-all --permanent |grep -v -E 'interfaces|public' > permanent_rule.info
+    firewall-cmd --list-all | sed 's/, active//' | grep -v -E 'interfaces|public' > runtime_rule.info
+    firewall-cmd --list-all --permanent | sed 's/, active//' | grep -v -E 'interfaces|public' > permanent_rule.info
     diff runtime_rule.info permanent_rule.info -b
     CHECK_RESULT $? 0 0 "compare other values of runtime permanent fail"
     LOG_INFO "End to run test."

@@ -22,8 +22,9 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL "httpd firewalld"
+    ensure_ssh_client
     sudo systemctl start httpd
-    sudo systemctl restart firewalld
+    FIREWALLD_RESTART
     LOG_INFO "End of environmental preparation!"
 }
 
@@ -54,7 +55,7 @@ function post_test() {
         sudo firewall-cmd --zone=public --remove-port=80/tcp
     fi
     sudo firewall-cmd --reload
-    sudo systemctl start firewalld
+    FIREWALLD_START
     sudo systemctl stop httpd
     DNF_REMOVE "$@"
     LOG_INFO "Finish environment cleanup!"
