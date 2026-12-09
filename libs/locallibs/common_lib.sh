@@ -289,12 +289,52 @@ function FIREWALLD_AUDIT_LOG() {
 
 function AUDITD_START() {
     command -v auditctl >/dev/null 2>&1 || DNF_INSTALL "audit"
-    sudo systemctl start auditd 2>/dev/null || true
+    systemctl start auditd 2>/dev/null || true
     local elapsed=0
-    while [ "${elapsed}" -lt 30 ]; do
-        [ -f /var/log/audit/audit.log ] && return 0
+    while [ "${elapsed}" -lt 10 ]; do
+        if systemctl is-active --quiet auditd; then
+            return 0
+        fi
         sleep 1
         elapsed=$((elapsed + 1))
     done
-    return 0
+    LOG_ERROR "auditd is not active; kernel audit may be disabled (audit=0/off or CONFIG_AUDIT=n)"
+    return 1
+}
+
+function AUDITD_STOP() {
+    local pid
+    pid=$(cat /run/audit/auditd.pid 2>/dev/null)
+    if [ -n "${pid}" ]; then
+        kill -TERM "${pid}" 2>/dev/null || true
+    else
+        systemctl kill -s TERM auditd 2>/dev/null || true
+    fi
+    local elapsed=0
+    while [ "${elapsed}" -lt 10 ]; do
+        systemctl is-active --quiet auditd || return 0
+        sleep 1
+        elapsed=$((elapsed + 1))
+    done
+    return 1
+}
+
+function AUDITD_RESTART() {
+    local pid
+    if systemctl is-active --quiet auditd; then
+        pid=$(cat /run/audit/auditd.pid 2>/dev/null)
+        if [ -n "${pid}" ]; then
+            kill -HUP "${pid}" 2>/dev/null || return 1
+        else
+            systemctl kill -s HUP auditd 2>/dev/null || return 1
+        fi
+        sleep 1
+        systemctl is-active --quiet auditd
+        return $?
+    fi
+    AUDITD_START
+}
+
+function AUDITD_RELOAD() {
+    AUDITD_RESTART
 }

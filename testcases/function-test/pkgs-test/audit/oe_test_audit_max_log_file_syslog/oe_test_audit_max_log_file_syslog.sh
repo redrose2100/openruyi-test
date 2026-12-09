@@ -28,7 +28,7 @@ function pre_test()
     sed -i 's/max_log_file = 8/max_log_file = 1/g' "/etc/audit/auditd.conf"
     sed -i 's/max_log_file_action = ROTATE/max_log_file_action = SYSLOG/g' "/etc/audit/auditd.conf"
     sed -i "s/space_left = 75/space_left = $disk_total_mb/g" "/etc/audit/auditd.conf"
-    systemctl restart auditd
+    AUDITD_RESTART
     LOG_INFO "End to prepare the test environment."
 }
 
@@ -72,7 +72,7 @@ function post_test()
     sed -i 's/max_log_file = 1/max_log_file = 8/g' "/etc/audit/auditd.conf"
     sed -i 's/max_log_file_action = SYSLOG/max_log_file_action = ROTATE/g' "/etc/audit/auditd.conf"
     sed -i "s/space_left = $disk_total_mb/space_left = 75/g" "/etc/audit/auditd.conf"
-    systemctl restart auditd
+    AUDITD_RESTART
     rm -f /var/log/fill_disk
     DNF_REMOVE "$@"
     LOG_INFO "End to restore the test environment."

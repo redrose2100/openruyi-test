@@ -24,6 +24,7 @@ function pre_test() {
     OLD_LANG=$LANG
     export LANG=en_US.UTF-8    
     DNF_INSTALL "audit"
+    AUDITD_START
     LOG_INFO "End of environmental preparation!"
 }
 

@@ -27,16 +27,16 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start executing testcase."
-    systemctl start auditd
+    AUDITD_START
     CHECK_RESULT $? 0 0 "Failed to start auditd service"
-    chkconfig auditd | grep enable
-    CHECK_RESULT $? 0 0 "Failed to chkconfig auditd service with status enable"
+    systemctl is-enabled auditd | grep enable
+    CHECK_RESULT $? 0 0 "Failed to systemctl is-enabled auditd service with status enable"
     systemctl disable auditd
-    chkconfig auditd | grep disable
-    CHECK_RESULT $? 0 0 "Failed to chkconfig auditd service with status disable"
+    systemctl is-enabled auditd | grep disable
+    CHECK_RESULT $? 0 0 "Failed to systemctl is-enabled auditd service with status disable"
     systemctl enable auditd
-    chkconfig auditd | grep enable
-    CHECK_RESULT $? 0 0 "Failed to chkconfig auditd service with status enable"
+    systemctl is-enabled auditd | grep enable
+    CHECK_RESULT $? 0 0 "Failed to systemctl is-enabled auditd service with status enable"
     LOG_INFO "Finish testcase execution."
 }
 

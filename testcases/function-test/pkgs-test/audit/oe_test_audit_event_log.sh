@@ -23,7 +23,7 @@ function pre_test() {
     DNF_INSTALL "audit"
     rm -rf /var/log/audit/audit.log*
     auditctl -D
-    systemctl restart auditd
+    AUDITD_RESTART
     LOG_INFO "End of environmental preparation!"
 }
 
@@ -39,7 +39,7 @@ function run_test() {
 function post_test() {
     LOG_INFO "start environment cleanup."
     auditctl -D
-    systemctl restart auditd
+    AUDITD_RESTART
     DNF_REMOVE "$@"
     LOG_INFO "Finish environment cleanup!"
 }

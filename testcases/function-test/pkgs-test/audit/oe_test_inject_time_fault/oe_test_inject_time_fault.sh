@@ -25,7 +25,7 @@ function pre_test() {
 
     DNF_INSTALL "audit"
     sed -i 's/max_log_file = 8/max_log_file = 1/g' "${AUDIT_PATH}"
-    systemctl restart auditd
+    AUDITD_RESTART
     date_add=$(date -d "+1 year" +'%m/%d/%Y %H:%M:%S')
     date -s "${date_add}"
     hwclock -w 2>/dev/null || true
@@ -76,7 +76,7 @@ function post_test() {
     hwclock -w 2>/dev/null || true
     sed -i 's/max_log_file = 1/max_log_file = 8/g' "${AUDIT_PATH}"
     rm -rf /var/log/audit/audit.log*
-    systemctl restart auditd
+    AUDITD_RESTART
     DNF_REMOVE "$@"
 
     LOG_INFO "End to restore the test environment."

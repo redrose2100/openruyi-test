@@ -22,7 +22,7 @@ source "${OET_PATH}"/libs/locallibs/common_lib.sh
 function pre_test() {
     LOG_INFO "Start environment preparation."
     DNF_INSTALL "audit sshpass"
-    systemctl start auditd
+    AUDITD_START
     OLD_LANG="$LANG"
     export LANG=en_US.UTF-8   
     sshpass -p "openEuler12#$" ssh -o StrictHostKeyChecking=no root@localhost "exit" 2>/dev/null
