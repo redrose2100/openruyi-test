@@ -241,6 +241,22 @@ def sanitize_remove_list(tokens):
     return safe
 
 
+MISSING_PACKAGE_MARKERS = (
+    "no match for argument",
+    "unable to find a match",
+    "is not a package file",
+    "no package",
+)
+
+
+def is_missing_package(text):
+    """dnf/yum 明确表示仓库中找不到包，而不是包存在但安装失败。"""
+    if not text:
+        return False
+    lowered = str(text).lower()
+    return any(marker in lowered for marker in MISSING_PACKAGE_MARKERS)
+
+
 def rpm_install(pkgs, node=1, tmpfile=""):
     """安装软件包
 
@@ -281,7 +297,7 @@ def rpm_install(pkgs, node=1, tmpfile=""):
         return 0, None
 
     # === 新增逻辑1：处理软件包不存在，导致安装失败的问题 ===
-    if "No match for argument" in result or "is not a package file" in result:
+    if is_missing_package(result):
         mugen_log.logging("error", "pkgs:(%s) does not exist. Installation failed exit script." % pkgs)
         return 1, "package not exists"
 
@@ -322,6 +338,16 @@ def rpm_install(pkgs, node=1, tmpfile=""):
         depList = ""
 
     exitcode, result = func(conn=conn, cmd="dnf -y install " + pkgs)
+
+    if exitcode != 0 and is_missing_package(result):
+        mugen_log.logging("error", "pkgs:(%s) does not exist. Installation failed exit script." % pkgs)
+        return 1, "package not exists"
+    if exitcode != 0 and (
+        ("conflicts" in result and "cannot install the best candidate for the job" in result)
+        or ("冲突" in result and "无法为该任务安装最佳候选" in result)
+    ):
+        mugen_log.logging("error", "pkgs:(%s) installation conflict. Exiting script." % pkgs)
+        return 1, "package installation conflict"
 
     if tmpfile == "":
         tmpfile = tempfile.mkstemp(dir="/tmp")[1]
@@ -426,13 +452,13 @@ if __name__ == "__main__":
 
     if sys.argv[1] == "install":
         exitcode, output = rpm_install(args.pkgs, args.node, args.tempfile)
-        if exitcode == 1:
-            # === 新增逻辑1：处理软件包不存在
-            if output == "package not exists":
-                quit_parent_process(signal.SIGRTMIN)
-            # === 新增逻辑2：处理软件包安装冲突
-            elif output == "package installation conflict":
-                quit_parent_process(signal.SIGRTMIN+1)
+        if output == "package not exists":
+            # 缺包 -> skipped；由 DNF_INSTALL 读取 255 后退出，避免用信号
+            # 终止父 shell 导致退出码/清理流程不确定。
+            sys.exit(255)
+        if output == "package installation conflict":
+            # 包存在但安装冲突 -> failed，不能占用 skipped 的 255。
+            sys.exit(247)
         # 仅成功时向 stdout 输出临时文件路径；失败信息走 stderr（mugen_log），
         # 避免 DNF_INSTALL 把错误文本当 tmpfile 捕获、后续 DNF_REMOVE 用它 open() 崩溃
         if exitcode == 0 and output is not None:
