@@ -20,6 +20,7 @@
 import os
 import re
 import sys
+import shlex
 import subprocess
 import tempfile
 import argparse
@@ -68,26 +69,34 @@ AWK_NEW_PKGS = (
 )
 
 
-def local_cmd(cmd, conn=None):
-    """本地命令执行，带超时保护
+def local_cmd(cmd, conn=None, sudo_password=None):
+    """本地命令执行，带超时保护；非 root 时用 sudo 提权
 
     Args:
         cmd ([str]): 需要执行的命令
         conn ([class], optional): 建立和远端的连接. Defaults to None.
+        sudo_password ([str], optional): 非 root 本地提权密码. Defaults to None.
 
     Returns:
         [list]: 命令执行后的返回码，命令执行结果
     """
+    use_sudo = bool(sudo_password) and hasattr(os, "geteuid") and os.geteuid() != 0
+    if use_sudo:
+        cmd = "sudo -S -p '' -H sh -c " + shlex.quote(cmd)
     try:
         p = subprocess.Popen(
             cmd,
+            stdin=subprocess.PIPE if use_sudo else None,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
             shell=True,
             start_new_session=True,
         )
-        out, _ = p.communicate(timeout=DNF_TIMEOUT)
+        if use_sudo:
+            out, _ = p.communicate(input=sudo_password + "\n", timeout=DNF_TIMEOUT)
+        else:
+            out, _ = p.communicate(timeout=DNF_TIMEOUT)
         return p.returncode, out
     except subprocess.TimeoutExpired:
         # 杀整个进程组（含 dnf 子进程），清 dnf 锁避免"另一个 dnf 实例运行中"假失败
@@ -250,13 +259,19 @@ def rpm_install(pkgs, node=1, tmpfile=""):
     localtion = os.environ.get("NODE" + str(node) + "_LOCALTION")
     if localtion == "local":
         conn = None
-        func = local_cmd
+
+        def func(conn=None, cmd=""):
+            local_sudo_pwd = None
+            if hasattr(os, "geteuid") and os.geteuid() != 0:
+                local_sudo_pwd = os.environ.get("NODE" + str(node) + "_PASSWORD")
+            return local_cmd(cmd, conn=conn, sudo_password=local_sudo_pwd)
     else:
         conn = ssh_cmd.pssh_conn(
             os.environ.get("NODE" + str(node) + "_IPV4"),
             os.environ.get("NODE" + str(node) + "_PASSWORD"),
             os.environ.get("NODE" + str(node) + "_SSH_PORT"),
             os.environ.get("NODE" + str(node) + "_USER"),
+            sudo_mode="auto",
         )
         func = ssh_cmd.pssh_cmd
 
@@ -343,13 +358,19 @@ def rpm_remove(node=1, pkgs="", tmpfile=""):
     localtion = os.environ.get("NODE" + str(node) + "_LOCALTION")
     if localtion == "local":
         conn = None
-        func = local_cmd
+
+        def func(conn=None, cmd=""):
+            local_sudo_pwd = None
+            if hasattr(os, "geteuid") and os.geteuid() != 0:
+                local_sudo_pwd = os.environ.get("NODE" + str(node) + "_PASSWORD")
+            return local_cmd(cmd, conn=conn, sudo_password=local_sudo_pwd)
     else:
         conn = ssh_cmd.pssh_conn(
             os.environ.get("NODE" + str(node) + "_IPV4"),
             os.environ.get("NODE" + str(node) + "_PASSWORD"),
             os.environ.get("NODE" + str(node) + "_SSH_PORT"),
             os.environ.get("NODE" + str(node) + "_USER"),
+            sudo_mode="auto",
         )
         func = ssh_cmd.pssh_cmd
 
