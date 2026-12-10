@@ -21,9 +21,13 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 function pre_test(){
     LOG_INFO "Start environment preparation."
     DNF_INSTALL "gcc"
-    mkdir /tmp/gcc_test
+    rm -rf /tmp/gcc_test
+    mkdir -p /tmp/gcc_test
     lang="$LANG"
-    LANG=en_US.UTF-8
+    old_lc_all=${LC_ALL-}
+    # Use a fixed locale so the diagnostic quoting is stable across images.
+    export LANG=C
+    export LC_ALL=C
     LOG_INFO "End of environmental preparation!"
 }
 
@@ -38,25 +42,24 @@ int main(void)
    return 0;
 }
 EOF
-    gcc -Wall main.c -o main >/tmp/gcc_test/log1 2>&1
-    grep "warning: ‘i’ is used uninitialized" /tmp/gcc_test/log1
+    gcc -O2 -Wall main.c -o main >/tmp/gcc_test/log1 2>&1
+    grep -E "warning: .*uninitialized" /tmp/gcc_test/log1
     CHECK_RESULT $? 0 0 "Warning display failure"
-    gcc -Wall -Werror main.c -o main >/tmp/gcc_test/log2 2>&1
-    grep "error: ‘i’ is used uninitialized" /tmp/gcc_test/log2
+    gcc -O2 -Wall -Werror main.c -o main >/tmp/gcc_test/log2 2>&1
+    grep -E "error: .*uninitialized" /tmp/gcc_test/log2
     CHECK_RESULT $? 0 0 "Error display failure"
     ./main
-    gcc -save-temps main.c >/tmp/gcc_test/log3 2>&1
-    grep "warning: ‘i’ is used uninitialized" /tmp/gcc_test/log3
-    gcc -save-temps main.c
-    if [ "$(gcc -dumpversion)" -ge 11 ]; then
-        file=("a.out" "a-main.i" "a-main.o" "a-main.s")
-    else
-        file=("a.out" "main.i" "main.o" "main.s")
-    fi
-    for i in "${file[@]}"
-    do
-        test -f "$i"
-        CHECK_RESULT $? 0 0 "File does not exist"
+    gcc -O2 -save-temps main.c >/tmp/gcc_test/log3 2>&1
+    grep -E "warning: .*uninitialized" /tmp/gcc_test/log3
+    gcc -O2 -save-temps main.c
+    test -f a.out
+    CHECK_RESULT $? 0 0 "a.out does not exist"
+    for ext in i s o; do
+        if [ -f "main.${ext}" ] || [ -f "a-main.${ext}" ]; then
+            LOG_INFO "intermediate file ${ext} exists"
+        else
+            CHECK_RESULT 1 0 0 "intermediate file ${ext} does not exist"
+        fi
     done
     gcc -Wall -v main.c -o main >/tmp/gcc_test/log4 2>&1
     grep "gcc version" /tmp/gcc_test/log4
@@ -66,12 +69,13 @@ EOF
 function post_test() {
     LOG_INFO "start environment cleanup."
     LANG=$lang
-    rm -rf /tmp/gcc_test
-    if [ "$(gcc -dumpversion)" -ge 11 ]; then
-        rm -rf a.out main* a-main*
+    if [ -n "${old_lc_all}" ]; then
+        export LC_ALL="${old_lc_all}"
     else
-        rm -rf a.out main*
+        unset LC_ALL
     fi
+    rm -rf /tmp/gcc_test
+    rm -f a.out main main.c main.i main.s main.o a-main.i a-main.s a-main.o
     DNF_REMOVE "$@"
     LOG_INFO "Finish environment cleanup!"
 }

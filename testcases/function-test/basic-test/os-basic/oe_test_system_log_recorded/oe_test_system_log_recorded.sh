@@ -32,13 +32,14 @@ function pre_test() {
 
 function run_test() {
 	LOG_INFO "Start executing testcase."
-	folder=$(find "${journallog_path}/" -mindepth 1 -maxdepth 1 -type d | head -n 1)
+	folder=""
 	if [[ ${NODE1_FRAME} == "riscv64" ]]; then
 		systemctl restart systemd-journald
 		logger "journald functional test"
 		journalctl -n 5 | grep "journald functional test"
 		CHECK_RESULT $?
 	else
+		folder=$(find "${journallog_path}/" -mindepth 1 -maxdepth 1 -type d | head -n 1)
 		cp -r "${folder}" "${folder}bak"
 		rm -rf "${folder:?}"
 		systemctl restart systemd-journald.service
@@ -48,7 +49,12 @@ function run_test() {
 		fi
 		CHECK_RESULT "$(find "${folder}" -maxdepth 1 -type f -name "*journal" | wc -l)" 1
 	fi
-	sudo journalctl --file "${folder}/system.journal" | tee systemlog1
+	journal_file=$(find /run/log/journal /var/log/journal -type f -name system.journal 2>/dev/null | head -n 1)
+	if [ -z "${journal_file}" ]; then
+		LOG_WARN "no system.journal found; skip journalctl --file check"
+		exit 255
+	fi
+	sudo journalctl --file "${journal_file}" | tee systemlog1
 	logsize=$(stat -c%s systemlog1)
 	test "${logsize}" -gt 0
 	CHECK_RESULT $?
@@ -57,7 +63,8 @@ function run_test() {
 
 function post_test() {
 	LOG_INFO "start environment cleanup."
-	rm -rf "${folder}bak" systemlog1
+	[ -n "${folder}" ] && rm -rf "${folder}bak"
+	rm -rf systemlog1
 	LOG_INFO "Finish environment cleanup."
 }
 

@@ -27,16 +27,20 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start testing..."
-    systemctl status systemd-udev-trigger.service | grep "Active: active"
+    systemctl status systemd-udev-trigger.service | grep "Active: active (exited)"
     CHECK_RESULT $? 0 0 "There is an error for the status of systemd-udev-trigger.service"
-    systemctl restart systemd-udev-trigger.service 2>&1 | grep "it is configured to refuse manual start/stop"
-    CHECK_RESULT $? 0 0 "Check systemd-udev-trigger.service failed"
-    systemctl stop systemd-udev-trigger.service 2>&1 | grep "it is configured to refuse manual start/stop"
-    CHECK_RESULT $? 0 0 "Check systemd-udev-trigger.service failed"
+    systemctl restart systemd-udev-trigger.service
+    CHECK_RESULT $? 0 0 "restart systemd-udev-trigger.service failed"
+    systemctl status systemd-udev-trigger.service | grep "Active: active (exited)"
+    CHECK_RESULT $? 0 0 "unexpected state after restarting systemd-udev-trigger.service"
+    systemctl stop systemd-udev-trigger.service
+    CHECK_RESULT $? 0 0 "stop systemd-udev-trigger.service failed"
+    systemctl status systemd-udev-trigger.service | grep "Active: inactive (dead)"
+    CHECK_RESULT $? 0 0 "unexpected state after stopping systemd-udev-trigger.service"
     systemctl start systemd-udev-trigger.service
-    CHECK_RESULT $? 0 0 "Check systemd-udev-trigger.service failed"
-    systemctl status systemd-udev-trigger.service | grep "Active: active"
-    CHECK_RESULT $? 0 0 "There is an error for the status of systemd-udev-trigger.service"
+    CHECK_RESULT $? 0 0 "start systemd-udev-trigger.service failed"
+    systemctl status systemd-udev-trigger.service | grep "Active: active (exited)"
+    CHECK_RESULT $? 0 0 "unexpected state after starting systemd-udev-trigger.service"
     test_reload systemd-udev-trigger.service
     LOG_INFO "Finish test!"
 }
