@@ -81,10 +81,10 @@ EOF
         -labsl_log_flags -labsl_log_globals \
         -labsl_log_internal_format -labsl_log_internal_check_op \
         -labsl_log_internal_conditions -labsl_log_internal_nullguard \
-        -labsl_flags -labsl_flags_parse \
+        -labsl_flags_parse \
         -labsl_flags_commandlineflag -labsl_flags_config \
         -labsl_flags_internal -labsl_flags_reflection \
-        -labsl_strings -labsl_string_view -labsl_base 2>/dev/null
+        -labsl_strings -labsl_base 2>/dev/null
     CHECK_RESULT $? 0 0 "Failed to compile logging test"
 
     "$tmp_dir/test_logging" 2>&1 | grep "Logging test passed" > /dev/null
