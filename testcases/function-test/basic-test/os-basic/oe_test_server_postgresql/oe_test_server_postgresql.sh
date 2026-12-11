@@ -29,14 +29,16 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start executing testcase."
     rm -rf /var/lib/pgsql/data
-    PG_SETUP=$(command -v postgresql-setup)
-    if [ -z "$PG_SETUP" ]; then
-        PG_SETUP=$(command -v postgresql-14-setup)
-    fi
-    if [ -z "$PG_SETUP" ]; then
+    PG_INIT=$(command -v initdb)
+    if [ -z "$PG_INIT" ]; then
+        LOG_ERROR "initdb not found"
         exit 255
     fi
-    "$PG_SETUP" --initdb
+    getent group postgres >/dev/null 2>&1 || groupadd postgres
+    id postgres >/dev/null 2>&1 || useradd -g postgres postgres
+    install -d -m 0755 -o postgres -g postgres /var/lib/pgsql
+    install -d -m 0700 -o postgres -g postgres /var/lib/pgsql/data
+    su postgres -c "$PG_INIT -D /var/lib/pgsql/data -A trust"
     CHECK_RESULT $?
 
     if systemctl list-unit-files | grep -q '^postgresql-14'; then
@@ -46,6 +48,10 @@ function run_test() {
     fi
     systemctl start $PG_SVC
     CHECK_RESULT $?
+    for _i in $(seq 1 30); do
+        su postgres -c "pg_isready -q" && break
+        sleep 1
+    done
     systemctl status $PG_SVC | grep running
     CHECK_RESULT $?
     LOG_INFO "End of testcase execution."

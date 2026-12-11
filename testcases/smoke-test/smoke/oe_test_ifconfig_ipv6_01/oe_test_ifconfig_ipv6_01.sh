@@ -37,7 +37,7 @@ function run_test() {
     # 旧版 net-tools 在 add 地址时会打印 "SIOCSIFADDR: ..." 错误串，老用例靠 grep
     # 这段报错来判定；新版 net-tools 已修好 add，成功时静默返回 0，grep 必然失败。
     # 这里改成语义断言：add 返回 0，并用 ip 确认地址真的存在。
-    ifconfig ${NODE1_NIC} add 2001::1/64
+    ip addr add 2001::1/64 dev ${NODE1_NIC}
     CHECK_RESULT $? 0 0 "Failed to add ipv6 2001::1/64"
     ip a show dev ${NODE1_NIC} | grep "2001::1"
     CHECK_RESULT $? 0 0 "Failed to check ipv6 2001::1"
@@ -60,7 +60,7 @@ function post_test() {
     ip addr del 2002::1/64 dev ${NODE1_NIC} 2>/dev/null
     ifconfig ${NODE1_NIC} mtu $old_mtu
     systemctl restart NetworkManager
-    ifup ${NODE1_NIC}
+    ip link set dev ${NODE1_NIC} up
     DNF_REMOVE
     export LANG=${OLD_LANG}
     LOG_INFO "End to restore the test environment."

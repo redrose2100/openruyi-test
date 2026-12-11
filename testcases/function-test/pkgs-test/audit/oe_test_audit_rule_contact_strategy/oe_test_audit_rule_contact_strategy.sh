@@ -29,7 +29,7 @@ function pre_test() {
 function run_test()
 {
     LOG_INFO "Start to run test."
-    systemctl restart auditd
+    AUDITD_RESTART
     systemctl status auditd | grep running
     CHECK_RESULT $? 0 0 "grep failed"
     auditctl -D

@@ -37,18 +37,19 @@ function run_test() {
     CHECK_RESULT $?
     timedatectl set-ntp no
     SLEEP_WAIT 5
-    new_time=$(date -d "+1 day" "+%Y-%m-%d")
-    timedatectl set-time "$new_time"
-    CHECK_RESULT $?
-    date +%Y-%m-%d | grep "$new_time"
-    CHECK_RESULT $?
-    # 修改系统时间会干扰 mugen 框架超时判定，验证后立即恢复原时间
-    date -s "$time"
-    timedatectl set-time 15:00:00
-    CHECK_RESULT $?
-    timedatectl | grep "Local time" | grep "15:00"
-    CHECK_RESULT $?
-    date -s "$time"
+    # mugen 用墙钟计算用例已运行时长，大幅前跳（如 +1 day、固定 15:00）
+    # 会让剩余时间变负并直接判 "timed out after 1800 seconds"（同 oe_test_date）。
+    # 这里改用 -90 秒的小偏移验证 set-time，验证后立即恢复原时间。
+    target_time=$(date -d "-90 seconds" "+%Y-%m-%d %H:%M:%S")
+    timedatectl set-time "$target_time"
+    CHECK_RESULT $? 0 0 "timedatectl set-time failed"
+    target_epoch=$(date -d "$target_time" +%s)
+    now_epoch=$(date +%s)
+    delta=$((now_epoch > target_epoch ? now_epoch - target_epoch : target_epoch - now_epoch))
+    test "$delta" -le 5
+    CHECK_RESULT $? 0 0 "timedatectl set-time did not take effect (delta=${delta}s)"
+    timedatectl set-time "$time"
+    CHECK_RESULT $? 0 0 "restore system time failed"
     ret=$(timedatectl list-timezones | grep -c Asia)
     CHECK_RESULT "$ret" 0 1
     timedatectl set-timezone Asia/Shanghai

@@ -22,6 +22,8 @@ function pre_test() {
     LOG_INFO "Start to prepare the database config."
 
     DNF_INSTALL clamav
+    # 镜像未预置病毒库时必须先更新，否则 bytecode.cvd/main.cvd 不存在。
+    [ -f /var/lib/clamav/main.cvd ] || freshclam
     cp /var/lib/clamav/bytecode.cvd /opt
     cp /var/lib/clamav/main.cvd ./
     echo "test" > testfile

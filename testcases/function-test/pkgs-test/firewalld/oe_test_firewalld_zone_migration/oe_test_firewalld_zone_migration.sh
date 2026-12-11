@@ -28,13 +28,14 @@ function pre_test() {
 
     LOG_INFO "Start firewalld"
     DNF_INSTALL firewalld
+    ensure_ssh_client
     # Origin status of firewalld
     origin="start"
     systemctl is-active firewalld || {
-	    systemctl start firewalld
+	    FIREWALLD_START
     	    origin="stop"
     }
-    systemctl is-active firewalld || systemctl restart firewalld
+    systemctl is-active firewalld || FIREWALLD_RESTART
 
     tstz="zonetest"
     tstp="65535/tcp"

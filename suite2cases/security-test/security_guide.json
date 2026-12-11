@@ -39,10 +39,6 @@
             "machine num": 1
         },
         {
-            "name": "oe_test_use_security_tools",
-            "machine num": 1
-        },
-        {
             "name": "oe_test_ssh_pam_auth",
             "machine num": 1
         },

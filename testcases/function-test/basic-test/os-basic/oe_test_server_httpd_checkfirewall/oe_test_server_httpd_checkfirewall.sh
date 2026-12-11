@@ -24,8 +24,7 @@ function pre_test() {
     # 导致 python3.14 的 pyexpat 加载失败、firewall-cmd 崩溃；仓库 expat 2.8.5 已修复，先升级。
     dnf -y upgrade expat || exit 1
     DNF_INSTALL firewalld
-    systemctl start firewalld
-    systemctl status firewalld | grep running || exit 1
+    FIREWALLD_START
     flag_http=0
     LOG_INFO "End to prepare the test environment."
 }
@@ -43,7 +42,7 @@ function run_test() {
 function post_test() {
     LOG_INFO "Start to restore the test environment."
     if [ ${flag_http} -ne 1 ]; then
-        firewall-cmd --remove-service=http
+        firewall-cmd --remove-service=http 2>/dev/null || true
     fi
     systemctl stop firewalld
     DNF_REMOVE

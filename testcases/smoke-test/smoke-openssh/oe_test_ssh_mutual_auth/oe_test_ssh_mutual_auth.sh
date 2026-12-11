@@ -22,16 +22,13 @@ function pre_test() {
     DNF_INSTALL "openssh-clients"
     rm -rf /root/.ssh
     ssh-keygen -t rsa -f /root/.ssh/id_rsa -P ''
-    SSH_CMD "rm -rf /root/.ssh;rm -rf /libs;ssh-keygen -t rsa -f /root/.ssh/id_rsa -P ''" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
-    SSH_SCP "$OET_PATH"/libs/locallibs/sshcmd.sh "${NODE2_USER}"@"${NODE2_IPV4}":/root/ "${NODE2_PASSWORD}"
-    SSH_SCP "$OET_PATH"/libs "${NODE2_USER}"@"${NODE2_IPV4}":/ "${NODE2_PASSWORD}"
-    #服务端保存客户端的host key
-    SSH_CMD "ssh-keyscan -H ${NODE1_IPV4} >> /root/.ssh/known_hosts 2>/dev/null" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    # 节点 2 以非 root 用户登录，SSH_SCP 不做提权，密钥统一放在该用户家目录。
+    SSH_CMD "rm -rf /home/${NODE2_USER}/.ssh; mkdir -p /home/${NODE2_USER}/.ssh; ssh-keygen -t rsa -f /home/${NODE2_USER}/.ssh/id_rsa -P ''; chown -R ${NODE2_USER}:${NODE2_USER} /home/${NODE2_USER}/.ssh" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
     #服务端，客户端互相免密
-    SSH_SCP "${NODE2_USER}"@"${NODE2_IPV4}":/root/.ssh/id_rsa.pub /root/.ssh/authorized_keys "${NODE2_PASSWORD}"
+    SSH_SCP "${NODE2_USER}"@"${NODE2_IPV4}":/home/"${NODE2_USER}"/.ssh/id_rsa.pub /root/.ssh/authorized_keys "${NODE2_PASSWORD}"
     chmod 600 /root/.ssh/authorized_keys
-    SSH_SCP /root/.ssh/id_rsa.pub "${NODE2_USER}"@"${NODE2_IPV4}":/root/.ssh/authorized_keys "${NODE2_PASSWORD}"
-    SSH_CMD "chmod 600 /root/.ssh/authorized_keys" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    SSH_SCP /root/.ssh/id_rsa.pub "${NODE2_USER}"@"${NODE2_IPV4}":/home/"${NODE2_USER}"/.ssh/authorized_keys "${NODE2_PASSWORD}"
+    SSH_CMD "chmod 700 /home/${NODE2_USER}/.ssh; chmod 600 /home/${NODE2_USER}/.ssh/authorized_keys; chown -R ${NODE2_USER}:${NODE2_USER} /home/${NODE2_USER}/.ssh" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
 
 }
 
@@ -40,7 +37,7 @@ function run_test() {
     ssh "${NODE2_USER}"@"${NODE2_IPV4}" ip a | grep "${NODE2_IPV4}"
     CHECK_RESULT $? 0 0
     # 服务端登客户端免密
-    ssh "${NODE2_USER}"@"${NODE2_IPV4}" ssh root@"${NODE1_IPV4}" ip a | grep "${NODE1_IPV4}"
+    ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${NODE2_USER}"@"${NODE2_IPV4}" ssh -o StrictHostKeyChecking=no root@"${NODE1_IPV4}" ip a | grep "${NODE1_IPV4}"
     CHECK_RESULT $? 0 0
     
     # 新增测试点1: 验证SSH密钥文件权限
@@ -63,7 +60,7 @@ function run_test() {
 
 function post_test() {
     rm -rf /root/.ssh
-    SSH_CMD "rm -rf /root/.ssh;rm -rf /root/sshcmd.sh;rm -rf /libs" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    SSH_CMD "rm -rf /home/${NODE2_USER}/.ssh" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
 }
 
 main "$@"

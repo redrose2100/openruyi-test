@@ -52,7 +52,7 @@ int main() {
     return 0;
 }
 EOF
-    g++ -std=c++17 -o "$tmp_dir/test_hashmap" "$tmp_dir/test_hashmap.cpp" -labsl_hash -labsl_raw_hash_set -labsl_low_level_hash -labsl_raw_logging_internal -labsl_strings -labsl_string_view -labsl_base 2>/dev/null
+    g++ -std=c++17 -o "$tmp_dir/test_hashmap" "$tmp_dir/test_hashmap.cpp" -labsl_hash -labsl_raw_hash_set -labsl_raw_logging_internal -labsl_strings -labsl_base 2>/dev/null
     CHECK_RESULT $? 0 0 "Failed to compile HashMap test"
     "$tmp_dir/test_hashmap" | grep "HashMap test passed" > /dev/null
     CHECK_RESULT $? 0 0 "HashMap test failed"
@@ -81,7 +81,7 @@ int main() {
     return 0;
 }
 EOF
-    g++ -std=c++17 -o "$tmp_dir/test_hashset" "$tmp_dir/test_hashset.cpp" -labsl_hash -labsl_raw_hash_set -labsl_low_level_hash -labsl_raw_logging_internal -labsl_strings -labsl_string_view -labsl_base 2>/dev/null
+    g++ -std=c++17 -o "$tmp_dir/test_hashset" "$tmp_dir/test_hashset.cpp" -labsl_hash -labsl_raw_hash_set -labsl_raw_logging_internal -labsl_strings -labsl_base 2>/dev/null
     CHECK_RESULT $? 0 0 "Failed to compile HashSet test"
     "$tmp_dir/test_hashset" | grep "HashSet test passed" > /dev/null
     CHECK_RESULT $? 0 0 "HashSet test failed"

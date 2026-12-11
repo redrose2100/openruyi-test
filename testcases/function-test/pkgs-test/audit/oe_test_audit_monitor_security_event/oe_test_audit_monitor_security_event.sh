@@ -30,7 +30,7 @@ function pre_test()
 function run_test()
 {
     LOG_INFO "Start to run test."
-    systemctl restart auditd
+    AUDITD_RESTART
     if ! command -v ssh > /dev/null 2>&1; then
         LOG_ERROR "the ssh client is required to generate the login event"
         ((exec_result++))

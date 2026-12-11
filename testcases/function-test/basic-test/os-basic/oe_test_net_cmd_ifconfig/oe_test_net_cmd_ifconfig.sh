@@ -20,8 +20,18 @@
 source ../common/net_lib.sh
 function config_params() {
     LOG_INFO "Start to config params of the case."
-    get_free_eth 1
-    eth_name=${LOCAL_ETH[0]}
+    # A dummy device is not managed by NetworkManager and has no carrier state,
+    # so it exercises ifconfig's up/down flags deterministically.
+    ip link del or-dummy0 2>/dev/null || true
+    if ip link add or-dummy0 type dummy 2>/dev/null; then
+        eth_name=or-dummy0
+    else
+        get_free_eth 1
+        eth_name=${LOCAL_ETH[0]}
+        if command -v nmcli >/dev/null 2>&1; then
+            nmcli device set "${eth_name}" managed no 2>/dev/null || true
+        fi
+    fi
     LOG_INFO "End to config params of the case."
 }
 
@@ -53,6 +63,7 @@ function run_test() {
 
 function post_test() {
     LOG_INFO "Start to restore the test environment."
+    ip link del or-dummy0 2>/dev/null || true
     DNF_REMOVE
     LOG_INFO "End to restore the test environment."
 }

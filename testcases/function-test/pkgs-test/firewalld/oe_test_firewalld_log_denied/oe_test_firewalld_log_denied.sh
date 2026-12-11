@@ -23,7 +23,8 @@ function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL "nmap firewalld"
     DNF_INSTALL "nmap firewalld" 2
-    sudo systemctl start firewalld
+    ensure_ssh_client
+    FIREWALLD_START
     LOG_INFO "End of environmental preparation!"
 }
 
@@ -40,7 +41,7 @@ function run_test() {
     SSH_CMD "echo test | nc ${NODE1_IPV4} 5060" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
     CHECK_RESULT $? 0 1
     SLEEP_WAIT 3
-    grep "DST=${NODE1_IPV4}" /var/log/messages | grep "DPT=5060" >/dev/null
+    FIREWALLD_KERNEL_LOG | grep "DST=${NODE1_IPV4}" | grep "DPT=5060" >/dev/null
     CHECK_RESULT $?
     LOG_INFO "Finish testcase execution."
 }

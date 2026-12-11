@@ -21,6 +21,8 @@ source ${OET_PATH}/libs/locallibs/common_lib.sh
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL "cronie"
+    systemctl start crond
+    CHECK_RESULT $? 0 0 "failed to start crond"
     mkdir -p "$HOME/.cache"
     current_time=$(date "+%Y-%m-%d %H:%M:%S")
     LOG_INFO "End to prepare the test environment."
@@ -32,14 +34,17 @@ function run_test() {
     touch ~/globus.cron
     crontab ~/globus.cron
     CHECK_RESULT $?
-    echo "0 0 * * * echo 'hello world' >> /tmp/test.txt">>~/globus.cron
+    # 不拨动系统时间（会触发 mugen 墙钟超时误判），用每分钟任务 + 轮询等待。
+    echo "* * * * * echo 'hello world' >> /tmp/test.txt">>~/globus.cron
     CHECK_RESULT $?
     crontab ~/globus.cron
     ret=$(crontab -l | wc -l)
     CHECK_RESULT "$ret" 1
-    date -s "23:59:50"
     rm -rf /tmp/test.txt
-    SLEEP_WAIT 60
+    for _ in $(seq 1 130); do
+        grep -q "hello world" /tmp/test.txt && break
+        SLEEP_WAIT 1
+    done
     grep "hello world" /tmp/test.txt
     CHECK_RESULT $?
     LOG_INFO "End to run test."
@@ -47,7 +52,6 @@ function run_test() {
 
 function post_test() {
     LOG_INFO "Start to restore the test environment."
-    date -s "$current_time 1 minute"
     crontab -r
     rm -rf /tmp/test.txt ~/globus.cron
     LOG_INFO "End to restore the test environment."

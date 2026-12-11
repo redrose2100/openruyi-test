@@ -21,20 +21,22 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    DNF_INSTALL "xmlsec xmlsec-openssl xmlsec-openssl-devel libxml2 libxslt gcc unzip"
+    # xmlsec-devel 提供 /usr/include/xmlsec1 头文件，libxml2-devel/libxslt-devel
+    # 提供 xml2-config/xslt-config，缺一则编译必然失败。
+    DNF_INSTALL "xmlsec xmlsec-openssl xmlsec-openssl-devel xmlsec-devel libxml2-devel libxslt-devel gcc unzip"
     pwd=$(pwd)
     LOG_INFO "End to prepare the test environment."
 }
 
 function run_test() {
     LOG_INFO "Start to run test."
-    ln -s /usr/include/libxml2/libxml/ /usr/include/
-    CHECK_RESULT $? 0 0 "execution failed"
-    ln -s /usr/include/xmlsec1/xmlsec/ /usr/include/
+    # /usr/include/libxml 由 libxml2-devel 提供，不能重复创建或删除；
+    # 只补建 xmlsec 兼容软链，-sfn 保证幂等。
+    ln -sfn /usr/include/xmlsec1/xmlsec /usr/include/xmlsec
     CHECK_RESULT $? 0 0 "execution failed"
     unzip xmlsec1.zip
     cd xmlsec1 || exit
-    gcc $(xml2-config --cflags --libs) $(xslt-config --cflags --libs) -lxmlsec1 -g -D__XMLSEC_FUNCTION__=__FUNCTION__ -DXMLSEC_NO_XKMS=1 -DXMLSEC_CRYPTO_OPENSSL -DXMLSEC_CRYPTO_DYNAMIC_LOADING=1 -DUNIX_SOCKETS -DXMLSEC_NO_SIZE_T "-D'xmlSecCryptoAppKeyLoad(filename,format,pwd,cb,ctx)=xmlSecCryptoAppKeyLoadEx(filename,xmlSecKeyDataTypePrivate,format,pwd,cb,ctx)'" sign.c -o sign1
+    gcc $(xml2-config --cflags --libs) $(xslt-config --cflags --libs) -lxmlsec1 -g -D__XMLSEC_FUNCTION__=__FUNCTION__ -DXMLSEC_NO_XKMS=1 -DXMLSEC_CRYPTO_OPENSSL -DXMLSEC_CRYPTO_DYNAMIC_LOADING=1 -DUNIX_SOCKETS -DXMLSEC_NO_SIZE_T "-DxmlSecCryptoAppKeyLoad(filename,format,pwd,cb,ctx)=xmlSecCryptoAppKeyLoadEx(filename,xmlSecKeyDataTypePrivate,format,pwd,cb,ctx)" sign.c -o sign1
     CHECK_RESULT $? 0 0 "execution failed"
     ./sign1 sign1-tmpl.xml rsakey.pem > sign1-res.xml
     CHECK_RESULT $? 0 0 "execution failed"
@@ -46,7 +48,7 @@ function run_test() {
 function post_test() {
     LOG_INFO "Start to restore the test environment."
     cd "$pwd" || exit
-    rm -rf xmlsec1 /usr/include/libxml /usr/include/xmlsec
+    rm -rf xmlsec1 /usr/include/xmlsec
     DNF_REMOVE "$@"
     LOG_INFO "End to restore the test environment."
 }

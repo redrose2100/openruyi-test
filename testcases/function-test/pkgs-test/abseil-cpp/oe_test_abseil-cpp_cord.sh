@@ -48,7 +48,7 @@ int main() {
     return 0;
 }
 EOF
-    g++ -o "$tmp_dir/test_cord" "$tmp_dir/test_cord.cpp" -labsl_cord -labsl_cord_internal -labsl_strings -labsl_string_view -labsl_base 2>/dev/null
+    g++ -o "$tmp_dir/test_cord" "$tmp_dir/test_cord.cpp" -labsl_cord -labsl_cord_internal -labsl_strings -labsl_base 2>/dev/null
     CHECK_RESULT $? 0 0 "Failed to compile Cord test"
     "$tmp_dir/test_cord" | grep "Cord test passed" > /dev/null
     CHECK_RESULT $? 0 0 "Cord test failed"
@@ -101,7 +101,7 @@ int main() {
     return 0;
 }
 EOF
-    g++ -std=c++17 -o "$tmp_dir/test_any" "$tmp_dir/test_any.cpp" -labsl_bad_any_cast_impl -labsl_base 2>/dev/null
+    g++ -std=c++17 -o "$tmp_dir/test_any" "$tmp_dir/test_any.cpp" -labsl_base 2>/dev/null
     CHECK_RESULT $? 0 0 "Failed to compile any test"
     "$tmp_dir/test_any" | grep "any test passed" > /dev/null
     CHECK_RESULT $? 0 0 "any test failed"

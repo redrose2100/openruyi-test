@@ -38,16 +38,22 @@ function run_test() {
     CHECK_RESULT $?
     $SUDO chage -l testuser | grep "Account expires" | grep "never"
     CHECK_RESULT $?
+    # Password expiry must be checked before setting an account expiry in the
+    # past: chage reports the earlier of the two dates.
+    $SUDO chage -d "$(date +%Y-%m-%d)" testuser
+    CHECK_RESULT $?
+    $SUDO chage -M 4 testuser
+    CHECK_RESULT $?
+    expire_date=$(date -d"+4 day" "+%b %d, %Y")
+    $SUDO chage -l testuser | grep "Password expires" | grep "$expire_date"
+    CHECK_RESULT $?
     $SUDO chage -E 2023-03-01 testuser
     CHECK_RESULT $?
     $SUDO chage -l testuser | grep "Account expires" | grep "Mar 01, 2023"
     CHECK_RESULT $?
-    chage -M 4 testuser
-    CHECK_RESULT $?
     usermod -e 2023-04-01 testuser
     CHECK_RESULT $?
-    expire_date=$(date -d"+4 day" "+%b %d, %Y")
-    $SUDO chage -l testuser | grep "Password expires" | grep "$expire_date"
+    $SUDO chage -l testuser | grep "Account expires" | grep "Apr 01, 2023"
     CHECK_RESULT $?
     LOG_INFO "End to run test."
 }

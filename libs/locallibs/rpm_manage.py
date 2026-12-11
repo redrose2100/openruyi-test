@@ -20,6 +20,7 @@
 import os
 import re
 import sys
+import shlex
 import subprocess
 import tempfile
 import argparse
@@ -68,26 +69,34 @@ AWK_NEW_PKGS = (
 )
 
 
-def local_cmd(cmd, conn=None):
-    """本地命令执行，带超时保护
+def local_cmd(cmd, conn=None, sudo_password=None):
+    """本地命令执行，带超时保护；非 root 时用 sudo 提权
 
     Args:
         cmd ([str]): 需要执行的命令
         conn ([class], optional): 建立和远端的连接. Defaults to None.
+        sudo_password ([str], optional): 非 root 本地提权密码. Defaults to None.
 
     Returns:
         [list]: 命令执行后的返回码，命令执行结果
     """
+    use_sudo = bool(sudo_password) and hasattr(os, "geteuid") and os.geteuid() != 0
+    if use_sudo:
+        cmd = "sudo -S -p '' -H sh -c " + shlex.quote(cmd)
     try:
         p = subprocess.Popen(
             cmd,
+            stdin=subprocess.PIPE if use_sudo else None,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
             shell=True,
             start_new_session=True,
         )
-        out, _ = p.communicate(timeout=DNF_TIMEOUT)
+        if use_sudo:
+            out, _ = p.communicate(input=sudo_password + "\n", timeout=DNF_TIMEOUT)
+        else:
+            out, _ = p.communicate(timeout=DNF_TIMEOUT)
         return p.returncode, out
     except subprocess.TimeoutExpired:
         # 杀整个进程组（含 dnf 子进程），清 dnf 锁避免"另一个 dnf 实例运行中"假失败
@@ -104,9 +113,48 @@ def local_cmd(cmd, conn=None):
         return 143, "local cmd timeout"
 
 
+def _proc_cmdline(pid):
+    try:
+        with open("/proc/%d/cmdline" % pid, "rb") as f:
+            return f.read().replace(b"\0", b" ").decode("utf-8", "replace")
+    except Exception:
+        return ""
+
+
+def _proc_ppid(pid):
+    try:
+        with open("/proc/%d/stat" % pid, "r") as f:
+            content = f.read()
+        # comm 字段可能含空格/括号，从最后一个 ')' 之后再切分
+        fields = content[content.rfind(")") + 2:].split()
+        return int(fields[1])
+    except Exception:
+        return 0
+
+
 def quit_parent_process(signal_name):
+    """向用例主 shell 发送信号（NOPKG -> exit 255，PKGCONFLICT -> exit 247）。
+
+    DNF_INSTALL 用 ``tmpfile2=$(python3 rpm_manage.py ...)`` 调用本脚本，
+    命令替换会 fork 出一个 bash 子 shell，os.getppid() 拿到的是这个子 shell，
+    它没有安装 SIGRTMIN trap，默认动作是终止——信号因此被吞掉，主用例脚本
+    不会 exit 255。结果就是「仓库缺包」被记成用例 failed 而不是 skipped，
+    后续命令才以 command not found 失败（报告 159 的 pgrep/docker/pidwait 等）。
+
+    因此若直接父进程与祖父进程是同一个用例脚本（即命令替换子 shell），
+    信号改发给祖父进程——真正的用例主 shell。
+    """
     parent_pid = os.getppid()
-    os.kill(parent_pid, signal_name)
+    target_pid = parent_pid
+    try:
+        grand_pid = _proc_ppid(parent_pid)
+        parent_cmd = _proc_cmdline(parent_pid)
+        grand_cmd = _proc_cmdline(grand_pid)
+        if grand_pid and parent_cmd and parent_cmd == grand_cmd:
+            target_pid = grand_pid
+    except Exception:
+        target_pid = parent_pid
+    os.kill(target_pid, signal_name)
 
 
 # 禁止被 DNF_REMOVE 卸载的系统关键包（精确包名）。
@@ -193,6 +241,22 @@ def sanitize_remove_list(tokens):
     return safe
 
 
+MISSING_PACKAGE_MARKERS = (
+    "no match for argument",
+    "unable to find a match",
+    "is not a package file",
+    "no package",
+)
+
+
+def is_missing_package(text):
+    """dnf/yum 明确表示仓库中找不到包，而不是包存在但安装失败。"""
+    if not text:
+        return False
+    lowered = str(text).lower()
+    return any(marker in lowered for marker in MISSING_PACKAGE_MARKERS)
+
+
 def rpm_install(pkgs, node=1, tmpfile=""):
     """安装软件包
 
@@ -211,13 +275,19 @@ def rpm_install(pkgs, node=1, tmpfile=""):
     localtion = os.environ.get("NODE" + str(node) + "_LOCALTION")
     if localtion == "local":
         conn = None
-        func = local_cmd
+
+        def func(conn=None, cmd=""):
+            local_sudo_pwd = None
+            if hasattr(os, "geteuid") and os.geteuid() != 0:
+                local_sudo_pwd = os.environ.get("NODE" + str(node) + "_PASSWORD")
+            return local_cmd(cmd, conn=conn, sudo_password=local_sudo_pwd)
     else:
         conn = ssh_cmd.pssh_conn(
             os.environ.get("NODE" + str(node) + "_IPV4"),
             os.environ.get("NODE" + str(node) + "_PASSWORD"),
             os.environ.get("NODE" + str(node) + "_SSH_PORT"),
             os.environ.get("NODE" + str(node) + "_USER"),
+            sudo_mode="auto",
         )
         func = ssh_cmd.pssh_cmd
 
@@ -227,7 +297,7 @@ def rpm_install(pkgs, node=1, tmpfile=""):
         return 0, None
 
     # === 新增逻辑1：处理软件包不存在，导致安装失败的问题 ===
-    if "No match for argument" in result or "is not a package file" in result:
+    if is_missing_package(result):
         mugen_log.logging("error", "pkgs:(%s) does not exist. Installation failed exit script." % pkgs)
         return 1, "package not exists"
 
@@ -269,6 +339,16 @@ def rpm_install(pkgs, node=1, tmpfile=""):
 
     exitcode, result = func(conn=conn, cmd="dnf -y install " + pkgs)
 
+    if exitcode != 0 and is_missing_package(result):
+        mugen_log.logging("error", "pkgs:(%s) does not exist. Installation failed exit script." % pkgs)
+        return 1, "package not exists"
+    if exitcode != 0 and (
+        ("conflicts" in result and "cannot install the best candidate for the job" in result)
+        or ("冲突" in result and "无法为该任务安装最佳候选" in result)
+    ):
+        mugen_log.logging("error", "pkgs:(%s) installation conflict. Exiting script." % pkgs)
+        return 1, "package installation conflict"
+
     if tmpfile == "":
         tmpfile = tempfile.mkstemp(dir="/tmp")[1]
 
@@ -304,13 +384,19 @@ def rpm_remove(node=1, pkgs="", tmpfile=""):
     localtion = os.environ.get("NODE" + str(node) + "_LOCALTION")
     if localtion == "local":
         conn = None
-        func = local_cmd
+
+        def func(conn=None, cmd=""):
+            local_sudo_pwd = None
+            if hasattr(os, "geteuid") and os.geteuid() != 0:
+                local_sudo_pwd = os.environ.get("NODE" + str(node) + "_PASSWORD")
+            return local_cmd(cmd, conn=conn, sudo_password=local_sudo_pwd)
     else:
         conn = ssh_cmd.pssh_conn(
             os.environ.get("NODE" + str(node) + "_IPV4"),
             os.environ.get("NODE" + str(node) + "_PASSWORD"),
             os.environ.get("NODE" + str(node) + "_SSH_PORT"),
             os.environ.get("NODE" + str(node) + "_USER"),
+            sudo_mode="auto",
         )
         func = ssh_cmd.pssh_cmd
 
@@ -366,13 +452,13 @@ if __name__ == "__main__":
 
     if sys.argv[1] == "install":
         exitcode, output = rpm_install(args.pkgs, args.node, args.tempfile)
-        if exitcode == 1:
-            # === 新增逻辑1：处理软件包不存在
-            if output == "package not exists":
-                quit_parent_process(signal.SIGRTMIN)
-            # === 新增逻辑2：处理软件包安装冲突
-            elif output == "package installation conflict":
-                quit_parent_process(signal.SIGRTMIN+1)
+        if output == "package not exists":
+            # 缺包 -> skipped；由 DNF_INSTALL 读取 255 后退出，避免用信号
+            # 终止父 shell 导致退出码/清理流程不确定。
+            sys.exit(255)
+        if output == "package installation conflict":
+            # 包存在但安装冲突 -> failed，不能占用 skipped 的 255。
+            sys.exit(247)
         # 仅成功时向 stdout 输出临时文件路径；失败信息走 stderr（mugen_log），
         # 避免 DNF_INSTALL 把错误文本当 tmpfile 捕获、后续 DNF_REMOVE 用它 open() 崩溃
         if exitcode == 0 and output is not None:

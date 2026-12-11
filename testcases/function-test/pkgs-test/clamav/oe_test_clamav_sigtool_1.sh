@@ -22,6 +22,8 @@ function pre_test() {
     LOG_INFO "Start to prepare the database config."
 
     DNF_INSTALL clamav
+    # 镜像未预置病毒库时必须先更新，否则 main.cvd 不存在。
+    [ -f /var/lib/clamav/main.cvd ] || freshclam
     mkdir testu testunpack
     cp /var/lib/clamav/main.cvd testu/
     cp /var/lib/clamav/main.cvd testunpack/

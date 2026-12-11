@@ -22,6 +22,9 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL openssh-clients
+    # 其它用例可能以 root 身份在节点 2 家目录留下 .ssh（属主 root），
+    # 会导致 ssh-copy-id 以普通用户写入时 Permission denied，这里先清掉。
+    SSH_CMD "rm -rf /home/${NODE2_USER}/.ssh" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
     LOG_INFO "End of environmental preparation!"
 }
 

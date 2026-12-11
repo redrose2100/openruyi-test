@@ -30,11 +30,14 @@ function pre_test() {
 
 function run_test() {
     echo "Start executing testcase."
-    SSH_CMD "ncat -l 8080 >> ~/ncat_log 2>&1 &" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    local ncat_log="/home/${NODE2_USER}/ncat_log"
+    SSH_CMD "rm -f ${ncat_log}; nohup ncat -l 8080 >> ${ncat_log} 2>&1 &" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
     CHECK_RESULT $?
+    sleep 2
     echo -e "123\\n456\\n004\\n" | ncat "${NODE2_IPV4}" 8080
     CHECK_RESULT $?
-    SSH_SCP "${NODE2_USER}@${NODE2_IPV4}:/home/${NODE2_USER}/ncat_log" . "${NODE2_PASSWORD}"
+    sleep 1
+    SSH_SCP "${NODE2_USER}@${NODE2_IPV4}:${ncat_log}" . "${NODE2_PASSWORD}"
     CHECK_RESULT "$(grep -icE '123|456|004' ncat_log)" 3
     echo "End of testcase execution."
 }
@@ -43,7 +46,7 @@ function post_test() {
     LOG_INFO "Start to restore the test environment."
     rm -rf ncat_log
     DNF_REMOVE
-    SSH_CMD "yum remove -y nmap; rm -rf ~/ncat_log" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    SSH_CMD "yum remove -y nmap; rm -f /home/${NODE2_USER}/ncat_log" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
     LOG_INFO "End to restore the test environment."
 }
 

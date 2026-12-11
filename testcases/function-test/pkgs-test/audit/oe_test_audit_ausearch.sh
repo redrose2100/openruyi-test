@@ -21,6 +21,7 @@ source "${OET_PATH}"/libs/locallibs/common_lib.sh
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL "audit"
+    AUDITD_START
     USER1="audituser${RANDOM}"
     useradd "${USER1}"
     chmod 755 /home/"${USER1}"

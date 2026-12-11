@@ -28,7 +28,7 @@ function pre_test(){
 function run_test()
 {
     LOG_INFO "Start to run test."
-    systemctl restart auditd
+    AUDITD_RESTART
     auditctl -D
     CHECK_RESULT $? 0 0 "delete failed"
     auditctl -w /opt -p wa -k opt_changes

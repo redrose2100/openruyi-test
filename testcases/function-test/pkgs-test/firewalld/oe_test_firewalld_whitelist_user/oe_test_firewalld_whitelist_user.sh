@@ -22,13 +22,14 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL firewalld
-    sudo systemctl start firewalld
+    FIREWALLD_START
     useradd whitetestuser
     LOG_INFO "End of environmental preparation!"
 }
 
 function run_test() {
     LOG_INFO "Start executing testcase."
+    FIREWALLD_SKIP_IF_LOCKDOWN_REMOVED
     sudo firewall-cmd --add-lockdown-whitelist-user=whitetestuser | grep success
     CHECK_RESULT $?
     sudo firewall-cmd --list-lockdown-whitelist-user | grep whitetestuser

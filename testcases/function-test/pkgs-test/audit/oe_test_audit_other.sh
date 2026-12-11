@@ -26,11 +26,11 @@ function pre_test() {
 }
 function run_test() {
     LOG_INFO "Start executing testcase."
-    systemctl start auditd
+    AUDITD_START
     CHECK_RESULT $? 0 0 "Failed to start auditd service"
-    systemctl stop auditd
+    AUDITD_STOP
     CHECK_RESULT $? 0 0 "Failed to stop auditd service"
-    systemctl restart auditd
+    AUDITD_RESTART
     CHECK_RESULT $? 0 0 "Failed to restart auditd service"
     if ! systemctl reload auditd 2>/dev/null; then
         systemctl show auditd -p CanReload | grep -q "CanReload=no"
@@ -40,7 +40,7 @@ function run_test() {
     CHECK_RESULT $? 0 0 "Failed to rotate auditd service"
     auditctl -e 1
     CHECK_RESULT $? 0 0 "Failed to resume auditd service"
-    systemctl try-restart auditd
+    AUDITD_RESTART
     CHECK_RESULT $? 0 0 "Failed to condrestart auditd service"
     systemctl status auditd | grep "Active: active"
     CHECK_RESULT $? 0 0 "Failed to systemctl auditd services with running status"

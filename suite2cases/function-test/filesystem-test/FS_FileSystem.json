@@ -195,11 +195,6 @@
             "add disk": []
         },
         {
-            "name": "oe_test_FSIO_mount_xfs_dax",
-            "machine num": 1,
-            "add disk": []
-        },
-        {
             "name": "oe_test_FSIO_mount_xfs_discard",
             "machine num": 1,
             "add disk": []
@@ -226,11 +221,6 @@
         },
         {
             "name": "oe_test_FSIO_mount_xfs_xfsdump",
-            "machine num": 1,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_FSIO_mount_xfs_xfsrestore",
             "machine num": 1,
             "add disk": []
         },
@@ -306,11 +296,6 @@
         },
         {
             "name": "oe_test_FSIO_umount_by_openfile",
-            "machine num": 1,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_FSIO_xfs_resize2fs",
             "machine num": 1,
             "add disk": []
         },

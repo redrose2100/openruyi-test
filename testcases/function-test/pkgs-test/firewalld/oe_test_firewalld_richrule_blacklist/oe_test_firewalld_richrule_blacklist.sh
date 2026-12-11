@@ -23,7 +23,8 @@ function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL "nmap firewalld"
     DNF_INSTALL "nmap firewalld" 2
-    sudo systemctl start firewalld
+    ensure_ssh_client
+    FIREWALLD_START
     source_ip=${NODE1_IPV4%\.*\.*}.0.0
     LOG_INFO "End of environmental preparation!"
 }
@@ -72,7 +73,7 @@ function post_test() {
     sudo firewall-cmd --zone=public --remove-rich-rule 'rule family=ipv4 source address='"$source_ip"'/16 accept'
     sudo firewall-cmd --zone=public --remove-rich-rule 'rule family=ipv4 source address='"$source_ip"'/16 drop'
     sudo firewall-cmd --reload
-    sudo systemctl start firewalld
+    FIREWALLD_START
     rm -rf /tmp/tmp_log
     kill -9 "$(pgrep -f 'nc -l -p 5555')"
     DNF_REMOVE "$@"
