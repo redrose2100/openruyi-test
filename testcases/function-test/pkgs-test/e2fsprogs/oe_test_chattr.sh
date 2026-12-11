@@ -21,7 +21,7 @@ source "${OET_PATH}/libs/locallibs/common_lib.sh"
 
 function pre_test() {
     LOG_INFO "Start environmental preparation."
-    DNF_INSTALL "e2fsprogs"
+    command -v e2fsck >/dev/null 2>&1 || DNF_INSTALL "e2fsprogs"
     # 创建测试目录和文件
     TEST_DIR="/tmp/chattr_test"
     mkdir -p ${TEST_DIR}
@@ -90,7 +90,7 @@ function post_test() {
     # 删除测试目录
     rm -rf /tmp/chattr_test
     # shellcheck disable=SC2119
-    DNF_REMOVE "e2fsprogs"
+    DNF_REMOVE
     LOG_INFO "Finish environment cleanup!"
 }
 

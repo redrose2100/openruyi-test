@@ -22,7 +22,7 @@ source "${OET_PATH}/libs/locallibs/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     
-    DNF_INSTALL "e2fsprogs"
+    command -v e2fsck >/dev/null 2>&1 || DNF_INSTALL "e2fsprogs"
     
     # 创建测试目录和文件
     TEST_DIR="/tmp/debugfs_test"
