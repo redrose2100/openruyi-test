@@ -20,7 +20,9 @@ source "${OET_PATH}/testcases/function-test/filesystem-test/fs-test/common_lib/f
 
 function pre_test() {
     LOG_INFO "Start environment preparation."
-    DNF_INSTALL "lvm2"
+    if ! command -v vgcreate >/dev/null 2>&1; then
+        DNF_INSTALL "lvm2"
+    fi
     read -ra point_list <<< "$(CREATE_FS "ext3 ext4 xfs")"
     ext3_point=${point_list[1]}
     ext4_point=${point_list[2]}
