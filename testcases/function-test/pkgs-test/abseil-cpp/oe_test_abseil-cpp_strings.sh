@@ -43,7 +43,7 @@ int main() {
     return 0;
 }
 EOF
-    g++ -o "$tmp_dir/test_string_view" "$tmp_dir/test_string_view.cpp" -labsl_strings -labsl_string_view -labsl_base 2>/dev/null
+    g++ -o "$tmp_dir/test_string_view" "$tmp_dir/test_string_view.cpp" -labsl_strings -labsl_base 2>/dev/null
     CHECK_RESULT $? 0 0 "Failed to compile string_view test"
     "$tmp_dir/test_string_view" | grep "string_view test passed" > /dev/null
     CHECK_RESULT $? 0 0 "string_view test failed"
@@ -67,7 +67,7 @@ int main() {
     return 0;
 }
 EOF
-    g++ -o "$tmp_dir/test_strings" "$tmp_dir/test_strings.cpp" -labsl_strings -labsl_str_format_internal -labsl_string_view -labsl_base 2>/dev/null
+    g++ -o "$tmp_dir/test_strings" "$tmp_dir/test_strings.cpp" -labsl_strings -labsl_str_format_internal -labsl_base 2>/dev/null
     CHECK_RESULT $? 0 0 "Failed to compile strings test"
     "$tmp_dir/test_strings" | grep "strings test passed" > /dev/null
     CHECK_RESULT $? 0 0 "strings test failed"
@@ -89,7 +89,7 @@ int main() {
     return 0;
 }
 EOF
-    g++ -o "$tmp_dir/test_status" "$tmp_dir/test_status.cpp" -labsl_status -labsl_strings -labsl_string_view -labsl_base 2>/dev/null
+    g++ -o "$tmp_dir/test_status" "$tmp_dir/test_status.cpp" -labsl_status -labsl_strings -labsl_base 2>/dev/null
     CHECK_RESULT $? 0 0 "Failed to compile status test"
     "$tmp_dir/test_status" | grep "Status test passed" > /dev/null
     CHECK_RESULT $? 0 0 "Status test failed"
@@ -116,7 +116,7 @@ int main() {
     return 0;
 }
 EOF
-    g++ -o "$tmp_dir/test_statusor" "$tmp_dir/test_statusor.cpp" -labsl_statusor -labsl_status -labsl_strings -labsl_string_view -labsl_base 2>/dev/null
+    g++ -o "$tmp_dir/test_statusor" "$tmp_dir/test_statusor.cpp" -labsl_statusor -labsl_status -labsl_strings -labsl_base 2>/dev/null
     CHECK_RESULT $? 0 0 "Failed to compile StatusOr test"
     "$tmp_dir/test_statusor" | grep "StatusOr test passed" > /dev/null
     CHECK_RESULT $? 0 0 "StatusOr test failed"
@@ -136,7 +136,7 @@ int main(int argc, char* argv[]) {
     return 0;
 }
 EOF
-    g++ -o "$tmp_dir/test_flags" "$tmp_dir/test_flags.cpp" -labsl_flags -labsl_flags_parse -labsl_flags_commandlineflag -labsl_flags_config -labsl_flags_internal -labsl_flags_reflection -labsl_flags_marshalling -labsl_strings -labsl_string_view -labsl_base 2>/dev/null
+    g++ -o "$tmp_dir/test_flags" "$tmp_dir/test_flags.cpp" -labsl_flags_parse -labsl_flags_commandlineflag -labsl_flags_config -labsl_flags_internal -labsl_flags_reflection -labsl_flags_marshalling -labsl_strings -labsl_base 2>/dev/null
     CHECK_RESULT $? 0 0 "Failed to compile flags test"
     "$tmp_dir/test_flags" | grep "flags test passed" > /dev/null
     CHECK_RESULT $? 0 0 "flags test failed"

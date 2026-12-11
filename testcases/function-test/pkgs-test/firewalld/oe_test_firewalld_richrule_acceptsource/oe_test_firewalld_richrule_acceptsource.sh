@@ -22,8 +22,9 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL "httpd firewalld"
+    ensure_ssh_client
     sudo systemctl start httpd
-    sudo systemctl start firewalld
+    FIREWALLD_START
     LOG_INFO "End of environmental preparation!"
 }
 
@@ -44,7 +45,7 @@ function post_test() {
     LOG_INFO "start environment cleanup."
     sudo firewall-cmd  --zone=public --remove-service=http
     sudo firewall-cmd  --zone=public --remove-rich-rule='rule family="ipv4" source address='"${NODE2_IPV4}"' service name="http" accept'
-    systemctl restart firewalld
+    FIREWALLD_RESTART
     firewall-cmd --reload
     sudo systemctl stop httpd
     DNF_REMOVE "$@"

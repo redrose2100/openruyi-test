@@ -24,6 +24,8 @@ function pre_test() {
     LOG_INFO "Start to prepare the database config."
 
     DNF_INSTALL clamav
+    # 镜像未预置病毒库时必须先更新，否则 daily.* 不存在，sigtool 收到字面量路径。
+    [ -f /var/lib/clamav/main.cvd ] || freshclam
     mkdir /opt/testscan
     cd /opt/testscan/ && sigtool -u /var/lib/clamav/daily.* && cd - || exit
 

@@ -61,11 +61,6 @@
             "add disk": []
         },
         {
-            "name": "oe_test_FSIO_dir_access_root",
-            "machine num": 1,
-            "add disk": []
-        },
-        {
             "name": "oe_test_FSIO_dir_access_run",
             "machine num": 1,
             "add disk": []

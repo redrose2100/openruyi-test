@@ -33,12 +33,12 @@ function run_test() {
         sudo systemctl stop firewalld
         sudo systemctl status firewalld | grep dead
         CHECK_RESULT $?
-        sudo systemctl restart firewalld
+        FIREWALLD_RESTART
         sudo systemctl status firewalld | grep running
         CHECK_RESULT $?
         ;;
     1)
-        sudo systemctl start firewalld
+        FIREWALLD_START
         sudo systemctl status firewalld | grep running
         CHECK_RESULT $?
         ;;

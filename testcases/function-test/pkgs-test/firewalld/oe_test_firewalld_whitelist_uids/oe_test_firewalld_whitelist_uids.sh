@@ -22,7 +22,7 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL firewalld
-    sudo systemctl start firewalld
+    FIREWALLD_START
     useradd sec040
     uid=$(grep sec040 /etc/passwd | awk -F ":" '{print $3}')
     LOG_INFO "End of environmental preparation!"
@@ -30,6 +30,7 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start executing testcase."
+    FIREWALLD_SKIP_IF_LOCKDOWN_REMOVED
     sudo firewall-cmd --add-lockdown-whitelist-uid="${uid}"
     sudo firewall-cmd --list-lockdown-whitelist-uids | grep "$uid"
     CHECK_RESULT $?
@@ -43,7 +44,7 @@ function post_test() {
     LOG_INFO "start environment cleanup."
     userdel -rf sec040
     sudo firewall-cmd --reload
-    sudo systemctl start firewalld
+    FIREWALLD_START
     DNF_REMOVE "$@"
     LOG_INFO "Finish environment cleanup!"
 }

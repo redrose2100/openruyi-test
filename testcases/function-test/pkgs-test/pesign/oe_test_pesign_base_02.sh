@@ -28,6 +28,9 @@ function pre_test() {
     cp ../common/grubx64.efi ./
     unzip baidu.zip
     pesign -i grubx64.efi -o grubx64.efi.signed -c 'ALT Linux UEFI SB CA' -s -n ./baidu -t 'NSS Certificate DB' -a -v -p -P -N
+    ret=$?
+    CHECK_RESULT "$ret" 0 0 "failed to sign grubx64.efi"
+    [ "$ret" -eq 0 ] || exit 1
     LOG_INFO "End of environmental preparation!"
 }
 

@@ -159,8 +159,10 @@ systemctl restart slapd
 #search
 ldapsearch -H ldapi:/// -b "dc=my-domain,dc=com" -D "cn=Manager,dc=my-domain,dc=com" -w "${NODE2_PASSWORD}"
 !
-    SSH_SCP server.sh "${NODE2_USER}"@"${NODE2_IPV4}":/root "${NODE2_PASSWORD}"
-    P_SSH_CMD --node 2 --cmd "sh /root/server.sh"
+    # 节点 2 以非 root 用户登录（SSH_SCP 不做提权），上传到该用户家目录；
+    # P_SSH_CMD 会自动用 sudo 执行，无需写入 /root。
+    SSH_SCP server.sh "${NODE2_USER}"@"${NODE2_IPV4}":/home/"${NODE2_USER}"/server.sh "${NODE2_PASSWORD}"
+    P_SSH_CMD --node 2 --cmd "sh /home/${NODE2_USER}/server.sh"
     rm -rf server.sh
 }
 
@@ -171,7 +173,7 @@ function openldap_server_post() {
     systemctl enable firewalld
     hostnamectl set-hostname '${old_hostname}'
     mv -f /etc/hosts_bak /etc/hosts
-    rm -rf /root/server.sh
+    rm -rf /home/${NODE2_USER}/server.sh
     dnf remove -y openldap openldap-client openssl expect"
 }
 

@@ -21,6 +21,8 @@ source ${OET_PATH}/libs/locallibs/common_lib.sh
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL "cronie"
+    systemctl start crond
+    CHECK_RESULT $? 0 0 "failed to start crond"
     mkdir -p "$HOME/.cache"
     current_time=$(date "+%Y-%m-%d %H:%M:%S")
     LOG_INFO "End to prepare the test environment."
@@ -30,14 +32,19 @@ function run_test() {
     LOG_INFO "Start to run test."
     crontab -l 2>&1 | grep 'no crontab' || crontab -r
     CHECK_RESULT $?
-    echo -e "0 0 * * * echo 'hello world' >> $HOME/test.txt\n" > "$HOME/crontab_cmd.cron"
+    # 原用例先把系统时间拨到 23:59:50 再等 cron 触发；mugen 用墙钟计算超时，
+    # 拨钟会让剩余时间变负并被误判 "timed out after 1800 seconds"（见 oe_test_date）。
+    # 改为按分钟粒度的任务并轮询等待，最多 130 秒，不动系统时间。
+    printf '%s\n' "* * * * * echo 'hello world' >> $HOME/test.txt" > "$HOME/crontab_cmd.cron"
     crontab "$HOME/crontab_cmd.cron"
     CHECK_RESULT $?
     ret=$(crontab -l | wc -l)
     CHECK_RESULT $ret 1
-    date -s "23:59:50"
     rm -rf $HOME/test.txt
-    SLEEP_WAIT 60
+    for _ in $(seq 1 130); do
+        grep -q "hello world" $HOME/test.txt && break
+        SLEEP_WAIT 1
+    done
     grep "hello world" $HOME/test.txt
     CHECK_RESULT $?
     LOG_INFO "End to run test."
@@ -47,7 +54,6 @@ function post_test() {
     LOG_INFO "Start to restore the test environment."
     crontab -r
     rm -rf $HOME/test.txt $HOME/crontab_cmd.cron
-    date -s "$current_time 1 minute"
     LOG_INFO "End to restore the test environment."
 }
 

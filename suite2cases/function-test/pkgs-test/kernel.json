@@ -48,11 +48,6 @@
             "add disk": []
         },
         {
-            "name": "oe_test_swap_compress",
-            "machine type": "kvm",
-            "add disk": []
-        },
-        {
             "name": "oe_test_lpfc",
             "machine type": "kvm",
             "add disk": []

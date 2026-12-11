@@ -48,7 +48,7 @@ function post_test() {
     rmdir /home/client
     SSH_CMD "rm -rf /home/nfs;yum remove -y nfs-kernel-server nfs-client rpcbind;mv -f /etc/exports.bak /etc/exports" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     systemctl start firewalld
-    NF_REMOVE
+    DNF_REMOVE
     LOG_INFO "Finish environment cleanup."
 }
 

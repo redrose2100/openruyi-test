@@ -46,11 +46,8 @@ function run_test() {
         CHECK_RESULT $? 0 0 "The access of /${dir2[$i]} is false."
     done
 
-    if [[ "${NODE1_FRAME}" == "riscv64" ]]; then
-        [[ "$(stat -c "%A" boot)" == "drwxr-xr-x" ]]
-    else
-        [[ "$(stat -c "%A" boot)" == "dr-xr-xr-x" ]]
-    fi
+    # RPM-based images create /boot as 555 (dr-xr-xr-x) via the filesystem package.
+    [[ "$(stat -c "%A" boot)" == "dr-xr-xr-x" ]]
     CHECK_RESULT $? 0 0 "The access of /boot is false."
     [[ "$(stat -c "%A" proc)" == "dr-xr-xr-x" ]]
     CHECK_RESULT $? 0 0 "The access of /proc is false."

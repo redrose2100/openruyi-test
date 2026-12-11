@@ -22,6 +22,11 @@ function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL "mariadb"
     rm -rf /var/lib/mysql/*
+    # 清空数据目录后必须重新初始化，否则不存在 mysql 系统库，
+    # mysqldump 会报 Unknown database 'mysql'。
+    mkdir -p /var/lib/mysql
+    chown -R mysql:mysql /var/lib/mysql
+    mariadb-install-db --user=mysql --datadir=/var/lib/mysql >/dev/null
     systemctl start mariadb.service
     systemctl status mariadb.service | grep running || exit 1
     mysqladmin -uroot password $NODE1_PASSWORD

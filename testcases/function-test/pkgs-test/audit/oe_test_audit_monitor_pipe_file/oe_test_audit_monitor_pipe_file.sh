@@ -24,7 +24,7 @@ function pre_test() {
     OLD_LANG=$LANG
     export LANG=en_US.UTF-8
     DNF_INSTALL "audit"
-    systemctl restart auditd
+    AUDITD_RESTART
     LOG_INFO "End to prepare the test environment."
 }
 

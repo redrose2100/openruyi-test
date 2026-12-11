@@ -23,7 +23,8 @@ function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL "nmap firewalld"
     DNF_INSTALL "nmap firewalld" 2
-    sudo systemctl start firewalld
+    ensure_ssh_client
+    FIREWALLD_START
     zone_name=$(sudo firewall-cmd --get-default-zone)
     LOG_INFO "End of environmental preparation!"
 }

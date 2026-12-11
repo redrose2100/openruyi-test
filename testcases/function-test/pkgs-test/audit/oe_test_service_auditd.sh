@@ -29,17 +29,17 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start testing..."
-    systemctl restart "${service}"
+    AUDITD_RESTART
     CHECK_RESULT $? 0 0 "${service} restart failed"
     SLEEP_WAIT 5
     systemctl status "${service}" | grep "Active: active"
     CHECK_RESULT $? 0 0 "${service} restart failed"
-    systemctl stop "${service}"
+    AUDITD_STOP
     CHECK_RESULT $? 0 0 "${service} stop failed"
     SLEEP_WAIT 5
     systemctl status "${service}" | grep "Active: inactive"
     CHECK_RESULT $? 0 0 "${service} stop failed"
-    systemctl start "${service}"
+    AUDITD_START
     CHECK_RESULT $? 0 0 "${service} start failed"
     SLEEP_WAIT 5
     systemctl status "${service}" | grep "Active: active"

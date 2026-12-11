@@ -22,13 +22,14 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL firewalld
-    sudo systemctl start firewalld
+    FIREWALLD_START
     lock_flag=$(firewall-cmd --query-lockdown)
     LOG_INFO "End of environmental preparation!"
 }
 
 function run_test() {
     LOG_INFO "Start executing testcase."
+    FIREWALLD_SKIP_IF_LOCKDOWN_REMOVED
     if [ "$lock_flag" = "no" ]; then
         sudo firewall-cmd --lockdown-on | grep success
         CHECK_RESULT $?

@@ -27,7 +27,7 @@ function pre_test()
     cp -raf /var/log/ /tmp/
     sed -i 's/log_file = \/var\/log\/audit\/audit.log/log_file = \/tmp\/log\/audit\/audit.log/g' "/etc/audit/auditd.conf"
     sed -i 's/max_log_file_action = ROTATE/max_log_file_action = KEEP_LOGS/g' "/etc/audit/auditd.conf"
-    systemctl restart auditd
+    AUDITD_RESTART
     LOG_INFO "End to prepare the test environment."
 }
 
@@ -67,7 +67,7 @@ function post_test()
     LOG_INFO "Start to restore the test environment."
     sed -i 's/log_file = \/tmp\/log\/audit\/audit.log/log_file = \/var\/log\/audit\/audit.log/g' "${AUDIT_PATH}"
     sed -i 's/max_log_file_action = KEEP_LOGS/max_log_file_action = ROTATE/g' "${AUDIT_PATH}"
-    systemctl restart auditd
+    AUDITD_RESTART
     rm -rf /tmp/log
     DNF_REMOVE "$@"
     LOG_INFO "End to restore the test environment."

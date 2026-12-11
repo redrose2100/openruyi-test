@@ -27,6 +27,14 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start executing testcase."
+    # dracut 默认按 UEFI kernel-install 布局写 /boot/efi/<machine-id>/<kernel>；
+    # 当前镜像的 EFI 分区下没有该目录，dracut 会报
+    # "Directory /boot/efi/<machine-id>/<kernel> does not exist"，先补齐目录。
+    if mountpoint -q /boot/efi; then
+        mkdir -p "/boot/efi/$(cat /etc/machine-id)/$(uname -r)"
+    else
+        LOG_WARN "/boot/efi is not mounted, skip creating the EFI kernel-install directory."
+    fi
     dracut --force --add multipath --include /etc/multipath
     CHECK_RESULT $?
     LOG_INFO "End of testcase execution."

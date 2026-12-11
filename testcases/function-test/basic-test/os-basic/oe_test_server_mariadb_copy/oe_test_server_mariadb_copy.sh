@@ -21,6 +21,7 @@ source ${OET_PATH}/libs/locallibs/common_lib.sh
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL mariadb
+    systemctl stop mariadb.service 2>/dev/null || true
     # Do not wipe /var/lib/mysql: the package pre-populates the "mysql" system
     # database there, and removing it makes mysqldump fail with "Unknown
     # database 'mysql'" and every later CREATE DATABASE fail with errno 2.
@@ -35,7 +36,15 @@ function pre_test() {
         fi
     fi
     systemctl start mariadb.service
+    for _i in $(seq 1 30); do
+        mysqladmin ping --silent >/dev/null 2>&1 && break
+        sleep 1
+    done
     systemctl status mariadb.service | grep running || exit 1
+    [ -d /var/lib/mysql/mysql ] || {
+        LOG_ERROR "mysql system database is missing after initialisation"
+        exit 1
+    }
     mysqladmin -uroot password ${NODE1_PASSWORD}
     LOG_INFO "End to prepare the test environment."
 }
@@ -73,6 +82,7 @@ function run_test() {
 
 function post_test() {
     LOG_INFO "Start to restore the test environment."
+    systemctl stop mariadb.service 2>/dev/null || true
     rm -rf /home/mysql.sql testlog
     DNF_REMOVE
     LOG_INFO "End to restore the test environment."

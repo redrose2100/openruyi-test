@@ -42,11 +42,11 @@ function run_test() {
     CHECK_RESULT $? 0 0 "crictl info --quiet failed"
 
     # 测试 crictl info 命令的 --template 参数
-    crictl info --template "{{.Runtime.Version}}"
+    crictl info --template "{{.config.runtimeHandlers}}"
     CHECK_RESULT $? 0 0 "crictl info --template failed"
 
     # 测试 crictl info 命令的 --output 和 --template 参数组合
-    crictl info --output go-template --template "{{.Runtime.Version}}"
+    crictl info --output go-template --template "{{.config.runtimeHandlers}}"
     CHECK_RESULT $? 0 0 "crictl info --output go-template --template failed"
 
     LOG_INFO "End of the test."
@@ -57,7 +57,7 @@ function post_test() {
     LOG_INFO "start environment cleanup."
     # 测试后环境恢复：
     # 卸载安装的软件包
-    DNF_REMOVE "cri-tools"
+    DNF_REMOVE 1 "cri-tools"
     # 清理测试中间产物文件
     rm -rf ./test_data
     LOG_INFO "End of environment cleanup!"

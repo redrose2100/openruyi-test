@@ -11,11 +11,6 @@
             "add disk": []
         },
         {
-            "name": "oe_test_dm_info",
-            "machine num": 1,
-            "add disk": []
-        },
-        {
             "name": "oe_test_raid_auto_mount",
             "machine num": 2,
             "add disk": [

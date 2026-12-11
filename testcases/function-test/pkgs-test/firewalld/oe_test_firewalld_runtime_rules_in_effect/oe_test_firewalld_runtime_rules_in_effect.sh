@@ -24,10 +24,12 @@ function pre_test() {
     LOG_INFO "Start firewalld on node 2"
 
     DNF_INSTALL firewalld 2
+    ensure_ssh_client
     # Origin status of firewalld
     origin="enable"
     P_SSH_CMD --node 2 --cmd "firewall-cmd --state" || {
-            P_SSH_CMD --node 2 --cmd "systemctl enable firewalld --now"
+            P_SSH_CMD --node 2 --cmd "systemctl enable firewalld"
+            FIREWALLD_START_REMOTE 2
             origin="disable"
     }
 

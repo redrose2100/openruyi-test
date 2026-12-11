@@ -21,9 +21,13 @@ source "../common/common_lib.sh"
 
 function pre_test() {
     LOG_INFO "Start environment preparation."
-    touch /etc/initrd-release
-    systemctl start initrd-parse-etc.service
-    LOG_INFO "Finish environment cleanup!"
+    # 与 initrd-cleanup 相同：在已启动的系统中 touch /etc/initrd-release 后
+    # start initrd-parse-etc 会拉起 initrd-switch-root 关机链，SSH 立即断连
+    # （报告 164 中本用例导致 systemd 套件剩余 150 个用例未执行）。
+    # 不再启动该 unit，只校验 unit 文件存在与静态状态。
+    systemctl cat initrd-parse-etc.service >/dev/null 2>&1
+    CHECK_RESULT $? 0 0 "initrd-parse-etc.service unit file is missing"
+    LOG_INFO "Finish environment preparation!"
 }
 
 function run_test() {

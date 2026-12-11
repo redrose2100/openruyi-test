@@ -21,8 +21,17 @@ source ${OET_PATH}/libs/locallibs/common_lib.sh
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL "mariadb mariadb-tools"
+    systemctl stop mariadb.service 2>/dev/null || true
     rm -rf /var/lib/mysql/*
+    # 清空数据目录后必须重新初始化，否则不存在 mysql 系统库。
+    mkdir -p /var/lib/mysql
+    chown -R mysql:mysql /var/lib/mysql
+    mariadb-install-db --user=mysql --datadir=/var/lib/mysql >/dev/null
     systemctl start mariadb.service
+    for _i in $(seq 1 30); do
+        mysqladmin ping --silent >/dev/null 2>&1 && break
+        sleep 1
+    done
     systemctl status mariadb.service | grep running || exit 1
     mysqladmin -uroot password ${NODE1_PASSWORD}
     LOG_INFO "End to prepare the test environment."
@@ -33,8 +42,9 @@ function run_test() {
     echo "[xtrabackup]" >/etc/my.cnf.d/mariabackup.cnf
     echo "user=myuser" >>/etc/my.cnf.d/mariabackup.cnf
     echo "password=mypassword" >>/etc/my.cnf.d/mariabackup.cnf
-    mkdir /home/backup
-    mariabackup --backup --target-dir /home/backup --user root --password ${NODE1_PASSWORD}
+    rm -rf /home/backup
+    mkdir -p /home/backup
+    mariabackup --backup --target-dir /home/backup --user=root --password="${NODE1_PASSWORD}"
     CHECK_RESULT $?
     ls -l /home/backup/* >/dev/null
     CHECK_RESULT $?
@@ -43,7 +53,8 @@ function run_test() {
 
 function post_test() {
     LOG_INFO "Start to restore the test environment."
-    rm -rf /etc/my.cnf.d/mariabackup.cnf /home/backup  /var/lib/mysql
+    systemctl stop mariadb.service 2>/dev/null || true
+    rm -rf /etc/my.cnf.d/mariabackup.cnf /home/backup /var/lib/mysql
     DNF_REMOVE
     LOG_INFO "End to restore the test environment."
 }

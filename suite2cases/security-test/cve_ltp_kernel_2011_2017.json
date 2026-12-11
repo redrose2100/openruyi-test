@@ -1,0 +1,250 @@
+{
+    "path": "$OET_PATH/testcases/security-test/cve_ltp_kernel",
+    "cases": [
+        {
+            "name": "test_CVE-2011-0999",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2011-2183",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2011-2496",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2012-0957",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2014-0196",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2015-0235",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2015-3290",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2015-7550",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2016-10044",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2016-4470",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2016-4997",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2016-5195",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2016-7042",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2016-7117",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2016-8655",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2016-9604",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2016-9793",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2017-1000111",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2017-1000112",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2017-1000364",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2017-1000380",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2017-1000405",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2017-10661",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2017-12192",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2017-12193",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2017-15274",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2017-15299",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2017-15537",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2017-15649",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2017-15951",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2017-16939",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2017-16995",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2017-17052",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2017-17053",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2017-17712",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2017-17805",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2017-17806",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2017-17807",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2017-18075",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2017-18344",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2017-2618",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2017-2636",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2017-2671",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2017-5754",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2017-6951",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2017-7308",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2017-7472",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2017-7616",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2017-8890",
+            "machine num": 1,
+            "add disk": []
+        }
+    ]
+}

@@ -22,8 +22,9 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL "httpd firewalld"
+    ensure_ssh_client
     sudo systemctl start httpd
-    sudo systemctl start firewalld
+    FIREWALLD_START
     LOG_INFO "End of environmental preparation!"
 }
 
@@ -41,7 +42,7 @@ function run_test() {
     SSH_CMD "curl http://$NODE1_IPV4" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
     CHECK_RESULT $? 0 1
     SLEEP_WAIT 1
-    grep 'http_test' /var/log/messages
+    FIREWALLD_KERNEL_LOG | grep 'http_test'
     CHECK_RESULT $?
 
     LOG_INFO "Finish testcase execution."

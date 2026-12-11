@@ -27,8 +27,9 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start testing..."
-    test_execution clamav-freshclam.service
-    test_reload clamav-freshclam.service
+    # openRuyi 的 clamav 包提供的是 freshclam.service（无 clamav-freshclam.service）。
+    test_execution freshclam.service
+    test_reload freshclam.service
     LOG_INFO "Finish test!"
 }
 

@@ -23,7 +23,6 @@ import sys
 import subprocess
 import socket
 import random
-import telnetlib
 import argparse
 
 SCRIPT_PATH = os.path.dirname(os.path.abspath(__file__))
@@ -70,10 +69,12 @@ def find_free_port(ip="", start=1000, stop=10000):
                 continue
 
         else:
+            # telnetlib 在 Python 3.13 起被移除（本环境为 3.14），改用 socket 探测：
+            # 能建立 TCP 连接说明端口被占用，连接失败说明端口空闲。
             try:
-                telnetlib.Telnet(ip, port)
+                socket.create_connection((ip, port), timeout=1)
                 continue
-            except Exception:
+            except OSError:
                 return port
 
 
@@ -103,9 +104,9 @@ def is_free_port(port, ip=""):
             return 1
     else:
         try:
-            telnetlib.Telnet(ip, port)
+            socket.create_connection((ip, port), timeout=1)
             return 1
-        except Exception:
+        except OSError:
             return 0
 
 

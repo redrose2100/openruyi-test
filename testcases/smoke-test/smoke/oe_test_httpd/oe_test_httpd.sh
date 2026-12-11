@@ -23,6 +23,10 @@ function pre_test() {
     LOG_INFO "Start environment preparation."
     DNF_INSTALL "httpd curl selinux-tools"
     getenforce | grep Enforcing && setenforce 0
+    # openRuyi 的 httpd 不提供默认首页，测试页由用例自建（原站页面先备份）。
+    if [ -f /var/www/html/index.html ]; then
+        cp -f /var/www/html/index.html /var/www/html/index.html.casebak
+    fi
     LOG_INFO "End of environmental preparation!"
 }
 
@@ -30,6 +34,7 @@ function run_test() {
     LOG_INFO "Start testing..."
     systemctl start httpd
     CHECK_RESULT $? 0 0 "httpd start fail"
+    echo "Test Page for openRuyi" >/var/www/html/index.html
     curl -o index.html localhost
     CHECK_RESULT $? 0 0 "curl -o index.html fail"
     grep -q "Test Page" index.html
@@ -47,6 +52,11 @@ function post_test() {
     LOG_INFO "start environment cleanup."
     systemctl stop httpd
     rm -rf index.html
+    if [ -f /var/www/html/index.html.casebak ]; then
+        mv -f /var/www/html/index.html.casebak /var/www/html/index.html
+    else
+        rm -f /var/www/html/index.html
+    fi
     DNF_REMOVE "$@"
     getenforce | grep Enforcing || setenforce 1
     LOG_INFO "Finish environment cleanup!"

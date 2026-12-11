@@ -27,7 +27,7 @@ function pre_test(){
 function run_test()
 {
     LOG_INFO "Start to run test."
-    systemctl restart auditd
+    AUDITD_RESTART
     auditctl -D
     CHECK_RESULT $? 0 0 "delete failed"
     cp -raf /usr/share/doc/audit-help/rules/30-ospp-v42.rules /etc/audit/rules.d

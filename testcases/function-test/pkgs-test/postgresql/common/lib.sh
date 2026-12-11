@@ -19,11 +19,42 @@
 source "${OET_PATH}"/libs/locallibs/common_lib.sh
 
 function postgresql_install() {
+    local pgdata=/var/lib/pgsql/data
+    local pgbin
     DNF_INSTALL "postgresql postgresql-server postgresql-server-devel postgresql-contrib"
     rm -rf /tmp/.s.PGSQL*
-    /usr/bin/postgresql-setup --initdb
-    sed -i 's/ident/trust/g' /var/lib/pgsql/data/pg_hba.conf
+    getent group postgres >/dev/null 2>&1 || groupadd postgres
+    id postgres >/dev/null 2>&1 || useradd -g postgres postgres
+    pgbin=$(command -v initdb || true)
+    if [ -z "${pgbin}" ]; then
+        LOG_ERROR "initdb not found"
+        exit 1
+    fi
+    if [ ! -f "${pgdata}/PG_VERSION" ]; then
+        rm -rf "${pgdata}"
+        install -d -m 0755 -o postgres -g postgres /var/lib/pgsql
+        install -d -m 0700 -o postgres -g postgres "${pgdata}"
+        su postgres -c "${pgbin} -D ${pgdata} -A trust" || {
+            LOG_ERROR "initdb failed"
+            exit 1
+        }
+    fi
+    if [ -f "${pgdata}/pg_hba.conf" ]; then
+        sed -i 's/ident/trust/g' "${pgdata}/pg_hba.conf"
+    fi
     systemctl start postgresql
+    local i
+    for i in $(seq 1 30); do
+        if su postgres -c "pg_isready -q"; then
+            break
+        fi
+        sleep 1
+    done
+    if ! systemctl is-active --quiet postgresql; then
+        LOG_ERROR "postgresql service is not running"
+        systemctl status postgresql --no-pager 2>&1 | tail -n 20
+        exit 1
+    fi
     expect <<-END
     spawn su - postgres
     expect "postgres"

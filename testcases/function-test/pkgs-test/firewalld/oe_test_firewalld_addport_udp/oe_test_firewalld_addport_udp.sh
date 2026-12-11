@@ -23,7 +23,8 @@ function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL "nmap firewalld"
     DNF_INSTALL "nmap firewalld" 2
-    sudo systemctl start firewalld
+    ensure_ssh_client
+    FIREWALLD_START
     LOG_INFO "End of environmental preparation!"
 }
 
@@ -47,7 +48,7 @@ function post_test() {
     LOG_INFO "start environment cleanup."
     sudo firewall-cmd --zone=public --remove-port=4990-6666/udp
     sudo firewall-cmd --reload
-    sudo systemctl start firewalld
+    FIREWALLD_START
     kill -9 "$(pgrep -f 'nc -4u -l 5555')"
     rm -rf /tmp/nc_log
     DNF_REMOVE "$@"

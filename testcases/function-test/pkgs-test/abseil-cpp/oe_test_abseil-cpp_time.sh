@@ -56,7 +56,7 @@ int main() {
     return 0;
 }
 EOF
-    g++ -o "$tmp_dir/test_time" "$tmp_dir/test_time.cpp" -labsl_time -labsl_strings -labsl_string_view -labsl_base
+    g++ -o "$tmp_dir/test_time" "$tmp_dir/test_time.cpp" -labsl_time -labsl_strings -labsl_base
     CHECK_RESULT $? 0 0 "Failed to compile time test"
     "$tmp_dir/test_time" | grep "Time test passed" > /dev/null
     CHECK_RESULT $? 0 0 "Time test failed"
@@ -80,7 +80,7 @@ int main() {
     return 0;
 }
 EOF
-    g++ -o "$tmp_dir/test_timezone" "$tmp_dir/test_timezone.cpp" -labsl_time_zone -labsl_time -labsl_strings -labsl_string_view -labsl_base
+    g++ -o "$tmp_dir/test_timezone" "$tmp_dir/test_timezone.cpp" -labsl_time_zone -labsl_time -labsl_strings -labsl_base
     CHECK_RESULT $? 0 0 "Failed to compile timezone test"
     "$tmp_dir/test_timezone" | grep "TimeZone test passed" > /dev/null
     CHECK_RESULT $? 0 0 "TimeZone test failed"

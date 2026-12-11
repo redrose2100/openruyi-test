@@ -22,7 +22,7 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    DNF_INSTALL "glib-networking"
+    DNF_INSTALL "glib-networking gsettings-desktop-schemas"
     LOG_INFO "End to prepare the test environment."
 }
 
@@ -49,7 +49,6 @@ function run_test() {
     # Test 5: Verify critical files exist
     critical_files=(
         "/usr/lib64/gio/modules/libgiognutls.so"
-        "/usr/lib64/gio/modules/libgiognomeproxy.so"
         "/usr/lib64/gio/modules/libgiolibproxy.so"
         "/usr/libexec/glib-pacrunner"
         "/usr/lib/systemd/user/glib-pacrunner.service"
@@ -71,7 +70,8 @@ function run_test() {
     CHECK_RESULT $? 0 0 "GIO module cache missing"
 
     # Test 8: Verify GIO modules have no unresolved dynamic dependencies
-    for mod in libgiognutls.so libgiognomeproxy.so libgiolibproxy.so; do
+    # glib-networking 2.80 no longer ships libgiognomeproxy.so in this image.
+    for mod in libgiognutls.so libgiolibproxy.so; do
         modpath="/usr/lib64/gio/modules/$mod"
         [ -f "$modpath" ]
         CHECK_RESULT $? 0 0 "GIO module $mod file not found for dependency check"

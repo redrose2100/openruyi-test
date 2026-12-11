@@ -22,8 +22,9 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL "httpd firewalld"
+    ensure_ssh_client
     sudo systemctl start httpd
-    sudo systemctl start firewalld
+    FIREWALLD_START
     zone1=$(sudo firewall-cmd --get-zone-of-interface="$NODE1_NIC")
     LOG_INFO "End of environmental preparation!"
 }
@@ -44,7 +45,7 @@ function run_test() {
 
 function post_test() {
     LOG_INFO "start environment cleanup."
-    sudo firewall-cmd -remove-service=http --zone=drop
+    sudo firewall-cmd --remove-service=http --zone=drop
     if [ -n "$zone1" ]; then
         sudo firewall-cmd --zone="$zone1" --change-interface="$NODE1_NIC"
     fi

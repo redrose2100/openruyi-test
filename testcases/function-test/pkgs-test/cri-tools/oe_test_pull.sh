@@ -49,7 +49,7 @@ function post_test() {
     # 先清理 CRI 镜像，再卸载软件包（否则 crictl 已不存在）
     crictl rmi busybox:latest >/dev/null 2>&1
     # 卸载安装的软件包
-    DNF_REMOVE "cri-tools"
+    DNF_REMOVE 1 "cri-tools"
     # 清理测试中间产物文件
     rm -f ./pod-config.yaml ./pod-config.json
     LOG_INFO "End of environment cleanup!"

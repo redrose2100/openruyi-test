@@ -266,6 +266,15 @@ function DNF_INSTALL() {
 
     tmpfile2=$(python3 "${OET_PATH}"/libs/locallibs/rpm_manage.py \
         install --pkgs "$pkgs" --node "$node" --tempfile "$tmpfile")
+    __dnf_rc=$?
+    if [ "$__dnf_rc" -ne 0 ]; then
+        if [ "$__dnf_rc" -eq 255 ]; then
+            LOG_INFO "DNF_INSTALL: package not found, skip: $pkgs"
+            exit 255
+        fi
+        LOG_ERROR "DNF_INSTALL failed for '$pkgs' (node $node, rc=$__dnf_rc)."
+        exit 1
+    fi
 
     [ -z "$tmpfile" ] && tmpfile=$tmpfile2
 }

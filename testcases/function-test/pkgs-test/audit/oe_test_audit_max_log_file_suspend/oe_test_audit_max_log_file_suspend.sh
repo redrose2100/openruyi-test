@@ -24,7 +24,7 @@ function pre_test(){
     DNF_INSTALL "audit"
     sed -i 's/max_log_file = 8/max_log_file = 1/g' "/etc/audit/auditd.conf"
     sed -i 's/max_log_file_action = ROTATE/max_log_file_action = SUSPEND/g' "/etc/audit/auditd.conf"
-    systemctl restart auditd
+    AUDITD_RESTART
     LOG_INFO "End to prepare the environment"
 }
 function run_test()
@@ -52,7 +52,7 @@ function post_test()
     LOG_INFO "Start to restore the test environment."
     sed -i 's/max_log_file = 1/max_log_file = 8/g' "/etc/audit/auditd.conf"
     sed -i 's/max_log_file_action = SUSPEND/max_log_file_action = ROTATE/g' "/etc/audit/auditd.conf"
-    systemctl restart auditd
+    AUDITD_RESTART
     DNF_REMOVE "$@"
     LOG_INFO "End to restore the test environment."
 }

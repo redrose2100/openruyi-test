@@ -22,8 +22,9 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL "httpd firewalld"
+    ensure_ssh_client
     sudo systemctl start httpd
-    sudo systemctl start firewalld
+    FIREWALLD_START
     cp /etc/firewalld/zones/public.xml /etc/firewalld/zones/public.xml-bak
     LOG_INFO "End of environmental preparation!"
 }
@@ -51,7 +52,7 @@ function run_test() {
 </zone>" >/etc/firewalld/zones/public.xml
     sudo firewall-cmd --reload
     CHECK_RESULT $?
-    systemctl restart firewalld
+    FIREWALLD_RESTART
     SLEEP_WAIT 2
     SSH_CMD "curl http://$NODE1_IPV4" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
     CHECK_RESULT $?
@@ -63,7 +64,7 @@ function post_test() {
     sudo systemctl stop httpd
     mv /etc/firewalld/zones/public.xml-bak /etc/firewalld/zones/public.xml -f
     sudo firewall-cmd --reload
-    sudo systemctl start firewalld
+    FIREWALLD_START
     DNF_REMOVE "$@"
     LOG_INFO "Finish environment cleanup!"
 }

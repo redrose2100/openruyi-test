@@ -29,6 +29,9 @@ function pre_test() {
     cp ../common/grubx64.efi ./
     unzip baidu.zip
     pesign -i grubx64.efi -o grubx64.efi.signed -c 'ALT Linux UEFI SB CA' -s -n ./baidu -t 'NSS Certificate DB' -a -v -p -P -N
+    ret=$?
+    CHECK_RESULT "$ret" 0 0 "failed to sign grubx64.efi"
+    [ "$ret" -eq 0 ] || exit 1
     LOG_INFO "End of environmental preparation!"
 }
 
@@ -48,10 +51,8 @@ function run_test() {
     CHECK_RESULT $? 0 0 "Check pesigcheck -i -q -v -n -X -c failed"
     pesigcheck --in=grubx64.efi --quiet --verbose --no-system-db=1 --dbxfile=./baidu/cert9.db --certfile=grubx64.efi.signed | grep "Searching dbx cert9.db"
     CHECK_RESULT $? 0 0 "Check pesigcheck --in --quiet --verbose --no-system-db --dbxfile --certfile failed"
-    tmp_version=$(yum list installed | grep -w "pesign" | grep -v "pesign-" | tr -s " " | cut -d " " -f 2 | cut -d "." -f 1 | sed s'/-/./')
-    version=$(echo "$tmp_version" + 0 | bc)
-    if [ $(echo "$version < 115.5" | bc) == 1 ];
-    then
+    tmp_version=$(rpm -q pesign --queryformat '%{VERSION}\n' 2>/dev/null)
+    if [ -n "$tmp_version" ] && awk -v v="$tmp_version" 'BEGIN { exit !(v < 115.5) }'; then
         authvar -i ./test -d ./baidu
         CHECK_RESULT $? 0 0 "Check authvar -i -d failed"
         authvar -l -d ./baidu
@@ -63,7 +64,7 @@ function run_test() {
 function post_test() {
     LOG_INFO "Start to restore the test environment."
     DNF_REMOVE "$@"
-    pgrep -f grubx64.efi | xargs kill -9
+    pgrep -f grubx64.efi | xargs -r kill -9
     cd ..
     rm -rf pesigntest
     LOG_INFO "Finish restore the test environment."

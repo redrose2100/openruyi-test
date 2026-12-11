@@ -21,8 +21,25 @@ source "../common/common_lib.sh"
 
 function run_test() {
     LOG_INFO "Start to run test."
-    test_execution sysinit.target
-    test_reload sysinit.target
+    # sysinit.target is the early-boot synchronization point. Restarting or
+    # stopping it tears down sshd/network on the remote guest, which makes
+    # every following case block. Verify it read-only and only issue an
+    # idempotent start.
+    systemctl cat sysinit.target >/dev/null 2>&1
+    CHECK_RESULT $? 0 0 "sysinit.target unit file is missing"
+
+    systemctl start sysinit.target
+    CHECK_RESULT $? 0 0 "sysinit.target start failed"
+
+    systemctl is-active sysinit.target | grep -q '^active$'
+    CHECK_RESULT $? 0 0 "sysinit.target is not active"
+
+    systemctl show sysinit.target -p Id --value | grep -q '^sysinit.target$'
+    CHECK_RESULT $? 0 0 "sysinit.target identity check failed"
+
+    systemctl list-dependencies --no-pager sysinit.target >/dev/null
+    CHECK_RESULT $? 0 0 "sysinit.target dependency listing failed"
+
     LOG_INFO "End of the test."
 }
 

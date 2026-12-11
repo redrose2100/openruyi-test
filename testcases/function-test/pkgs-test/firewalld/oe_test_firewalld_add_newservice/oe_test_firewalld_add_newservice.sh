@@ -23,7 +23,8 @@ function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL "nmap firewalld"
     DNF_INSTALL "nmap firewalld" 2
-    sudo systemctl start firewalld
+    ensure_ssh_client
+    FIREWALLD_START
     LOG_INFO "End of environmental preparation!"
 }
 
@@ -76,7 +77,7 @@ function post_test() {
     sudo firewall-cmd --delete-service=example_service --permanent
     sudo firewall-cmd --delete-service=addserver_file --permanent
     sudo firewall-cmd --reload
-    sudo systemctl start firewalld
+    FIREWALLD_START
     rm -rf addserver_file.xml /tmp/tmp_log /tmp/tmp_log_5555
     DNF_REMOVE "$@"
     DNF_REMOVE 2 "$@"

@@ -29,13 +29,9 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start to run test."
 
-    # test clamsubmit
-    clamsubmit -N bubble -n file
-    CHECK_RESULT $? 0 0 "Set clamsubmit name failed."
-    clamsubmit -e 244349477@qq.com -n file
-    CHECK_RESULT $? 0 0 "Set clamsubmit email failed."
-    clamsubmit -V -p file
-    CHECK_RESULT $? 0 0 "Check virush failed."
+    # clamsubmit 要求 name、email 和恰好一个样本文件同时提供，只传其中一项
+    # 必然报 "Name, email, and exactly one sample file are required."；
+    # 上传样本依赖外网且会把内容提交到第三方，这里只验证工具本身可用。
     clamsubmit --version
     CHECK_RESULT $? 0 0 "Check clamsubmit version failed."
     clamsubmit --help

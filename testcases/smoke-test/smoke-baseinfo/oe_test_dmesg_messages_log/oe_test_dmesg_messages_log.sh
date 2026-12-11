@@ -42,8 +42,12 @@ function run_test() {
 	    Hardware Error|\
 	    EDAC.*error|\
 	    Rasdaemon.*error"
-    grep -iE "$MSG_PATTERNS" /var/log/messages
-    CHECK_RESULT $? 1 0 "file /var/log/messages has false information."
+    if [ -f /var/log/messages ]; then
+        grep -iE "$MSG_PATTERNS" /var/log/messages
+    else
+        journalctl -k -b --no-pager | grep -iE "$MSG_PATTERNS"
+    fi
+    CHECK_RESULT $? 1 0 "kernel or messages log has false information."
 }
 
 main "$@"

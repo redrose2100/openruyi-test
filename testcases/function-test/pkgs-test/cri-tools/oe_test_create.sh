@@ -18,7 +18,8 @@ function pre_test() {
     cat <<EOF > ./container-config.json
 {
   "metadata": {
-    "name": "test-container"
+    "name": "test-container",
+    "namespace": "default"
   },
   "image": {
     "image": "busybox:latest"
@@ -32,7 +33,8 @@ EOF
     cat <<EOF > ./pod-config.json
 {
   "metadata": {
-    "name": "test-pod"
+    "name": "test-pod",
+    "namespace": "default"
   }
 }
 EOF
@@ -86,7 +88,7 @@ function post_test() {
     # 先清理 CRI 对象，再卸载软件包（否则 crictl 已不存在）
     crictl rm -f --all >/dev/null 2>&1
     crictl rmp -f --all >/dev/null 2>&1
-    DNF_REMOVE "cri-tools"
+    DNF_REMOVE 1 "cri-tools"
     # 清理测试中间产物文件
     rm -f ./container-config.json ./pod-config.json
     LOG_INFO "End of environment cleanup!"

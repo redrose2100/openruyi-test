@@ -48,7 +48,7 @@ int main() {
     return 0;
 }
 EOF
-    g++ -o "$tmp_dir/test_hash" "$tmp_dir/test_hash.cpp" -labsl_hash -labsl_low_level_hash -labsl_strings -labsl_string_view -labsl_base 2>/dev/null
+    g++ -o "$tmp_dir/test_hash" "$tmp_dir/test_hash.cpp" -labsl_hash -labsl_strings -labsl_base 2>/dev/null
     CHECK_RESULT $? 0 0 "Failed to compile hash test"
     "$tmp_dir/test_hash" | grep "Hash test passed" > /dev/null
     CHECK_RESULT $? 0 0 "Hash test failed"
@@ -83,7 +83,7 @@ int main() {
     return 0;
 }
 EOF
-    g++ -std=c++17 -o "$tmp_dir/test_random" "$tmp_dir/test_random.cpp" -labsl_random_distributions -labsl_random_internal_platform -labsl_random_internal_randen -labsl_random_internal_randen_slow -labsl_random_internal_seed_material -labsl_random_seed_sequences -labsl_random_seed_gen_exception -labsl_random_internal_randen_hwaes -labsl_random_internal_randen_hwaes_impl -labsl_random_internal_pool_urbg -labsl_strings -labsl_string_view -labsl_base 2>/dev/null
+    g++ -std=c++17 -o "$tmp_dir/test_random" "$tmp_dir/test_random.cpp" -labsl_random_distributions -labsl_random_internal_platform -labsl_random_internal_randen -labsl_random_internal_randen_slow -labsl_random_internal_seed_material -labsl_random_seed_sequences -labsl_random_seed_gen_exception -labsl_random_internal_randen_hwaes -labsl_random_internal_randen_hwaes_impl -labsl_strings -labsl_base 2>/dev/null
     CHECK_RESULT $? 0 0 "Failed to compile random test"
     "$tmp_dir/test_random" | grep "Random test passed" > /dev/null
     CHECK_RESULT $? 0 0 "Random test failed"

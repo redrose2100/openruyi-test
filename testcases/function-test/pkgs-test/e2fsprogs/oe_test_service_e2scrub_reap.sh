@@ -22,7 +22,7 @@ source "../common/common_lib.sh"
 
 function pre_test() {
     LOG_INFO "Start environmental preparation."
-    DNF_INSTALL e2fsprogs
+    command -v e2fsck >/dev/null 2>&1 || DNF_INSTALL "e2fsprogs"
     systemctl start e2scrub_reap.service
     LOG_INFO "End of environmental preparation!"
 }

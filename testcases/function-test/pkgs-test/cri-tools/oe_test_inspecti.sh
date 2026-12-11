@@ -40,7 +40,8 @@ function run_test() {
     CHECK_RESULT $? 0 0 "crictl inspecti failed with yaml output"
     
     # 测试go-template输出
-    crictl inspecti --output go-template --template="{{.id}}" $IMAGE_ID
+    # inspecti 的顶层结构是 info/status，镜像 ID 位于 status.id 下。
+    crictl inspecti --output go-template --template="{{.status.id}}" $IMAGE_ID
     CHECK_RESULT $? 0 0 "crictl inspecti failed with go-template output"
     
     # 测试多个镜像ID
@@ -60,7 +61,7 @@ function post_test() {
     # 必须先做 CRI 清理再卸载 cri-tools，否则 crictl 二进制已不存在，清理会 command not found
     crictl rmi "$IMAGE_ID" >/dev/null 2>&1
     # 卸载安装的软件包
-    DNF_REMOVE "cri-tools"
+    DNF_REMOVE 1 "cri-tools"
     # 清理测试中间产物文件
     LOG_INFO "End of environment cleanup!"
 }

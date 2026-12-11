@@ -22,10 +22,20 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL "httpd firewalld"
+    ensure_ssh_client
     sudo systemctl start httpd
-    sudo systemctl start firewalld
-    service_name_id=$((RANDOM % $(sudo firewall-cmd --get-services | awk '{print NF}')))
-    service_name=$(sudo firewall-cmd --get-services | awk -v id="$service_name_id" '{print $id}')
+    FIREWALLD_START
+    local services
+    services=$(sudo firewall-cmd --get-services)
+    CHECK_RESULT $? 0 0 "firewall-cmd --get-services failed"
+    if [ -z "${services}" ]; then
+        LOG_ERROR "firewall-cmd --get-services returned empty"
+        exit 1
+    fi
+    local service_count
+    service_count=$(echo "${services}" | wc -w)
+    service_name_id=$((RANDOM % service_count + 1))
+    service_name=$(echo "${services}" | awk -v id="${service_name_id}" '{print $id}')
     LOG_INFO "End of environmental preparation!"
 }
 
@@ -62,7 +72,7 @@ function post_test() {
     LOG_INFO "start environment cleanup."
     sudo systemctl stop httpd
     sudo firewall-cmd --reload
-    sudo systemctl start firewalld
+    FIREWALLD_START
     DNF_REMOVE "$@"
     LOG_INFO "Finish environment cleanup!"
 }

@@ -27,22 +27,30 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
-    nohup taskset -c 0,2 ping -c 3 localhost &> /dev/null &
+    if ! taskset -c 0,2 true 2>/dev/null; then
+        LOG_INFO "CPU 0,2 is not available in this environment: $(taskset -pc $$ 2>&1)"
+        exit 255
+    fi
+    # Use a long-lived process: ping -c 3 can exit before taskset -cp runs.
+    taskset -c 0,2 sleep 60 &
     ping_pid=$!
     CHECK_RESULT $? 0 0 "taskset error"
+    sleep 1
     taskset -cp "$ping_pid" | grep "current affinity list: 0,2"
     CHECK_RESULT $? 0 0 "taskset error"
-    wait "$ping_pid"
-    taskset 0x1 ping -c 1 localhost &> /dev/null
+    kill "$ping_pid" 2>/dev/null || true
+    wait "$ping_pid" 2>/dev/null || true
+    taskset 0x1 true
     CHECK_RESULT $? 0 0 "CPU mask 0x1 failed"
-    nohup taskset -c 0 ping -c 3 localhost &> /dev/null &
-    wait $!  # 等待进程结束
+    taskset -c 0 true
     CHECK_RESULT $? 0 0 "Bind to CPU 0 failed"
-    nohup ping -c 3 localhost &> /dev/null &
+    taskset -c 0 sleep 60 &
     test_pid=$!
-    taskset -a -cp 0 $test_pid &> /dev/null
+    sleep 1
+    taskset -a -cp 0 "$test_pid" &> /dev/null
     CHECK_RESULT $? 0 0 "taskset -a parameter failed"
-    wait "$test_pid"
+    kill "$test_pid" 2>/dev/null || true
+    wait "$test_pid" 2>/dev/null || true
     LOG_INFO "End to run test."
 }
 

@@ -51,7 +51,8 @@ function run_test() {
     chronyc sourcestats | grep -i "Name/IP address"
     CHECK_RESULT $? 0 0 "chronyc sourcestats failed"
     # 管道方式喂给 chronyc 在交互模式下不可靠，改用 -c 参数一次性查询。
-    chronyc -c sources | grep -i "MS Name/IP address"
+    # -c 输出是 CSV（无 "MS Name/IP address" 表头），改为校验确实有数据行。
+    chronyc -c sources | grep -q ','
     CHECK_RESULT $? 0 0 "read from pipe failed"
 
     chronyc invalid_command >/dev/null 2>&1

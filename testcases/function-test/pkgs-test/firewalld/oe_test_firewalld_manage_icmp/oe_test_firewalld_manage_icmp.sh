@@ -22,7 +22,7 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL "firewalld"
-    sudo systemctl start firewalld
+    FIREWALLD_START
     LOG_INFO "End of environmental preparation!"
 }
 

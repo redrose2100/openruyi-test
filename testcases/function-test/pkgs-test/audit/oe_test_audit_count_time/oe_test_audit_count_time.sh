@@ -29,7 +29,7 @@ function pre_test() {
 function run_test()
 {
     LOG_INFO "Start to run test."
-    systemctl restart auditd
+    AUDITD_RESTART
     aureport -u -i --summary > /tmp/count_time.out 2> /tmp/count_time.err
     grep "User Summary Report" /tmp/count_time.out
     CHECK_RESULT $? 0 0 "grep failed"

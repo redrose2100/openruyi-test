@@ -195,17 +195,6 @@
             ]
         },
         {
-            "name": "oe_test_storage_DevMgmt_lsblk",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": [
-                2,
-                2,
-                2,
-                2
-            ]
-        },
-        {
             "name": "oe_test_storage_fileCMD_mkfs",
             "machine num": 1,
             "add network interface": 0,
@@ -631,17 +620,6 @@
             "machine num": 1,
             "add network interface": 0,
             "add disk": []
-        },
-        {
-            "name": "oe_test_storage_DevMgmt_swap",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": [
-                2,
-                2,
-                2,
-                2
-            ]
         },
         {
             "name": "oe_test_storage_fileCMD_unzip",

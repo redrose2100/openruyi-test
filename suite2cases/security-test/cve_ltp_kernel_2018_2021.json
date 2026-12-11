@@ -1,0 +1,175 @@
+{
+    "path": "$OET_PATH/testcases/security-test/cve_ltp_kernel",
+    "cases": [
+        {
+            "name": "test_CVE-2018-1000001",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2018-1000199",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2018-1000204",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2018-10124",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2018-11508",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2018-12896",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2018-13405",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2018-18445",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2018-18559",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2018-18955",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2018-19854",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2018-5803",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2018-6927",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2018-7566",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2018-8897",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2018-9568",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2019-8912",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2020-11494",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2020-14386",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2020-14416",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2020-25704",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2020-25705",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2020-29373",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2020-36557",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2021-22555",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2021-22600",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2021-26708",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2021-3444",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2021-3609",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2021-38604",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2021-4034",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2021-4197_1",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2021-4197_2",
+            "machine num": 1,
+            "add disk": []
+        },
+        {
+            "name": "test_CVE-2021-4204",
+            "machine num": 1,
+            "add disk": []
+        }
+    ]
+}

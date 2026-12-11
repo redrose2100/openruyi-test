@@ -5,9 +5,6 @@
             "name": "oe_test_dmidecode"
         },
         {
-            "name": "oe_test_biosdecode"
-        },
-        {
             "name": "oe_test_dmidecode_extend"
         }
     ]

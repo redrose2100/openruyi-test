@@ -22,8 +22,9 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL "httpd firewalld"
+    ensure_ssh_client
     sudo systemctl start httpd
-    sudo systemctl start firewalld
+    FIREWALLD_START
     source_ip=${NODE1_IPV4%\.*\.*}.0.0
     set_name="testipset"
     LOG_INFO "End of environmental preparation!"
@@ -55,7 +56,7 @@ EOL
     sudo firewall-cmd --permanent --zone=drop --add-source=ipset:${set_name}
     CHECK_RESULT $?
     sudo firewall-cmd --reload
-    systemctl restart firewalld
+    FIREWALLD_RESTART
     CHECK_RESULT $?
     SLEEP_WAIT 5
     SSH_CMD "ping  $NODE1_IPV4 -c 1" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
@@ -68,7 +69,7 @@ function post_test() {
     sudo firewall-cmd --permanent --zone=drop --remove-source=ipset:${set_name}
     sudo firewall-cmd --permanent --delete-ipset=${set_name}
     sudo firewall-cmd --reload
-    sudo systemctl start firewalld
+    FIREWALLD_START
     rm -rf iplist.txt
     sudo systemctl stop httpd
     DNF_REMOVE "$@"

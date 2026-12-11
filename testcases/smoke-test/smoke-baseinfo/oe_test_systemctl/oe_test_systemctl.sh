@@ -21,6 +21,8 @@ source "${OET_PATH}"/libs/locallibs/common_lib.sh
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL "rsyslog"
+    systemctl start rsyslog
+    CHECK_RESULT $? 0 0 "failed to start rsyslog"
     LOG_INFO "End to prepare the test environment."
 }
 
