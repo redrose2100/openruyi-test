@@ -29,7 +29,7 @@ function pre_test() {
     ORIG_SELINUX_MODE=$(getenforce 2>/dev/null)
     command -v firewalld && systemctl stop firewalld
     getenforce | grep Enforcing && setenforce 0
-    mkdir /etc/keepalived
+    mkdir -p /etc/keepalived
     touch /etc/keepalived/keepalived.conf
     LOG_INFO "End of environmental preparation!"
 }
@@ -61,25 +61,30 @@ vrrp_instance VI_11 {
         }
        smtp_alert
 }" >/etc/keepalived/keepalived.conf
-    tail -f /var/log/messages >/tmp/tmp_mesg &
-    systemctl start keepalived
+    # GARP messages are console-only on this image (syslog/journal capture
+    # neither), so run keepalived with -l and collect its output directly.
+    keepalived --dont-fork -D -l -f /etc/keepalived/keepalived.conf >/tmp/keepalived_garp.log 2>&1 &
+    ka_pid=$!
+    SLEEP_WAIT 10
+    kill -0 "$ka_pid"
+    CHECK_RESULT $? 0 0 "keepalived failed to stay running"
+    SLEEP_WAIT 105
+    kill -9 "$ka_pid" 2>/dev/null || true
+    test "$(grep -c "Sending gratuitous ARP on ${NODE1_NIC} for 192.168.111.111" /tmp/keepalived_garp.log)" -gt 1
     CHECK_RESULT $?
-    SLEEP_WAIT 115
-    kill -9 "$(pgrep -f 'tail -f /var/log/messages')"
-    test "$(grep -c "Sending gratuitous ARP on ${NODE1_NIC} for 192.168.111.111" /tmp/tmp_mesg)" -gt 1
+    test "$(grep -c "Sending gratuitous ARP on ${NODE1_NIC} for 192.168.111.112" /tmp/keepalived_garp.log)" -gt 1
     CHECK_RESULT $?
-    test "$(grep -c "Sending gratuitous ARP on ${NODE1_NIC} for 192.168.111.112" /tmp/tmp_mesg)" -gt 1
+    test "$(grep -c "Sending gratuitous ARP on ${NODE1_NIC} for 192.168.111.113" /tmp/keepalived_garp.log)" -gt 1
     CHECK_RESULT $?
-    test "$(grep -c "Sending gratuitous ARP on ${NODE1_NIC} for 192.168.111.113" /tmp/tmp_mesg)" -gt 1
-    CHECK_RESULT $?
-    test "$(grep -c "Sending gratuitous ARP on ${NODE1_NIC} for 192.168.111.114" /tmp/tmp_mesg)" -gt 1
+    test "$(grep -c "Sending gratuitous ARP on ${NODE1_NIC} for 192.168.111.114" /tmp/keepalived_garp.log)" -gt 1
     CHECK_RESULT $?
     LOG_INFO "Finish testcase execution."
 }
 function post_test() {
     LOG_INFO "start environment cleanup."
+    pgrep -f keepalived | xargs -r kill -9 2>/dev/null || true
     DNF_REMOVE 1
-    rm -rf /etc/keepalived/ /tmp/tmp_mesg
+    rm -rf /etc/keepalived/ /tmp/keepalived_garp.log
     case "${ORIG_SELINUX_MODE:-}" in
     Enforcing) setenforce 1 ;;
     Permissive) setenforce 0 ;;

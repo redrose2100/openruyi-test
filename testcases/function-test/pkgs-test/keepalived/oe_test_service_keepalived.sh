@@ -22,7 +22,10 @@ source "../common/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL keepalived
-    mv /etc/keepalived/keepalived.conf /etc/keepalived/keepalived.bak
+    # keepalived.conf is a package-owned file that earlier cases may remove;
+    # do not rely on it existing after an "already installed" DNF_INSTALL.
+    mkdir -p /etc/keepalived
+    [ -f /etc/keepalived/keepalived.conf ] && mv /etc/keepalived/keepalived.conf /etc/keepalived/keepalived.bak
     eth_name=$(ip a | grep "${NODE1_IPV4}" | awk '{print $NF}')
     echo "global_defs {
    notification_email {
@@ -63,7 +66,7 @@ function post_test() {
     sed -i 's\ExecStart=/usr/sbin/keepalived -D\ExecStart=/usr/sbin/keepalived\g' /usr/lib/systemd/system/keepalived.service
     systemctl daemon-reload
     systemctl reload keepalived.service
-    mv -f /etc/keepalived/keepalived.bak /etc/keepalived/keepalived.conf
+    [ -f /etc/keepalived/keepalived.bak ] && mv -f /etc/keepalived/keepalived.bak /etc/keepalived/keepalived.conf
     DNF_REMOVE
     LOG_INFO "Finish environment cleanup!"
 }

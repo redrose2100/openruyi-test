@@ -40,10 +40,10 @@ function pre_test() {
     node1_net_card3=$(echo "$node1_net_cards" | awk -F ' ' '{print $2}')
     node3_net_card2=$(echo "$node3_net_cards" | awk -F ' ' '{print $1}')
     node3_net_card3=$(echo "$node3_net_cards" | awk -F ' ' '{print $2}')
-    SSH_CMD "systemctl is-active firewalld 2>/dev/null > /tmp/keepalived_fw_state.node2
-    getenforce 2>/dev/null > /tmp/keepalived_se_state.node2
-    systemctl stop firewalld
-    getenforce | grep Enforcing && setenforce 0
+    SSH_CMD "systemctl is-active firewalld 2>/dev/null > /tmp/keepalived_fw_state.node2 || true
+    command -v getenforce >/dev/null 2>&1 && getenforce 2>/dev/null > /tmp/keepalived_se_state.node2
+    systemctl stop firewalld 2>/dev/null || true
+    command -v getenforce >/dev/null 2>&1 && getenforce | grep -q Enforcing && setenforce 0 || true
     ip addr add 203.0.113.1/26 dev ${node2_net_card2}
     ip addr add 203.0.113.65/26 dev ${node2_net_card3}
     ip addr add 203.0.113.129/26 dev ${node2_net_card4}
@@ -64,10 +64,10 @@ function pre_test() {
     ip -6 route add default nexthop via 2001:db8:1::1 nexthop via 2001:db8:2::1
 
     SSH_CMD "dnf -y install keepalived
-    systemctl is-active firewalld 2>/dev/null > /tmp/keepalived_fw_state.node3
-    getenforce 2>/dev/null > /tmp/keepalived_se_state.node3
-    systemctl stop firewalld
-    getenforce | grep Enforcing && setenforce 0
+    systemctl is-active firewalld 2>/dev/null > /tmp/keepalived_fw_state.node3 || true
+    command -v getenforce >/dev/null 2>&1 && getenforce 2>/dev/null > /tmp/keepalived_se_state.node3
+    systemctl stop firewalld 2>/dev/null || true
+    command -v getenforce >/dev/null 2>&1 && getenforce | grep -q Enforcing && setenforce 0 || true
     ip addr add 203.0.113.140/26 dev ${node3_net_card2}
     ip addr add 203.0.113.200/26 dev ${node3_net_card3}
     ip addr add 192.0.2.2/32 dev lo" "${NODE3_IPV4}" "${NODE3_PASSWORD}" "${NODE3_USER}"
@@ -76,11 +76,12 @@ function pre_test() {
     ip addr add 2001:db8::2/128 dev lo
     ip -6 route add default nexthop via 2001:db8:3::1 nexthop via 2001:db8:4::1" "${NODE3_IPV4}" "${NODE3_PASSWORD}" "${NODE3_USER}"
     DNF_INSTALL "keepalived tcpdump"
+    mkdir -p /etc/keepalived
     rm -rf /etc/keepalived/keepalived.conf
     cp keepalived_backup1.conf /etc/keepalived/keepalived.conf
     sed -i "s/node1_net_card2/${node1_net_card2}/g" /etc/keepalived/keepalived.conf
-    SSH_SCP keepalived_backup2.conf "${NODE3_USER}"@"${NODE3_IPV4}":/etc/keepalived/keepalived.conf "${NODE3_PASSWORD}"
-    SSH_CMD "sed -i 's/node3_net_card2/${node3_net_card2}/g' /etc/keepalived/keepalived.conf" "${NODE3_IPV4}" "${NODE3_PASSWORD}" "${NODE3_USER}"
+    SSH_SCP keepalived_backup2.conf "${NODE3_USER}"@"${NODE3_IPV4}":/tmp/keepalived_node3.conf "${NODE3_PASSWORD}"
+    SSH_CMD "mkdir -p /etc/keepalived && cp -f /tmp/keepalived_node3.conf /etc/keepalived/keepalived.conf && sed -i 's/node3_net_card2/${node3_net_card2}/g' /etc/keepalived/keepalived.conf" "${NODE3_IPV4}" "${NODE3_PASSWORD}" "${NODE3_USER}"
     LOG_INFO "End of environmental preparation!"
 }
 
