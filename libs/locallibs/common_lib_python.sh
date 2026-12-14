@@ -264,17 +264,32 @@ function DNF_INSTALL() {
     #多节点初始系统环境相同，本地和远端安装的包，在任何节点不不应该存在
     [ -z "$tmpfile" ] && tmpfile=""
 
+    dnf_err=$(mktemp)
     tmpfile2=$(python3 "${OET_PATH}"/libs/locallibs/rpm_manage.py \
-        install --pkgs "$pkgs" --node "$node" --tempfile "$tmpfile")
+        install --pkgs "$pkgs" --node "$node" --tempfile "$tmpfile" 2>"$dnf_err")
     __dnf_rc=$?
     if [ "$__dnf_rc" -ne 0 ]; then
         if [ "$__dnf_rc" -eq 255 ]; then
             LOG_INFO "DNF_INSTALL: package not found, skip: $pkgs"
+        else
+            LOG_ERROR "DNF_INSTALL failed for '$pkgs' (node $node, rc=$__dnf_rc)."
+        fi
+        if [ -s "$dnf_err" ]; then
+            tail -n 80 "$dnf_err" | while IFS= read -r line; do
+                LOG_ERROR "  $line"
+            done
+        elif [ -n "$tmpfile2" ]; then
+            printf '%s\n' "$tmpfile2" | tail -n 80 | while IFS= read -r line; do
+                LOG_ERROR "  $line"
+            done
+        fi
+        rm -f "$dnf_err"
+        if [ "$__dnf_rc" -eq 255 ]; then
             exit 255
         fi
-        LOG_ERROR "DNF_INSTALL failed for '$pkgs' (node $node, rc=$__dnf_rc)."
         exit 1
     fi
+    rm -f "$dnf_err"
 
     [ -z "$tmpfile" ] && tmpfile=$tmpfile2
 }

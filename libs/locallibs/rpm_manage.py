@@ -20,6 +20,7 @@
 import os
 import re
 import sys
+import time
 import shlex
 import subprocess
 import tempfile
@@ -257,6 +258,53 @@ def is_missing_package(text):
     return any(marker in lowered for marker in MISSING_PACKAGE_MARKERS)
 
 
+DNF_RETRY_ATTEMPTS = 3
+DNF_TRANSIENT_MARKERS = (
+    "failed to download",
+    "cannot download",
+    "failed to obtain lock",
+    "yum lock",
+    "another app is currently holding the lock",
+    "timeout",
+    "timed out",
+    "connection reset",
+    "could not resolve",
+    "temporary failure",
+    "502",
+    "503",
+    "504",
+    "curl error",
+)
+
+
+def is_dnf_conflict(text):
+    """dnf 明确表示包冲突，而不是临时下载/锁问题。"""
+    if not text:
+        return False
+    return (
+        "conflicts" in text and "cannot install the best candidate for the job" in text
+    ) or ("冲突" in text and "无法为该任务安装最佳候选" in text)
+
+
+def is_transient_dnf_failure(text):
+    """判断 dnf 失败是否值得重试；缺包、冲突等确定性错误不重试。"""
+    if not text or is_missing_package(text) or is_dnf_conflict(text):
+        return False
+    lowered = str(text).lower()
+    return any(marker in lowered for marker in DNF_TRANSIENT_MARKERS)
+
+
+def log_dnf_failure(pkgs, exitcode, result):
+    """把 dnf 失败输出的末尾写进用例日志，方便定位仓库/锁/磁盘问题。"""
+    output = str(result or "")
+    lines = output.splitlines()
+    tail = "\n".join(lines[-80:]) if lines else "(no dnf output)"
+    mugen_log.logging(
+        "error",
+        "dnf install %s failed rc=%s:\n%s" % (pkgs, exitcode, tail),
+    )
+
+
 def rpm_install(pkgs, node=1, tmpfile=""):
     """安装软件包
 
@@ -337,15 +385,38 @@ def rpm_install(pkgs, node=1, tmpfile=""):
         )
         depList = ""
 
-    exitcode, result = func(conn=conn, cmd="dnf -y install " + pkgs)
+    attempts = DNF_RETRY_ATTEMPTS
+    for attempt in range(1, attempts + 1):
+        exitcode, result = func(
+            conn=conn,
+            cmd="dnf --setopt=retries=3 --setopt=timeout=60 -y install " + pkgs,
+        )
+        if exitcode == 0:
+            break
+        if is_missing_package(result) or is_dnf_conflict(result):
+            break
+        if is_transient_dnf_failure(result) and attempt < attempts:
+            mugen_log.logging(
+                "warning",
+                "dnf install %s failed on attempt %d/%d, retrying: %s"
+                % (
+                    pkgs,
+                    attempt,
+                    attempts,
+                    " ".join(str(result or "").split())[:300],
+                ),
+            )
+            time.sleep(5 * attempt)
+            continue
+        break
+
+    if exitcode != 0:
+        log_dnf_failure(pkgs, exitcode, result)
 
     if exitcode != 0 and is_missing_package(result):
         mugen_log.logging("error", "pkgs:(%s) does not exist. Installation failed exit script." % pkgs)
         return 1, "package not exists"
-    if exitcode != 0 and (
-        ("conflicts" in result and "cannot install the best candidate for the job" in result)
-        or ("冲突" in result and "无法为该任务安装最佳候选" in result)
-    ):
+    if exitcode != 0 and is_dnf_conflict(result):
         mugen_log.logging("error", "pkgs:(%s) installation conflict. Exiting script." % pkgs)
         return 1, "package installation conflict"
 
