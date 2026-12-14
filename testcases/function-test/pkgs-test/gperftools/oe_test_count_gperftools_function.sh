@@ -22,7 +22,7 @@ source "${OET_PATH}/libs/locallibs/common_lib.sh"
 
 function pre_test() {
     LOG_INFO "Start environmental preparation."
-    DNF_INSTALL "gperftools gcc-c++ pprof"
+    DNF_INSTALL "gperftools gperftools-devel gcc-c++ pprof"
     LOG_INFO "End of environmental preparation!"
 
 }
@@ -64,11 +64,18 @@ EOF
     CPUPROFILE=./main.prof ./main
     test -f main.prof
     CHECK_RESULT $? 0 0 "File creation failed"
-    pprof ./main main.prof --pdf > main.pdf
-    test -f main.pdf
-    CHECK_RESULT $? 0 0 "File creation failed"
-    pprof ./main main.prof --text
-    CHECK_RESULT $? 0 0 "Output failed"
+    # PDF output goes through graphviz; skip it where dot is unavailable.
+    if command -v dot >/dev/null 2>&1; then
+        pprof -pdf ./main main.prof > main.pdf 2>&1
+        test -s main.pdf
+        CHECK_RESULT $? 0 0 "pprof PDF output failed"
+    else
+        LOG_WARN "graphviz(dot) not installed, skip pprof PDF output check"
+    fi
+    pprof -text ./main main.prof > main.txt 2>&1
+    CHECK_RESULT $? 0 0 "pprof text analysis failed"
+    grep -qE "Total:|Showing nodes accounting for" main.txt
+    CHECK_RESULT $? 0 0 "pprof text output invalid"
     LOG_INFO "End to run test."
 }
 

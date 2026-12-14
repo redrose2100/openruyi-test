@@ -49,7 +49,7 @@ function run_test() {
     # Test 5: Analyze heap profile with pprof text output
     pprof --text /tmp/heap_profiler_test "$HEAP_FILE" > /tmp/pprof_heap.txt 2>&1
     CHECK_RESULT $? 0 0 "pprof heap text analysis failed"
-    grep -q "Total:" /tmp/pprof_heap.txt
+    grep -qE "Total:|Showing nodes accounting for" /tmp/pprof_heap.txt
     CHECK_RESULT $? 0 0 "pprof heap text output invalid"
 
     # Test 6: Check heap profiler header exists

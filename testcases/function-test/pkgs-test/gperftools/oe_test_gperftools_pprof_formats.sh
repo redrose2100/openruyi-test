@@ -40,7 +40,7 @@ function run_test() {
     # Test 3: pprof --text analysis
     pprof --text /tmp/pprof_test /tmp/pprof_cpu.out > /tmp/pprof_cpu_text.txt 2>&1
     CHECK_RESULT $? 0 0 "pprof --text analysis failed"
-    grep -q "Total:" /tmp/pprof_cpu_text.txt
+    grep -qE "Total:|Showing nodes accounting for" /tmp/pprof_cpu_text.txt
     CHECK_RESULT $? 0 0 "pprof --text output invalid"
 
     # Test 4: pprof --list analysis
@@ -48,7 +48,7 @@ function run_test() {
     CHECK_RESULT $? 0 0 "pprof --list analysis failed"
 
     # Test 5: pprof --disasm analysis
-    pprof --disasm func_a /tmp/pprof_test /tmp/pprof_cpu.out > /tmp/pprof_cpu_disasm.txt 2>&1
+    pprof -disasm=func_a /tmp/pprof_test /tmp/pprof_cpu.out > /tmp/pprof_cpu_disasm.txt 2>&1
     CHECK_RESULT $? 0 0 "pprof --disasm analysis failed"
 
     # Test 6: pprof --callgrind output
