@@ -292,6 +292,7 @@ function DNF_INSTALL() {
     rm -f "$dnf_err"
 
     [ -z "$tmpfile" ] && tmpfile=$tmpfile2
+    return 0
 }
 
 function DNF_REMOVE() {

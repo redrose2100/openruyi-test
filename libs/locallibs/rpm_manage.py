@@ -236,7 +236,7 @@ def sanitize_remove_list(tokens):
         safe.append(tk)
     if dropped:
         mugen_log.logging(
-            "warning",
+            "warn",
             "skip protected/illegal packages in dnf remove: %s" % " ".join(dropped),
         )
     return safe
@@ -364,7 +364,7 @@ def rpm_install(pkgs, node=1, tmpfile=""):
     upList = " ".join(upList.split())
     if upCode != 0:
         mugen_log.logging(
-            "warning",
+            "warn",
             "cannot enumerate packages upgraded by (%s), assume none: rc=%s"
             % (pkgs, upCode),
         )
@@ -375,11 +375,12 @@ def rpm_install(pkgs, node=1, tmpfile=""):
     # 并与 Upgrading 段做二次求差，杜绝把系统既有包写进清单。
     depCmd = "dnf --assumeno install " + pkgs + " 2>&1 | " + AWK_NEW_PKGS
     if up_alt:
-        depCmd += " | grep -vxE '" + up_alt + "'"
+        # grep 的 1 只表示“没有输出行”（依赖全是被升级包），不是失败
+        depCmd += " | grep -vxE '" + up_alt + "' || true"
     depCode, depList = func(conn=conn, cmd=depCmd)
     if depCode != 0:
         mugen_log.logging(
-            "warning",
+            "warn",
             "cannot enumerate dependencies of (%s), keep removal list empty: rc=%s"
             % (pkgs, depCode),
         )
@@ -397,7 +398,7 @@ def rpm_install(pkgs, node=1, tmpfile=""):
             break
         if is_transient_dnf_failure(result) and attempt < attempts:
             mugen_log.logging(
-                "warning",
+                "warn",
                 "dnf install %s failed on attempt %d/%d, retrying: %s"
                 % (
                     pkgs,

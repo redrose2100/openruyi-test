@@ -30,8 +30,11 @@ def logging(level, message):
     """
     level_list = ["INFO", "WARN", "DEBUG", "ERROR"]
     log_level = level.upper()
+    if log_level == "WARNING":
+        log_level = "WARN"
 
-    if level.upper() not in level_list:
+    if log_level not in level_list:
+        sys.stderr.write("invalid log level: %s\n" % level)
         sys.exit(1)
 
     if log_level in ["INFO", "WARN"]:
