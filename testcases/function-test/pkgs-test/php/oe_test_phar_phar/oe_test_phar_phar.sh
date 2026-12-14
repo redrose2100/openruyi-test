@@ -22,10 +22,12 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL php
-    # openRuyi 的 php.ini 位于 /etc/php/php.ini，需运行时解析而非写死 /etc/php.ini
-    PHP_INI=$(php --ini 2>/dev/null | awk -F': *' '/Loaded Configuration File/{print $2}')
-    [ -z "${PHP_INI}" ] && PHP_INI=/etc/php/php.ini
-    test -f "${PHP_INI}" || exit 1
+    # php 8.5 quotes the path in `php --ini`; strip quotes before test -f
+    PHP_INI=$(php --ini 2>/dev/null | awk -F': *' '/Loaded Configuration File/{print $2}' | tr -d '"')
+    if [ -z "${PHP_INI}" ] || [ "${PHP_INI}" = "(none)" ]; then
+        PHP_INI=/etc/php/php.ini
+    fi
+    test -f "${PHP_INI}" || { LOG_ERROR "php.ini not found: ${PHP_INI}"; exit 1; }
     sed -i 's/^[;[:space:]]*phar\.readonly[[:space:]]*=.*/phar.readonly = Off/' "${PHP_INI}" || exit 1
     LOG_INFO "Finish preparing the test environment."
 }
