@@ -21,7 +21,7 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 
 function pre_test() {
     LOG_INFO "Start environmental preparation."
-    DNF_INSTALL "systemd-pam"
+    [ -e /usr/lib64/security/pam_systemd.so ] || DNF_INSTALL "systemd-pam"
     LOG_INFO "End of environmental preparation!"
 }
 

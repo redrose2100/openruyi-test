@@ -76,8 +76,8 @@ EOF
 
 function run_test() {
     LOG_INFO "Start testing..."
-    rpm -qa | grep libacl
-    CHECK_RESULT $? 0 0 "Return value error"
+    rpm -q acl
+    CHECK_RESULT $? 0 0 "acl package not installed"
     cd /tmp && gcc -o libacl_test libacl_test.c -lacl
     test -f /tmp/libacl_test
     CHECK_RESULT $? 0 0 "libacl test fail"

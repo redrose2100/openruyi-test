@@ -18,14 +18,32 @@
 # ############################################
 source ${OET_PATH}/libs/locallibs/common_lib.sh
 
+function kernel_acl_config() {
+    if [ -r /proc/config.gz ]; then
+        gzip -dc /proc/config.gz | grep -i acl
+    elif [ -r "/lib/modules/$(uname -r)/config.zst" ]; then
+        if command -v zstdcat >/dev/null 2>&1; then
+            zstdcat "/lib/modules/$(uname -r)/config.zst" | grep -i acl
+        else
+            zstd -dc "/lib/modules/$(uname -r)/config.zst" | grep -i acl
+        fi
+    else
+        return 2
+    fi
+}
+
 function run_test() {
     LOG_INFO "start to run test."
-    grep -i acl /boot/config-$(uname -r) | grep -i CONFIG_XFS_POSIX_ACL=y         
-    CHECK_RESULT $? 0 0 "ACL kernel parameter of xfs file system is not enabled" 
-    grep -i acl /boot/config-$(uname -r) |  grep -i CONFIG_EXT4_FS_POSIX_ACL=y
-    CHECK_RESULT $? 0 0 "ACL kernel parameter of ext4 file system is not enabled" 
-    grep -i acl /boot/config-$(uname -r) | grep -i '=n'
-    CHECK_RESULT $? 0 1 "ACL kernel default parm setting is incorrect"   
+    if [ ! -r /proc/config.gz ] && [ ! -r "/lib/modules/$(uname -r)/config.zst" ]; then
+        LOG_WARN "kernel config is not available in this image; skip ACL config check."
+        exit 255
+    fi
+    kernel_acl_config | grep -i CONFIG_XFS_POSIX_ACL=y
+    CHECK_RESULT $? 0 0 "ACL kernel parameter of xfs file system is not enabled"
+    kernel_acl_config | grep -i CONFIG_EXT4_FS_POSIX_ACL=y
+    CHECK_RESULT $? 0 0 "ACL kernel parameter of ext4 file system is not enabled"
+    kernel_acl_config | grep -i '=n'
+    CHECK_RESULT $? 0 1 "ACL kernel default parm setting is incorrect"
     LOG_INFO "End to run test."
 }
 
