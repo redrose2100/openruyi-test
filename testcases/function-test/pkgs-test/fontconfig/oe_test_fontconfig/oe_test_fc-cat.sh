@@ -21,7 +21,8 @@ source "${OET_PATH}"/libs/locallibs/common_lib.sh
 
 function pre_test() {
     LOG_INFO "Start environment preparation."
-    DNF_INSTALL "fontconfig"
+    DNF_INSTALL "fontconfig fonts-dejavu"
+    fc-cache -f
     OLD_LANG=$LANG
     export LANG=en_US.UTF-8    
     LOG_INFO "End of environmental preparation!"
@@ -29,7 +30,7 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
-    fc-cat -r /usr/share/fonts|grep dir
+    fc-cat -v -r /usr/share/fonts|grep -q "Directory:"
     CHECK_RESULT $? 0 0 "Recursive entry to the subdirectory failed"
     fc-cat -v
     CHECK_RESULT $? 0 0 "Description Failed to output details"

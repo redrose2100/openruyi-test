@@ -21,7 +21,8 @@ source "${OET_PATH}"/libs/locallibs/common_lib.sh
 
 function pre_test() {
     LOG_INFO "Start environment preparation."
-    DNF_INSTALL "fontconfig"
+    DNF_INSTALL "fontconfig fonts-dejavu"
+    fc-cache -f
     OLD_LANG=$LANG
     export LANG=en_US.UTF-8    
     LOG_INFO "End of environmental preparation!"
@@ -29,9 +30,10 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
-    fc-cache -frv |grep "/usr/bin/fc-cache-64"
+    fc-cache -frv >/dev/null
     CHECK_RESULT $? 0 0 "Build cache failure"
-    fc-cache -E /home/
+    fc-cache -E -v /usr/share/fonts/truetype >/tmp/fc-cache-e.log 2>&1
+    grep -qE "[1-9][0-9]* fonts" /tmp/fc-cache-e.log
     CHECK_RESULT $? 0 0 "There is no font in the directory"
     fc-cache -s /home/
     CHECK_RESULT $? 0 0  "Failed to scan the home directory. Procedure"
@@ -45,6 +47,7 @@ function run_test() {
 function post_test() {
     LOG_INFO "Start to clean the test environment."
     export LANG=${OLD_LANG}
+    rm -f /tmp/fc-cache-e.log
     LOG_INFO "End to clean the test environment."
 }
 

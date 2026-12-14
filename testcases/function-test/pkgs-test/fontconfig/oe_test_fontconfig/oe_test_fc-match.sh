@@ -21,7 +21,8 @@ source "${OET_PATH}"/libs/locallibs/common_lib.sh
 
 function pre_test() {
     LOG_INFO "Start environment preparation."
-    DNF_INSTALL "fontconfig"
+    DNF_INSTALL "fontconfig fonts-dejavu"
+    fc-cache -f
     OLD_LANG=$LANG
     export LANG=en_US.UTF-8    
     LOG_INFO "End of environmental preparation!"

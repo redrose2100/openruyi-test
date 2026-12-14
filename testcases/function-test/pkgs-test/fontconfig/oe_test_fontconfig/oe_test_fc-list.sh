@@ -21,7 +21,8 @@ source "${OET_PATH}"/libs/locallibs/common_lib.sh
 
 function pre_test() {
     LOG_INFO "Start environment preparation."
-    DNF_INSTALL "fontconfig"
+    DNF_INSTALL "fontconfig fonts-dejavu"
+    fc-cache -f
     OLD_LANG=$LANG
     export LANG=en_US.UTF-8    
     LOG_INFO "End of environmental preparation!"
@@ -29,7 +30,7 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
-    fc-list|grep fonts
+    fc-list|grep -q fonts
     CHECK_RESULT $? 0 0 "Failed to view the system font"
     fc-list -v
     CHECK_RESULT $? 0 0 "Failed to display the entire font matching mode in detail"
