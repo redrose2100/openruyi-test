@@ -20,6 +20,10 @@
 source ${OET_PATH}/libs/locallibs/common_lib.sh
 
 function run_test() {
+    LOG_INFO "Diagnostics: uname -r: $(uname -r 2>&1)"
+    LOG_INFO "Diagnostics: lsmod geneve/vxlan: $(lsmod 2>&1 | grep -E 'geneve|vxlan' 2>&1)"
+    LOG_INFO "Diagnostics: modinfo geneve: $(modinfo geneve 2>&1)"
+    LOG_INFO "Diagnostics: kernel net dir: $(ls -d /lib/modules/$(uname -r)/kernel/net 2>&1)"
     modinfo vport-geneve |grep vermagic
     CHECK_RESULT $? 0 0 "Description Module information failed to be displayed"
     lsmod | grep  vport_geneve
