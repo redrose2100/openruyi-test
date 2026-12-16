@@ -33,6 +33,20 @@ function run_test() {
     systemctl daemon-reload
     systemctl reload httpd.service
     CHECK_RESULT $? 0 0 "httpd.service reload failed"
+    active=0
+    for i in $(seq 1 30); do
+        [ "$(systemctl is-active httpd.service)" == "active" ] && active=1 && break
+        [ "${i}" -eq 30 ] || SLEEP_WAIT 1
+    done
+    if [ "${active}" -ne 1 ]; then
+        LOG_ERROR "httpd.service is not active within 30 seconds after reload"
+        while IFS= read -r line; do
+            LOG_ERROR "httpd status: ${line}"
+        done <<< "$(systemctl status httpd.service 2>&1)"
+        while IFS= read -r line; do
+            LOG_ERROR "httpd journal: ${line}"
+        done <<< "$(journalctl -u httpd.service -n 50 --no-pager 2>&1)"
+    fi
     systemctl status httpd.service | grep "Active: active"
     CHECK_RESULT $? 0 0 "httpd.service reload causes the service status to change"
     LOG_INFO "Finish test!"
