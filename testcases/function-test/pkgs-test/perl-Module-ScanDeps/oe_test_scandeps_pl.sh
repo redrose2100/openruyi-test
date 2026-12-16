@@ -39,7 +39,9 @@ function run_test() {
     CHECK_RESULT $? 0 0 "Check scandeps.pl -c failed"
     scandeps.pl -R ./data/Html.pm  | grep "parent"
     CHECK_RESULT $? 0 0 "Check scandeps.pl -R failed"
-    scandeps.pl -e "use utf8"
+    # scandeps.pl 的 scripts/scandeps.pl:47 是 `die $usage unless @ARGV;`，
+    # 只给 -e 而不带文件参数会直接打印 usage 并以 1 退出；补上输入文件。
+    scandeps.pl -e "use utf8" ./data/Html.pm | grep "use utf8"
     CHECK_RESULT $? 0 0 "Check scandeps.pl -e failed"
     scandeps.pl -C tmpa.txt  ./data/Html.pm && test -f tmpa.txt
     CHECK_RESULT $? 0 0 "Check scandeps.pl -C failed"
