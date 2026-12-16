@@ -18,6 +18,7 @@
 # shellcheck disable=SC1090,SC2034
 
 source "${OET_PATH}"/libs/locallibs/common_lib.sh
+source ./common.sh
 
 function config_params() {
     LOG_INFO "Start to config params of the case."
@@ -32,10 +33,10 @@ function pre_test() {
         TEST_TAG=24.03
         TEST_IMAGE=jchzhou/oerv
         image_name="${TEST_TAG}_docker_image.tar.gz"
-        wget "https://repo.tarsier-infra.isrc.ac.cn/openEuler-RISC-V/testing/2403LTS-test/v1/${image_name}"
+        download_image "https://repo.tarsier-infra.isrc.ac.cn/openEuler-RISC-V/testing/2403LTS-test/v1/${image_name}" || exit 1
     else
         TEST_IMAGE=openeuler-20.03-lts-sp1
-        wget "https://repo.openeuler.org/openEuler-20.03-LTS-SP1/docker_img/${NODE1_FRAME}/openEuler-docker.${NODE1_FRAME}.tar.xz"
+        download_image "https://repo.openeuler.org/openEuler-20.03-LTS-SP1/docker_img/${NODE1_FRAME}/openEuler-docker.${NODE1_FRAME}.tar.xz" || exit 1
         image_name="openEuler-docker.${NODE1_FRAME}.tar.xz"
     fi
     cur_path="$(pwd)"
