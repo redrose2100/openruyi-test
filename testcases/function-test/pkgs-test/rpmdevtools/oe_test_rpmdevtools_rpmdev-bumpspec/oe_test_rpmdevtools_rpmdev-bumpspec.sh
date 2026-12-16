@@ -22,7 +22,26 @@ function pre_test() {
     LOG_INFO "Start environment preparation."
     DNF_INSTALL "rpmdevtools git-core"
     VERSION_ID=$(grep "VERSION_ID" /etc/os-release | awk -F '\"' '{print$2}')
-    rpmdev-newspec -o test.spec
+    # rpm>=6 的 rpmdev-newspec minimal 模板 Version 为空，bumpspec 会报
+    # "error: line 2: Empty tag: Version:" 而无法解析；这里改用自带完整 spec。
+    cat > test.spec <<'EOF'
+Name:           test
+Version:        1.0
+Release:        1%{?dist}
+Summary:        Test spec for rpmdev-bumpspec
+License:        MIT
+URL:            https://example.com/test
+Source0:        test-1.0.tar.gz
+%description
+Test spec used by the rpmdev-bumpspec assertions, no external content.
+%prep
+%build
+%install
+%files
+%changelog
+* Mon Jan 01 2024 Your Name <you@example.com> - 1.0-1
+- Initial package
+EOF
     echo "test -f." >file1
 
     LOG_INFO "End of environmental preparation."
