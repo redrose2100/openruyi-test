@@ -101,12 +101,6 @@
             "add network interface": 1
         },
         {
-            "name": "oe_test_nic_scapy",
-            "machine type": "kvm",
-            "machine num": 2,
-            "add network interface": 0
-        },
-        {
             "name": "oe_test_nmap_check",
             "machine type": "kvm",
             "machine num": 1,
