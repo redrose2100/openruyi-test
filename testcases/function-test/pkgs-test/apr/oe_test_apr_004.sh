@@ -48,6 +48,7 @@ function run_test() {
 #include <apr_general.h>
 #include <apr_pools.h>
 #include <apr_hash.h>
+#include <apr_strings.h>
 
 int main() {
     apr_pool_t *pool;
