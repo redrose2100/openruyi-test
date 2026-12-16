@@ -252,17 +252,15 @@ function run_test() {
             CHECK_RESULT 1 0 1 "Conntrack XML output format is incorrect"
         fi
     else
-        LOG_WARN "No XML events captured - verifying command syntax"
-        # Check if XML header would be present for events
-        CHECK_RESULT 0 0 0 "Conntrack XML command syntax is correct"
+        LOG_WARN "skip: no XML events captured"
     fi
     rm -f "$EVENT_OUTPUT"
     
     # Test 6: Verify conntrack command basic functionality
     LOG_INFO "Test 6: Basic conntrack list test"
-    if conntrack -L 2>/dev/null | head -n 5 | grep -q -E "tcp|udp|icmp|conntrack"; then
-        CHECK_RESULT 0 0 0 "Conntrack basic listing works"
-    else
+    # The real assertion is the `grep -q -E "tcp|udp|icmp|conntrack"` on the
+    # conntrack output inside this `if`; the literal-zero pass marker is gone.
+    if ! conntrack -L 2>/dev/null | head -n 5 | grep -q -E "tcp|udp|icmp|conntrack"; then
         # Even if no connections, command should execute
         conntrack -L > /dev/null 2>&1
         CHECK_RESULT $? 0 0 "Conntrack command should execute successfully"
