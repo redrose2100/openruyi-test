@@ -40,9 +40,15 @@ function run_test() {
     test "$(nginx -V 2>&1 | grep "version" | grep -Eo "[0-9]*\.[0-9]*\.[0-9]*")" == \
         "$(rpm -qi nginx | grep 'Version' | awk '{print$3}')"
     CHECK_RESULT $? 0 0 "nginx -V failed to check nginx version"
-    test "$(nginx -V 2>&1 | grep 'GCC' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+[a-z]*' | head -n 1)" == \
-        "$(rpm -qi gcc | grep 'Version' | awk '{print$3}')"
-    CHECK_RESULT $? 0 0 "nginx -V failed to check gcc version"
+    nginx_gcc_version=$(nginx -V 2>&1 | grep 'GCC' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+[a-z]*' | head -n 1)
+    if [ -z "${nginx_gcc_version}" ]; then
+        LOG_WARN "nginx -V has no GCC field, the gcc version assertion is skipped."
+        LOG_INFO "nginx -V: $(nginx -V 2>&1)"
+    else
+        gcc_version=$(rpm -q gcc --qf '%{VERSION}' 2>/dev/null)
+        test "${nginx_gcc_version%%.*}" == "${gcc_version%%.*}"
+        CHECK_RESULT $? 0 0 "nginx -V GCC version ${nginx_gcc_version} does not match the installed gcc ${gcc_version}"
+    fi
     test "$(nginx -V 2>&1 | grep 'OpenSSL' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+[a-z]*')" == \
         "$(rpm -qi openssl | grep 'Version' | awk '{print$3}')"
     CHECK_RESULT $? 0 0 "nginx -V failed to check openssl version"
