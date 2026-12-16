@@ -32,6 +32,11 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
+    LOG_INFO "Diagnostics: getent hosts openeuler.org: $(getent hosts openeuler.org 2>&1)"
+    LOG_INFO "Diagnostics: getent hosts gmail.com: $(getent hosts gmail.com 2>&1)"
+    LOG_INFO "Diagnostics: command -v dig host nslookup: $(command -v dig host nslookup 2>&1)"
+    LOG_INFO "Diagnostics: cat /etc/resolv.conf: $(cat /etc/resolv.conf 2>&1)"
+    LOG_INFO "Diagnostics: curl -sSI https://www.openeuler.org: $(curl -sSI https://www.openeuler.org 2>&1)"
 
     # ldns-mx does not support -h; running without args shows usage
     ldns-mx 2>&1 | grep -i "mx"
