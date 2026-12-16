@@ -30,8 +30,9 @@ function run_test() {
   LOG_INFO "Start to run test."
   pip3 wheel mypackage -i https://repo.huaweicloud.com/repository/pypi/simple/
   CHECK_RESULT $? 0 0 "command success"
-  test -e Mypackage-0.1-py3-none-any.whl
-  CHECK_RESULT $? 0 0 "Mypackage-0.1-py3-none-any.whl not exist"
+  wheel_file=$(ls -1 mypackage-*.whl 2>/dev/null | head -1)
+  [ -n "${wheel_file}" ] && [ -s "${wheel_file}" ]
+  CHECK_RESULT $? 0 0 "pip3 wheel did not produce a non-empty mypackage-*.whl"
   LOG_INFO "End of the test."
 }
 
