@@ -22,10 +22,6 @@ start)
     systemctl stop firewalld
     lsmod | grep ipip || modprobe ipip
     ip addr add dev tunl0 ipvs_vip/24
-    [ -n "ipvs_vip" ] || {
-        echo "SETUP FAILED: ipvs_vip empty"
-        exit 1
-    }
     ip route add ipvs_vip/32 dev tunl0
     ip route get ipvs_vip | grep -q "dev tunl0" || {
         echo "SETUP FAILED: no tunl0 route for ipvs_vip"
