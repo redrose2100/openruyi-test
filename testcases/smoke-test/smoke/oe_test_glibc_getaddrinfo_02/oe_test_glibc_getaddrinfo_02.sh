@@ -21,10 +21,26 @@ source "${OET_PATH}"/libs/locallibs/common_lib.sh
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    DNF_INSTALL wget
+    DNF_INSTALL "wget python3"
     OLD_LANG=$LANG
     export LANG=en_US.UTF-8
     cp /etc/resolv.conf /etc/resolv.conf.bak
+    # 正例不再打公网站点：本地 http 服务提供 index.html，端口从 8000 起探测空闲。
+    web_dir=/tmp/glibc_getaddrinfo_www
+    mkdir -p "${web_dir}"
+    echo "openRuyi local fixture" > "${web_dir}/index.html"
+    web_port=""
+    for p in 8000 8001 8002 8003 8004 8005; do
+        if ! (exec 3<>"/dev/tcp/127.0.0.1/${p}") 2>/dev/null; then
+            web_port=${p}
+            break
+        fi
+    done
+    [ -n "${web_port}" ]
+    CHECK_RESULT $? 0 0 "no free local http port in 8000-8005"
+    (cd "${web_dir}" && exec python3 -m http.server "${web_port}" >/tmp/glibc_getaddrinfo_http.log 2>&1) &
+    web_pid=$!
+    SLEEP_WAIT 2
     LOG_INFO "End to prepare the test environment."
 }
 
@@ -37,10 +53,13 @@ function run_test() {
     # 既覆盖真实失败路径，也不依赖具体版本的报错文本。
     echo "" >/etc/resolv.conf
     wget -q -O /dev/null http://glibc-getaddrinfo-test.invalid >/tmp/wget_dns_fail.log 2>&1
-    CHECK_RESULT $? 1 0 "wget should fail when the host cannot be resolved"
+    # 退出码不固定为 1（wget2 对解析失败返回 4），这里只要求"非 0"，语义仍是解析失败。
+    dns_fail_rc=$?
+    [ "${dns_fail_rc}" -ne 0 ]
+    CHECK_RESULT $? 0 0 "wget should fail when the host cannot be resolved (rc=${dns_fail_rc})"
     cp -f /etc/resolv.conf.bak /etc/resolv.conf
     rm -rf /etc/resolv.conf.bak
-    wget -q -O index.html www.baidu.com
+    wget -q -O index.html "http://127.0.0.1:${web_port}/index.html"
     CHECK_RESULT $? 0 0 "Failed to execute wget"
     test -f index.html
     CHECK_RESULT $? 0 0 "Failed to check wget"
@@ -50,7 +69,8 @@ function run_test() {
 function post_test() {
     LOG_INFO "Start to restore the test environment."
     DNF_REMOVE "$@"
-    rm -rf index.html /tmp/wget_dns_fail.log
+    [ -n "${web_pid}" ] && kill "${web_pid}" 2>/dev/null
+    rm -rf index.html /tmp/wget_dns_fail.log /tmp/glibc_getaddrinfo_www /tmp/glibc_getaddrinfo_http.log
     export LANG=${OLD_LANG}
     LOG_INFO "End to restore the test environment."
 }
