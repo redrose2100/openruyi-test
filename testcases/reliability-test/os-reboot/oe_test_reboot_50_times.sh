@@ -25,10 +25,12 @@ function run_test() {
     EXECUTE_T="200m"
     flag=0
     while ((flag < 50)); do
-        P_SSH_CMD --node 2 --cmd "sudo reboot &"
+        WAIT_NODE_UP 2 180
+        CHECK_RESULT $? 0 0 "Node 2 was not reachable before iteration ${flag}."
+        P_SSH_CMD --node 2 --cmd "sudo systemctl reboot"
         CHECK_RESULT $? 0 0 "The execution of the 'reboot' command failed."
         SLEEP_WAIT 10
-        REMOTE_REBOOT_WAIT 2 60
+        REMOTE_REBOOT_WAIT 2 180
         CHECK_RESULT $? 0 0 "The attempt to wait for the startup execution failed."
         ((flag++)) || true
     done

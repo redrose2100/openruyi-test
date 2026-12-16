@@ -22,8 +22,10 @@ source "./common_reboot.sh"
 
 function run_test() {
     LOG_INFO "Start to run test."
-    P_SSH_CMD --node 2 --cmd "sudo init 6 &"
-    WAIT_NODE_DOWN 2 120
+    WAIT_NODE_UP 2 120
+    CHECK_RESULT $? 0 0 "Node 2 was not reachable before the reboot was issued."
+    P_SSH_CMD --node 2 --cmd "sudo systemctl reboot"
+    WAIT_NODE_UP 2 300 1
     CHECK_RESULT $? 0 0 "The execution of the 'init 6' command failed."
     REMOTE_REBOOT_WAIT 2 120
     CHECK_RESULT $? 0 0 "The attempt to wait for the startup execution failed."

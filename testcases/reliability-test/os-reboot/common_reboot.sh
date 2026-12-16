@@ -84,4 +84,61 @@ function WAIT_NODE_DOWN() {
     LOG_ERROR "Node ${node} (${ip}) is still reachable after ${timeout}s, shutdown command took no effect."
     return 1
 }
+
+# Bounded wait until the given node accepts a trivial ssh command again.
+# Usage: WAIT_NODE_UP <node> [timeout_sec] [reboot_issued]
+#   reboot_issued=1 -> two phases: WAIT_NODE_DOWN first (confirm the reboot really happened),
+#                      then poll for the node to come back.
+#   reboot_issued=0 -> up phase only: wait until the node answers ssh (used before issuing a
+#                      reboot, when the node is expected to be up already).
+# Returns 0 once the node answers, 1 when a phase times out.
+#
+# Reachability criterion is the ssh exit status only: SSH_CMD runs
+# `ssh -o ConnectTimeout=5 <node> true` (see libs/locallibs/sshcmd.sh). ping is logged for
+# context and never decides anything, because an ICMP reply can arrive before sshd is back.
+# A down phase timeout means the reboot command did not take effect. That is an ERROR and
+# must be reported - never skip it to make the case look green.
+function WAIT_NODE_UP() {
+    local node=${1-2}
+    local timeout=${2-300}
+    local reboot_issued=${3-0}
+    local ip_var="NODE${node}_IPV4"
+    local user_var="NODE${node}_USER"
+    local pass_var="NODE${node}_PASSWORD"
+    local ip=${!ip_var}
+    local user=${!user_var}
+    local pass=${!pass_var}
+    local waited=0
+
+    if [ -z "$ip" ]; then
+        LOG_ERROR "WAIT_NODE_UP: NODE${node}_IPV4 is empty, cannot detect node up."
+        return 1
+    fi
+
+    if [ "$reboot_issued" = "1" ]; then
+        WAIT_NODE_DOWN "$node" "$timeout"
+        if [ $? -ne 0 ]; then
+            LOG_ERROR "down phase timed out (node still reachable): the reboot command did not take effect on node ${node} (${ip})."
+            return 1
+        fi
+    fi
+
+    while [ "$waited" -lt "$timeout" ]; do
+        SSH_CMD "true" "$ip" "$pass" "$user" 5 >/dev/null 2>&1
+        if [ $? -eq 0 ]; then
+            LOG_INFO "Node ${node} (${ip}) answers ssh again after ${waited}s."
+            return 0
+        fi
+        if ping -c 1 -w 1 "$ip" >/dev/null 2>&1; then
+            LOG_INFO "Node ${node} (${ip}) still not answering ssh after ${waited}s (ping: reply)."
+        else
+            LOG_INFO "Node ${node} (${ip}) still not answering ssh after ${waited}s (ping: no reply)."
+        fi
+        sleep 1
+        waited=$((waited + 1))
+    done
+
+    LOG_ERROR "up phase timed out (node not back after ${timeout}s): node ${node} (${ip}) never accepted ssh."
+    return 1
+}
 main "$@"

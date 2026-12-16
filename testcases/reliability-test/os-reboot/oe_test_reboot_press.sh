@@ -28,9 +28,11 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
+    WAIT_NODE_UP 2 120
+    CHECK_RESULT $? 0 0 "Node 2 was not reachable before the reboot was issued."
     P_SSH_CMD --node 2 --cmd "df -h | grep '100%'"
     CHECK_RESULT $? 0 0 "The execution of the 'df -h' command failed."
-    P_SSH_CMD --node 2 --cmd "sudo reboot &"
+    P_SSH_CMD --node 2 --cmd "sudo systemctl reboot"
     CHECK_RESULT $? 0 0 "The execution of the 'reboot' command failed."
     SLEEP_WAIT 30
     REMOTE_REBOOT_WAIT 2 120
