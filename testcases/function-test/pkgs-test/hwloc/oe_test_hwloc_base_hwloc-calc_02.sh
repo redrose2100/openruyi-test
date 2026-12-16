@@ -29,7 +29,7 @@ function run_test() {
     LOG_INFO "Start testing..."
     hwloc-calc -i "node:1 2" --po -I pu Machine:0 | grep "0,1"
     CHECK_RESULT $? 0 0 "hwloc-calc --po failed"
-    hwloc-calc -i 'node:2 2' --sep "," Mechine:0 | grep '0x'
+    hwloc-calc -i 'node:2 2' --sep "," Machine:0 | grep '0x'
     CHECK_RESULT $? 0 0 "hwloc-calc --sep <sep> failed"
     hwloc-calc --taskset pu:0 | grep "0x1"
     CHECK_RESULT $? 0 0 "hwloc-calc --taskset failed"
