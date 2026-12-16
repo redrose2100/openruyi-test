@@ -58,7 +58,11 @@ function run_test() {
     # 目录里找不到rpm包则返回值为2
     ls /home/user_test/rpmbuild/RPMS/"${NODE1_FRAME}"/*rpm
     CHECK_RESULT $? 2 0 "Failed command: rpmdev-wipetree"
-    rpmelfsym -p "${pkg_name}"*rpm | grep "/usr/.*"
+    LOG_INFO "Diagnostics: rpm source: dnf download ${pkg_name} in pre_test, package file: $(ls -l "${pkg_name}"*rpm 2>&1)"
+    rpmelfsym -p "${pkg_name}"*rpm > /tmp/rpmelfsym.out 2>&1
+    LOG_INFO "Diagnostics: rpmelfsym lines=$(wc -l < /tmp/rpmelfsym.out)"
+    LOG_INFO "Diagnostics: $(head -30 /tmp/rpmelfsym.out)"
+    grep "/usr/.*" /tmp/rpmelfsym.out
     CHECK_RESULT $? 0 0 "Failed option: -p"
     rpmelfsym -h | grep -A 1 "Usage:" | grep "rpmelfsym"
     CHECK_RESULT $? 0 0 "Failed option: -h"
