@@ -25,6 +25,10 @@ function pre_test() {
     LOG_INFO "End of environmental preparation!"
 }
 function run_test() {
+    LOG_INFO "Diagnostics: cat /proc/cmdline: $(cat /proc/cmdline 2>&1)"
+    LOG_INFO "Diagnostics: auditctl -s: $(auditctl -s 2>&1)"
+    LOG_INFO "Diagnostics: systemctl status auditd: $(systemctl status auditd --no-pager 2>&1)"
+    LOG_INFO "Diagnostics: ls -l /var/log/audit: $(ls -l /var/log/audit 2>&1)"
     LOG_INFO "Start executing testcase."
     AUDITD_START
     CHECK_RESULT $? 0 0 "Failed to start auditd service"

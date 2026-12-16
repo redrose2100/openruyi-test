@@ -33,6 +33,10 @@ function pre_test()
 
 function run_test()
 {
+    LOG_INFO "Diagnostics: cat /proc/cmdline: $(cat /proc/cmdline 2>&1)"
+    LOG_INFO "Diagnostics: auditctl -s: $(auditctl -s 2>&1)"
+    LOG_INFO "Diagnostics: systemctl status auditd: $(systemctl status auditd --no-pager 2>&1)"
+    LOG_INFO "Diagnostics: ls -l /var/log/audit: $(ls -l /var/log/audit 2>&1)"
     LOG_INFO "Start to run test."
     count_size=$(df -m /tmp/log/audit/ 2>/dev/null | awk 'NR==2' | awk '{print $4-74}')
     if [ ! -d /tmp/log/audit ] || [ -z "${count_size}" ]; then
