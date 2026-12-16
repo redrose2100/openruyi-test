@@ -32,16 +32,38 @@ function RANDOM_IP() {
     done
 }
 
+# RANDOM_IP 只保证地址当前空闲，不保证互不相同；后端地址重复会让
+# `ipvsadm -a` 报 "Destination already exists"，实际只挂上一个后端而断言仍按两个算。
+function pick_unique_ip() {
+    local candidate attempt
+    for attempt in $(seq 1 10); do
+        candidate=$(RANDOM_IP)
+        [ -z "${candidate}" ] && continue
+        case " ${IPVS_USED_IPS} " in
+        *" ${candidate} "*)
+            LOG_WARN "random IP ${candidate} is already used, retrying"
+            continue
+            ;;
+        esac
+        IPVS_USED_IPS="${IPVS_USED_IPS} ${candidate}"
+        printf "%s" "${candidate}"
+        return 0
+    done
+    LOG_ERROR "could not pick a unique random IP after 10 attempts (already used:${IPVS_USED_IPS})"
+    return 1
+}
+
 function build_env() {
     if grep cloudroot /etc/passwd;then
         LOG_INFO "Network support is unavailable in the CloudPods environment."
         exit 255
     fi
-    ipvs_vip=$(RANDOM_IP)
-    ipvs_ip1=$(RANDOM_IP)
-    ipvs_ip2=$(RANDOM_IP)
-    ipvs_ip3=$(RANDOM_IP)
-    ipvs_ip4=$(RANDOM_IP)
+    IPVS_USED_IPS=""
+    ipvs_vip=$(pick_unique_ip) || exit 1
+    ipvs_ip1=$(pick_unique_ip) || exit 1
+    ipvs_ip2=$(pick_unique_ip) || exit 1
+    ipvs_ip3=$(pick_unique_ip) || exit 1
+    ipvs_ip4=$(pick_unique_ip) || exit 1
     if [ "$(systemd-detect-virt)" = "qemu" ]; then
         eth_use1=${NODE1_NIC}
         eth_use2=${NODE2_NIC}
@@ -58,9 +80,23 @@ function build_env() {
     P_SSH_CMD --node 3 --cmd "ip addr add $ipvs_ip3/24 dev ${eth_use3}"
     P_SSH_CMD --node 4 --cmd "ip addr add $ipvs_ip4/24 dev ${eth_use4}"
     DNF_INSTALL "ipvsadm httpd firewalld procps"
-    DNF_INSTALL "firewalld" 2
-    DNF_INSTALL "firewalld" 3
+    # RS 节点也要装 httpd：之前只给 node2/node3 装了 firewalld，httpd 依赖
+    # LVS 脚本里的 dnf install 兜底，装不上时后端没有 80 端口，日志表现为
+    # "RS server1 curl localhost is  error." 与 node4 上 curl (7) 全部失败。
+    DNF_INSTALL "firewalld httpd" 2
+    DNF_INSTALL "firewalld httpd" 3
     systemctl start httpd
+    for rs_node in 2 3; do
+        P_SSH_CMD --node "${rs_node}" --cmd "systemctl start httpd"
+        rs_http_code=$(P_SSH_CMD --node "${rs_node}" --cmd "curl -sS -m 5 -o /dev/null -w '%{http_code}' http://localhost/")
+        if [ "${rs_http_code}" != "200" ]; then
+            LOG_ERROR "RS node ${rs_node}: httpd is not serving http://localhost/ (http_code=${rs_http_code})"
+            P_SSH_CMD --node "${rs_node}" --cmd "systemctl status httpd --no-pager"
+            CHECK_RESULT 1 0 0 "RS node ${rs_node}: httpd is not serving http://localhost/ (http_code=${rs_http_code})"
+            exit 1
+        fi
+        LOG_INFO "RS node ${rs_node}: httpd answers http://localhost/ with 200"
+    done
     systemctl stop firewalld
     #检查iptables-legacy规则是否有REJECT 规则，若存在需要临时放行http 80端口
     added_rule=0
