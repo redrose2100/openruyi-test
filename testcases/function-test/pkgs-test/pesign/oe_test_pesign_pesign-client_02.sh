@@ -37,6 +37,7 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
+    LOG_INFO "diagnostics are collected in oe_test_pesign_authvar"
     pesign-client -i grubx64.efi.signed -o out -c 'ALT Linux UEFI SB CA' -s && test -f ./out
     CHECK_RESULT $? 0 0 "Check pesign-client -i -o -c -s failed."
     pesign-client --infile=grubx64.efi.signed --outfile=out1 -c 'ALT Linux UEFI SB CA' --sign && test -f ./out1

@@ -37,6 +37,7 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
+    LOG_INFO "diagnostics are collected in oe_test_pesign_authvar"
     pesigcheck -? 2>&1 | grep "Usage: pesigcheck"
     CHECK_RESULT $? 0 0 "Check pesigcheck -? failed"
     pesigcheck --help 2>&1 | grep "Usage: pesigcheck"

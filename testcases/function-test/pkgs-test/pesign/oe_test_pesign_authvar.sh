@@ -32,6 +32,26 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
+    # backtrace 判读口径（developer 2026-12-16）：
+    #   - 帧落在 libnss3/libnssutil3  → 疑"pesign 的 Requires: nss 无版本约束 + riscv 上 nss 差异"，属打包/依赖问题；
+    #   - 帧落在 pesign 自身（如 cms_common.c）→ Patch0
+    #     (0001-cms_common-Fixed-Segmentation-fault.patch) 修的是另一条路径，属上游另一处崩溃。
+    # pesign Version 116，%ifarch 0 处、无 riscv 分支。
+    LOG_INFO "== pesign diagnostics =="
+    rpm -q pesign nss nspr popt 2>&1 | sed 's/^/    /' || true
+    pesign --version 2>&1 | sed 's/^/    /' || true
+    dmesg 2>/dev/null | tail -30 | grep -i -E 'segfault|trap' | sed 's/^/    /' || true
+    if command -v coredumpctl >/dev/null 2>&1; then
+        coredumpctl list pesign --no-pager 2>&1 | tail -20 | sed 's/^/    /' || true
+        core=$(ls -1t /var/lib/systemd/coredump/core.pesign.* 2>/dev/null | head -1)
+    else
+        core=$(ls -1t /var/lib/systemd/coredump/core.pesign.* 2>/dev/null | head -1)
+    fi
+    if [ -n "${core}" ] && command -v gdb >/dev/null 2>&1; then
+        gdb -batch -ex bt "$(command -v pesign)" "${core}" 2>&1 | head -20 | sed 's/^/    /' || true
+    else
+        LOG_INFO "no coredump available (or gdb missing): cannot produce a backtrace"
+    fi
     authvar -? 2>&1 | grep "Usage: authvar"
     CHECK_RESULT $? 0 0 "Check authvar -?  failed"
     authvar --help 2>&1 | grep "Usage: authvar"

@@ -36,6 +36,7 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
+    LOG_INFO "diagnostics are collected in oe_test_pesign_authvar"
     pesign -i grubx64.efi.signed --show-signature
     CHECK_RESULT $? 0 0 "Check pesign -i grubx64.efi.signed --show-signature failed"
     pesign -u 'ALT UEFI SB CA 2013' -r -i grubx64.efi.signed -o out && test -f ./out
