@@ -35,6 +35,9 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start testing..."
+    LOG_INFO "Diagnostics: rpm -qf $(systemctl show -p FragmentPath --value dnf-automatic.service 2>/dev/null): $(rpm -qf "$(systemctl show -p FragmentPath --value dnf-automatic.service 2>/dev/null)" 2>&1)"
+    LOG_INFO "Diagnostics: rpm -q dnf5-plugins: $(rpm -q dnf5-plugins 2>&1)"
+    LOG_INFO "Diagnostics: ls -l $(systemctl show -p FragmentPath --value dnf-automatic.service 2>/dev/null): $(ls -l "$(systemctl show -p FragmentPath --value dnf-automatic.service 2>/dev/null)" 2>&1)"
     systemctl status "${service}" | grep "Active" | grep -v "${status}"
     CHECK_RESULT $? 0 1 "There is an error for the status of ${service}"
     test_enabled "${service}"
