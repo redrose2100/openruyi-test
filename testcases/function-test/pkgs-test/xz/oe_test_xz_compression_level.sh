@@ -69,19 +69,24 @@ function run_test() {
     LOG_INFO "Compression level 6 size: $size_6 bytes"
     LOG_INFO "Compression level 9 size: $size_9 bytes"
     
+    # 语义：级别越高压缩率不应更差。若这里判红，第一步先查 xz 实际输出与级别参数
+    # （xz -1/-6/-9 的实际产物大小、输入文件是否被意外改动），
+    # 禁止直接回退成 warning-only（那是把真实回归信号重新藏起来）。
     if [ "$size_9" -le "$size_1" ]; then
-        CHECK_RESULT 0 0 0 "Compression level 9 produces smaller or equal file than level 1 (OK)"
+        LOG_INFO "Compression level 9 ($size_9) <= level 1 ($size_1)"
     else
-        LOG_WARN "skip: compression level 9 size ($size_9) is not <= level 1 size ($size_1), strict size comparison not enforced for small files"
-        # This branch records only, no assertion: for small inputs level 9 can
-        # legitimately be larger than level 1, so the comparison is not asserted.
+        LOG_ERROR "Compression level 9 size ($size_9) > level 1 size ($size_1): higher level must not produce a larger file"
+        CHECK_RESULT 0 0 1 "level 9 output is larger than level 1"
     fi
     
+    # 语义：级别越高压缩率不应更差。若这里判红，第一步先查 xz 实际输出与级别参数
+    # （xz -1/-6/-9 的实际产物大小、输入文件是否被意外改动），
+    # 禁止直接回退成 warning-only（那是把真实回归信号重新藏起来）。
     if [ "$size_6" -le "$size_1" ]; then
-        CHECK_RESULT 0 0 0 "Compression level 6 compression works correctly"
+        LOG_INFO "Compression level 6 ($size_6) <= level 1 ($size_1)"
     else
-        LOG_WARN "skip: compression level 6 size ($size_6) is not <= level 1 size ($size_1), strict size comparison not enforced for small files"
-        # This branch records only, no assertion, for the same small-input reason.
+        LOG_ERROR "Compression level 6 size ($size_6) > level 1 size ($size_1): higher level must not produce a larger file"
+        CHECK_RESULT 0 0 1 "level 6 output is larger than level 1"
     fi
     
     # 验证压缩后的文件可以正常解压
