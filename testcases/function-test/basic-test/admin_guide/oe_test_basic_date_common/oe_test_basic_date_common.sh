@@ -30,10 +30,14 @@ function run_test() {
     date | grep "${year}"
     CHECK_RESULT $?
     date01=$(date | awk -F ' ' '{print $1,$2,$3}')
-    date -d 2020.01-01 | grep "Wed Jan  1 00:00:00 CST 2020."
+    # 2020.01-01 不是 date(1) 接受的日期格式，改成 2020-01-01。
+    date -d 2020-01-01 | grep "Wed Jan  1 00:00:00 CST 2020"
+    CHECK_RESULT $? 0 0 "date -d 2020-01-01 output is not the expected date"
     date02=$(date | awk -F ' ' '{print $1,$2,$3}')
-    [ "$date01" == "$date02" ]
-    CHECK_RESULT $? "$date01" "$date02"
+    # CHECK_RESULT 只接受整数，"Fri Dec 18" 这类字符串会报 integer expected，
+    # 因此先做字符串比较，再用比较结果断言。
+    [ "$date01" = "$date02" ]
+    CHECK_RESULT $? 0 0 "date output changed after date -d: ${date01} vs ${date02}"
     date -s "10:30:00" | grep "10:30:00"
     CHECK_RESULT $?
     date -s "2015-02-04 10:30:00" | grep "10:30:00" | grep 2015 | grep -i feb | grep -i wed
