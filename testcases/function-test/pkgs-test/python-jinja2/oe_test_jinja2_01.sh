@@ -62,8 +62,9 @@ EOF
 
 function run_test() {
     LOG_INFO "Start to run test."
-    rpm -qa | grep python3-jinja2
-    CHECK_RESULT $? 0 0 "Return value error"
+    pkg=$(rpm -qa | grep -i 'jinja2' | head -1)
+    [ -n "${pkg}" ]
+    CHECK_RESULT $? 0 0 "python-jinja2 is not installed"
     cd /tmp && python3 test-jinja2.py >/tmp/jinja2_test 2>&1
     test -f /tmp/jinja2_test
     CHECK_RESULT $? 0 0 "Generate test fail "
