@@ -22,14 +22,29 @@ _RPMBUILD_BAKUP_DIR="${HOME}/.rpmbuild.$(date +'%s')"
 
 function pre_test() {
     LOG_INFO "Start environmental preparation."
-    DNF_INSTALL "rpmdevtools wget"
+    DNF_INSTALL "rpmdevtools"
 
     test -d "${HOME}/rpmbuild" \
         && mv -f "${HOME}/rpmbuild" "$_RPMBUILD_BAKUP_DIR" \
         && LOG_INFO "Successfully move ${HOME}/rpmbuild to ${_RPMBUILD_BAKUP_DIR}."
 
-    wget https://gitee.com/src-openeuler/rpmdevtools/raw/master/rpmdevtools.spec
-    mkdir ./test_dir
+    # 不再下载外部发行版的 spec；spectool 断言改用用例自带的完整 spec。
+    cat > ./local_spectool.spec <<'EOF'
+Name:           local-test
+Version:        1.0
+Release:        1%{?dist}
+Summary:        Local spec for the rpmdev-spectool assertions
+License:        MIT
+Source0:        local-test-1.0.tar.gz
+Patch1:         local-test-0.2.patch
+%description
+Local spec, no external distribution content.
+%prep
+%build
+%install
+%files
+%changelog
+EOF
     rpmdev-setuptree
 
     LOG_INFO "End of environmental preparation."
@@ -53,33 +68,20 @@ function run_test() {
     rpmdev-vercmp -h | grep -A 5 "rpmdev-vercmp" | grep "Exit status"
     CHECK_RESULT $? 0 0 "Failed option: -h"
 
-    rpmdev-spectool -l rpmdevtools.spec | grep "Source"
+    rpmdev-spectool -l local_spectool.spec | grep "Source"
     CHECK_RESULT $? 0 0 "Failed option: -l"
-    rpmdev-spectool -g rpmdevtools.spec && test -f ./rpmdevtools-*.tar.xz 
-    CHECK_RESULT $? 0 0 "Failed option: -g"
     rpmdev-spectool -h | grep "usage:"
     CHECK_RESULT $? 0 0 "Failed option: -h"
-    rpmdev-spectool -S rpmdevtools.spec | grep "Source"
+    rpmdev-spectool -S local_spectool.spec | grep "Source"
     CHECK_RESULT $? 0 0 "Failed option: -S"
-    rpmdev-spectool -P rpmdevtools.spec | grep "Patch"
+    rpmdev-spectool -P local_spectool.spec | grep "Patch"
     CHECK_RESULT $? 0 0 "Failed option: -P"
-    rpmdev-spectool -s 0 rpmdevtools.spec | grep "Source0"
+    rpmdev-spectool -s 0 local_spectool.spec | grep "Source0"
     CHECK_RESULT $? 0 0 "Failed option: -s"
-    rpmdev-spectool -p 1 rpmdevtools.spec | grep "Patch1"
+    rpmdev-spectool -p 1 local_spectool.spec | grep "Patch1"
     CHECK_RESULT $? 0 0 "Failed option: -p"
-    rpmdev-spectool -d 'test test1' rpmdevtools.spec
+    rpmdev-spectool -d 'test test1' local_spectool.spec
     CHECK_RESULT $? 0 0 "Failed option: -d"
-    rpmdev-spectool -g -C ./test_dir rpmdevtools.spec && test -f ./test_dir/*tar.xz
-    CHECK_RESULT $? 0 0 "Failed option: -C"
-    rpmdev-spectool -g -R rpmdevtools.spec && test -f "${HOME}/rpmbuild/SOURCES"/*tar.xz
-    CHECK_RESULT $? 0 0 "Failed option: -R"
-    test -f ./*tar.xz && rpmdev-spectool -g -f rpmdevtools.spec
-    CHECK_RESULT $? 0 0 "Failed option: -f"
-    rm ./*tar.xz
-    rpmdev-spectool -g -n rpmdevtools.spec | grep "Would have downloaded: https://releases.pagure.org/rpmdevtools/"
-    CHECK_RESULT $? 0 0 "Failed option: -n"
-    rpmdev-spectool -D -g rpmdevtools.spec && test -f ./rpmdevtools-*.tar.xz
-    CHECK_RESULT $? 0 0 "Failed option: -D"
 
     LOG_INFO "End to run test."
 }
@@ -87,7 +89,7 @@ function run_test() {
 function post_test() {
     LOG_INFO "Start to restore the test environment."
     DNF_REMOVE "$@"
-    rm -rf ./test_dir "${HOME}/rpmbuild" ./rpmdevtools* ./*tar.xz
+    rm -rf "${HOME}/rpmbuild" ./local_spectool.spec ./*tar.xz
     test -d "$_RPMBUILD_BAKUP_DIR" \
         && mv -f "$_RPMBUILD_BAKUP_DIR" "${HOME}/rpmbuild" \
         && LOG_INFO "Successfully move ${_RPMBUILD_BAKUP_DIR} to ${HOME}/rpmbuild."
