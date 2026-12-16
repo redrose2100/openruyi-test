@@ -33,6 +33,10 @@ function run_test() {
     CHECK_RESULT $? 0 0 "postfix not active"
     postconf -n | grep "mail_owner = postfix"
     CHECK_RESULT $? 0 0 "check fail"
+    LOG_INFO "Diagnostics: postconf -m: $(postconf -m 2>&1)"
+    LOG_INFO "Diagnostics: postconf -a: $(postconf -a 2>&1)"
+    LOG_INFO "Diagnostics: rpm -q postfix: $(rpm -q postfix 2>&1)"
+    LOG_INFO "Diagnostics: postconf mail_version: $(postconf mail_version 2>&1)"
     postconf -m | grep mysql
     CHECK_RESULT $? 0 0 "check fail"
     LOG_INFO "Finish test!"
