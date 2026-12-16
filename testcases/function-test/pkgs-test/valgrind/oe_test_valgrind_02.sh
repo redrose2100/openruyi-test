@@ -26,6 +26,9 @@ function pre_test() {
 }
 
 function run_test() {
+    LOG_INFO "Diagnostics: rv64 cpu flags: $(grep -o 'rv64[a-z0-9_]*' /proc/cpuinfo 2>&1 | sort -u 2>&1)"
+    LOG_INFO "Diagnostics: rpm -q valgrind: $(rpm -q valgrind 2>&1)"
+    LOG_INFO "Diagnostics: valgrind --version: $(valgrind --version 2>&1)"
     LOG_INFO "Start to run test."
     valgrind --leak-check=full --show-reachable=no ./valgrind_test > valgrind_test.log 2>&1
     grep "eachable blocks (those to which a pointer was found) are not shown" valgrind_test.log

@@ -35,6 +35,9 @@ EOF
 }
 
 function run_test() {
+    LOG_INFO "Diagnostics: rv64 cpu flags: $(grep -o 'rv64[a-z0-9_]*' /proc/cpuinfo 2>&1 | sort -u 2>&1)"
+    LOG_INFO "Diagnostics: rpm -q valgrind: $(rpm -q valgrind 2>&1)"
+    LOG_INFO "Diagnostics: valgrind --version: $(valgrind --version 2>&1)"
     LOG_INFO "Start to run test."
     valgrind --sigill-diagnostics=yes ./valgrind_test
     CHECK_RESULT $? 0 0 "execute valgrind --sigill-diagnostics error"
