@@ -22,12 +22,21 @@ source "../common/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL "ldirectord resource-agents-ldirectord"
+    # ldirectord.cf 由 resource-agents.spec:123 的 %doc ldirectord/ldirectord.cf 提供，
+    # 缺它的原因是没装 :121 的 ldirectord 子包，这里把它变成可失败断言。
+    [ -f /usr/share/doc/ldirectord/ldirectord.cf ]
+    CHECK_RESULT $? 0 0 "ldirectord subpackage did not ship /usr/share/doc/ldirectord/ldirectord.cf"
     cp /usr/share/doc/ldirectord/ldirectord.cf /etc/ha.d/
     LOG_INFO "End of environmental preparation!"
 }
 
 function run_test() {
     LOG_INFO "Start testing..."
+    LOG_INFO "== resource-agents diagnostics =="
+    rpm -q --whatrequires perl-Socket6 2>&1 | sed 's/^/    /' || true
+    rpm -ql resource-agents 2>/dev/null | grep -i ldirectord | sed 's/^/    /' || true
+    rpm -qR resource-agents 2>/dev/null | grep -i perl | sed 's/^/    /' || true
+    ls -l /usr/share/doc/ldirectord/ 2>&1 | sed 's/^/    /' || true
     test_execution ldirectord.service
     systemctl start ldirectord.service
     sed -i 's\ExecStart=/usr/sbin/ldirectord\ExecStart=/usr/sbin/ldirectord -d\g' /usr/lib/systemd/system/ldirectord.service
