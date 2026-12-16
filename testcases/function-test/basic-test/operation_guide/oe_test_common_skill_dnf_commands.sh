@@ -37,18 +37,31 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start to run test."
     if [ "${config_manager_ready}" -eq 1 ]; then
-        dnf5 config-manager setopt OS.enabled=0
-        CHECK_RESULT $? 0 0 "Failed to set the OS repository to be unavailable"
-        dnf5 repo list --all | grep -w "OS"
-        CHECK_RESULT $? 0 0 "Failed to list the OS repository among all repositories"
-        dnf5 repo list --enabled | grep -vw "OS"
-        CHECK_RESULT $? 0 0 "The OS repository is still listed as enabled"
-        dnf5 repo list --disabled | grep -w "OS"
-        CHECK_RESULT $? 0 0 "Failed to list the disabled OS repository"
-        dnf5 config-manager setopt OS.enabled=1
-        CHECK_RESULT $? 0 0 "Failed to set the OS repository to be available"
-        dnf5 repo list --enabled | grep -w "OS"
-        CHECK_RESULT $? 0 0 "The OS repository is not listed as enabled after re-enabling it"
+        # repo id 不能写死成 OS：实际仓库名随镜像而异，写死会取到空并让下面几条
+        # grep 全部落空。改为从 dnf5 repo list --all 的第一列解析真实 repo id。
+        repo_list_file=/tmp/dnf5_repo_list.txt
+        dnf5 repo list --all >"${repo_list_file}" 2>&1
+        repo_id=$(awk 'NR>1 {print $1; exit}' "${repo_list_file}")
+        if [ -z "${repo_id}" ]; then
+            # 截断用 tail -c 而不是 head：head 会提前关闭管道，可能把后续 CHECK_RESULT 一起吞掉。
+            LOG_INFO "dnf5 repo list --all (last 200KB):"
+            tail -c 200000 "${repo_list_file}" | sed 's/^/    /'
+            CHECK_RESULT 1 0 0 "no repo id found in dnf5 repo list"
+            return 1
+        fi
+        LOG_INFO "Using repo id '${repo_id}' for the config-manager checks"
+        dnf5 config-manager setopt "${repo_id}.enabled=0"
+        CHECK_RESULT $? 0 0 "Failed to set the ${repo_id} repository to be unavailable"
+        dnf5 repo list --all | grep -w "${repo_id}"
+        CHECK_RESULT $? 0 0 "Failed to list the ${repo_id} repository among all repositories"
+        dnf5 repo list --enabled | grep -vw "${repo_id}"
+        CHECK_RESULT $? 0 0 "The ${repo_id} repository is still listed as enabled"
+        dnf5 repo list --disabled | grep -w "${repo_id}"
+        CHECK_RESULT $? 0 0 "Failed to list the disabled ${repo_id} repository"
+        dnf5 config-manager setopt "${repo_id}.enabled=1"
+        CHECK_RESULT $? 0 0 "Failed to set the ${repo_id} repository to be available"
+        dnf5 repo list --enabled | grep -w "${repo_id}"
+        CHECK_RESULT $? 0 0 "The ${repo_id} repository is not listed as enabled after re-enabling it"
         SLEEP_WAIT 5
     else
         LOG_WARN "Skipped the OS repository toggle checks: the dnf5 config-manager plugin is not installed."
