@@ -71,7 +71,10 @@ function run_test() {
     CHECK_RESULT $? 0 0 "sqlformat --wrap_after parameter failed"
 
     # 测试 --comma_first 参数
-    sqlformat --comma_first ./test.sql
+    # sqlformat --help 原文：`--comma_first COMMA_FIRST  Insert linebreak before
+    # comma (default False)` —— 该选项需要取值，直接跟文件名会把 ./test.sql
+    # 当成它的值，从而报 "missing filename"。
+    sqlformat --comma_first True ./test.sql
     CHECK_RESULT $? 0 0 "sqlformat --comma_first parameter failed"
 
     # 测试 --encoding 参数
