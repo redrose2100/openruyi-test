@@ -22,27 +22,43 @@ _RPMBUILD_BAKUP_DIR="${HOME}/.rpmbuild.$(date +'%s')"
 
 function pre_test() {
     LOG_INFO "Start environmental preparation."
-    DNF_INSTALL "rpmdevtools"
+    DNF_INSTALL "rpmdevtools python3"
 
     test -d "${HOME}/rpmbuild" \
         && mv -f "${HOME}/rpmbuild" "$_RPMBUILD_BAKUP_DIR" \
         && LOG_INFO "Successfully move ${HOME}/rpmbuild to ${_RPMBUILD_BAKUP_DIR}."
 
-    # 自带 file:// 源素材，不联网；SRC_DIR 用固定绝对路径，因为用例会 su 到别的用户，
+    # 自带源素材，不联网；SRC_DIR 用固定绝对路径，因为用例会 su 到别的用户，
     # cwd 与 HOME 都会变，$PWD 拼出的路径不可靠。
+    # spectool 按 URL 取源文件，file:// 不被它当作可下载协议（会表现为"文件不存在"），
+    # 因此这里起本地 http 服务，端口从 8000 起探测空闲。
     SRC_DIR=/tmp/rpmdevtools-spectool-src
     mkdir -p "${SRC_DIR}" local-src ./test_dir
     echo hi >local-src/README
     tar czf "${SRC_DIR}/local-test-1.0.tar.gz" -C local-src .
     echo "local patch" >"${SRC_DIR}/local-test-1.0.patch"
-    cat > ./local_spectool.spec <<'EOF'
+    SPECTOOL_PORT=""
+    for p in 8000 8001 8002 8003 8004 8005; do
+        if ! (exec 3<>"/dev/tcp/127.0.0.1/${p}") 2>/dev/null; then
+            SPECTOOL_PORT=${p}
+            break
+        fi
+    done
+    [ -n "${SPECTOOL_PORT}" ]
+    CHECK_RESULT $? 0 0 "no free local http port in 8000-8005"
+    (
+        cd "${SRC_DIR}" && exec python3 -m http.server "${SPECTOOL_PORT}"
+    ) >/tmp/rpmdevtools-spectool-http.log 2>&1 &
+    SPECTOOL_HTTP_PID=$!
+    SLEEP_WAIT 2
+    cat > ./local_spectool.spec <<EOF
 Name:           local-test
 Version:        1.0
 Release:        1%{?dist}
 Summary:        Local spec for the rpmdev-spectool assertions
 License:        MIT
-Source0:        file:///tmp/rpmdevtools-spectool-src/local-test-1.0.tar.gz
-Patch1:         file:///tmp/rpmdevtools-spectool-src/local-test-1.0.patch
+Source0:        http://127.0.0.1:${SPECTOOL_PORT}/local-test-1.0.tar.gz
+Patch1:         http://127.0.0.1:${SPECTOOL_PORT}/local-test-1.0.patch
 %description
 Local spec, no external distribution content.
 %prep
@@ -125,7 +141,8 @@ function run_test() {
 function post_test() {
     LOG_INFO "Start to restore the test environment."
     DNF_REMOVE "$@"
-    rm -rf "${HOME}/rpmbuild" ./local_spectool.spec ./local-src ./test_dir ./local-test-1.0.tar.gz "${SRC_DIR}" ./*tar.gz
+    [ -n "${SPECTOOL_HTTP_PID}" ] && kill "${SPECTOOL_HTTP_PID}" 2>/dev/null
+    rm -rf "${HOME}/rpmbuild" ./local_spectool.spec ./local-src ./test_dir ./local-test-1.0.tar.gz "${SRC_DIR}" ./*tar.gz /tmp/rpmdevtools-spectool-http.log
     test -d "$_RPMBUILD_BAKUP_DIR" \
         && mv -f "$_RPMBUILD_BAKUP_DIR" "${HOME}/rpmbuild" \
         && LOG_INFO "Successfully move ${_RPMBUILD_BAKUP_DIR} to ${HOME}/rpmbuild."
