@@ -39,8 +39,21 @@ EOF
     CHECK_RESULT $? 0 0 "Error, Fail to save available_drivers.pl"
     chmod +x available_drivers.pl
     CHECK_RESULT $? 0 0 "Error,Fail to add execute command"
-    num=$(./available_drivers.pl | wc -l)
-    CHECK_RESULT "$num" 6 0 "Error, The quantity is inconsistent with the output result"
+    drivers=$(./available_drivers.pl)
+    CHECK_RESULT $? 0 0 "Error, Fail to list the available DBI drivers"
+    [ -n "${drivers}" ]
+    CHECK_RESULT $? 0 0 "Error, The output of the available DBI drivers is empty"
+    num=$(printf '%s\n' "${drivers}" | grep -c .)
+    expected=$(perl -MDBI -e 'my @d = DBI->available_drivers(); print scalar @d')
+    CHECK_RESULT $? 0 0 "Error, Fail to count the available DBI drivers from DBI"
+    CHECK_RESULT "${num}" "${expected}" 0 "Error, The quantity is inconsistent with the output result"
+    while IFS= read -r driver; do
+        [ -z "${driver}" ] && continue
+        perl -M"DBD::${driver}" -e 1
+        CHECK_RESULT $? 0 0 "Error, The driver DBD::${driver} listed in the output cannot be loaded"
+    done <<< "${drivers}"
+    duplicate=$(printf '%s\n' "${drivers}" | grep . | sort | uniq -d)
+    CHECK_RESULT "${duplicate}" "" 0 "Error, The output contains duplicate drivers: ${duplicate}"
     LOG_INFO "End to run test."
 }
 
