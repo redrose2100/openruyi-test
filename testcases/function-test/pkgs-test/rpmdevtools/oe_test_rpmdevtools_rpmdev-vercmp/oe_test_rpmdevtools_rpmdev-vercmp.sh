@@ -28,15 +28,21 @@ function pre_test() {
         && mv -f "${HOME}/rpmbuild" "$_RPMBUILD_BAKUP_DIR" \
         && LOG_INFO "Successfully move ${HOME}/rpmbuild to ${_RPMBUILD_BAKUP_DIR}."
 
-    # 不再下载外部发行版的 spec；spectool 断言改用用例自带的完整 spec。
+    # 自带 file:// 源素材，不联网；SRC_DIR 用固定绝对路径，因为用例会 su 到别的用户，
+    # cwd 与 HOME 都会变，$PWD 拼出的路径不可靠。
+    SRC_DIR=/tmp/rpmdevtools-spectool-src
+    mkdir -p "${SRC_DIR}" local-src ./test_dir
+    echo hi >local-src/README
+    tar czf "${SRC_DIR}/local-test-1.0.tar.gz" -C local-src .
+    echo "local patch" >"${SRC_DIR}/local-test-1.0.patch"
     cat > ./local_spectool.spec <<'EOF'
 Name:           local-test
 Version:        1.0
 Release:        1%{?dist}
 Summary:        Local spec for the rpmdev-spectool assertions
 License:        MIT
-Source0:        local-test-1.0.tar.gz
-Patch1:         local-test-0.2.patch
+Source0:        file:///tmp/rpmdevtools-spectool-src/local-test-1.0.tar.gz
+Patch1:         file:///tmp/rpmdevtools-spectool-src/local-test-1.0.patch
 %description
 Local spec, no external distribution content.
 %prep
@@ -82,6 +88,36 @@ function run_test() {
     CHECK_RESULT $? 0 0 "Failed option: -p"
     rpmdev-spectool -d 'test test1' local_spectool.spec
     CHECK_RESULT $? 0 0 "Failed option: -d"
+    LOG_INFO "Diagnostics: spectool -g: $(rpmdev-spectool -g local_spectool.spec 2>&1)"
+    rpmdev-spectool -g local_spectool.spec
+    CHECK_RESULT $? 0 0 "Failed option: -g"
+    test -f ./local-test-1.0.tar.gz
+    CHECK_RESULT $? 0 0 "Failed option: -g, tarball missing"
+    rm -f ./local-test-1.0.tar.gz
+    LOG_INFO "Diagnostics: spectool -C: $(rpmdev-spectool -g -C ./test_dir local_spectool.spec 2>&1)"
+    rpmdev-spectool -g -C ./test_dir local_spectool.spec
+    CHECK_RESULT $? 0 0 "Failed option: -C"
+    test -f ./test_dir/*tar.gz
+    CHECK_RESULT $? 0 0 "Failed option: -C, tarball missing"
+    LOG_INFO "Diagnostics: spectool -R: $(rpmdev-spectool -g -R local_spectool.spec 2>&1)"
+    rpmdev-spectool -g -R local_spectool.spec
+    CHECK_RESULT $? 0 0 "Failed option: -R"
+    test -f "${HOME}/rpmbuild/SOURCES"/*tar.gz
+    CHECK_RESULT $? 0 0 "Failed option: -R, tarball missing"
+    rm -f ./local-test-1.0.tar.gz
+    LOG_INFO "Diagnostics: spectool -f: $(rpmdev-spectool -g -f local_spectool.spec 2>&1)"
+    rpmdev-spectool -g -f local_spectool.spec
+    CHECK_RESULT $? 0 0 "Failed option: -f"
+    test -f ./local-test-1.0.tar.gz
+    CHECK_RESULT $? 0 0 "Failed option: -f, tarball missing"
+    LOG_INFO "Diagnostics: spectool -n: $(rpmdev-spectool -g -n local_spectool.spec 2>&1)"
+    rpmdev-spectool -g -n local_spectool.spec | grep "local-test-1.0.tar.gz"
+    CHECK_RESULT $? 0 0 "Failed option: -n"
+    LOG_INFO "Diagnostics: spectool -D: $(rpmdev-spectool -D -g local_spectool.spec 2>&1)"
+    rpmdev-spectool -D -g local_spectool.spec
+    CHECK_RESULT $? 0 0 "Failed option: -D"
+    test -f ./local-test-1.0.tar.gz
+    CHECK_RESULT $? 0 0 "Failed option: -D, tarball missing"
 
     LOG_INFO "End to run test."
 }
@@ -89,7 +125,7 @@ function run_test() {
 function post_test() {
     LOG_INFO "Start to restore the test environment."
     DNF_REMOVE "$@"
-    rm -rf "${HOME}/rpmbuild" ./local_spectool.spec ./*tar.xz
+    rm -rf "${HOME}/rpmbuild" ./local_spectool.spec ./local-src ./test_dir ./local-test-1.0.tar.gz "${SRC_DIR}" ./*tar.gz
     test -d "$_RPMBUILD_BAKUP_DIR" \
         && mv -f "$_RPMBUILD_BAKUP_DIR" "${HOME}/rpmbuild" \
         && LOG_INFO "Successfully move ${_RPMBUILD_BAKUP_DIR} to ${HOME}/rpmbuild."
