@@ -27,6 +27,10 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start testing..."
+    LOG_INFO "Diagnostics: id: $(id 2>&1)"
+    LOG_INFO "Diagnostics: cat /proc/keys (head 20): $(cat /proc/keys 2>&1 | head -20)"
+    LOG_INFO "Diagnostics: keyctl show: $(keyctl show 2>&1)"
+    LOG_INFO "Diagnostics: maxkeys: $(cat /proc/sys/kernel/keys/maxkeys 2>&1)"
     keyctl --version | grep "keyctl from keyutils"
     CHECK_RESULT $? 0 0 "version error"
     keyctl supports | grep "have_capabilities"
@@ -38,10 +42,16 @@ function run_test() {
     CHECK_RESULT $? 0 0 "search user failed"
     key_id=$(keyctl request user mykey:hello)
     echo -n zebra | keyctl pupdate ${key_id}
-    keyctl pipe ${key_id} | grep "zebra"
+    pupdate_rc=$?
+    keyctl pipe ${key_id} >/tmp/keyctl_pipe.out 2>&1
+    pipe_rc=$?
+    LOG_INFO "Diagnostics: keyctl pupdate rc=${pupdate_rc}; keyctl pipe rc=${pipe_rc}: $(cat /tmp/keyctl_pipe.out)"
+    grep "zebra" /tmp/keyctl_pipe.out
     CHECK_RESULT $? 0 0 "keyctl update failed"
-    keyctl revoke ${key_id}
-    CHECK_RESULT $? 0 0 "keyctl revoke failed"
+    keyctl revoke ${key_id} >/tmp/keyctl_revoke.out 2>&1
+    revoke_rc=$?
+    LOG_INFO "Diagnostics: keyctl revoke rc=${revoke_rc}: $(cat /tmp/keyctl_revoke.out)"
+    CHECK_RESULT "${revoke_rc}" 0 0 "keyctl revoke failed"
     keyctl clear @u
     keyctl list @u | grep "user: mykey:hello"
     CHECK_RESULT $? 0 1 "keyctl clear failed"
