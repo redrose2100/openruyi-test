@@ -21,7 +21,14 @@ source "../common/common_lib.sh"
 
 function pre_test() {
     LOG_INFO "Start environmental preparation."
-    DNF_INSTALL "gdbm gdbm-devel"
+    DNF_INSTALL "gdbm gdbm-devel" >/tmp/gdbm_dnf.out 2>&1
+    gdbm_dnf_rc=$?
+    LOG_INFO "Diagnostics: dnf install gdbm gdbm-devel rc=${gdbm_dnf_rc}: $(cat /tmp/gdbm_dnf.out)"
+    LOG_INFO "Diagnostics: dnf repolist --all: $(dnf repolist --all 2>&1)"
+    LOG_INFO "Diagnostics: dnf repoquery --duplicates: $(dnf repoquery --duplicates 2>&1)"
+    LOG_INFO "Diagnostics: repo files: $(cat /etc/yum.repos.d/*.repo 2>&1 | grep -E '^\[|baseurl|enabled')"
+    LOG_INFO "Diagnostics: rpm -q gdbm gdbm-devel: $(rpm -q gdbm gdbm-devel 2>&1)"
+    LOG_INFO "Diagnostics: dnf list --showduplicates gdbm: $(dnf list --showduplicates gdbm 2>&1)"
     mkdir /tmp/test
     cd /tmp/test
     gdbmtool -n test.gdbm <<EOF
