@@ -22,11 +22,14 @@ source "${OET_PATH}/testcases/function-test/pkgs-test/common/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL "clamav* clamd procps"
+    # 原脚本写 /etc/clamd.d/scan.conf，该文件在 openRuyi 不存在
+    # （clamav.spec:164 只有 /etc/clamav/clamd.conf）。
+    cp -f /etc/clamav/clamd.conf /etc/clamav/clamd.conf.bak
     echo "LogSyslog yes
 TCPSocket 3310
 TCPAddr ${NODE1_IPV4}
 User clamscan
-OnAccessIncludePath /home" >/etc/clamd.d/scan.conf
+OnAccessIncludePath /home" >/etc/clamav/clamd.conf
     /usr/sbin/clamd
     LOG_INFO "End of environmental preparation!"
 }
@@ -40,7 +43,11 @@ function run_test() {
 
 function post_test() {
     LOG_INFO "start environment cleanup."
+    systemctl stop clamonacc.service
     pgrep -f clamd | xargs kill -9
+    if [ -f /etc/clamav/clamd.conf.bak ]; then
+        mv -f /etc/clamav/clamd.conf.bak /etc/clamav/clamd.conf
+    fi
     DNF_REMOVE "$@"
     LOG_INFO "Finish environment cleanup!"
 }
