@@ -23,7 +23,6 @@ function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     deploy_env
     DNF_INSTALL tree
-    add_low_repo
     LOG_INFO "Finish preparing the test environment."
 }
 
@@ -79,7 +78,6 @@ function run_test() {
 function post_test() {
     LOG_INFO "Start to restore the test environment."
     clear_env
-    delete_low_repo
     DNF_REMOVE 1 "tree sysstat"
     LOG_INFO "Finish restoring the test environment."
 }
