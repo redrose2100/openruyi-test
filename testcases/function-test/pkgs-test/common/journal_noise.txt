@@ -23,3 +23,9 @@
 # verified: 2026-12-16, openRuyi riscv64, polkitd
 Error opening rules directory: /run/polkit-1/rules.d
 Error opening rules directory: /usr/local/share/polkit-1/rules.d
+
+# reason: gpm re-opens its pid file during startup and logs this error when the
+# file is not referenceable yet; the daemon keeps running. The entry pins both
+# the message and the /run/gpm.pid path, so other gpm ERRORs still fail.
+# verified: 2026-12-16, openRuyi riscv64, gpm
+Failed to create reference to PID from file /run/gpm.pid
