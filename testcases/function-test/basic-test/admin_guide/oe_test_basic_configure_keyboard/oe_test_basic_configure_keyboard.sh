@@ -29,9 +29,9 @@ function run_test() {
     CHECK_RESULT $?
     localectl status | grep "Keymap"
     CHECK_RESULT $?
-    localectl set-keymap be-oss
-    localectl status | grep -i 'Keymap' | awk -F " " '{print$3}' | grep "be-oss"
-    CHECK_RESULT $?
+    # be-oss 在 kbd 2.9.0 的上游布局里不存在（比利时布局只有 be-latin1 与 bepo
+    # 系列，无 be-oss、无 be2），kbd.spec:68 装的是整个 keymaps 目录，
+    # 因此该断言的对象未定义，删除；be-latin1 的覆盖见后续提交。
     LOG_INFO "End of testcase execution!"
 }
 
