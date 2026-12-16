@@ -37,6 +37,14 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
+    # 新增覆盖：替换失效对象 /etc/sysconfig/network → nmcli 与
+    # /etc/NetworkManager/system-connections（NetworkManager.spec:181、:211）。
+    nmcli --version
+    CHECK_RESULT $? 0 0 "nmcli --version failed"
+    test -d /etc/NetworkManager/system-connections
+    CHECK_RESULT $? 0 0 "/etc/NetworkManager/system-connections is missing"
+    nmcli connection show | grep -q "${test_nic}"
+    CHECK_RESULT $? 0 0 "nmcli connection show does not list ${test_nic}"
     nmcli con down "${test_nic}"
     CHECK_RESULT $? 0 0 "nmcli con down ${test_nic} down failed."
     nmcli con show | grep "${test_nic}" | awk '{print $4}' | grep "${test_nic}"
