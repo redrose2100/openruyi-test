@@ -23,6 +23,9 @@ source "${OET_PATH}"/libs/locallibs/common_lib.sh
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL "perl-DBI"
+    # 正对照：先确认 DBD/Proxy.pm 到底由哪个包提供（空输出＝没有包提供）。
+    # 本轮不删任何 DBD::Proxy 子项，等这条日志回来再决定删除还是补装。
+    LOG_INFO "rpm -qf DBD/Proxy.pm: $(rpm -qf /usr/lib/perl5/vendor_perl/DBD/Proxy.pm 2>&1 || true)"
     LOG_INFO "End to prepare the test environment."
 }
 
