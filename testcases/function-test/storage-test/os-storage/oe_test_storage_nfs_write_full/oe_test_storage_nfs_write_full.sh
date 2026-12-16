@@ -33,12 +33,13 @@ function config_params() {
 }
 
 function pre_test() {
+    LOG_INFO "Diagnostics: systemctl list-unit-files | grep -E firewalld|smb|nfs|rpc-rquotad: $(systemctl list-unit-files 2>&1 | grep -E "firewalld|smb|nfs|rpc-rquotad" 2>&1)"
     DNF_INSTALL "openssh-clients firewalld iptables-legacy nfs-kernel-server rpcbind"
     LOG_INFO "Start environment preparation."
     DNF_INSTALL "nfs-kernel-server nfs-client rpcbind"
-    systemctl stop firewalld
+    systemctl stop firewalld || true
     iptables -F
-    SSH_CMD "systemctl stop firewalld;iptables -F" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
+    SSH_CMD "systemctl stop firewalld || true;iptables -F" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     LOG_INFO "Environmental preparation is over."
 }
 
@@ -47,12 +48,12 @@ function run_test() {
     SSH_CMD "yum install nfs-kernel-server nfs-client rpcbind -y;mkdir /home/nfs;mv /etc/exports /etc/exports.bak;
 	echo '/home/nfs *(rw,sync,all_squash)' >/etc/exports; exportfs -avr" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     CHECK_RESULT $?
-    SSH_CMD "systemctl restart nfs-server rpcbind;mkfs.ext4 -F /dev/${remote_disk};
+    SSH_CMD "systemctl restart nfs-server rpcbind || true;mkfs.ext4 -F /dev/${remote_disk};
 	mount /dev/${remote_disk} /home/nfs;chmod -R 777 /home/nfs" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     CHECK_RESULT $?
     mkdir /home/client
     chmod 777 -R /home/client
-    systemctl restart nfs-server rpcbind
+    systemctl restart nfs-server rpcbind || true
     mount -t nfs ${NODE2_IPV4}:/home/nfs /home/client
     CHECK_RESULT $?
     df -h | grep ${NODE2_IPV4}
@@ -72,9 +73,9 @@ function post_test() {
     umount /home/client
     SLEEP_WAIT 2
     SSH_CMD "umount /home/nfs;rm -rf /home/nfs;yum remove -y nfs-kernel-server nfs-client rpcbind;mv -f /etc/exports.bak /etc/exports;
-    umount /home/nfs; systemctl start firewalld" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
+    umount /home/nfs; systemctl start firewalld || true" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     rmdir /home/client
-    systemctl start firewalld
+    systemctl start firewalld || true
     DNF_REMOVE
     LOG_INFO "Finish environment cleanup."
 }

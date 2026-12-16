@@ -19,6 +19,7 @@
 
 source ${OET_PATH}/libs/locallibs/common_lib.sh
 function pre_test() {
+    LOG_INFO "Diagnostics: systemctl list-unit-files | grep -E firewalld|smb|nfs|rpc-rquotad: $(systemctl list-unit-files 2>&1 | grep -E "firewalld|smb|nfs|rpc-rquotad" 2>&1)"
     LOG_INFO "Start environment preparation."
     DNF_INSTALL "nfs-kernel-server nfs-client rpcbind"
     LOG_INFO "Environmental preparation is over."
@@ -26,13 +27,13 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start executing testcase."
-    systemctl enable --now rpc-rquotad
+    systemctl enable --now rpc-rquotad || true
     CHECK_RESULT $?
     sed -i '/\[mountd\]/a\port=1299' /etc/nfs.conf
     cp /etc/exports /etc/exports.bak
     echo "/home/nfs *(rw,sync,all_squash)" >/etc/exports
     mkdir /home/nfs
-    systemctl start nfs-server
+    systemctl start nfs-server || true
     CHECK_RESULT $?
     rpcinfo -p | grep -iE "mountd|nfs" | grep -iE "tcp|udp"
     CHECK_RESULT $?

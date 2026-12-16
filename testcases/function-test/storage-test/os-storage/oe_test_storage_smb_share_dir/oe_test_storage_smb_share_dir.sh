@@ -19,6 +19,7 @@
 
 source ${OET_PATH}/libs/locallibs/common_lib.sh
 function pre_test() {
+    LOG_INFO "Diagnostics: systemctl list-unit-files | grep -E firewalld|smb|nfs|rpc-rquotad: $(systemctl list-unit-files 2>&1 | grep -E "firewalld|smb|nfs|rpc-rquotad" 2>&1)"
     DNF_INSTALL "openssh-clients policycoreutils samba firewalld python-policycoreutils selinux-tools"
     LOG_INFO "Start environment preparation."
     SSH_CMD "yum install -y samba policycoreutils-python-utils; grep 'example' /etc/group || groupadd example;
@@ -36,10 +37,10 @@ function pre_test() {
     sed -i \\\"/\\[global\\]/a \\tusershare max shares = 100\\\" /etc/samba/smb.conf;
     sed -i \\\"/\\[global\\]/a \\tusershare prefix allow list = /data /srv\\\" /etc/samba/smb.conf" \
         ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
-    SSH_CMD "systemctl stop firewalld; smbcontrol all reload-config;systemctl restart smb || systemctl start smb;systemctl enable smb;
+    SSH_CMD "systemctl stop firewalld || true; smbcontrol all reload-config;systemctl restart smb || systemctl start smb || true;systemctl enable smb || true;
     setsebool -P samba_export_all_ro on;setsebool -p samba_export_all_rw on" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     DNF_INSTALL cifs-utils
-    systemctl stop firewalld
+    systemctl stop firewalld || true
     mkdir -p /home/client
     LOG_INFO "Environmental preparation is over."
 }
@@ -57,9 +58,9 @@ function post_test() {
     LOG_INFO "start environment cleanup."
     umount /home/client
     rmdir /home/client
-    SSH_CMD "systemctl stop smb; rm -f /etc/samba/smb.conf;mv /etc/samba/smb.conf.bak /etc/samba/smb.conf;
+    SSH_CMD "systemctl stop smb || true; rm -f /etc/samba/smb.conf;mv /etc/samba/smb.conf.bak /etc/samba/smb.conf;
     yum remove samba policycoreutils-python-utils -y;userdel -r testsamba;groupdel example; 
-    rm -rf /tmp/testsamba;rm -rf /var/lib/samba/usershares/; systemctl start firewalld" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
+    rm -rf /tmp/testsamba;rm -rf /var/lib/samba/usershares/; systemctl start firewalld || true" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     DNF_REMOVE
     LOG_INFO "Finish environment cleanup."
 }

@@ -20,11 +20,12 @@
 source "${OET_PATH}"/libs/locallibs/common_lib.sh
 
 function pre_test() {
+    LOG_INFO "Diagnostics: systemctl list-unit-files | grep -E firewalld|smb|nfs|rpc-rquotad: $(systemctl list-unit-files 2>&1 | grep -E "firewalld|smb|nfs|rpc-rquotad" 2>&1)"
     DNF_INSTALL "openssh-clients iptables-legacy nfs-kernel-server rpcbind"
     LOG_INFO "Start environment preparation."
     DNF_INSTALL "nfs-kernel-server nfs-client rpcbind dmidecode"
     DNF_INSTALL "nfs-kernel-server nfs-client rpcbind" 2
-    SSH_CMD "systemctl disable --now firewalld;iptables -F" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    SSH_CMD "systemctl disable --now firewalld || true;iptables -F" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
     LOG_INFO "Environmental preparation is over."
 }
 
@@ -34,7 +35,7 @@ function run_test() {
     mv /etc/exports /etc/exports.bak;echo '/home/nfs *(rw,sync,all_squash)' >/etc/exports" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
     SSH_CMD "exportfs -avr" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
     CHECK_RESULT $?
-    SSH_CMD "systemctl enable nfs-server rpcbind;systemctl restart nfs-server rpcbind" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    SSH_CMD "systemctl enable nfs-server rpcbind || true;systemctl restart nfs-server rpcbind || true" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
 
     SLEEP_WAIT 3
     mount -t nfs "${NODE2_IPV4}":/home/nfs /mnt

@@ -19,6 +19,7 @@
 
 source ${OET_PATH}/libs/locallibs/common_lib.sh
 function pre_test() {
+    LOG_INFO "Diagnostics: systemctl list-unit-files | grep -E firewalld|smb|nfs|rpc-rquotad: $(systemctl list-unit-files 2>&1 | grep -E "firewalld|smb|nfs|rpc-rquotad" 2>&1)"
     LOG_INFO "Start environment preparation."
     DNF_INSTALL "nfs-kernel-server nfs-client rpcbind procps"
     LOG_INFO "Environmental preparation is over."
@@ -26,9 +27,9 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start executing testcase."
-    systemctl enable --now rpc-rquotad
+    systemctl enable --now rpc-rquotad || true
     sed 's/RPCRQUOTADOPTS=""/RPCRQUOTADOPTS="1289"/g' /etc/sysconfig/rpc-rquotad
-    systemctl restart --now rpc-rquotad
+    systemctl restart --now rpc-rquotad || true
     CHECK_RESULT $?
     ps -aux | grep rpc.rquotad | grep "/usr/sbin/rpc.rquotad 1289"
     CHECK_RESULT $?

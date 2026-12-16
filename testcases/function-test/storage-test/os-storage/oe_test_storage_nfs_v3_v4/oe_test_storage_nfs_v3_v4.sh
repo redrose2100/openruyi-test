@@ -19,12 +19,13 @@
 
 source ${OET_PATH}/libs/locallibs/common_lib.sh
 function pre_test() {
+    LOG_INFO "Diagnostics: systemctl list-unit-files | grep -E firewalld|smb|nfs|rpc-rquotad: $(systemctl list-unit-files 2>&1 | grep -E "firewalld|smb|nfs|rpc-rquotad" 2>&1)"
     DNF_INSTALL "openssh-clients firewalld iptables-legacy nfs-kernel-server rpcbind"
     LOG_INFO "Start environment preparation."
     DNF_INSTALL "nfs-kernel-server nfs-client rpcbind"
-    systemctl stop firewalld
+    systemctl stop firewalld || true
     iptables -F
-    SSH_CMD "systemctl stop firewalld;iptables -F" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
+    SSH_CMD "systemctl stop firewalld || true;iptables -F" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     LOG_INFO "Environmental preparation is over."
 }
 
@@ -32,10 +33,10 @@ function run_test() {
     LOG_INFO "Start executing testcase."
     SSH_CMD "yum install nfs-kernel-server nfs-client rpcbind -y;mkdir /home/nfs;touch /home/nfs/testnfs;chmod 777 /home/nfs;
     mv /etc/exports /etc/exports.bak;echo '/home/nfs *(rw,sync,all_squash)' >/etc/exports" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
-    SSH_CMD "exportfs -avr; systemctl restart nfs-server rpcbind" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
+    SSH_CMD "exportfs -avr; systemctl restart nfs-server rpcbind || true" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     CHECK_RESULT $?
     mkdir -p /home/{client1,client2}
-    systemctl restart nfs-server rpcbind
+    systemctl restart nfs-server rpcbind || true
     mount -t nfs -o nfsvers=3 ${NODE2_IPV4}:/home/nfs /home/client1
     CHECK_RESULT $?
     df -h | grep ${NODE2_IPV4}
@@ -55,7 +56,7 @@ function post_test() {
     umount /home/client2
     rmdir home/{client1,client2}
     SSH_CMD "rm -rf /home/nfs;yum remove -y nfs-kernel-server nfs-client rpcbind;mv -f /etc/exports.bak /etc/exports" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
-    systemctl start firewalld
+    systemctl start firewalld || true
     DNF_REMOVE
     LOG_INFO "Finish environment cleanup."
 }

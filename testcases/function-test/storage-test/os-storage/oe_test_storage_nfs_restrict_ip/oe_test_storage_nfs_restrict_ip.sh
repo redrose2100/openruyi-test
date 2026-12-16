@@ -19,12 +19,13 @@
 
 source ${OET_PATH}/libs/locallibs/common_lib.sh
 function pre_test() {
+    LOG_INFO "Diagnostics: systemctl list-unit-files | grep -E firewalld|smb|nfs|rpc-rquotad: $(systemctl list-unit-files 2>&1 | grep -E "firewalld|smb|nfs|rpc-rquotad" 2>&1)"
     DNF_INSTALL "openssh-clients firewalld iptables-legacy nfs-kernel-server"
     LOG_INFO "Start environment preparation."
     DNF_INSTALL "nfs-kernel-server nfs-client rpcbind"
-    systemctl stop firewalld
+    systemctl stop firewalld || true
     iptables -F
-    SSH_CMD "systemctl stop firewalld;iptables -F;yum install nfs-kernel-server nfs-client rpcbind -y;mkdir /home/nfs;chmod 777 /home/nfs;
+    SSH_CMD "systemctl stop firewalld || true;iptables -F;yum install nfs-kernel-server nfs-client rpcbind -y;mkdir /home/nfs;chmod 777 /home/nfs;
     mv /etc/exports /etc/exports.bak;echo '/home/nfs *(rw,sync,no_wdelay,anonuid=0,anongid=0,no_subtree_check)' >/etc/exports" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     SSH_CMD "exportfs -; systemctl restart nfs" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     CHECK_RESULT $?
@@ -47,7 +48,7 @@ function post_test() {
     umount /home/client
     rmdir /home/client
     SSH_CMD "rm -rf /home/nfs;yum remove -y nfs-kernel-server nfs-client rpcbind;mv -f /etc/exports.bak /etc/exports" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
-    systemctl start firewalld
+    systemctl start firewalld || true
     DNF_REMOVE
     LOG_INFO "Finish environment cleanup."
 }
