@@ -33,7 +33,11 @@ function run_test() {
     test_reload polkit.service
     systemctl is-active polkit | grep -q "^active"
     CHECK_RESULT $? 0 0 "polkit is not active"
-    polkitd --version
+    # polkitd 装在 %{_prefix}/lib/polkit-1/ 下（polkit.spec:90），不在 PATH 里；
+    # 用绝对路径调用，并先断言该二进制存在且可执行。
+    [ -x /usr/lib/polkit-1/polkitd ]
+    CHECK_RESULT $? 0 0 "polkitd binary missing or not executable at /usr/lib/polkit-1/polkitd"
+    /usr/lib/polkit-1/polkitd --version
     CHECK_RESULT $? 0 0 "polkitd --version failed"
     LOG_INFO "Finish test!"
 }
