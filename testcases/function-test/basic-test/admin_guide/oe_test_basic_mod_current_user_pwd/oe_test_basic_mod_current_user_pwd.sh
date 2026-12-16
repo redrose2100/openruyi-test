@@ -45,8 +45,12 @@ function run_test() {
                 }
 }
 "
-    su test26 -c "ls /tmp/tmp26/tmp"
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "The scp to the remote host failed"
+    LOG_INFO "Diagnostics: remote copy: $(SSH_CMD "ls -l /tmp/tmp26/tmp" "${NODE1_IPV4}" "${NODE1_PASSWORD}" 2>&1)"
+    SSH_CMD "ls /tmp/tmp26/tmp" "${NODE1_IPV4}" "${NODE1_PASSWORD}"
+    CHECK_RESULT $? 0 0 "The remote copy /tmp/tmp26/tmp is missing on ${NODE1_IPV4}"
+    test -s /home/tmp
+    CHECK_RESULT $? 0 0 "The local source file /home/tmp is missing or empty"
     LOG_INFO "End of testcase execution!"
 }
 
