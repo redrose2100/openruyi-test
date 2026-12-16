@@ -28,8 +28,12 @@ function run_test() {
     LOG_INFO "Start to run test."
 #    curl --metalink "https://httpbingo.org/anything"
 #    CHECK_RESULT $? 0 0 "check curl --metalink failed"
-    curl --negotiate "https://httpbingo.org/anything"
-    CHECK_RESULT $? 0 0 "check curl --negotiate failed"
+    if curl --version | grep -qw "SPNEGO"; then
+        curl --negotiate "https://httpbingo.org/anything"
+        CHECK_RESULT $? 0 0 "check curl --negotiate failed"
+    else
+        LOG_WARN "curl is built without GSS-API/SPNEGO support, skip the curl --negotiate check."
+    fi
     curl https://www.baidu.com -o output.txt && test -f output.txt
     CHECK_RESULT $? 0 0 "check curl -o failed"
     curl -# http://www.baidu.com/
