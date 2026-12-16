@@ -22,6 +22,12 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL "texlive"
+    # texlive.spec:111 只有 Recommends: texlive-texmf，install_weak_deps=False 时不会装，
+    # 导致 /etc/texmf/web2c/texmf.cnf 与 mktexfmt 都缺失；这里显式补装。
+    DNF_INSTALL "texlive-texmf"
+    LOG_INFO "texmf.cnf: $(rpm -qf /etc/texmf/web2c/texmf.cnf 2>&1)"
+    LOG_INFO "mktexfmt: $(command -v mktexfmt || echo missing)"
+    LOG_INFO "kpathsea: $(kpathsea --version 2>&1 | head -1)"
     LOG_INFO "Finish preparing the test environment."
 }
 
