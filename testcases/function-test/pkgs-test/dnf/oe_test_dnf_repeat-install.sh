@@ -29,13 +29,16 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start to run test."
     for((i=0;i<50;i++)); do
-        dnf -y install tree | grep "already installed"
-        CHECK_RESULT $?
+        dnf -y install tree
+        CHECK_RESULT $? 0 0 "Failed to install an already installed package"
+        rpm -q tree
+        CHECK_RESULT $? 0 0 "tree is not installed after the repeated install"
     done
     dnf -y remove tree
     for((i=0;i<50;i++)); do
-        dnf -y remove tree | grep "No match for argument: tree"
-        CHECK_RESULT $?
+        dnf -y remove tree
+        ! rpm -q tree
+        CHECK_RESULT $? 0 0 "tree is still installed after the repeated remove"
     done
     LOG_INFO "End of the test."
 }
