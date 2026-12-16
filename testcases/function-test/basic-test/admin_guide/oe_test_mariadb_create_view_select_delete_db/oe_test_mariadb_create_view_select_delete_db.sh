@@ -38,7 +38,25 @@ function pre_test() {
     cd - || exit
     rm -rf /var/lib/mysql/*
     DNF_INSTALL "mariadb selinux-tools"
+    # datadir 被清空后必须先初始化，否则 mariadb 以空 datadir 启动失败。
+    if command -v mariadb-install-db >/dev/null 2>&1; then
+        mariadb-install-db --user=mysql --datadir=/var/lib/mysql
+    else
+        mysql_install_db --user=mysql --datadir=/var/lib/mysql
+    fi
+    if [ $? -ne 0 ]; then
+        LOG_ERROR "mariadb datadir initialization failed"
+        journalctl -u mariadb -n 100 --no-pager
+        systemctl cat mariadb
+        exit 1
+    fi
     systemctl start mariadb
+    if [ $? -ne 0 ]; then
+        LOG_ERROR "mariadb failed to start after datadir initialization"
+        journalctl -u mariadb -n 100 --no-pager
+        systemctl cat mariadb
+        exit 1
+    fi
     SLEEP_WAIT 3
     mysqladmin -uroot password "${NODE1_PASSWORD}"
     LOG_INFO "Environmental preparation is over."
