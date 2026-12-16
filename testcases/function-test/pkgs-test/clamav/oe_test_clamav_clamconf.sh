@@ -29,19 +29,14 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start to run test."
 
-    clamconf -g clamd.d/scan.conf
-    CHECK_RESULT $? 0 0 "Execute clamconf -g clamd.d/scan.conf failed."
+    # /etc/clamd.d/scan.conf 与 /etc/mail/clamav-milter.conf 在 openRuyi 不存在
+    # （clamav.spec:164 只有 /etc/clamav/clamd.conf，:7 %bcond milter 0），
+    # 这两个文件的断言按未定义对象删除。
     clamconf -g freshclam.conf
     CHECK_RESULT $? 0 0 "Execute clamconf -g freshclam.conf failed."
-    clamconf -g mail/clamav-milter.conf
-    CHECK_RESULT $? 0 0 "Execute clamconf -g mail/clamav-milter.conf failed."
 
-    clamconf -c /etc/clamd.d/scan.conf | grep -i "Build information"
-    CHECK_RESULT $? 0 0 "Execute clamconf -g clamd.d/scan.conf failed."
     clamconf -c /etc/freshclam.conf | grep -i "Build information"
     CHECK_RESULT $? 0 0 "Execute clamconf -g freshclam.conf failed."
-    clamconf -c /etc/mail/clamav-milter.conf | grep -i "Build information"
-    CHECK_RESULT $? 0 0 "Execute clamconf -g mail/clamav-milter.conf failed."
 
     clamconf -V | grep "Clam AntiVirus Configuration Tool"
     CHECK_RESULT $? 0 0 "Check clamconf version failed."
