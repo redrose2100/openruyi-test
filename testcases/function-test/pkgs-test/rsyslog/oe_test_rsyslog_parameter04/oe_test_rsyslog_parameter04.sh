@@ -20,7 +20,7 @@ source ${OET_PATH}/libs/locallibs/common_lib.sh
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    DNF_INSTALL "rsyslog inetutils"
+    DNF_INSTALL "rsyslog inetutils selinux-tools iptables-nft"
     echo "local7.*  /var/log/test" >/etc/rsyslog.d/test.conf
     systemctl stop rsyslog
     LOG_INFO "End to prepare the test environment."
@@ -28,6 +28,9 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
+    LOG_INFO "Diagnostics: getenforce: $(getenforce 2>&1)"
+    LOG_INFO "Diagnostics: ls -d /sys/fs/selinux: $(ls -d /sys/fs/selinux 2>&1)"
+    LOG_INFO "Diagnostics: cmdline selinux: $(cat /proc/cmdline 2>&1 | grep -o "selinux=[^ ]*" 2>&1)"
     LOG_INFO "Diagnostics: rsyslogd -N1: $(rsyslogd -N1 2>&1)"
     LOG_INFO "Diagnostics: journalctl -u rsyslog -n 50: $(journalctl -u rsyslog -n 50 --no-pager 2>&1)"
     if [ -f /etc/rsyslog.d/test.conf ]; then

@@ -20,7 +20,7 @@ source "${OET_PATH}"/libs/locallibs/common_lib.sh
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    DNF_INSTALL "httpd rsyslog inetutils openssh-clients firewalld iptables-legacy selinux-tools"
+    DNF_INSTALL "httpd rsyslog inetutils openssh-clients firewalld iptables-nft selinux-tools"
     # firewalld/iptables/selinux are only changed for the duration of this run;
     # post_test restores the state recorded here.
     ORIG_FIREWALLD_ACTIVE=$(systemctl is-active firewalld 2>/dev/null)
@@ -45,6 +45,13 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
+    LOG_INFO "Diagnostics: getenforce: $(getenforce 2>&1)"
+    LOG_INFO "Diagnostics: ls -d /sys/fs/selinux: $(ls -d /sys/fs/selinux 2>&1)"
+    LOG_INFO "Diagnostics: cmdline selinux: $(cat /proc/cmdline 2>&1 | grep -o "selinux=[^ ]*" 2>&1)"
+    test -L /usr/sbin/iptables
+    CHECK_RESULT $? 0 0 "/usr/sbin/iptables should be an alternatives symlink"
+    readlink -f /usr/sbin/iptables | grep -q "iptables-nft"
+    CHECK_RESULT $? 0 0 "/usr/sbin/iptables does not point to iptables-nft"
     LOG_INFO "Diagnostics: rsyslogd -N1: $(rsyslogd -N1 2>&1)"
     LOG_INFO "Diagnostics: journalctl -u rsyslog -n 50: $(journalctl -u rsyslog -n 50 --no-pager 2>&1)"
     if [ -f /etc/rsyslog.d/test.conf ]; then
