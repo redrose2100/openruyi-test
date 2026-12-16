@@ -23,47 +23,54 @@ function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     OLD_LANG=$LANG
     export LANG=en_US.UTF-8
-    DNF_INSTALL "bc wget"
+    DNF_INSTALL "wget python3"
+    mkdir -p /tmp/www
+    dd if=/dev/urandom of=/tmp/www/testfile.bin bs=1M count=4 2>/dev/null
+    (cd /tmp/www && python3 -m http.server 18080 >/tmp/wget_http.log 2>&1 &)
+    SLEEP_WAIT 2
     LOG_INFO "End to prepare the test environment."
 }
 
 function run_test() {
     LOG_INFO "Start to run test."
-    wget https://repo.openeuler.org/openEuler-22.03-LTS/ISO/aarch64/openEuler-22.03-LTS-aarch64-dvd.iso.sha256sum --no-check-certificate
+    wget http://127.0.0.1:18080/testfile.bin
     CHECK_RESULT $? 0 0 "Failed to execute wget"
-    stat openEuler-22.03-LTS-aarch64-dvd.iso.sha256sum | grep 102
+    [ "$(stat -c%s testfile.bin)" = "4194304" ]
     CHECK_RESULT $? 0 0 "Failed to download"
-    wget -O test.tar.gz https://repo.openeuler.org/openEuler-22.03-LTS/ISO/aarch64/openEuler-22.03-LTS-aarch64-dvd.iso.sha256sum --no-check-certificate
+    wget -O test.tar.gz http://127.0.0.1:18080/testfile.bin
     CHECK_RESULT $? 0 0 "Failed to execute wget -O"
-    stat test.tar.gz | grep 102
+    cmp -s test.tar.gz testfile.bin
     CHECK_RESULT $? 0 0 "Failed to find test.tar.gz"
-    rm -rf openEuler-22.03-LTS-aarch64-dvd.iso*
-    timeout 30 wget --limit-rate=1M https://repo.openeuler.org/openEuler-22.03-LTS/ISO/aarch64/openEuler-22.03-LTS-aarch64-dvd.iso --no-check-certificate
-    CHECK_RESULT $? 0 1 "Failed to execute wget --limit"
-    SLEEP_WAIT 3
-    ISO_SIZE=$(stat openEuler-22.03-LTS-aarch64-dvd.iso | grep -i Size: | awk '{print $2}')
-    DOWNLOAD=$(echo "$ISO_SIZE/1024/30" | bc)
-    # DOWNLOAD is only an estimate: the divisor is the *nominal* 30s of
-    # `timeout`, while the rate is computed from the bytes written up to the
-    # moment the process was killed. Startup latency, TCP slow start and the
-    # fact that `--limit-rate=1M` means 1 MiB/s (= about 1024 KiB/s) make the
-    # estimate drift upwards. Allow a 1.25x tolerance instead of a hard 1024.
-    test "$DOWNLOAD" -le 1280
-    CHECK_RESULT $? 0 0 "Failed to limit download rate"
-    rm -rf openEuler-22.03-LTS-aarch64-dvd.iso*
-    wget https://repo.openeuler.org/openEuler-22.03-LTS/ISO/aarch64/openEuler-22.03-LTS-aarch64-dvd.iso --no-check-certificate &
+    rm -rf testfile.bin test.tar.gz wget-log* ratefile.bin
+    LOG_INFO "Start to run test3."
+    rm -f ratefile.bin
+    t0=$(date +%s%N)
+    timeout 30 wget --limit-rate=1M http://127.0.0.1:18080/testfile.bin -O ratefile.bin
+    wget_rc=$?
+    t1=$(date +%s%N)
+    CHECK_RESULT ${wget_rc} 0 0 "wget --limit-rate failed to complete the download"
+    elapsed_ms=$(( (t1 - t0) / 1000000 ))
+    LOG_INFO "download took ${elapsed_ms} ms for 4 MiB at --limit-rate=1M"
+    # 4 MiB / 1 MiB/s ≈ 4000 ms；限速未生效时会远小于该值。
+    # 阈值取 3000 ms（比理论值再留 25% 余量），且要求真的下完（rc=0）。
+    [ ${elapsed_ms} -ge 3000 ]
+    CHECK_RESULT $? 0 0 "download finished in ${elapsed_ms} ms: --limit-rate seems ineffective"
+    rm -rf testfile.bin wget-log*
+    # --limit-rate keeps the transfer alive long enough to be interrupted,
+    # the same reason the previous version used a dvd.iso instead of a small file.
+    wget --limit-rate=1M http://127.0.0.1:18080/testfile.bin &
     CHECK_RESULT $? 0 0 "Failed to execute wget on backgroud"
-    SLEEP_WAIT 15
+    SLEEP_WAIT 2
     # openRuyi riscv64 无 pgrep：/proc 遍历按进程名取 wget PID（等价 pgrep wget）
     proc_kill_pids $(for p in /proc/[0-9]*; do [ -r "$p/comm" ] || continue; [ "$(cat "$p/comm")" = "wget" ] && echo "${p#/proc/}"; done)
     CHECK_RESULT $? 0 0 "Failed to kill wget"
-    wget -c https://repo.openeuler.org/openEuler-22.03-LTS/ISO/aarch64/openEuler-22.03-LTS-aarch64-dvd.iso --no-check-certificate &
+    wget -c --limit-rate=1M http://127.0.0.1:18080/testfile.bin &
     CHECK_RESULT $? 0 0 "Failed to execute wget -c"
-    SLEEP_WAIT 15
+    SLEEP_WAIT 2
     # openRuyi riscv64 无 pgrep：/proc 遍历按进程名取 wget PID（等价 pgrep wget）
     proc_kill_pids $(for p in /proc/[0-9]*; do [ -r "$p/comm" ] || continue; [ "$(cat "$p/comm")" = "wget" ] && echo "${p#/proc/}"; done)
     CHECK_RESULT $? 0 0 "Failed to kill -9 wget"
-    find ./ -name "openEuler-22.03-LTS-aarch64-dvd.iso" | wc -l | grep 1
+    find ./ -name "testfile.bin" | wc -l | grep 1
     CHECK_RESULT $? 0 0 "Failed to continue execute wget"
     LOG_INFO "End to run test."
 }
@@ -71,7 +78,11 @@ function run_test() {
 function post_test() {
     LOG_INFO "Start to restore the test environment."
     DNF_REMOVE "$@"
-    rm -rf openEuler-22.03-LTS-aarch64-dvd.iso* wget-log* test.tar.gz
+    for p in /proc/[0-9]*; do
+        [ -r "${p}/cmdline" ] || continue
+        tr '\0' ' ' < "${p}/cmdline" | grep -q "http.server 18080" && kill -9 "${p#/proc/}" 2>/dev/null
+    done
+    rm -rf /tmp/www /tmp/wget_http.log testfile.bin test.tar.gz ratefile.bin wget-log*
     export LANG=${OLD_LANG}
     LOG_INFO "End to restore the test environment."
 }
