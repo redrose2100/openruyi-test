@@ -21,7 +21,7 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 
 function pre_test() {
   LOG_INFO "Start environmental preparation."
-  DNF_INSTALL "createrepo_c"
+  DNF_INSTALL "createrepo_c coreutils"
   yum download httpd-help httpd tcpdump
   test -f /etc/yum.repos.d/local.repo && rm -rf /etc/yum.repos.d/local.repo
   test_path="/tmp"

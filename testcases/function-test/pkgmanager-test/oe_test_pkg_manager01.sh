@@ -28,6 +28,8 @@ export LANG=en_US.UTF-8
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
+    # common/common.sh 用 $(arch) 拼仓库路径，arch 由 coreutils 提供（coreutils.spec:51）。
+    DNF_INSTALL "coreutils"
     EXECUTE_T="720m"
     mkdir -p /tmp/yum.bak
     cp /etc/yum.repos.d/*.repo /tmp/yum.bak/
