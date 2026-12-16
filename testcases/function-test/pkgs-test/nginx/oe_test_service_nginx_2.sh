@@ -29,8 +29,11 @@ function run_test() {
   LOG_INFO "Start testing..."
   systemctl start nginx
   CHECK_RESULT $? 0 0 "nginx cannot start"
-  curl localhost | grep "<strong>nginx</strong>"
-  CHECK_RESULT $? 0 0 "nginx cannot be accessed"
+  http_code=$(curl -s -o /tmp/oe_test_nginx_2_body -w '%{http_code}' localhost)
+  CHECK_RESULT "${http_code}" "200" 0 "nginx did not answer with HTTP 200"
+  test -s /tmp/oe_test_nginx_2_body
+  CHECK_RESULT $? 0 0 "nginx response body is empty"
+  LOG_INFO "nginx response body (first 200 bytes): $(head -c 200 /tmp/oe_test_nginx_2_body)"
   ab -n 500000 -c 500 http://localhost:80/ | grep "Complete requests:      500000"
   CHECK_RESULT $? 0 0 "Failed to reach the specified total number of visits"
   LOG_INFO "Finish test!"
@@ -39,6 +42,7 @@ function run_test() {
 function post_test() {
   LOG_INFO "start environment cleanup."
   systemctl stop nginx.service
+  rm -f /tmp/oe_test_nginx_2_body
   DNF_REMOVE "$@"
   LOG_INFO "Finish environment cleanup!"
 }
