@@ -19,7 +19,8 @@
 source ${OET_PATH}/libs/locallibs/common_lib.sh
 function pre_test() {
     LOG_INFO "Start environment preparation."
-    DNF_INSTALL "httpd inetutils firewalld"
+    DNF_INSTALL "httpd inetutils firewalld openssh-clients"
+    LOG_INFO "ssh: $(command -v ssh || echo missing)"
     systemctl start httpd
     systemctl start firewalld
     LOG_INFO "Environmental preparation is over."
