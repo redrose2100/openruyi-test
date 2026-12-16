@@ -22,6 +22,9 @@ source "${OET_PATH}/testcases/function-test/pkgs-test/common/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL lighttpd
+    # lighttpd 包不创建 /var/log/lighttpd（lighttpd.tmpfiles 只覆盖 /run/lighttpd，
+    # %files 里 localstatedir 0 命中），服务会 opening errorlog 失败后 Going down；用例自建目录。
+    install -d -m 0750 -o lighttpd -g lighttpd /var/log/lighttpd
     LOG_INFO "End of environmental preparation!"
 }
 
