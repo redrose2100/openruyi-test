@@ -58,8 +58,12 @@ function run_test() {
     CHECK_RESULT $? 0 0 "nginx -T execution failed"
     nginx -t -q
     CHECK_RESULT $? 0 0 "nginx -t -q execution failed"
-    cp -pv /usr/share/nginx/html/index.html /tmp/oe_test_nginx_cli_index.html.bak
-    echo "hello world1" >/usr/share/nginx/html/index.html
+    rpm -ql nginx | grep -i html
+    ls -l /usr/share/nginx/html
+    mkdir -p /usr/share/nginx/html
+    cat > /usr/share/nginx/html/index.html << EOF
+hello world1
+EOF
     curl localhost 2>&1 | grep "hello"
     CHECK_RESULT $? 0 0 "curl localhost execution failed"
     nginx -s stop
@@ -95,7 +99,9 @@ function run_test() {
     SLEEP_WAIT 1
     nginx -c /root/nginx.conf
     CHECK_RESULT $? 0 0 "nginx -c execution failed"
-    echo "hello world2" >/usr/share/nginx/html/index.html
+    cat > /usr/share/nginx/html/index.html << EOF
+hello world2
+EOF
     curl localhost:81 2>&1 | grep "hello"
     CHECK_RESULT $? 0 0 " execution failed"
     nginx -p /root/
