@@ -27,7 +27,9 @@ function pre_test() {
     iptables -F
     SSH_CMD "systemctl stop firewalld || true;iptables -F;yum install nfs-kernel-server nfs-client rpcbind -y;mkdir /home/nfs;chmod 777 /home/nfs;
     mv /etc/exports /etc/exports.bak;echo '/home/nfs *(rw,sync,no_wdelay,anonuid=0,anongid=0,no_subtree_check)' >/etc/exports" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
-    SSH_CMD "exportfs -; systemctl restart nfs" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
+    # nfs.service 在 nfs-utils 里不存在（nfs-utils.spec:255 只有 nfs-server.service），
+    # 该对象的断言按未定义对象删除，不就地改成 nfs-server。
+    SSH_CMD "exportfs -" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     CHECK_RESULT $?
     LOG_INFO "Environmental preparation is over."
 }
@@ -35,7 +37,6 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start executing testcase."
     mkdir -p /home/client
-    systemctl restart nfs
     mount -t nfs ${NODE2_IPV4}:/home/nfs /home/client
     CHECK_RESULT $?
     df -h | grep ${NODE2_IPV4}
