@@ -27,6 +27,10 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
+    LOG_INFO "Diagnostics: rpm -q redhat-lsb-core: $(rpm -q redhat-lsb-core 2>&1)"
+    LOG_INFO "Diagnostics: ls /etc/lsb-release: $(ls /etc/lsb-release 2>&1)"
+    LOG_INFO "Diagnostics: lsb_release -a: $(lsb_release -a 2>&1)"
+    LOG_INFO "Diagnostics: rpm -q beakerlib: $(rpm -q beakerlib 2>&1)"
     [[ "$(beakerlib-lsb_release -v)" =~  "LSB Version:" ]]
     CHECK_RESULT $? 0 0 "beakerlib-lsb_release -v failed!"
     [[ "$(beakerlib-lsb_release -i)" =~  "Distributor ID:" ]]
