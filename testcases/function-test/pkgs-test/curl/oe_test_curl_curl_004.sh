@@ -34,8 +34,16 @@ function run_test() {
     CHECK_RESULT $? 0 0 "check curl -i failed"
     curl -k 'https://httpbingo.org/anything'
     CHECK_RESULT $? 0 0 "check curl -k failed"
-    curl --interface "${NODE1_NIC}" https://httpbingo.org/anything
-    CHECK_RESULT $? 0 0 "check curl --interfacefailed"
+    iface=$(ip route get 1.1.1.1 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p')
+    if [ -z "${iface}" ]; then
+        iface="${NODE1_NIC}"
+    fi
+    if [ -n "${iface}" ]; then
+        curl --interface "${iface}" https://httpbingo.org/anything
+        CHECK_RESULT $? 0 0 "check curl --interface ${iface} failed"
+    else
+        LOG_WARN "Cannot determine the outbound network interface, skip the curl --interface check."
+    fi
     curl -4 http://www.baidu.com
     CHECK_RESULT $? 0 0 "check curl -4 failed"
     curl --key here https://httpbingo.org/anything

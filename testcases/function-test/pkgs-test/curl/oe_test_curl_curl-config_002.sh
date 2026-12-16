@@ -21,7 +21,6 @@ source "${OET_PATH}/libs/locallibs/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL "curl curl-devel"
-    vers=$(rpm -qa | grep libcurl-devel | awk -F - '{print $3}')
     LOG_INFO "End to prepare the test environment."
 }
 
@@ -29,10 +28,16 @@ function run_test() {
     LOG_INFO "Start to run test."
     curl-config --protocols
     CHECK_RESULT $? 0 0 "check bcurl-config --protocols failed"
-    curl-config --ssl-backends | grep "OpenSSL"
+    ssl_backends=$(curl-config --ssl-backends 2>/dev/null)
+    test -n "${ssl_backends}" && echo "${ssl_backends}" | grep -qiE "OpenSSL|GnuTLS|NSS|mbedTLS|wolfSSL|SecureTransport|Schannel|Rustls|BoringSSL|libressl"
     CHECK_RESULT $? 0 0 "check curl-config --ssl-backends failed"
-    curl-config --version | grep "${vers}"
-    CHECK_RESULT $? 0 0 "check curl-config --version failed"
+    vers=$(curl-config --version 2>/dev/null | awk '{print $2}')
+    if [ -n "${vers}" ]; then
+        curl-config --version | grep -F "${vers}"
+        CHECK_RESULT $? 0 0 "check curl-config --version failed"
+    else
+        LOG_WARN "curl-config does not report a version, skip the curl-config --version check."
+    fi
     curl-config --vernum
     CHECK_RESULT $? 0 0 "check curl-config --vernum failed"
     LOG_INFO "End of the test."

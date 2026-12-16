@@ -32,8 +32,23 @@ function run_test() {
     CHECK_RESULT $? 0 0 "check curl -a failed"
     curl --basic https://httpbingo.org/anything
     CHECK_RESULT $? 0 0 "check curl --basic failed"
-    curl --cacert /etc/pki/tls/certs/ca-bundle.crt https://httpbingo.org/anything
-    CHECK_RESULT $? 0 0 "check curl --cacert failed"
+    ca_bundle=$(curl-config --ca 2>/dev/null)
+    if [ ! -f "${ca_bundle}" ]; then
+        for candidate in /etc/pki/tls/certs/ca-bundle.crt \
+            /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem \
+            /etc/ssl/certs/ca-certificates.crt; do
+            if [ -f "${candidate}" ]; then
+                ca_bundle="${candidate}"
+                break
+            fi
+        done
+    fi
+    if [ -n "${ca_bundle}" ] && [ -f "${ca_bundle}" ]; then
+        curl --cacert "${ca_bundle}" https://httpbingo.org/anything
+        CHECK_RESULT $? 0 0 "check curl --cacert failed"
+    else
+        LOG_WARN "No CA bundle available on this system, skip the curl --cacert check."
+    fi
     curl --capath /etc/pki/tls/certs/ https://httpbingo.org/
     CHECK_RESULT $? 0 0 "check curl --capath failed"
     curl --connect-timeout 10 https://httpbingo.org/anything

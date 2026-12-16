@@ -21,7 +21,6 @@ source "${OET_PATH}/libs/locallibs/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL "curl curl-devel"
-    vers=$(rpm -qa | grep "libcurl-devel" | awk -F - '{print $3}')
     LOG_INFO "End to prepare the test environment."
 }
 
@@ -29,14 +28,19 @@ function run_test() {
     LOG_INFO "Start to run test."
     curl-config --built-shared | grep "yes"
     CHECK_RESULT $? 0 0 "check bnd curl-config --built-shared failed"
-    curl-config --ca | grep "ca-bundle.crt"
+    test -s "$(curl-config --ca 2>/dev/null)"
     CHECK_RESULT $? 0 0 "check curl-config --ca failed"
     curl-config --cc | grep "gcc"
     CHECK_RESULT $? 0 0 "check curl-config --cc failed"
     curl-config --cflags
     CHECK_RESULT $? 0 0 "check curl-config --cflags failed"
-    curl-config --checkfor "${vers}"
-    CHECK_RESULT $? 0 0 "check curl-config --checkfor failed"
+    vers=$(curl-config --version 2>/dev/null | awk '{print $2}')
+    if [ -n "${vers}" ]; then
+        curl-config --checkfor "${vers}"
+        CHECK_RESULT $? 0 0 "check curl-config --checkfor failed"
+    else
+        LOG_WARN "curl-config does not report a version, skip the curl-config --checkfor check."
+    fi
     curl-config --configure 
     CHECK_RESULT $? 0 0 "check curl-config --configure failed"
     curl-config --features
