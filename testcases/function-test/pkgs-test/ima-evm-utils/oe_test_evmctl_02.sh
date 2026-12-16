@@ -30,6 +30,11 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
+    LOG_INFO "Diagnostics: id: $(id 2>&1)"
+    LOG_INFO "Diagnostics: evmctl --version: $(evmctl --version 2>&1)"
+    LOG_INFO "Diagnostics: ls -l /sys/kernel/security/ima: $(ls -l /sys/kernel/security/ima 2>&1)"
+    LOG_INFO "Diagnostics: cat /sys/kernel/security/ima/policy: $(cat /sys/kernel/security/ima/policy 2>&1)"
+    LOG_INFO "Diagnostics: mount | grep securityfs/ima: $(mount 2>&1 | grep -E 'securityfs|ima' 2>&1)"
 
     # Test -a sha1: hash with SHA-1 algorithm
     echo "sha1 content" > /tmp/ima_evm_test/file_sha1.txt
@@ -55,6 +60,12 @@ function run_test() {
     echo "sm3 content" > /tmp/ima_evm_test/file_sm3.txt
     evmctl -a sm3 ima_hash /tmp/ima_evm_test/file_sm3.txt
     CHECK_RESULT $? 0 0 "evmctl -a sm3 ima_hash failed"
+    algo_results=""
+    for algo in sha1 sha256 sha384 sha512 sm3; do
+        evmctl -a "${algo}" ima_hash "/tmp/ima_evm_test/file_${algo}.txt" >/dev/null 2>&1
+        algo_results="${algo_results}${algo}=$? "
+    done
+    LOG_INFO "Diagnostics: evmctl -a <algo> ima_hash return codes: ${algo_results}"
 
     # Test -f (--sigfile): write IMA signature to a separate .sig file
     echo "sigfile content" > /tmp/ima_evm_test/file_sigfile.txt
