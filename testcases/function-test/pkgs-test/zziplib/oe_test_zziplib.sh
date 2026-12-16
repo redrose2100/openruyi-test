@@ -21,6 +21,7 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 
 function pre_test(){
     LOG_INFO "Start environment preparation."
+    DNF_INSTALL "zziplib zziplib-devel gcc unzip zip"
     touch /tmp/11.txt && zip /tmp/test.zip /tmp/11.txt    
     cat > /tmp/example.c << EOF
 #include <zzip/zzip.h>
@@ -46,7 +47,6 @@ int main()
 }
 EOF
 
-    DNF_INSTALL "zziplib zziplib-devel gcc unzip zip"
     LOG_INFO "End of environmental preparation!"
 }
 
