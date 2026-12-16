@@ -23,6 +23,19 @@ function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     OLD_LANG=$LANG
     export LANG=en_US.UTF-8
+    # auditd 是下面 pgrep 等价检查的被测对象：装包并确保服务真的起来了，
+    # 起不来就判失败（用例红），不把环境缺陷降级成 skip。
+    DNF_INSTALL audit
+    LOG_INFO "rpm -q audit: $(rpm -q audit || true)"
+    systemctl start auditd
+    systemctl is-active auditd
+    if [ $? -ne 0 ]; then
+        LOG_ERROR "auditd failed to start, cannot verify the auditd process list"
+        systemctl status auditd --no-pager
+        cat /proc/cmdline
+        auditctl -s
+        exit 1
+    fi
     LOG_INFO "End to prepare the test environment."
 }
 
@@ -41,16 +54,14 @@ function run_test() {
     fi
 
     # openRuyi riscv64 无 pgrep：/proc 遍历展示 auditd 进程 PID 与完整命令行（等价 pgrep auditd -a，auditd 的 comm 即 auditd）
-    # 注意：for 循环的返回值是最后一次 test 的返回值，直揥 CHECK_RESULT $? 在
-    # 没有匹配进程时必然报错。这里改为先收结果再判空；auditd 未运行时
-    # （内核未开 CONFIG_AUDIT 等）对应用例场景不成立，明确跳过。
+    # 注意：for 循环的返回值是最后一次 test 的返回值，直接 CHECK_RESULT $? 在
+    # 没有匹配进程时必然报错。这里先收结果，再在 if 之外判空。
     audit_proc=$(for p in /proc/[0-9]*; do [ -r "$p/comm" ] || continue; [ "$(cat "$p/comm")" = auditd ] && echo "${p#/proc/} $(tr '\0' ' ' < "$p/cmdline" 2>/dev/null)"; done)
-    if [ -n "${audit_proc}" ]; then
-        echo "${audit_proc}"
-        CHECK_RESULT 0 0 0 "list auditd process failed"
-    else
-        LOG_WARN "auditd is not running, skip the pgrep-equivalent check."
-    fi
+    echo "${audit_proc}"
+    # 空值即失败：pre_test 已装 audit 并确认 auditd 处于 active，
+    # 此处为空说明没有采集到 auditd 进程。
+    [ -n "${audit_proc}" ]
+    CHECK_RESULT $? 0 0 "ps output for audit proc is empty"
 
     grep --help | grep "Usage"
     CHECK_RESULT $?
