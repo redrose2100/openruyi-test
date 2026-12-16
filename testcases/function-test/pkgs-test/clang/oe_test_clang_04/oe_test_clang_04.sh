@@ -20,17 +20,13 @@ source ${OET_PATH}/libs/locallibs/common_lib.sh
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    # 链接阶段需要 binutils 的 ld、glibc-devel 的 crt 目标文件，以及 gcc
-    # 及其依赖 libgcc 提供的 crtbeginS.o / libgcc_s。
-    DNF_INSTALL "clang binutils glibc-devel gcc"
-    gcc --version >/dev/null 2>&1
-    CHECK_RESULT $? 0 0 "gcc is not available for the linking steps"
-    link_ready=1
-    crtbegin=$(gcc -print-file-name=crtbeginS.o)
-    if [ ! -f "${crtbegin}" ]; then
-        LOG_WARN "gcc does not provide crtbeginS.o (${crtbegin}), the linking steps are skipped."
-        link_ready=0
-    fi
+    # 链接阶段 clang 需要 binutils 的 ld 与 glibc-devel 的 crt 目标文件。
+    # 不补装 gcc：openRuyi 的 clang 子包缺少 gcc 依赖（llvm22.spec:188-194
+    # 的注释与 Requires 不一致），补装会把打包缺陷掩盖成通过。
+    DNF_INSTALL "clang binutils glibc-devel"
+    LOG_INFO "Diagnostics: rpm -q gcc: $(rpm -q gcc 2>&1)"
+    LOG_INFO "Diagnostics: gcc -print-file-name=crtbeginS.o: $(gcc -print-file-name=crtbeginS.o 2>&1)"
+    LOG_INFO "Diagnostics: $(clang -v 2>&1 | grep -iE 'linker|gcc installation')"
     mkdir -p /tmp/test
     Directory=/tmp/test
     LOG_INFO "End to prepare the test environment."
@@ -47,18 +43,14 @@ return 0;
 }
 EOF
     CHECK_RESULT $? 0 0 "C file addition failure"
-    if [ "${link_ready}" -eq 1 ]; then
-        clang hello.c
-        test -e a.out
-        CHECK_RESULT $? 0 0 "a.out is not generated"
-        ./a.out | grep "hello"
-        CHECK_RESULT $? 0 0 "a.out execution failed"
-        clang hello.c -o hello
-        test -e hello
-        CHECK_RESULT $? 0 0 "hello is not generated"
-    else
-        LOG_WARN "Skipped linking hello.c because the linking toolchain is incomplete."
-    fi
+    clang hello.c
+    test -e a.out
+    CHECK_RESULT $? 0 0 "a.out is not generated"
+    ./a.out | grep "hello"
+    CHECK_RESULT $? 0 0 "a.out execution failed"
+    clang hello.c -o hello
+    test -e hello
+    CHECK_RESULT $? 0 0 "hello is not generated"
     clang -E hello.c -o hello.i
     test -e hello.i
     CHECK_RESULT $? 0 0 "hello.i is not generated"
@@ -68,18 +60,14 @@ EOF
     clang -c hello.s -o hello.o
     test -e hello.o
     CHECK_RESULT $? 0 0 "hello.o is not generated"
-    if [ "${link_ready}" -eq 1 ]; then
-        clang hello.o -o test
-        ./test | grep "hello"
-        CHECK_RESULT $? 0 0 "test is not generated or a.out execution failed"
-        clang -O1 hello.c -o hello1
-        test -e hello1
-        CHECK_RESULT $? 0 0 "hello1 is not generated"
-        ./hello1 | grep hello
-        CHECK_RESULT $? 0 0 "hello1 execution failed"
-    else
-        LOG_WARN "Skipped the remaining linking steps because the linking toolchain is incomplete."
-    fi
+    clang hello.o -o test
+    ./test | grep "hello"
+    CHECK_RESULT $? 0 0 "test is not generated or a.out execution failed"
+    clang -O1 hello.c -o hello1
+    test -e hello1
+    CHECK_RESULT $? 0 0 "hello1 is not generated"
+    ./hello1 | grep hello
+    CHECK_RESULT $? 0 0 "hello1 execution failed"
     LOG_INFO "End to run test."
 }
 

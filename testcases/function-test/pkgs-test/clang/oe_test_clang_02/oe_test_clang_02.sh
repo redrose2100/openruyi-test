@@ -18,17 +18,12 @@
 source "${OET_PATH}/libs/locallibs/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    # 链接阶段需要 binutils 的 ld、glibc-devel 的 crt 目标文件，以及 gcc
-    # 及其依赖 libgcc 提供的 crtbeginS.o / libgcc_s。
-    DNF_INSTALL "clang clang-tools-extra binutils glibc-devel gcc"
-    gcc --version >/dev/null 2>&1
-    CHECK_RESULT $? 0 0 "gcc is not available for the linking steps"
-    link_ready=1
-    crtbegin=$(gcc -print-file-name=crtbeginS.o)
-    if [ ! -f "${crtbegin}" ]; then
-        LOG_WARN "gcc does not provide crtbeginS.o (${crtbegin}), the linking steps are skipped."
-        link_ready=0
-    fi
+    # 不补装 gcc：openRuyi 的 clang 子包缺少 gcc 依赖（llvm22.spec:188-194
+    # 的注释与 Requires 不一致），补装会把打包缺陷掩盖成通过。
+    DNF_INSTALL "clang clang-tools-extra"
+    LOG_INFO "Diagnostics: rpm -q gcc: $(rpm -q gcc 2>&1)"
+    LOG_INFO "Diagnostics: gcc -print-file-name=crtbeginS.o: $(gcc -print-file-name=crtbeginS.o 2>&1)"
+    LOG_INFO "Diagnostics: $(clang -v 2>&1 | grep -iE 'linker|gcc installation')"
     cp -r ../common ./tmp
     cd ./tmp || exit
     LOG_INFO "End to prepare the test environment."
@@ -49,14 +44,10 @@ function run_test() {
     CHECK_RESULT $?
     clang++ -c test.s
     CHECK_RESULT $?
-    if [ "${link_ready}" -eq 1 ]; then
-        clang++ -o test test.c
-        CHECK_RESULT $?
-        test -f test
-        CHECK_RESULT $?
-    else
-        LOG_WARN "Skipped 'clang++ -o test test.c' because the linking toolchain is incomplete."
-    fi
+    clang++ -o test test.c
+    CHECK_RESULT $?
+    test -f test
+    CHECK_RESULT $?
     clang-format test.c
     CHECK_RESULT $?
     LOG_INFO "End to run test."
