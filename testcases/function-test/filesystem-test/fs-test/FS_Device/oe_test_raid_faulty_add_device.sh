@@ -27,31 +27,13 @@ function config_params() {
 function pre_test() {
     LOG_INFO "Start to prepare the database config."
     DNF_INSTALL mdadm
-    mkdir /mnt/test_md
-    fdisk "${disk_name}" << diskEof
-n
-p
-1
-
-100000
-Y
-n
-p
-2
-
-200000
-Y
-n
-p
-3
-
-300000
-Y
-w
-diskEof
-    mdadm --stop /dev/md1
-    echo y | mdadm -C -v /dev/md1 -l 1 -n 2 "${disk_name}"1 "${disk_name}"2
-    echo y | mkfs -t ext4 /dev/md1
+    mkdir -p /mnt/test_md
+    clean_scratch_disk "${disk_name}"
+    create_equal_partitions "${disk_name}" 3 350 || exit 1
+    # 两个成员等大且显式关闭 bitmap，mdadm 不再读取任何交互提示。
+    yes | mdadm -C -v /dev/md1 -l 1 -n 2 --bitmap=none "${disk_name}"1 "${disk_name}"2
+    CHECK_RESULT $? 0 0 "Create md failed." 1
+    yes | mkfs -t ext4 /dev/md1
     mount /dev/md1 /mnt/test_md
     mdadm /dev/md1 -f "${disk_name}"2
     LOG_INFO "Finish to prepare the database config."
@@ -81,18 +63,7 @@ function post_test() {
     umount /dev/md1
     mdadm --stop /dev/md1
     rm -rf /mnt/test_md
-    mdadm --misc --zero-superblock "${disk_name}"1
-    mdadm --misc --zero-superblock "${disk_name}"2
-    mdadm --misc --zero-superblock "${disk_name}"3 
-    fdisk "${disk_name}" << diskEof
-d
-
-d
-
-d
-
-w
-diskEof
+    clean_scratch_disk "${disk_name}"
     DNF_REMOVE "$@"
     LOG_INFO "End to restore the test environment."
 }

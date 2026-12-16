@@ -18,6 +18,7 @@
 # shellcheck disable=SC1090
 
 source "${OET_PATH}"/libs/locallibs/common_lib.sh
+source "${OET_PATH}"/libs/locallibs/disk_select_lib.sh
 
 function config_params() {
     LOG_INFO "Start to prepare the database config."
@@ -30,22 +31,9 @@ function config_params() {
 function pre_test() {
     LOG_INFO "Start to prepare the database config."
     DNF_INSTALL mdadm
-    mkdir /mnt/test_md
-    fdisk "${disk_name}" <<diskEof
-n
-p
-1
-
-100000
-Y
-n
-p
-2
-
-200000
-Y
-w
-diskEof
+    mkdir -p /mnt/test_md
+    clean_scratch_disk "${disk_name}"
+    create_equal_partitions "${disk_name}" 2 350 || exit 1
     LOG_INFO "Finish to prepare the database config."
 }
 
@@ -58,8 +46,10 @@ function run_test() {
         fi
         insmod /usr/lib/modules/"${kernel_version}"/kernel/drivers/md/raid1.ko*
         CHECK_RESULT $? 0 0 "Add mode failed."
-        echo y | mdadm -C -v /dev/md0 -l 1 -n 2 "${disk_name}"1 "${disk_name}"2
-        echo y | mkfs -t ext4 /dev/md0
+        # 两个成员等大且显式关闭 bitmap，mdadm 不再读取任何交互提示。
+        yes | mdadm -C -v /dev/md0 -l 1 -n 2 --bitmap=none "${disk_name}"1 "${disk_name}"2
+        CHECK_RESULT $? 0 0 "Create md failed." 1
+        yes | mkfs -t ext4 /dev/md0
         mount /dev/md0 /mnt/test_md
         echo "$i" >/mnt/test_md/testfile"$i"
         CHECK_RESULT $? 0 0 "Write file failed."
@@ -75,15 +65,7 @@ function run_test() {
 function post_test() {
     LOG_INFO "Start to restore the test environment."
     rm -rf /mnt/test_md
-    mdadm --misc --zero-superblock "${disk_name}"1
-    mdadm --misc --zero-superblock "${disk_name}"2
-    fdisk "${disk_name}" <<diskEof
-d
-
-d
-
-w
-diskEof
+    clean_scratch_disk "${disk_name}"
     DNF_REMOVE "$@"
     LOG_INFO "End to restore the test environment."
 }

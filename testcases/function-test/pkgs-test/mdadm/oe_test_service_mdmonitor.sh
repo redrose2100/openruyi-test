@@ -31,9 +31,9 @@ function pre_test() {
         echo -e "t\n\nfd\nw\n" | fdisk /dev/${local_disk}
         echo -e "n\ne\n\n\n+5G\nn\nl\n\n\nw\n" | fdisk /dev/${local_disk1}
         echo -e "t\n\nfd\nw\n" | fdisk /dev/${local_disk1}
-        # mdadm 创建无冗余的 RAID5 时会交互式询问是否继续，这里直接用 echo y 回答，
-        # 否则用例会一直等待标准输入而超时。
-        echo y | mdadm -Cv /dev/md0 -l5 -n2 /dev/${local_disk}5 /dev/${local_disk1}5
+        # 显式关闭 bitmap 并统一回答所有提示（无冗余 RAID5 的继续确认等），
+        # 单条 echo y 只能应答第一个提示，后续提示会读到 EOF 而中止创建。
+        yes | mdadm -Cv /dev/md0 -l5 -n2 --bitmap=none /dev/${local_disk}5 /dev/${local_disk1}5
         mdadm -D /dev/md0 | grep /dev/${local_disk}5 
         CHECK_RESULT $? 0 0 "check mdadm state failed"
     fi

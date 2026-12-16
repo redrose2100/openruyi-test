@@ -32,9 +32,9 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start executing testcase!"
-    mdadm -C /dev/md0 -a yes -l 5 -n 3 -x 1 /dev/${local_disk} /dev/${local_disk1} /dev/${local_disk2} /dev/${local_disk3} <<EOF
-y
-EOF
+    # 显式关闭 bitmap 并统一回答所有提示，否则成员大小相差超过 1% 时
+    # mdadm 的 "Continue creating array?" 会读到 EOF 而中止创建。
+    yes | mdadm -C /dev/md0 -a yes -l 5 -n 3 -x 1 --bitmap=none /dev/${local_disk} /dev/${local_disk1} /dev/${local_disk2} /dev/${local_disk3}
     CHECK_RESULT $?
     lsblk | grep md0 | wc -l | grep 4
     mdadm --detail /dev/md0 | grep "Raid Device" | awk -F ':' '{print$2}' | grep 3

@@ -28,7 +28,8 @@ function config_params() {
 function pre_test() {
     LOG_INFO "Start to prepare the database config."
     DNF_INSTALL mdadm
-    mkdir /mnt/test_md
+    mkdir -p /mnt/test_md
+    clean_scratch_disk "${disk_name}"
     LOG_INFO "Finish to prepare the database config."
 }
 
@@ -38,30 +39,18 @@ function run_test() {
         FS_TYPE="ext3 ext4"
     fi
     for fs in ${FS_TYPE[@]}; do
-        fdisk "${disk_name}" <<diskEof
-n
-p
-1
-
-+350M
-Y
-n
-p
-2
-
-+350M
-Y
-w
-diskEof
-        SLEEP_WAIT 2
-        echo y | mdadm -C -v /dev/md0 -l 1 -n 2 "${disk_name}"1 "${disk_name}"2
+        clean_scratch_disk "${disk_name}"
+        create_equal_partitions "${disk_name}" 2 350
+        CHECK_RESULT $? 0 0 "Create equal partitions failed." 1
+        # 两个成员等大且显式关闭 bitmap，mdadm 不再读取任何交互提示。
+        yes | mdadm -C -v /dev/md0 -l 1 -n 2 --bitmap=none "${disk_name}"1 "${disk_name}"2
         CHECK_RESULT $? 0 0 "Create md failed."
         mdadm -Ds | grep /dev/md0
         CHECK_RESULT $? 0 0 "Check md failed."
         if [[ "$fs" == "xfs" ]]; then
             mkfs -t "$fs" -f /dev/md0
         else
-            echo y | mkfs -t "$fs" /dev/md0
+            yes | mkfs -t "$fs" /dev/md0
         fi
         CHECK_RESULT $? 0 0 "mkfs failed."
         mount /dev/md0 /mnt/test_md -o ro
@@ -72,14 +61,7 @@ diskEof
         CHECK_RESULT $? 0 0 "Create directory unexpectly."
         umount /dev/md0
         mdadm --stop /dev/md0
-        mdadm --misc --zero-superblock "${disk_name}"1 "${disk_name}"2
-        fdisk "${disk_name}" <<diskEof
-d
-
-d
-
-w
-diskEof
+        clean_scratch_disk "${disk_name}"
     done
     LOG_INFO "End to run test."
 }
@@ -87,6 +69,7 @@ diskEof
 function post_test() {
     LOG_INFO "Start to restore the test environment."
     rm -rf /mnt/test_md
+    clean_scratch_disk "${disk_name}"
     DNF_REMOVE "$@"
     LOG_INFO "End to restore the test environment."
 }

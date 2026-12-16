@@ -176,3 +176,105 @@ function check_free_disk() {
         pvremove -ff -y "/dev/${_clean_d}" >/dev/null 2>&1 || true
     done
 }
+
+# 卸载某个块设备上的所有挂载点。残留挂载会让 mdadm --stop / wipefs / sfdisk
+# 全部返回 EBUSY，用例随即在同一块盘上连锁失败。
+function __umount_device() {
+    local _target
+    for _target in $(findmnt -rno TARGET -S "$1" 2>/dev/null); do
+        umount -f "${_target}" >/dev/null 2>&1 || umount -l "${_target}" >/dev/null 2>&1
+    done
+}
+
+# 把测试盘恢复到“无阵列、无分区表、无超级块”的干净状态。
+# 上一个用例被中断时会残留 md 阵列、挂载点和分区表，后续用例再在这块盘上
+# mkfs/sfdisk/mdadm 就会各自失败，日志上表现为一整片用例连锁失败。
+# 用法：clean_scratch_disk <disk>
+function clean_scratch_disk() {
+    local _disk=$1
+    local _md _member _part
+
+    if [ -z "${_disk}" ] || [ ! -b "${_disk}" ]; then
+        LOG_ERROR "clean_scratch_disk: [${_disk}] is not a block device."
+        return 1
+    fi
+
+    # 1) 停掉任何以该盘分区为成员的 md 阵列（含 md127 这类自动组装名）。
+    for _md in /dev/md*; do
+        [ -b "${_md}" ] || continue
+        _member=$(mdadm --detail "${_md}" 2>/dev/null | awk -v d="${_disk}" '$NF ~ "^"d {print $NF; exit}')
+        if [ -n "${_member}" ]; then
+            __umount_device "${_md}"
+            mdadm --stop "${_md}" >/dev/null 2>&1
+        fi
+    done
+
+    # 2) 清掉分区上的挂载点、md 超级块与文件系统签名。
+    for _part in "${_disk}"[0-9]*; do
+        [ -b "${_part}" ] || continue
+        __umount_device "${_part}"
+        mdadm --misc --zero-superblock "${_part}" >/dev/null 2>&1
+        wipefs -a "${_part}" >/dev/null 2>&1
+    done
+
+    # 3) 清掉整盘的 md 超级块与分区表签名，并让内核丢弃旧分区表。
+    mdadm --misc --zero-superblock "${_disk}" >/dev/null 2>&1
+    if ! wipefs -a "${_disk}" >/dev/null 2>&1; then
+        LOG_WARN "clean_scratch_disk: wipefs -a failed on ${_disk}, the disk may still be busy."
+    fi
+    blockdev --rereadpt "${_disk}" >/dev/null 2>&1
+    SLEEP_WAIT 1
+    return 0
+}
+
+# 在测试盘上创建 count 个大小完全相同的分区。
+# 交互式 fdisk 的 heredoc 依赖 util-linux 的提示顺序（新版多出签名删除、
+# 默认值等提示），答错就会得到 47.8MiB / 48.7MiB 这种不等大的成员，
+# mdadm 随即以 "largest drive exceeds size by more than 1%" 中止创建，
+# 之后的 mkfs/mount 全部落在不存在的 /dev/mdN 上。
+# 这里改用 sfdisk 脚本模式：显式给出 start/size（512B 扇区），不读任何提示，
+# 创建后立即校验各分区的字节数一致，不一致就在 mdadm 之前失败并给出明确日志。
+# 用法：create_equal_partitions <disk> [count] [size_mib]
+function create_equal_partitions() {
+    local _disk=$1
+    local _count=${2:-2}
+    local _size_mib=${3:-350}
+    local _size_sectors=$((_size_mib * 2048))
+    local _start=2048
+    local _script="" _i _part _size _ref_size=""
+
+    if [ -z "${_disk}" ] || [ ! -b "${_disk}" ]; then
+        LOG_ERROR "create_equal_partitions: [${_disk}] is not a block device."
+        return 1
+    fi
+
+    _script="label: dos"
+    for ((_i = 1; _i <= _count; _i++)); do
+        _script="${_script}
+${_i}: start=${_start}, size=${_size_sectors}, type=83"
+        _start=$((_start + _size_sectors))
+    done
+    if ! printf '%s\n' "${_script}" | sfdisk --wipe always --no-reread "${_disk}" >/dev/null 2>&1; then
+        LOG_ERROR "create_equal_partitions: sfdisk failed to create ${_count} partitions on ${_disk}."
+        return 1
+    fi
+    blockdev --rereadpt "${_disk}" >/dev/null 2>&1
+    SLEEP_WAIT 2
+
+    for ((_i = 1; _i <= _count; _i++)); do
+        _part="${_disk}${_i}"
+        if [ ! -b "${_part}" ]; then
+            LOG_ERROR "create_equal_partitions: ${_part} not found after partitioning ${_disk}."
+            return 1
+        fi
+        _size=$(blockdev --getsize64 "${_part}")
+        if [ -z "${_ref_size}" ]; then
+            _ref_size=${_size}
+        elif [ "${_size}" != "${_ref_size}" ]; then
+            LOG_ERROR "create_equal_partitions: ${_part} is ${_size} bytes but ${_disk}1 is ${_ref_size} bytes; mdadm aborts on members that differ by more than 1%."
+            return 1
+        fi
+    done
+    LOG_INFO "create_equal_partitions: ${_count} partitions of ${_size_mib}MiB created on ${_disk}."
+    return 0
+}

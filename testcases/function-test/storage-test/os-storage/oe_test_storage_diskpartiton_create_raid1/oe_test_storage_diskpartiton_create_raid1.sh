@@ -28,10 +28,8 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start executing testcase!"
-    mdadm --create --auto=yes /dev/md0 --level=1 --raid-device=4 /dev/"${local_disk}" /dev/"${local_disk1}" /dev/"${local_disk2}" /dev/"${local_disk3}" <<EOF
-y
-y
-EOF
+    # 显式关闭 bitmap 并统一回答所有提示，避免依赖 heredoc 里 y 的数量与提示顺序。
+    yes | mdadm --create --auto=yes /dev/md0 --level=1 --raid-device=4 --bitmap=none /dev/"${local_disk}" /dev/"${local_disk1}" /dev/"${local_disk2}" /dev/"${local_disk3}"
     CHECK_RESULT $?
     lsblk | grep -c md0 | grep 4
     mdadm --detail /dev/md0 | grep "Raid Device" | awk -F ':' '{print$2}' | grep 4
