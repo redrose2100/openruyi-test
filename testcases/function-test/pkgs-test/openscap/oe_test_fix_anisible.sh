@@ -27,6 +27,7 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start executing testcase."
+    LOG_INFO "Diagnostics: rpm -ql scap-security-guide | grep ssg/content: $(rpm -ql scap-security-guide 2>&1 | grep ssg/content 2>&1)"
     oscap xccdf eval --profile ospp --results ospp-results.xml /usr/share/xml/scap/ssg/content/ssg-ol8-xccdf.xml | grep "audit_create_success"
     CHECK_RESULT $?
     oscap xccdf generate fix --fix-type ansible --output ospp-remediations.yml ospp-results.xml
