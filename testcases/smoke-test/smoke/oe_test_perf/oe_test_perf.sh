@@ -27,10 +27,13 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start testing..."
-    perf list >txt 2>/tmp/error.log
-    test -s /tmp/error.log && return 1
-    timeout -k 15 1 perf record >/dev/null 2>&1 || ls perf.data
-    CHECK_RESULT $?
+    perf list >/tmp/perf_list.out 2>&1
+    CHECK_RESULT $? 0 0 "perf list failed: $(tr '\n' ' ' < /tmp/perf_list.out)"
+    test -s /tmp/perf_list.out
+    CHECK_RESULT $? 0 0 "perf list produced no output"
+    timeout -k 15 1 perf record >/tmp/perf_record.log 2>&1
+    test -s perf.data
+    CHECK_RESULT $? 0 0 "perf record produced no perf.data: $(tr '\n' ' ' < /tmp/perf_record.log)"
     file perf.data | grep -i data
     CHECK_RESULT $?
     perf report -i perf.data >/tmp/perf.log

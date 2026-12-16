@@ -31,7 +31,9 @@ function run_test() {
     CHECK_RESULT $? 0 0 "perf is not installed"
     # perf top needs a terminal normally; --stdio keeps it writing to the
     # redirection, and -d bounds the run so the file is flushed.
-    perf top --stdio -d 5 >perf.check 2>/dev/null &
+    # stderr 也落到同一个文件：perf top 的告警与"无法采样"都在 stderr，
+    # 2>/dev/null 会把它们吞掉，让空输出看起来像正常结束。
+    perf top --stdio -d 5 >perf.check 2>&1 &
     CHECK_RESULT $? 0 0 "perf top:failed"
     SLEEP_WAIT 8
     # Do not hardcode the "kernel" symbol name: the symbol set depends on
