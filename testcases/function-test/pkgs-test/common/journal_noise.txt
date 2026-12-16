@@ -16,3 +16,10 @@
 # the rule is skipped and no device management function is lost.
 # verified: 2026-10-27, openEuler 24.03-LTS-SP2, systemd-udevd
 60-rfkill.rules:2 Failed to resolve group 'rfkill', ignoring: Unknown group
+
+# reason: polkitd probes these optional rules directories and logs an error for
+# each missing one, then continues with the remaining rules. The two entries are
+# message+path exact, so any other polkit ERROR still fails the case.
+# verified: 2026-12-16, openRuyi riscv64, polkitd
+Error opening rules directory: /run/polkit-1/rules.d
+Error opening rules directory: /usr/local/share/polkit-1/rules.d

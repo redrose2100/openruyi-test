@@ -31,6 +31,10 @@ function run_test() {
     LOG_INFO "Start testing..."
     test_execution polkit.service
     test_reload polkit.service
+    systemctl is-active polkit | grep -q "^active"
+    CHECK_RESULT $? 0 0 "polkit is not active"
+    polkitd --version
+    CHECK_RESULT $? 0 0 "polkitd --version failed"
     LOG_INFO "Finish test!"
 }
 
