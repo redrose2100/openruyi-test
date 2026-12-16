@@ -77,7 +77,7 @@ function build_env() {
 
 function clean_tun_env() {
     echo "0" >/proc/sys/net/ipv4/ip_forward
-    route del -host "$ipvs_vip" dev tunl0
+    ip route del "$ipvs_vip"/32 dev tunl0 2>/dev/null || true
     ip addr del "$ipvs_vip"/24 dev tunl0
     modprobe -r ipip
     P_SSH_CMD --node 2 --cmd "bash -x /tmp/LVS_TUN_RIP_config.sh stop"
