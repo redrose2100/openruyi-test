@@ -20,7 +20,7 @@ function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     # 不补装 gcc：openRuyi 的 clang 子包缺少 gcc 依赖（llvm22.spec:188-194
     # 的注释与 Requires 不一致），补装会把打包缺陷掩盖成通过。
-    DNF_INSTALL "clang clang-tools-extra"
+    DNF_INSTALL "clang clang-tools-extra binutils"
     LOG_INFO "Diagnostics: rpm -q gcc: $(rpm -q gcc 2>&1)"
     LOG_INFO "Diagnostics: gcc -print-file-name=crtbeginS.o: $(gcc -print-file-name=crtbeginS.o 2>&1)"
     LOG_INFO "Diagnostics: $(clang -v 2>&1 | grep -iE 'linker|gcc installation')"
