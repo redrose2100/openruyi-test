@@ -56,7 +56,7 @@ function run_test() {
     LOG_INFO "Start to run test."
     cd /tmp/test/&&gcc -Wall -c main.c hello.c bye.c 
     if [ -f main.o ] && [ -f hello.o ] && [ -f bye.o ]; then
-        CHECK_RESULT 0 0 0 "Compile failure"
+        CHECK_RESULT 0 0 0 "compile output present: main.o hello.o bye.o"
     else
         CHECK_RESULT 1 0 1 "Compile failure"
     fi

@@ -49,7 +49,7 @@ ENF0
     # sourcestats -v 仅在 chronyd 有同步源时才输出 "Name/IP Address" 表头，
     # 无外网 NTP 源的虚机上该行为空，此时跳过断言。
     if grep -q "Name/IP Address" testlog; then
-        CHECK_RESULT 0 0 0 "chronyc sourcestats output ok"
+        CHECK_RESULT 0 0 0 "chronyc sourcestats header present"
     else
         LOG_WARN "skip: chronyc sourcestats has no 'Name/IP Address' header (no NTP source), sub-check not executed."
     fi
