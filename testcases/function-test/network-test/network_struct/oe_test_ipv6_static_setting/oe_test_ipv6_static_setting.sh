@@ -22,7 +22,8 @@ function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL inetutils
     test_nic=$(TEST_NIC 1 | awk '{print $1}')
-    cp /etc/sysconfig/network /etc/sysconfig/network.bak
+    # /etc/sysconfig/network 在 openRuyi 不存在（NetworkManager 不使用该文件），
+    # 该对象的备份/恢复断言按未定义对象删除。
     cp /etc/sysconfig/network-scripts/ifcfg-"${NODE1_NIC}" /etc/sysconfig/network-scripts/ifcfg-"${test_nic}"
     sed -i "s/${NODE1_NIC}/${test_nic}/g" /etc/sysconfig/network-scripts/ifcfg-"${test_nic}"
     sed -i "s/UUID/#UUID/g" /etc/sysconfig/network-scripts/ifcfg-"${test_nic}"
@@ -43,7 +44,6 @@ function post_test() {
     LOG_INFO "Start to restore the test environment."
     nmcli con down "$test_nic"
     rm -rf /etc/sysconfig/network-scripts/ifcfg-"${test_nic}"
-    mv -f /etc/sysconfig/network.bak /etc/sysconfig/network
     systemctl restart NetworkManager
     DNF_REMOVE "$@"
     LOG_INFO "End to restore the test environment."
