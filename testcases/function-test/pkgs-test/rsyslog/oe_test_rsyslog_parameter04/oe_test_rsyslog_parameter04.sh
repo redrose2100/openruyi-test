@@ -28,6 +28,14 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
+    LOG_INFO "Diagnostics: rsyslogd -N1: $(rsyslogd -N1 2>&1)"
+    LOG_INFO "Diagnostics: journalctl -u rsyslog -n 50: $(journalctl -u rsyslog -n 50 --no-pager 2>&1)"
+    if [ -f /etc/rsyslog.d/test.conf ]; then
+        LOG_INFO "Diagnostics: cat /etc/rsyslog.d/test.conf: $(cat /etc/rsyslog.d/test.conf 2>&1)"
+    fi
+    LOG_INFO "Diagnostics: ls -l /var/log/test: $(ls -l /var/log/test 2>&1)"
+    LOG_INFO "Diagnostics: grep rsyslog.d /etc/rsyslog.conf: $(grep -n "rsyslog.d" /etc/rsyslog.conf 2>&1)"
+    LOG_INFO "Diagnostics: rpm -q rsyslog libselinux-utils iptables: $(rpm -q rsyslog libselinux-utils iptables 2>&1)"
     systemctl start rsyslog
     CHECK_RESULT $?
     [ -n "$(proc_pids_by_cmdline rsyslogd)" ]
