@@ -18,10 +18,12 @@
 # ############################################
 #shellcheck disable=SC1091
 source "$OET_PATH/libs/locallibs/common_lib.sh"
+source "${OET_PATH}/testcases/smoke-test/smoke-docker/common/prepare_docker.sh"
 
 function pre_test() {
     LOG_INFO "Start environment preparation."
     DNF_INSTALL "docker docker-cli"
+    start_docker_daemon || exit 1
     if [[ "${NODE1_FRAME}" == "riscv64" ]]; then
     cat > Dockerfile << EOF
 FROM busybox:latest

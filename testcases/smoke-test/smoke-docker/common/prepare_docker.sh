@@ -19,10 +19,27 @@
 
 source "${OET_PATH}/libs/locallibs/common_lib.sh"
 
+# dockerd 不会因为装包而开始监听：日志里所有 docker 调用都报
+# `failed to connect to the docker API at unix:///var/run/docker.sock`，
+# 而 pre_test 从未启动过服务。这里显式起服务并断言它在跑。
+function start_docker_daemon() {
+    systemctl start docker
+    if ! systemctl is-active docker >/dev/null 2>&1; then
+        LOG_ERROR "docker daemon is not active after 'systemctl start docker'"
+        systemctl status docker --no-pager
+        journalctl -u docker -n 50 --no-pager
+        CHECK_RESULT 1 0 0 "docker daemon is not running"
+        return 1
+    fi
+    LOG_INFO "docker daemon is active"
+    return 0
+}
+
 function pre_docker_env() {
     # avoid conflict between docker and containerd
     rm -rf /run/containerd
     DNF_INSTALL "docker wget tar"
+    start_docker_daemon || return 1
 
     if grep -i version= /etc/os-release | awk -F '"' '{print$2}' | grep "("; then
         os_version=$(grep -i version= /etc/os-release | awk -F '"' '{print$2}' | tr '()' '- ' | sed s/[[:space:]]//g)
