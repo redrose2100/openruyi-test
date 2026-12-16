@@ -22,14 +22,28 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 
 function pre_test() {
   LOG_INFO "Start environmental preparation."
-  DNF_INSTALL "python3-wheel python3-pip"
+  DNF_INSTALL "python3-wheel python3-pip python3-setuptools"
+  mkdir -p /tmp/mypackage_src
+  cat > /tmp/mypackage_src/setup.py << 'EOF'
+import setuptools
+
+setuptools.setup(
+    name="mypackage",
+    version="0.1",
+    py_modules=["mymodule"],
+)
+EOF
+  cat > /tmp/mypackage_src/mymodule.py << 'EOF'
+def hello():
+    return "hello from mypackage"
+EOF
   LOG_INFO "End of environmental preparation!"
 }
 
 function run_test() {
   LOG_INFO "Start to run test."
-  pip3 wheel mypackage -i https://repo.huaweicloud.com/repository/pypi/simple/
-  CHECK_RESULT $? 0 0 "command success"
+  cd /tmp/mypackage_src && pip3 wheel . --no-index --no-build-isolation
+  CHECK_RESULT $? 0 0 "pip3 wheel failed"
   wheel_file=$(ls -1 mypackage-*.whl 2>/dev/null | head -1)
   [ -n "${wheel_file}" ] && [ -s "${wheel_file}" ]
   CHECK_RESULT $? 0 0 "pip3 wheel did not produce a non-empty mypackage-*.whl"
@@ -39,7 +53,7 @@ function run_test() {
 function post_test() {
   LOG_INFO "start environment cleanup."
   DNF_REMOVE
-  rm -rf ./*.whl
+  rm -rf /tmp/mypackage_src ./*.whl
   LOG_INFO "Finish environment cleanup!"
 }
 
