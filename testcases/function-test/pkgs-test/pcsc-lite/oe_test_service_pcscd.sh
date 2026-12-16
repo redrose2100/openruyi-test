@@ -27,23 +27,49 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start testing..."
-    test_execution pcscd.service
-    systemctl start pcscd.service
-    sed -i 's\ExecStart=/usr/sbin/pcscd\ExecStart=/usr/sbin/pcscd -d\g' /usr/lib/systemd/system/pcscd.service
-    systemctl daemon-reload
-    systemctl reload pcscd.service
-    CHECK_RESULT $? 0 0 "pcscd.service reload failed"
-    systemctl status pcscd.service | grep "Active: active"
+    test -f /usr/lib/systemd/user/pcscd.service
+    CHECK_RESULT $? 0 0 "pcscd.service user unit file is missing"
+    pcscd --version
+    CHECK_RESULT $? 0 0 "pcscd --version failed"
+    user_status=$(systemctl --user status pcscd.service 2>&1)
+    if printf '%s\n' "${user_status}" | grep -qE "Failed to connect to bus|Failed to get D-Bus connection"; then
+        LOG_WARN "No user manager in this environment, skip the pcscd.service lifecycle checks: ${user_status}"
+        LOG_INFO "Finish test!"
+        return
+    fi
+    systemctl --user restart pcscd.service
+    CHECK_RESULT $? 0 0 "pcscd.service user restart failed"
+    SLEEP_WAIT 2
+    systemctl --user status pcscd.service | grep "Active: active"
+    CHECK_RESULT $? 0 0 "pcscd.service user restart did not reach Active: active"
+    systemctl --user stop pcscd.service
+    CHECK_RESULT $? 0 0 "pcscd.service user stop failed"
+    SLEEP_WAIT 2
+    systemctl --user status pcscd.service | grep "Active: inactive"
+    CHECK_RESULT $? 0 0 "pcscd.service user stop did not reach Active: inactive"
+    systemctl --user start pcscd.service
+    CHECK_RESULT $? 0 0 "pcscd.service user start failed"
+    SLEEP_WAIT 2
+    systemctl --user status pcscd.service | grep "Active: active"
+    CHECK_RESULT $? 0 0 "pcscd.service user start did not reach Active: active"
+    sed -i 's\ExecStart=/usr/sbin/pcscd\ExecStart=/usr/sbin/pcscd -d\g' /usr/lib/systemd/user/pcscd.service
+    CHECK_RESULT $? 0 0 "Failed to update the user pcscd.service unit"
+    systemctl --user daemon-reload
+    CHECK_RESULT $? 0 0 "systemctl --user daemon-reload failed"
+    systemctl --user reload pcscd.service
+    CHECK_RESULT $? 0 0 "pcscd.service user reload failed"
+    systemctl --user status pcscd.service | grep "Active: active"
     CHECK_RESULT $? 0 0 "pcscd.service reload causes the service status to change"
     LOG_INFO "Finish test!"
 }
 
 function post_test() {
     LOG_INFO "start environment cleanup."
-    sed -i 's\ExecStart=/usr/sbin/pcscd -d\ExecStart=/usr/sbin/pcscd\g' /usr/lib/systemd/system/pcscd.service
-    systemctl daemon-reload
-    systemctl reload pcscd.service
-    systemctl stop pcscd.service
+    if [ -f /usr/lib/systemd/user/pcscd.service ]; then
+        sed -i 's\ExecStart=/usr/sbin/pcscd -d\ExecStart=/usr/sbin/pcscd\g' /usr/lib/systemd/user/pcscd.service
+        systemctl --user daemon-reload
+        systemctl --user stop pcscd.service
+    fi
     DNF_REMOVE
     LOG_INFO "Finish environment cleanup!"
 }
