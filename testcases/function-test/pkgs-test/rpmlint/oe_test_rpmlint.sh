@@ -22,8 +22,54 @@ source "${OET_PATH}/libs/locallibs/common_lib.sh"
 function pre_test()
 {
     LOG_INFO "Start to prepare the test environment."
-    DNF_INSTALL "rpmlint wget git-core"
-    wget https://repo.openeuler.org/openEuler-20.03-LTS/everything/aarch64/Packages/LibRaw-0.19.0-9.oe1.aarch64.rpm
+    DNF_INSTALL "rpmlint rpm-build"
+    mkdir -p /tmp/rpmlint-src
+    cat > /tmp/rpmlint-src/rpmlint-sample.spec << 'EOF'
+Name:           rpmlint-sample
+Version:        1.0
+Release:        1
+Summary:        locally generated package for the rpmlint checks
+License:        MIT
+URL:            http://example.invalid/rpmlint-sample
+BuildArch:      noarch
+%description
+Locally generated sample package, so this case never downloads anything.
+%prep
+%build
+%install
+mkdir -p %{buildroot}/usr/share/rpmlint-sample
+echo sample > %{buildroot}/usr/share/rpmlint-sample/sample.txt
+%files
+/usr/share/rpmlint-sample/sample.txt
+%changelog
+* Mon Jan 01 2024 tester <t@example.com> - 1.0-1
+- initial
+EOF
+    rpmbuild -bb --define "_topdir /tmp/rpmlint-src/rpmbuild" /tmp/rpmlint-src/rpmlint-sample.spec
+    sample_rpm=$(ls -1 /tmp/rpmlint-src/rpmbuild/RPMS/noarch/rpmlint-sample-1.0-1*.rpm 2>/dev/null | head -1)
+    [ -n "${sample_rpm}" ]
+    CHECK_RESULT $? 0 0 "failed to build the local sample rpm"
+    mkdir -p /tmp/rpmlint-src/unzip/SPECS /tmp/rpmlint-src/unzip/SOURCES
+    cat > /tmp/rpmlint-src/unzip/SPECS/unzip.spec << 'EOF'
+Name:           unzip
+Version:        6.0
+Release:        1
+Summary:        locally generated specfile for the rpmlint checks
+License:        BSD
+URL:            http://example.invalid/unzip
+Source0:        unzip-6.0.tar.gz
+%description
+Locally generated specfile, so this case does not clone a public repository.
+%prep
+%setup -q
+%build
+%install
+mkdir -p %{buildroot}/usr/bin
+%files
+%changelog
+* Mon Jan 01 2024 tester <t@example.com> - 6.0-1
+- initial
+EOF
     LOG_INFO "End to prepare the test environment."
 }
 
@@ -31,7 +77,7 @@ function run_test()
 {
     # test rpm
     LOG_INFO "Start to run test1."
-    rpmlint -i LibRaw-0.19.0-9.oe1.aarch64.rpm | grep -oE "[0-9]* packages and [0-9]* specfiles checked; [0-9]* errors, [0-9]* warnings."
+    rpmlint -i "${sample_rpm}" | grep -oE "[0-9]* packages and [0-9]* specfiles checked; [0-9]* errors, [0-9]* warnings."
     CHECK_RESULT $? 0 0 "rpmlint -i failed"
     LOG_INFO "End to run test1."
 
@@ -44,8 +90,7 @@ function run_test()
 
     # test spec
     LOG_INFO "Start to run test3."
-    git clone https://gitee.com/src-openeuler/unzip.git
-    rpmlint unzip/unzip.spec | grep -oE "[0-9]* packages and [0-9]* specfiles checked; [0-9]* errors, [0-9]* warnings."
+    rpmlint /tmp/rpmlint-src/unzip/SPECS/unzip.spec | grep -oE "[0-9]* packages and [0-9]* specfiles checked; [0-9]* errors, [0-9]* warnings."
     CHECK_RESULT $? 0 0 "rpmlint unzip.spec failed"
     LOG_INFO "End to run test3."
 }
@@ -54,7 +99,7 @@ function post_test()
 {
     LOG_INFO "Start to restore the test environment."
     DNF_REMOVE "$@"
-    rm -rf LibRaw-0.19.0-9.oe1.aarch64.rpm unzip
+    rm -rf /tmp/rpmlint-src
     LOG_INFO "End to restore the test environment."
 }
 
