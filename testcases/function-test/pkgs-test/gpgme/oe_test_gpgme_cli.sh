@@ -49,7 +49,7 @@ function run_test() {
 	gpgme-config --version | grep "$gpgme_version"
 	CHECK_RESULT $? 0 0 "gpgme-config --version failed"
 
-	# Step 6: Test gpgme-config --host
+	# Step 6: Test gpgme-config --version (repeated)
 	gpgme-config --version | grep "$gpgme_version"
 	CHECK_RESULT $? 0 0 "gpgme-config --version failed"
 
@@ -73,14 +73,9 @@ function run_test() {
 	gpgme-config --cflags
 	CHECK_RESULT $? 0 0 "gpgme-config --cflags failed"
 
-	# Step 12: Test gpgme-config --print-lang
-	gpgme-config --print-lang | grep "c cpp python qt"
-	CHECK_RESULT $? 0 0 "gpgme-config --print-lang failed"
-
-	# Step 13: Test gpgme-config --have-lang
-	gpgme-config --have-lang="python"
-	CHECK_RESULT $? 0 0 "gpgme-config --have-lang failed"
-
+	# The python/glib/qt language bindings are disabled in openRuyi
+	# (gpgme.spec:22-24 --disable-python-binding/glib/qt), so the
+	# --print-lang and --have-lang assertions are dropped.
 	LOG_INFO "End to run test."
 }
 
