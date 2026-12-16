@@ -244,7 +244,8 @@ function run_test() {
     if [ -s "$EVENT_OUTPUT" ]; then
         if grep -q -E "<conntrack|<flow|<\?xml" "$EVENT_OUTPUT"; then
             LOG_INFO "XML output format is valid"
-            CHECK_RESULT 0 0 0 "Conntrack XML output test passed"
+            # This branch records only, no assertion: the real check is the
+            # enclosing `grep -q -E "<conntrack|<flow|<\?xml"` on the output file.
         else
             LOG_ERROR "XML output format is invalid"
             LOG_DEBUG "XML output sample: $(head -n 3 "$EVENT_OUTPUT")"

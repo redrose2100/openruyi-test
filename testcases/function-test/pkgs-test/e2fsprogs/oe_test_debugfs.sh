@@ -109,7 +109,8 @@ EOF
     else
         LOG_WARN "No deleted files found in lsdel output (ext4 may have cleared the inode)"
         LOG_INFO "This is expected behavior on some ext4 versions with small files"
-        CHECK_RESULT 0 0 0 "lsdel test skipped - ext4 limitation"
+        # This branch records only, no assertion: lsdel found no deleted inode,
+        # so there is no recovered file to verify here.
     fi
 
     LOG_INFO "End of the test."
