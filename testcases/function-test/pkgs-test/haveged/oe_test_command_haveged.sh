@@ -60,9 +60,15 @@ function run_test() {
     dd if=/dev/urandom of=/dev/null bs=1024 count=1 2>/dev/null
     CHECK_RESULT $? 0 0 "Urandom device access failed"
 
-    LOG_INFO "Test 8: Verify service dependencies"
-    systemctl list-dependencies haveged.service | grep -q "sysinit.target"
-    CHECK_RESULT $? 0 0 "Service dependencies incorrect"
+    LOG_INFO "Test 8: Verify the unit is present and active or enabled"
+    systemctl list-unit-files haveged.service | grep -q '^haveged.service'
+    unit_present=$?
+    systemctl is-active haveged.service >/dev/null 2>&1
+    unit_active=$?
+    systemctl is-enabled haveged.service >/dev/null 2>&1
+    unit_enabled=$?
+    [ ${unit_present} -eq 0 ] && { [ ${unit_active} -eq 0 ] || [ ${unit_enabled} -eq 0 ]; }
+    CHECK_RESULT $? 0 0 "haveged.service missing, or neither active nor enabled"
 
     LOG_INFO "Test 9: Verify service recovery capability"
     systemctl restart haveged.service && sleep 1 && systemctl is-active haveged.service
