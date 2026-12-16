@@ -62,6 +62,11 @@ function run_test() {
     rpmelfsym -p "${pkg_name}"*rpm > /tmp/rpmelfsym.out 2>&1
     LOG_INFO "Diagnostics: rpmelfsym lines=$(wc -l < /tmp/rpmelfsym.out)"
     LOG_INFO "Diagnostics: $(head -30 /tmp/rpmelfsym.out)"
+    LOG_INFO "Diagnostics: rpmelfsym full output follows"
+    while IFS= read -r rpmsym_line; do
+        LOG_INFO "Diagnostics: ${rpmsym_line}"
+    done < /tmp/rpmelfsym.out
+    LOG_INFO "Diagnostics: rpm -qp --qf: $(rpm -qp --qf '%{NAME} %{VERSION} %{RELEASE} %{ARCH}\n' "${pkg_name}"*rpm 2>&1)"
     grep "/usr/.*" /tmp/rpmelfsym.out
     CHECK_RESULT $? 0 0 "Failed option: -p"
     rpmelfsym -h | grep -A 1 "Usage:" | grep "rpmelfsym"
