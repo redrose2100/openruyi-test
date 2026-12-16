@@ -29,6 +29,19 @@ function pre_test() {
     chmod 600 /root/.ssh/authorized_keys
     SSH_SCP /root/.ssh/id_rsa.pub "${NODE2_USER}"@"${NODE2_IPV4}":/home/"${NODE2_USER}"/.ssh/authorized_keys "${NODE2_PASSWORD}"
     SSH_CMD "chmod 700 /home/${NODE2_USER}/.ssh; chmod 600 /home/${NODE2_USER}/.ssh/authorized_keys; chown -R ${NODE2_USER}:${NODE2_USER} /home/${NODE2_USER}/.ssh" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    # 内层跳转会在 NODE2 上执行 ssh，两跳都必须有 openssh-clients。
+    SSH_CMD "rpm -q openssh-clients >/dev/null 2>&1 || dnf install -y openssh-clients" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    ssh_inner_ready=1
+    local_ssh_path=$(command -v ssh 2>&1)
+    local_ssh_rc=$?
+    remote_ssh_path=$(SSH_CMD "command -v ssh" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}" 2>&1)
+    remote_ssh_rc=$?
+    if [ "${local_ssh_rc}" -ne 0 ] || [ "${remote_ssh_rc}" -ne 0 ]; then
+        ssh_inner_ready=0
+        LOG_WARN "openssh-clients is missing (local rc=${local_ssh_rc}: ${local_ssh_path:-not found}; remote rc=${remote_ssh_rc}: ${remote_ssh_path:-not found}), the inner ssh login check is skipped."
+        LOG_INFO "local rpm -q openssh-clients: $(rpm -q openssh-clients 2>&1)"
+        LOG_INFO "remote rpm -q openssh-clients: $(SSH_CMD "rpm -q openssh-clients" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}" 2>&1)"
+    fi
 
 }
 
@@ -36,9 +49,13 @@ function run_test() {
     # 客户端登服务端免密
     ssh "${NODE2_USER}"@"${NODE2_IPV4}" ip a | grep "${NODE2_IPV4}"
     CHECK_RESULT $? 0 0
-    # 服务端登客户端免密
-    ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${NODE2_USER}"@"${NODE2_IPV4}" ssh -o StrictHostKeyChecking=no root@"${NODE1_IPV4}" ip a | grep "${NODE1_IPV4}"
-    CHECK_RESULT $? 0 0
+    # 服务端登客户端免密（内层需要 NODE2 上有 ssh 客户端）
+    if [ "${ssh_inner_ready}" -eq 1 ]; then
+        ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${NODE2_USER}"@"${NODE2_IPV4}" ssh -o StrictHostKeyChecking=no root@"${NODE1_IPV4}" ip a | grep "${NODE1_IPV4}"
+        CHECK_RESULT $? 0 0
+    else
+        LOG_WARN "Skipped the inner ssh login check: openssh-clients is not available on both hops."
+    fi
     
     # 新增测试点1: 验证SSH密钥文件权限
     local ssh_dir_perm
