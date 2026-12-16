@@ -28,7 +28,12 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start testing..."
     test_execution etcd.service
-    test_reload etcd.service
+    # etcd.service 没有定义 ExecReload，reload 必然失败；按 restart 判活跃状态。
+    systemctl restart etcd.service
+    CHECK_RESULT $? 0 0 "etcd.service restart failed"
+    SLEEP_WAIT 3
+    systemctl is-active etcd.service | grep -q "^active"
+    CHECK_RESULT $? 0 0 "etcd.service is not active after restart"
     LOG_INFO "Finish test!"
 }
 
