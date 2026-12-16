@@ -72,15 +72,16 @@ function run_test() {
     if [ "$size_9" -le "$size_1" ]; then
         CHECK_RESULT 0 0 0 "Compression level 9 produces smaller or equal file than level 1 (OK)"
     else
-        LOG_WARN "Compression level 9 size ($size_9) > level 1 size ($size_1) - this may happen for small files"
-        CHECK_RESULT 0 0 0 "Compression levels comparison passed (warning only)"
+        LOG_WARN "skip: compression level 9 size ($size_9) is not <= level 1 size ($size_1), strict size comparison not enforced for small files"
+        # This branch records only, no assertion: for small inputs level 9 can
+        # legitimately be larger than level 1, so the comparison is not asserted.
     fi
     
     if [ "$size_6" -le "$size_1" ]; then
         CHECK_RESULT 0 0 0 "Compression level 6 compression works correctly"
     else
-        LOG_WARN "Compression level 6 size ($size_6) > level 1 size ($size_1)"
-        CHECK_RESULT 0 0 0 "Compression level 6 comparison passed (warning only)"
+        LOG_WARN "skip: compression level 6 size ($size_6) is not <= level 1 size ($size_1), strict size comparison not enforced for small files"
+        # This branch records only, no assertion, for the same small-input reason.
     fi
     
     # 验证压缩后的文件可以正常解压

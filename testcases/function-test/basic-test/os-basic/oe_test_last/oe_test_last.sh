@@ -41,7 +41,7 @@ function run_test() {
             last -x | grep -E "runlevel|lvl|crash|shutdown"
             CHECK_RESULT $? 0 0 "last -x option result fail"
         else
-            LOG_WARN "No runlevel/shutdown/crash records in wtmp, skip the related assertion."
+            LOG_WARN "skip: no runlevel/shutdown/crash records in wtmp, related assertion not executed."
         fi
     else
         CHECK_RESULT 1 0 0 "last -x option result fail"

@@ -61,7 +61,7 @@ function run_test() {
     if authselect requirements custom/test 2>&1 | grep -q "No requirements are specified"; then
         CHECK_RESULT 0 0 0
     elif authselect requirements custom/test >/dev/null 2>&1; then
-        LOG_WARN "The base profile ships REQUIREMENTS, skip the empty-requirements assertion."
+        LOG_WARN "skip: the base profile ships REQUIREMENTS, empty-requirements assertion not executed."
     else
         CHECK_RESULT 1 0 0 "Failed to print configuration set dependency"
     fi

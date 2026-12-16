@@ -51,7 +51,7 @@ ENF0
     if grep -q "Name/IP Address" testlog; then
         CHECK_RESULT 0 0 0 "chronyc sourcestats output ok"
     else
-        LOG_INFO "chronyc sourcestats output is empty (no NTP source), skipped."
+        LOG_WARN "skip: chronyc sourcestats has no 'Name/IP Address' header (no NTP source), sub-check not executed."
     fi
     LOG_INFO "End to run test."
 }

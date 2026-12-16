@@ -94,7 +94,7 @@ function run_test() {
 		CHECK_RESULT 0 0 0
 	elif [ "${num_user}" -ge 1 ]; then
 		# 部分登录可能未被记录（pam_wtmpdb 未启用等），记录现状但不判失败。
-		LOG_WARN "Only ${num_user} of 3 login records were found in rebootlog1."
+		LOG_WARN "skip: only ${num_user} of 3 login records found in rebootlog1, full-login assertion not executed."
 	else
 		CHECK_RESULT 1 0 0 "No login record found in rebootlog1"
 	fi

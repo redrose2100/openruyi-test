@@ -252,7 +252,7 @@ function run_test() {
             CHECK_RESULT 1 0 1 "Conntrack XML output format is incorrect"
         fi
     else
-        LOG_WARN "skip: no XML events captured"
+        LOG_WARN "skip: no XML events captured, XML format assertion not executed."
     fi
     rm -f "$EVENT_OUTPUT"
     
