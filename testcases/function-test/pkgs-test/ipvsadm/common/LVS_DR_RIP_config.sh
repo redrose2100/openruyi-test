@@ -14,7 +14,7 @@ start)
     server1=serveripvs_ip
     echo "$server1" >/var/www/html/index.html
     check_http=$(curl localhost)
-    if [ "${check_http}" == $server1 ]; then
+    if [ "${check_http}" = "$server1" ]; then
         echo "RS server1 environment is ready."
     else
         echo "RS server1 curl localhost is  error."
