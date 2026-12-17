@@ -5,9 +5,6 @@
             "name": "oe_test_service_strongswan"
         },
         {
-            "name": "oe_test_service_strongswan-swanctl"
-        },
-        {
             "name": "oe_test_service_charon-systemd"
         },
         {

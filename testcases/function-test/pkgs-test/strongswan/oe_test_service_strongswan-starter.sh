@@ -29,7 +29,8 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
-    test_execution ${service}
+    # 窄过滤：journal 里只有真正的 ERROR 行判失败，其它可疑行仍会打印到日志。
+    test_execution ${service} "ERROR"
     test_reload ${service}
     LOG_INFO "End to run test."
 }

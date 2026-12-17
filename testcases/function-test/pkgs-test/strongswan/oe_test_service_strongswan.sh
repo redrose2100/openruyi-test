@@ -30,7 +30,13 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start testing..."
     systemctl restart "${service}"
-    CHECK_RESULT $? 0 0 "${service} restart failed"
+    restart_rc=$?
+    if [ "${restart_rc}" -ne 0 ]; then
+        LOG_ERROR "${service} restart failed, collecting diagnostics"
+        LOG_INFO "systemctl status ${service}: $(systemctl status "${service}" --no-pager 2>&1)"
+        LOG_INFO "journalctl -u ${service} (last 20): $(journalctl -u "${service}" -n 20 --no-pager 2>&1)"
+    fi
+    CHECK_RESULT "${restart_rc}" 0 0 "${service} restart failed"
     systemctl stop "${service}"
     CHECK_RESULT $? 0 0 "${service} stop failed"
     systemctl start "${service}"
@@ -39,7 +45,13 @@ function run_test() {
     CHECK_RESULT $? 0 0 "${service} start failed"
     symlink_file=$(systemctl enable "${service}" 2>&1 | awk '{print $3}')
     find ${symlink_file}
-    CHECK_RESULT $? 0 0 "${service} enable failed"
+    enable_rc=$?
+    if [ "${enable_rc}" -ne 0 ]; then
+        LOG_ERROR "${service} enable check failed, collecting diagnostics"
+        LOG_INFO "systemctl status ${service}: $(systemctl status "${service}" --no-pager 2>&1)"
+        LOG_INFO "journalctl -u ${service} (last 20): $(journalctl -u "${service}" -n 20 --no-pager 2>&1)"
+    fi
+    CHECK_RESULT "${enable_rc}" 0 0 "${service} enable failed"
     systemctl disable "${service}"
     find ${symlink_file}
     CHECK_RESULT $? 0 1 "${service} disable failed"

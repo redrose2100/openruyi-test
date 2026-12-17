@@ -124,10 +124,14 @@ function _check_unit_result() {
 function check_journal_errors() {
     local service=$1
     local since=$2
+    # 第三个参数是“真正判失败”的行的正则；默认匹配全部可疑行，保持历史行为。
+    local error_pattern=${3:-'.*'}
     local logs
     local matched
     local suppressed
     local kept
+    local blockers
+    local others
     local pattern_file
 
     logs="$(journalctl --since "${since}" -u "${service}" --no-pager 2>&1)"
@@ -160,21 +164,31 @@ function check_journal_errors() {
     done <<< "${suppressed}"
 
     if [ -n "${kept}" ]; then
+        blockers="$(printf '%s\n' "${kept}" | grep -E "${error_pattern}" | grep ".")"
+        others="$(printf '%s\n' "${kept}" | grep -vE "${error_pattern}" | grep ".")"
+        # 窄过滤模式下不判失败的行也要留在日志里，避免整段被忽略。
         while IFS= read -r line; do
-            [ -n "${line}" ] && LOG_ERROR "unexpected journal line of ${service}: ${line}"
-        done <<< "${kept}"
-        return 1
+            [ -n "${line}" ] && LOG_INFO "journal line of ${service} (not treated as failure): ${line}"
+        done <<< "${others}"
+        if [ -n "${blockers}" ]; then
+            while IFS= read -r line; do
+                [ -n "${line}" ] && LOG_ERROR "unexpected journal line of ${service}: ${line}"
+            done <<< "${blockers}"
+            return 1
+        fi
     fi
     return 0
 }
 
 function test_execution() {
     service=$1
+    # 可选第二参数：journal 中真正判失败的正则，缺省保持历史行为（全部可疑行都判失败）。
+    local error_pattern=${2:-'.*'}
     log_time="$(date '+%Y-%m-%d %T')"
     test_restart "${service}"
     _check_unit_result "${service}"
     test_enabled "${service}"
-    check_journal_errors "${service}" "${log_time}"
+    check_journal_errors "${service}" "${log_time}" "${error_pattern}"
     CHECK_RESULT $? 0 0 "There is an error message for the log of ${service}"
 }
 
