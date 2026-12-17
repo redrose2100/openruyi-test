@@ -1,6 +1,7 @@
 {
     "path": "$OET_PATH/testcases/function-test/kernel/kernel",
-    "machine num": 1,
+    "machine type": "kvm",
+    "machine num": 2,
     "cases": [
         {
             "name": "test_kernel_update_keep_running"
@@ -10,6 +11,9 @@
         },
         {
             "name": "test_kernel_update_new_entry"
+        },
+        {
+            "name": "test_kernel_old_kernel_boot"
         }
     ]
 }
