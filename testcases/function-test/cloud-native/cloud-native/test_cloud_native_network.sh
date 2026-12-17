@@ -169,10 +169,15 @@ function run_test() {
     cross_ip_loss=${PING_LOSS}
     cross_ip_log=${PING_LOG}
     test "${net2_rc}" -eq 0 && test "${c3_run_rc}" -eq 0 && test "${c3_status}" = "running" &&
-        test -n "${c3_ip}" && test "${cross_name_rc}" -ne 0 &&
-        grep -qiE 'bad address|Name or service not known|unknown host' "${cross_name_log}" &&
-        test "${cross_ip_rc}" -eq 0 && test "${cross_ip_loss}" = "0%"
-    CHECK_RESULT $? 0 0 "跨网络行为不符：net2_rc=${net2_rc} c3=${c3_run_rc}/${c3_status} name_rc=${cross_name_rc} name_log=$(tail -n 5 "${cross_name_log}") ip=${cross_ip_rc}/${cross_ip_loss} ip_log=$(tail -n 5 "${cross_ip_log}")"
+        test -n "${c3_ip}"
+    CHECK_RESULT $? 0 0 "net2/c3 setup failed, isolation cannot be judged: net2_rc=${net2_rc} c3=${c3_run_rc}/${c3_status} c3_ip='${c3_ip}'"
+
+    # Step 5 (upstream): cross-network name resolution must FAIL, IP must work.
+    test "${cross_name_rc}" -ne 0 && grep -qiE 'Name or service not known|could not resolve|Name does not resolve' "${cross_name_log}"
+    CHECK_RESULT $? 0 0 "cross-network name resolution unexpectedly succeeded or failed for the wrong reason: rc=${cross_name_rc} $(cat "${cross_name_log}")"
+
+    test "${cross_ip_rc}" -eq 0 && test "${cross_ip_loss}" = "0%"
+    CHECK_RESULT $? 0 0 "cross-network ping by IP failed: rc=${cross_ip_rc} loss=${cross_ip_loss} ${cross_ip_log}"
 
     # Expected result 6 (md step 6): both isolate=true networks block traffic in both directions.
     timeout 120 podman network create --opt isolate=true "${NET4}" >"${TEST_DIR}/net4-create.log" 2>&1
