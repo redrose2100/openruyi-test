@@ -30,7 +30,7 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start executing testcase."
     systemctl enable --now rpc-rquotad
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "oe_test_storage_nfs_RPC: enable rpc-rquotad failed"
     # 原写法没有 -i，配置从未写入；systemctl restart --now 也不是合法组合。
     sed -i 's/RPCRQUOTADOPTS=""/RPCRQUOTADOPTS="1289"/g' /etc/sysconfig/rpc-rquotad
     CHECK_RESULT $?
