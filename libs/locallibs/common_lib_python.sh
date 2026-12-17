@@ -291,6 +291,25 @@ function DNF_INSTALL() {
     fi
     rm -f "$dnf_err"
 
+    # 安装调用返回 0 不代表包真的装上了：174 批实测 DNF_INSTALL 返回 0 后
+    # rpm -q 仍报 "package ... is not installed"，用例随后 exit 255 被记为
+    # skipped。这里只做可见性复核：rc=0 且目标节点是本地节点时逐包 rpm -q，
+    # 缺失则打一行 LOG_ERROR。返回码保持原样，把“假成功”改成失败需要单独决策。
+    # 远端节点的包不在本机 rpmdb，不用本地 rpm -q 复核（否则必然误报）。
+    eval "__dnf_location=\${NODE${node}_LOCALTION-}"
+    if [ "$__dnf_location" != "local" ]; then
+        LOG_DEBUG "DNF_INSTALL: node $node is not local, skip post-install rpm check for '$pkgs'."
+    elif ! command -v rpm >/dev/null 2>&1; then
+        LOG_WARN "DNF_INSTALL: rpm not available, skip post-install check for '$pkgs'."
+    else
+        for __dnf_pkg in $pkgs; do
+            if ! rpm -q "$__dnf_pkg" >/dev/null 2>&1; then
+                LOG_ERROR "[DNF_INSTALL] $pkgs NOT installed after attempt (dnf rc=$__dnf_rc, package missing)"
+                break
+            fi
+        done
+    fi
+
     [ -z "$tmpfile" ] && tmpfile=$tmpfile2
     return 0
 }
