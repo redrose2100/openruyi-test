@@ -32,7 +32,7 @@ function pre_test() {
         exit 0
     fi
     systemctl enable --now tuned
-    mkdir /etc/tuned/my-profile_new
+    mkdir -p /etc/tuned/my-profile_new
     echo "[main]
 summary=General non-specialized tuned profile
 [cpu]
@@ -50,11 +50,11 @@ include=my-profile_new
 [disk]
 devices_udev_regex=$ID_WWN
 elevator=mq-deadline" >/etc/tuned/my-profile/tuned.conf
-    if rpm -qa tuned | grep 2.24.1; then
-        test -d /etc/tuned/profiles || mkdir /etc/tuned/profiles
-        mv -f /etc/tuned/my-profile_new /etc/tuned/profiles
-        mv -f /etc/tuned/my-profile /etc/tuned/profiles
-    fi
+    # tuned 2.26 只从 %{_sysconfdir}/tuned/profiles 读用户 profile
+    # (tuned.spec:90)；原来的 `grep 2.24.1` 在 2.26 上不成立。
+    test -d /etc/tuned/profiles || mkdir -p /etc/tuned/profiles
+    mv -f /etc/tuned/my-profile_new /etc/tuned/profiles
+    mv -f /etc/tuned/my-profile /etc/tuned/profiles
     LOG_INFO "End to prepare the test environment."
 }
 
@@ -75,7 +75,9 @@ function run_test() {
 
 function post_test() {
     LOG_INFO "Start to restore the test environment."
-    rm -rf /etc/tuned/my-profile /etc/tuned/my-profile_new 
+    # profile 在 pre_test 已移到 /etc/tuned/profiles，两处都清。
+    rm -rf /etc/tuned/profiles/my-profile /etc/tuned/profiles/my-profile_new \
+        /etc/tuned/my-profile /etc/tuned/my-profile_new
     DNF_REMOVE
     LOG_INFO "End to restore the test environment."
 }

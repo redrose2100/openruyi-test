@@ -41,11 +41,11 @@ radeon_powersave=dpm-balanced, auto" >/etc/tuned/my-profile_new/tuned.conf
     test -d /etc/tuned/modified-profile || mkdir /etc/tuned/modified-profile
     echo "[main]
 include=my-profile_new" >/etc/tuned/modified-profile/tuned.conf
-    if rpm -qa tuned | grep 2.24.1; then
-        test -d /etc/tuned/profiles || mkdir /etc/tuned/profiles
-        mv -f /etc/tuned/modified-profile /etc/tuned/profiles
-        mv -f /etc/tuned/my-profile_new /etc/tuned/profiles
-    fi
+    # tuned 2.26 只从 %{_sysconfdir}/tuned/profiles 读用户 profile
+    # (tuned.spec:90)；原来的 `grep 2.24.1` 在 2.26 上不成立。
+    test -d /etc/tuned/profiles || mkdir -p /etc/tuned/profiles
+    mv -f /etc/tuned/modified-profile /etc/tuned/profiles
+    mv -f /etc/tuned/my-profile_new /etc/tuned/profiles
     LOG_INFO "End to prepare the test environment."
 }
 
@@ -62,11 +62,9 @@ function run_test() {
 
 function post_test() {
     LOG_INFO "Start to restore the test environment."
-    if rpm -qa tuned | grep 2.24.1; then
-        rm -rf /etc/tuned/profiles
-    else
-        rm -rf /etc/tuned/modified-profile /etc/tuned/my-profile_new
-    fi
+    # 只删本用例建的 profile，保留包自带的 /etc/tuned/profiles 目录。
+    rm -rf /etc/tuned/profiles/modified-profile /etc/tuned/profiles/my-profile_new \
+        /etc/tuned/modified-profile /etc/tuned/my-profile_new
     tuned-adm profile "$old_profile"
     DNF_REMOVE "$@"
     LOG_INFO "End to restore the test environment."
