@@ -25,8 +25,13 @@ function config_params() {
 
 function pre_test() {
     LOG_INFO "Start environment preparation."
+    # 盘上残留的 ext3 签名会让内核拒绝重读新分区表，先清签名再分区。
+    wipefs -a /dev/${local_disk}
+    CHECK_RESULT $?
     echo -e "m\np\nn\np\n1\n2048\n+1G\np\nw\n" | fdisk /dev/${local_disk} >log
     CHECK_RESULT $?
+    partprobe /dev/${local_disk} 2>/dev/null || true
+    udevadm settle 2>/dev/null || true
     lsblk | grep ${local_disk}1
     CHECK_RESULT $?
     LOG_INFO "Environmental preparation is over."
