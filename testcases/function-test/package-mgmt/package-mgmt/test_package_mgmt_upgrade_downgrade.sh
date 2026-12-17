@@ -22,6 +22,11 @@
 source "${OET_PATH}/libs/locallibs/common_lib.sh"
 
 TEST_DIR="/tmp/oe_test_package_mgmt_upgrade"
+# Wall-clock budget for the whole run, in seconds. The candidate scan below queries
+# the repository once per package, so it is bounded in size and in time: without
+# both, a large repository list runs past the framework limit and is killed with no
+# statement about what was left unprocessed.
+EXECUTE_T=1200
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
@@ -30,9 +35,30 @@ function pre_test() {
     dnf -q list --showduplicates --available >"${TEST_DIR}/all-versions.log" 2>&1
     awk 'NF >= 3 {name=$1; sub(/\.[^.]+$/, "", name); print name}' "${TEST_DIR}/all-versions.log" |
         sort | uniq -c | awk '$1 >= 2 {print $2}' >"${TEST_DIR}/multi-version.log"
+    mapfile -t candidates <"${TEST_DIR}/multi-version.log"
+    N=20
+    total_candidates=${#candidates[@]}
+    if [ "${total_candidates}" -gt "${N}" ]; then
+        sample_count="${N}"
+    else
+        sample_count="${total_candidates}"
+    fi
+    printf '%s\n' "${candidates[@]:0:${sample_count}}" | grep -E '^[a-zA-Z0-9]' >"${TEST_DIR}/sample-pkgs.txt"
+    LOG_INFO "sampled $(wc -l <"${TEST_DIR}/sample-pkgs.txt")/${total_candidates} packages"
+
     candidate=""
+    start_ts=$(date +%s)
+    i=0
     while read -r pkg; do
         [ -z "${pkg}" ] && continue
+        i=$(( i + 1 ))
+        if [ $(( $(date +%s) - start_ts )) -ge "${EXECUTE_T}" ]; then
+            LOG_ERROR "time budget exceeded, remaining $(( sample_count - i + 1 )) packages unprocessed"
+            exit 1
+        fi
+        if [ $(( i % 5 )) -eq 0 ]; then
+            LOG_INFO "processed ${i}/${sample_count}"
+        fi
         if ! rpm -q "${pkg}" >/dev/null 2>&1; then
             versions=$(dnf -q list --showduplicates --available "${pkg}" 2>/dev/null | awk 'NF >= 3 {print $2}' | sort -V -u)
             version_count=$(printf '%s\n' "${versions}" | grep -c .)
@@ -42,9 +68,9 @@ function pre_test() {
                 break
             fi
         fi
-    done <"${TEST_DIR}/multi-version.log"
+    done <"${TEST_DIR}/sample-pkgs.txt"
     if [ -z "${candidate}" ]; then
-        LOG_WARN "skip: no package with two or more installable versions and not installed was found in the repositories"
+        LOG_WARN "skip: no package with two or more installable versions and not installed was found among the ${sample_count} sampled packages"
         exit 255
     fi
     printf '%s\n' "${candidate}" >"${TEST_DIR}/pkg_name"
