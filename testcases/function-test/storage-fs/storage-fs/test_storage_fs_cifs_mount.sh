@@ -1,0 +1,188 @@
+#!/usr/bin/bash
+
+# Copyright (c) 2026. openRuyi contributors. ALL rights reserved.
+# This program is licensed under Mulan PSL v2.
+# You can use it according to the terms and conditions of the Mulan PSL v2.
+#          http://license.coscl.org.cn/MulanPSL2
+# THIS PROGRAM IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+# EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+# MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+# See the Mulan PSL v2 for more details.
+
+# #############################################
+# @Author    :   openruyi-autotest
+# @Contact   :   openruyi@osssc.ac.cn
+# @Date      :   2026-12-17
+# @License   :   Mulan PSL v2
+# @Desc      :   CIFS share mount, read/write and credential boundaries
+# @TC        :   TC-TR-0009-08
+# @Upstream  :   testcases/functional/storage-fs/TC-TR-0009-08.md
+# #############################################
+
+source "${OET_PATH}/libs/locallibs/common_lib.sh"
+
+MNT="/mnt/cifs"
+BAD_MNT="/mnt/cifs-bad"
+SHARE_DIR="/srv/cifs"
+TEST_DIR="/tmp/oe_test_storage_fs_cifs"
+SMB_USER="tcsmb"
+SMB_PASS="RuyiSmb@123"
+CRED="${TEST_DIR}/cred"
+
+function pre_test() {
+    LOG_INFO "Start to prepare the test environment."
+    DNF_INSTALL "cifs-utils samba util-linux"
+    rm -rf "${TEST_DIR}"
+    mkdir -p "${TEST_DIR}" "${MNT}" "${BAD_MNT}" "${SHARE_DIR}"
+    cp -f /etc/samba/smb.conf "${TEST_DIR}/smb.conf.bak" 2>/dev/null
+    cat >>/etc/samba/smb.conf <<EOF
+
+[tc]
+   path = ${SHARE_DIR}
+   writable = yes
+   valid users = ${SMB_USER}
+EOF
+    if ! id -u "${SMB_USER}" >/dev/null 2>&1; then
+        useradd -M -s /sbin/nologin "${SMB_USER}"
+        touch "${TEST_DIR}/user_created"
+    fi
+    printf '%s\n%s\n' "${SMB_PASS}" "${SMB_PASS}" | smbpasswd -a -s "${SMB_USER}" >"${TEST_DIR}/smbpasswd.log" 2>&1
+    systemctl enable --now smb >"${TEST_DIR}/smb-start.log" 2>&1
+    printf 'username=%s\npassword=%s\n' "${SMB_USER}" "${SMB_PASS}" >"${CRED}"
+    chmod 600 "${CRED}"
+    LOG_INFO "End to prepare the test environment."
+}
+
+function run_test() {
+    LOG_INFO "Start to run test."
+
+    # Expected result 1: smb is running and smb.conf contains [tc].
+    smb_state=$(systemctl is-active smb 2>/dev/null)
+    test "${smb_state}" = "active" && grep -q "^\[tc\]" /etc/samba/smb.conf
+    CHECK_RESULT $? 0 0 "smb not active or [tc] missing: state='${smb_state}': $(tail -n 5 "${TEST_DIR}/smb-start.log")"
+
+    # Expected result 2a: the credential file is mode 600.
+    cred_mode=$(stat -c '%a' "${CRED}")
+    test "${cred_mode}" = "600"
+    CHECK_RESULT $? 0 0 "credential file mode is ${cred_mode}, expected 600"
+
+    # Expected result 2b: mounting succeeds and negotiates cifs 3.1.1.
+    mount -t cifs //127.0.0.1/tc "${MNT}" -o credentials="${CRED}" >"${TEST_DIR}/mount.log" 2>&1
+    mount_rc=$?
+    fstype=$(findmnt -n -o FSTYPE "${MNT}" 2>/dev/null)
+    options=$(findmnt -n -o OPTIONS "${MNT}" 2>/dev/null)
+    test "${mount_rc}" -eq 0 && test "${fstype}" = "cifs" && printf '%s\n' "${options}" | grep -q "vers=3.1.1"
+    CHECK_RESULT $? 0 0 "CIFS mount/version mismatch: rc=${mount_rc} fstype='${fstype}' options='${options}': $(cat "${TEST_DIR}/mount.log")"
+
+    # Expected result 2c: mount options show the authenticated user.
+    printf '%s\n' "${options}" | grep -q "username=${SMB_USER}"
+    CHECK_RESULT $? 0 0 "username is missing from mount options: '${options}'"
+
+    # Expected result 3a: the file inside the mount point matches the source md5.
+    echo "cifs-data" >"${TEST_DIR}/source.txt"
+    source_md5=$(md5sum "${TEST_DIR}/source.txt" | awk '{print $1}')
+    cp -f "${TEST_DIR}/source.txt" "${MNT}/file.txt"
+    md5_mount=$(md5sum "${MNT}/file.txt" | awk '{print $1}')
+    test "${md5_mount}" = "${source_md5}"
+    CHECK_RESULT $? 0 0 "md5 inside mount point mismatch: ${md5_mount}/${source_md5}"
+
+    # Expected result 3b: the share directory sees the same md5.
+    md5_share=$(md5sum "${SHARE_DIR}/file.txt" | awk '{print $1}')
+    test "${md5_share}" = "${source_md5}"
+    CHECK_RESULT $? 0 0 "md5 on the server side mismatch: ${md5_share}/${source_md5}"
+
+    # Expected result 3c: after remount the md5 is still identical.
+    umount "${MNT}"
+    mount -t cifs //127.0.0.1/tc "${MNT}" -o credentials="${CRED}" >"${TEST_DIR}/remount.log" 2>&1
+    remount_rc=$?
+    md5_remount=$(md5sum "${MNT}/file.txt" | awk '{print $1}')
+    test "${remount_rc}" -eq 0 && test "${md5_remount}" = "${source_md5}"
+    CHECK_RESULT $? 0 0 "md5 after remount mismatch: rc=${remount_rc} md5=${md5_remount}/${source_md5}"
+
+    # Expected result 4a: a read-only remount succeeds.
+    umount "${MNT}"
+    mount -t cifs //127.0.0.1/tc "${MNT}" -o credentials="${CRED}",ro >"${TEST_DIR}/ro-mount.log" 2>&1
+    ro_mount_rc=$?
+    test "${ro_mount_rc}" -eq 0 && printf '%s\n' "$(findmnt -n -o OPTIONS "${MNT}" 2>/dev/null)" | grep -qw "ro"
+    CHECK_RESULT $? 0 0 "read-only mount failed, rc=${ro_mount_rc}: $(cat "${TEST_DIR}/ro-mount.log")"
+
+    # Expected result 4b: writing on the read-only mount fails.
+    echo "must-fail" >"${MNT}/ro.txt" 2>"${TEST_DIR}/ro-write.log"
+    ro_write_rc=$?
+    test "${ro_write_rc}" -ne 0
+    CHECK_RESULT $? 0 0 "write on read-only mount unexpectedly succeeded"
+
+    # Expected result 4c: the failure reports a read-only filesystem.
+    grep -qi "Read-only file system" "${TEST_DIR}/ro-write.log"
+    CHECK_RESULT $? 0 0 "read-only error missing: $(cat "${TEST_DIR}/ro-write.log")"
+
+    # Expected result 5: mounting with a wrong password is denied and leaves no mount.
+    umount "${MNT}"
+    printf 'username=%s\npassword=WrongPass@1\n' "${SMB_USER}" >"${TEST_DIR}/bad-cred"
+    chmod 600 "${TEST_DIR}/bad-cred"
+    mount -t cifs //127.0.0.1/tc "${BAD_MNT}" -o credentials="${TEST_DIR}/bad-cred" >"${TEST_DIR}/bad-mount.log" 2>&1
+    bad_rc=$?
+    test "${bad_rc}" -ne 0 && grep -q "mount error(13): Permission denied" "${TEST_DIR}/bad-mount.log" &&
+        test -z "$(findmnt -n "${BAD_MNT}" 2>/dev/null)"
+    CHECK_RESULT $? 0 0 "wrong-password mount mismatch, rc=${bad_rc}: $(cat "${TEST_DIR}/bad-mount.log")"
+
+    # Expected result 6a: /mnt/cifs is unmounted.
+    umount "${MNT}" 2>/dev/null
+    test -z "$(findmnt -n "${MNT}" 2>/dev/null)"
+    CHECK_RESULT $? 0 0 "mount point ${MNT} is still mounted"
+
+    # Expected result 6b: both mount point directories are removed.
+    rmdir "${MNT}" "${BAD_MNT}"
+    test ! -e "${MNT}" && test ! -e "${BAD_MNT}"
+    CHECK_RESULT $? 0 0 "mount point directories were not removed"
+
+    # Expected result 6c: the credential file is removed.
+    rm -f "${CRED}"
+    test ! -e "${CRED}"
+    CHECK_RESULT $? 0 0 "credential file was not removed"
+
+    # Expected result 6d: smb is stopped.
+    systemctl stop smb
+    smb_state=$(systemctl is-active smb 2>/dev/null)
+    test "${smb_state}" != "active"
+    CHECK_RESULT $? 0 0 "smb is still active"
+
+    # Expected result 6e: the [tc] share and tcsmb account are removed.
+    if [ -f "${TEST_DIR}/smb.conf.bak" ]; then
+        cp -f "${TEST_DIR}/smb.conf.bak" /etc/samba/smb.conf
+    else
+        sed -i '/^\[tc\]$/,/^$/d' /etc/samba/smb.conf
+    fi
+    smbpasswd -x "${SMB_USER}" >/dev/null 2>&1
+    userdel -rf "${SMB_USER}" >/dev/null 2>&1
+    ! grep -q "^\[tc\]" /etc/samba/smb.conf && ! id -u "${SMB_USER}" >/dev/null 2>&1
+    CHECK_RESULT $? 0 0 "share section or ${SMB_USER} account still exists"
+
+    # Expected result 6f: the share directory and test file are removed.
+    rm -rf "${SHARE_DIR}"
+    test ! -e "${SHARE_DIR}" && test ! -e "${SHARE_DIR}/file.txt"
+    CHECK_RESULT $? 0 0 "share directory was not removed"
+    LOG_INFO "End to run test."
+}
+
+function post_test() {
+    LOG_INFO "Start to restore the test environment."
+    if mountpoint -q "${MNT}" 2>/dev/null; then
+        umount -l "${MNT}" >/dev/null 2>&1
+    fi
+    if mountpoint -q "${BAD_MNT}" 2>/dev/null; then
+        umount -l "${BAD_MNT}" >/dev/null 2>&1
+    fi
+    systemctl stop smb >/dev/null 2>&1
+    if [ -f "${TEST_DIR}/smb.conf.bak" ]; then
+        cp -f "${TEST_DIR}/smb.conf.bak" /etc/samba/smb.conf
+    fi
+    smbpasswd -x "${SMB_USER}" >/dev/null 2>&1
+    userdel -rf "${SMB_USER}" >/dev/null 2>&1
+    rmdir "${MNT}" "${BAD_MNT}" >/dev/null 2>&1
+    rm -rf "${SHARE_DIR}" "${TEST_DIR}" "${MNT}" "${BAD_MNT}"
+    DNF_REMOVE 1
+    LOG_INFO "End to restore the test environment."
+}
+
+main "$@"
