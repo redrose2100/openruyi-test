@@ -129,6 +129,7 @@ function run_test() {
     # Expected result 5 (md step 5): the tmpfs is unmounted and the mount point is removed.
     umount "${TINY_DIR}"
     umount_rc=$?
+    LOG_INFO "cleanup state after umount: $(ls -la "${TINY_DIR}" 2>&1 | head -n 10)"
     rmdir "${TINY_DIR}"
     rmdir_rc=$?
     test "${umount_rc}" -eq 0 && test "${rmdir_rc}" -eq 0 &&
