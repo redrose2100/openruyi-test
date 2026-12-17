@@ -41,9 +41,11 @@ function run_test() {
     CHECK_RESULT $?
     su - postgres -c 'pg_resetwal -D data -n | grep "2" | grep -E "oldestMultiXid|oldestMultiXid"'
     CHECK_RESULT $?
-    su - postgres -c "pg_resetwal -D data -c 2,2"
+    # pg_resetwal rejects transaction IDs 1 and 2 ("must be either 0 or greater
+    # than or equal to 3"), so 2,2 could never be accepted; use 3,3.
+    su - postgres -c "pg_resetwal -D data -c 3,3"
     CHECK_RESULT $?
-    su - postgres -c 'pg_resetwal -D data -n | grep "2" | grep -E "oldestCommitTsXid|newestCommitTsXid"'
+    su - postgres -c 'pg_resetwal -D data -n | grep "3" | grep -E "oldestCommitTsXid|newestCommitTsXid"'
     CHECK_RESULT $?
     su - postgres -c "pg_resetwal -D data -e 44"
     CHECK_RESULT $?
