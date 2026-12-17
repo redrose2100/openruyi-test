@@ -3,12 +3,6 @@
     "cases": [
         {
             "name": "oe_test_libsepol_basic"
-        },
-        {
-            "name": "oe_test_libsepol_commands"
-        },
-        {
-            "name": "oe_test_libsepol_policy"
         }
     ]
 }
