@@ -4,7 +4,7 @@
 - 目标分支：`openruyi`
 - 判定口径：md 表格字段 + 本任务硬性脚本规范（禁公网/第三方源、禁用例自身重启被测机、禁 ISO/桌面/物理机专项）
 - `覆盖设备 = KVM/物理机` 视为可在 KVM 上自动化；只有 `物理机` 的行才因设备被排除。
-- Phase 1 = 43 例；Phase 2 = 24 例（TC-TR-0001-02、TC-TR-0023-01 经 owner 放行后补入 Phase 1）。
+- Phase 1 = 48 例；Phase 2 = 19 例（owner 放行的 TC-TR-0001-02、TC-TR-0002-02、TC-TR-0023-01..05 已补入 Phase 1）。
 
 ## 命名与关联
 
@@ -75,7 +75,7 @@
 | TC-TR-0023-02 | testcases/functional/cloud-native/TC-TR-0023-02.md | testcases/function-test/cloud-native/cloud-native/test_cloud_native_lifecycle.sh | suite2cases/function-test/cloud-native/cloud-native.json | P1 | KVM/物理机 | 1 | 单机；alpine:3.21，校验 create/start/logs 输出 hello/退出码 0/宿主侧透传 42/stop 后 137/rm 后无残留 | - |
 | TC-TR-0023-03 | testcases/functional/cloud-native/TC-TR-0023-03.md | testcases/function-test/cloud-native/cloud-native/test_cloud_native_network.sh | suite2cases/function-test/cloud-native/cloud-native.json | P1 | KVM/物理机 | 1 | 单机；alpine 内 apk add iproute2/iputils 后 commit 本地工具镜像（日志打 rc），校验地址/路由/DNS/跨网/isolate 双向隔离与清理 | - |
 | TC-TR-0023-04 | testcases/functional/cloud-native/TC-TR-0023-04.md | testcases/function-test/cloud-native/cloud-native/test_cloud_native_error_cleanup.sh | suite2cases/function-test/cloud-native/cloud-native.json | P1 | KVM/物理机 | 1 | 单机；错误凭据拉 registry.redhat.io 私有镜像、不存在 tag、1M tmpfs 导入 podman save 生成的 >1M 归档，校验 125/ENOSPC/镜像完好/卸载 | - |
-| TC-TR-0023-05 | testcases/functional/cloud-native/TC-TR-0023-05.md | - | - | P1 | KVM/物理机 | 2 | 同上，且需 nc/mount 等容器内工具 | - |
+| TC-TR-0023-05 | testcases/functional/cloud-native/TC-TR-0023-05.md | testcases/function-test/cloud-native/cloud-native/test_cloud_native_isolation.sh | suite2cases/function-test/cloud-native/cloud-native.json | P1 | KVM/物理机 | 1 | 单机；apk add iproute2/iputils/netcat-openbsd 后 commit 本地工具镜像，对比默认/--privileged/--pid=host/--network=host 四容器的能力、设备、进程与宿主端口视图 | - |
 | TC-TR-0024-01 | testcases/functional/desktop/TC-TR-0024-01.md | - | - | P2 | 物理机 | 2 | md 标可自动化=否；需物理显示器与人工观察 | - |
 | TC-TR-0025-01 | testcases/functional/toolchain/TC-TR-0025-01.md | testcases/function-test/toolchain/toolchain/test_toolchain_gcc_build.sh | suite2cases/function-test/toolchain/toolchain.json | P1 | KVM/物理机 | 1 | 字段满足；单机 gcc 编译自建 C 程序 | oe_test_toolchain_gcc_build.sh → test_toolchain_gcc_build.sh |
 | TC-TR-0025-02 | testcases/functional/toolchain/TC-TR-0025-02.md | testcases/function-test/toolchain/toolchain/test_toolchain_gcc_syntax_error.sh | suite2cases/function-test/toolchain/toolchain.json | P1 | KVM/物理机 | 1 | 字段满足；单机 gcc 语法错误诊断 | oe_test_toolchain_gcc_syntax_error.sh → test_toolchain_gcc_syntax_error.sh |
