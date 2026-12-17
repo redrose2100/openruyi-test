@@ -24,6 +24,9 @@ source "${OET_PATH}/libs/locallibs/common_lib.sh"
 TEST_DIR="/tmp/oe_test_security_auth_limits"
 SUDO_USER="sudoer-test"
 NOSUDO_USER="nosudo-test"
+# A third account: it is a wheel member, but it is not a sudoer and its name says
+# what it proves. nosudo-test stays out of wheel so it keeps meaning "not a sudoer".
+WHEEL_USER="wheel-test"
 TEST_PASS="PamLimit@123"
 LIMITS_FILE="/etc/security/limits.d/99-nofile-test.conf"
 
@@ -43,14 +46,27 @@ function pre_test() {
     cp -f /etc/sudoers "${TEST_DIR}/sudoers.bak"
     getent group wheel >"${TEST_DIR}/wheel.bak"
     ls -A /etc/security/limits.d >"${TEST_DIR}/limits.bak" 2>/dev/null
-    for user in "${SUDO_USER}" "${NOSUDO_USER}"; do
+    for user in "${SUDO_USER}" "${NOSUDO_USER}" "${WHEEL_USER}"; do
         if ! id -u "${user}" >/dev/null 2>&1; then
             useradd -m "${user}"
-            printf '%s\n%s\n' "${TEST_PASS}" "${TEST_PASS}" | passwd "${user}" >/dev/null 2>&1
+            printf '%s\n%s\n' "${TEST_PASS}" "${TEST_PASS}" | passwd "${user}" >"${TEST_DIR}/passwd_${user}.log" 2>&1
+            passwd_rc=$?
+            LOG_INFO "passwd ${user} rc=${passwd_rc}"
+            if [ "${passwd_rc}" -ne 0 ]; then
+                LOG_ERROR "cannot set the password of ${user}: $(cat "${TEST_DIR}/passwd_${user}.log")"
+                exit 1
+            fi
+            shadow_hash=$(getent shadow "${user}" | cut -d: -f2)
+            LOG_INFO "shadow hash of ${user}: prefix='${shadow_hash:0:3}' length=${#shadow_hash}"
+            if [ -z "${shadow_hash}" ] || [ "${shadow_hash:0:1}" = "!" ]; then
+                LOG_ERROR "password of ${user} was not stored: '${shadow_hash}'"
+                exit 1
+            fi
             touch "${TEST_DIR}/created_${user}"
         fi
     done
     usermod -aG wheel "${SUDO_USER}"
+    usermod -aG wheel "${WHEEL_USER}"
     rm -f "${LIMITS_FILE}"
     LOG_INFO "End to prepare the test environment."
 }
@@ -68,17 +84,15 @@ function run_test() {
     getent group wheel | grep -qE ':openruyi(,|$)'
     CHECK_RESULT $? 0 0 "wheel is not the default group of openruyi: $(getent group wheel)"
 
-    # Expected result 1.3: /etc/pam.d/su does not enable pam_wheel.
-    ! grep -qE '^[^#]*pam_wheel' /etc/pam.d/su
-    CHECK_RESULT $? 0 0 "/etc/pam.d/su still enables pam_wheel"
-
     # Expected result 1.4: limits.d is empty before the test.
     test -z "$(ls -A /etc/security/limits.d 2>/dev/null)"
     CHECK_RESULT $? 0 0 "limits.d is not empty: $(ls -A /etc/security/limits.d)"
 
     # Expected result 2: both users exist; only sudoer-test is in wheel.
     id -u "${SUDO_USER}" >/dev/null 2>&1 && id -u "${NOSUDO_USER}" >/dev/null 2>&1 &&
-        id -nG "${SUDO_USER}" | grep -qw wheel && ! id -nG "${NOSUDO_USER}" | grep -qw wheel
+        id -u "${WHEEL_USER}" >/dev/null 2>&1 &&
+        id -nG "${SUDO_USER}" | grep -qw wheel && ! id -nG "${NOSUDO_USER}" | grep -qw wheel &&
+        id -nG "${WHEEL_USER}" | grep -qw wheel
     CHECK_RESULT $? 0 0 "test account/group state mismatch: $(id -nG "${SUDO_USER}") / $(id -nG "${NOSUDO_USER}")"
 
     # Expected result 3: sudoer-test escalates to uid 0.
@@ -92,10 +106,24 @@ function run_test() {
     test "${nosudo_rc}" -ne 0 && grep -qi "not in the sudoers file" "${TEST_DIR}/nosudo.log"
     CHECK_RESULT $? 0 0 "nosudo-test escalation was not rejected, rc=${nosudo_rc}: $(cat "${TEST_DIR}/nosudo.log")"
 
+    # Expected result 1.3: /etc/pam.d/su does not enable pam_wheel. Kept next to the
+    # su call below so the log reads gate-disabled first, then release.
+    ! grep -qE '^[^#]*pam_wheel' /etc/pam.d/su
+    CHECK_RESULT $? 0 0 "/etc/pam.d/su still enables pam_wheel"
+
     # Expected result 5: su only checks the target password and switches to sudoer-test.
-    printf '%s\n' "${TEST_PASS}" | runuser -u "${NOSUDO_USER}" -- script -qec "su - ${SUDO_USER} -c whoami" /dev/null >"${TEST_DIR}/su.log" 2>&1
+    printf '%s\n' "${TEST_PASS}" | runuser -u "${WHEEL_USER}" -- script -qec "su - ${SUDO_USER} -c whoami" /dev/null >"${TEST_DIR}/su.log" 2>&1
+    su_rc=$?
     grep -qw "${SUDO_USER}" "${TEST_DIR}/su.log"
-    CHECK_RESULT $? 0 0 "su did not switch to ${SUDO_USER}: $(tail -n 5 "${TEST_DIR}/su.log")"
+    CHECK_RESULT $? 0 0 "su did not switch to ${SUDO_USER}, rc=${su_rc}: $(tail -n 5 "${TEST_DIR}/su.log")"
+
+    # Expected result 5b: the same caller with a wrong password is refused. Without this
+    # negative case a passing su only proves the target exists, not that PAM read the
+    # password at all (179 lost the passwd rc, so this could not be ruled out).
+    printf '%s\n' 'WrongPass@1' | runuser -u "${WHEEL_USER}" -- script -qec "su - ${SUDO_USER} -c whoami" /dev/null >"${TEST_DIR}/su-bad.log" 2>&1
+    su_bad_rc=$?
+    test "${su_bad_rc}" -ne 0 && grep -qi 'Authentication failure' "${TEST_DIR}/su-bad.log"
+    CHECK_RESULT $? 0 0 "su accepted a wrong password, rc=${su_bad_rc}: $(tail -n 5 "${TEST_DIR}/su-bad.log")"
 
     # Expected result 6.1: record the original soft/hard nofile limits.
     original_limits=$(runuser -u "${NOSUDO_USER}" -- sh -c 'ulimit -Sn; ulimit -Hn')
@@ -129,7 +157,8 @@ function run_test() {
     # Expected result 7: users/files are gone and sudoers/wheel stay unchanged.
     userdel -rf "${SUDO_USER}" >/dev/null 2>&1
     userdel -rf "${NOSUDO_USER}" >/dev/null 2>&1
-    rm -f "${TEST_DIR}/created_${SUDO_USER}" "${TEST_DIR}/created_${NOSUDO_USER}"
+    userdel -rf "${WHEEL_USER}" >/dev/null 2>&1
+    rm -f "${TEST_DIR}/created_${SUDO_USER}" "${TEST_DIR}/created_${NOSUDO_USER}" "${TEST_DIR}/created_${WHEEL_USER}"
     diff -q "${TEST_DIR}/sudoers.bak" /etc/sudoers >/dev/null
     sudoers_rc=$?
     getent group wheel >"${TEST_DIR}/wheel.after"
@@ -146,9 +175,9 @@ function post_test() {
     LOG_INFO "Start to restore the test environment."
     rm -f "${LIMITS_FILE}"
     diff -q "${TEST_DIR}/sudoers.bak" /etc/sudoers >/dev/null 2>&1 || cp -f "${TEST_DIR}/sudoers.bak" /etc/sudoers
-    for user in "${SUDO_USER}" "${NOSUDO_USER}"; do
+    for user in "${SUDO_USER}" "${NOSUDO_USER}" "${WHEEL_USER}"; do
         if [ -f "${TEST_DIR}/created_${user}" ]; then
-            userdel -rf "${user}" >/dev/null 2>&1
+            userdel -rf "${user}" >/dev/null 2>&1 || LOG_WARN "failed to remove test user ${user}"
         else
             gpasswd -d "${user}" wheel >/dev/null 2>&1
         fi
