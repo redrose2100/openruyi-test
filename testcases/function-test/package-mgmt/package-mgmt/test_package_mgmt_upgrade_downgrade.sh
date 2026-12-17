@@ -1,0 +1,122 @@
+#!/usr/bin/bash
+
+# Copyright (c) 2026. openRuyi contributors. ALL rights reserved.
+# This program is licensed under Mulan PSL v2.
+# You can use it according to the terms and conditions of the Mulan PSL v2.
+#          http://license.coscl.org.cn/MulanPSL2
+# THIS PROGRAM IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+# EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+# MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+# See the Mulan PSL v2 for more details.
+
+# #############################################
+# @Author    :   openruyi-autotest
+# @Contact   :   openruyi@osssc.ac.cn
+# @Date      :   2026-12-17
+# @License   :   Mulan PSL v2
+# @Desc      :   package upgrade and downgrade across two repository versions
+# @TC        :   TC-TR-0014-02
+# @Upstream  :   testcases/functional/package-mgmt/TC-TR-0014-02.md
+# #############################################
+
+source "${OET_PATH}/libs/locallibs/common_lib.sh"
+
+TEST_DIR="/tmp/oe_test_package_mgmt_upgrade"
+
+function pre_test() {
+    LOG_INFO "Start to prepare the test environment."
+    rm -rf "${TEST_DIR}"
+    mkdir -p "${TEST_DIR}"
+    dnf -q list --showduplicates --available >"${TEST_DIR}/all-versions.log" 2>&1
+    awk 'NF >= 3 {name=$1; sub(/\.[^.]+$/, "", name); print name}' "${TEST_DIR}/all-versions.log" |
+        sort | uniq -c | awk '$1 >= 2 {print $2}' >"${TEST_DIR}/multi-version.log"
+    candidate=""
+    while read -r pkg; do
+        [ -z "${pkg}" ] && continue
+        if ! rpm -q "${pkg}" >/dev/null 2>&1; then
+            versions=$(dnf -q list --showduplicates --available "${pkg}" 2>/dev/null | awk 'NF >= 3 {print $2}' | sort -V -u)
+            version_count=$(printf '%s\n' "${versions}" | grep -c .)
+            if [ "${version_count}" -ge 2 ]; then
+                candidate="${pkg}"
+                printf '%s\n' "${versions}" >"${TEST_DIR}/versions.log"
+                break
+            fi
+        fi
+    done <"${TEST_DIR}/multi-version.log"
+    if [ -z "${candidate}" ]; then
+        LOG_WARN "skip: no package with two or more installable versions and not installed was found in the repositories"
+        exit 255
+    fi
+    printf '%s\n' "${candidate}" >"${TEST_DIR}/pkg_name"
+    LOG_INFO "candidate package: ${candidate}, versions: $(tr '\n' ' ' <"${TEST_DIR}/versions.log")"
+    LOG_INFO "End to prepare the test environment."
+}
+
+function run_test() {
+    LOG_INFO "Start to run test."
+    pkg=$(cat "${TEST_DIR}/pkg_name")
+    mapfile -t versions <"${TEST_DIR}/versions.log"
+    old_version="${versions[0]}"
+    new_version="${versions[$(( ${#versions[@]} - 1 ))]}"
+
+    # Expected result 1: the multi-version list is non-empty and the chosen package is absent.
+    rpm -q "${pkg}" >"${TEST_DIR}/initial.log" 2>&1
+    initial_rc=$?
+    test -s "${TEST_DIR}/multi-version.log" && test -n "${pkg}" && test "${initial_rc}" -ne 0 &&
+        grep -q "not installed" "${TEST_DIR}/initial.log"
+    CHECK_RESULT $? 0 0 "package selection/state mismatch: pkg='${pkg}' rpmq_rc=${initial_rc}: $(cat "${TEST_DIR}/initial.log")"
+
+    # Expected result 2: showduplicates lists >=2 versions and --assumeno aborts without a missing provider.
+    show_count=$(dnf -q list --showduplicates --available "${pkg}" 2>/dev/null | awk 'NF >= 3 {print $2}' | sort -u | grep -c .)
+    dnf -y install --assumeno "${pkg}-${old_version}" >"${TEST_DIR}/assumeno.log" 2>&1
+    assumeno_rc=$?
+    test "${show_count}" -ge 2 && test "${assumeno_rc}" -eq 1 &&
+        grep -q "Operation aborted by the user" "${TEST_DIR}/assumeno.log" &&
+        ! grep -q "nothing provides" "${TEST_DIR}/assumeno.log"
+    CHECK_RESULT $? 0 0 "assumeno/showduplicates mismatch: versions=${show_count} rc=${assumeno_rc}: $(tail -n 10 "${TEST_DIR}/assumeno.log")"
+
+    # Expected result 3: installing the old version succeeds and rpm reports it.
+    dnf -y install "${pkg}-${old_version}" >"${TEST_DIR}/install.log" 2>&1
+    install_rc=$?
+    installed_evr=$(rpm -q --qf '%{VERSION}-%{RELEASE}' "${pkg}" 2>/dev/null)
+    test "${install_rc}" -eq 0 && test "${installed_evr}" = "${old_version}"
+    CHECK_RESULT $? 0 0 "old version install failed: rc=${install_rc} evr='${installed_evr}' expected='${old_version}'"
+
+    # Expected result 4: upgrade succeeds and the newer version is installed.
+    dnf -y upgrade "${pkg}" >"${TEST_DIR}/upgrade.log" 2>&1
+    upgrade_rc=$?
+    upgraded_evr=$(rpm -q --qf '%{VERSION}-%{RELEASE}' "${pkg}" 2>/dev/null)
+    test "${upgrade_rc}" -eq 0 && test "${upgraded_evr}" = "${new_version}"
+    CHECK_RESULT $? 0 0 "upgrade failed: rc=${upgrade_rc} evr='${upgraded_evr}' expected='${new_version}'"
+
+    # Expected result 5: downgrade succeeds and the old version is installed again.
+    dnf -y downgrade "${pkg}" >"${TEST_DIR}/downgrade.log" 2>&1
+    downgrade_rc=$?
+    downgraded_evr=$(rpm -q --qf '%{VERSION}-%{RELEASE}' "${pkg}" 2>/dev/null)
+    test "${downgrade_rc}" -eq 0 && test "${downgraded_evr}" = "${old_version}"
+    CHECK_RESULT $? 0 0 "downgrade failed: rc=${downgrade_rc} evr='${downgraded_evr}' expected='${old_version}'"
+
+    # Expected result 6: removal succeeds and rpm reports the package is gone.
+    dnf -y remove "${pkg}" >"${TEST_DIR}/remove.log" 2>&1
+    remove_rc=$?
+    rpm -q "${pkg}" >"${TEST_DIR}/final.log" 2>&1
+    final_rc=$?
+    test "${remove_rc}" -eq 0 && test "${final_rc}" -ne 0 && grep -q "not installed" "${TEST_DIR}/final.log"
+    CHECK_RESULT $? 0 0 "removal mismatch: remove=${remove_rc} rpmq=${final_rc}: $(cat "${TEST_DIR}/final.log")"
+    LOG_INFO "End to run test."
+}
+
+function post_test() {
+    LOG_INFO "Start to restore the test environment."
+    if [ -f "${TEST_DIR}/pkg_name" ]; then
+        pkg=$(cat "${TEST_DIR}/pkg_name")
+        if rpm -q "${pkg}" >/dev/null 2>&1; then
+            dnf -y remove "${pkg}" >/dev/null 2>&1
+        fi
+    fi
+    rm -rf "${TEST_DIR}"
+    DNF_REMOVE 1
+    LOG_INFO "End to restore the test environment."
+}
+
+main "$@"
