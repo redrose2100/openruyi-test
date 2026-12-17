@@ -22,39 +22,47 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 # A dedicated test password long enough to satisfy pam_pwquality.
 TEST_PASSWORD="Oetest1@Sec23"
 
+# Create the account and give it a usable password. Both test1 and test2 must
+# exist with a password before the su checks: pre_test used to create them
+# without one and run_test set the passwords on the fly, so a passwd prompt that
+# did not complete left `su test2` unauthenticated and the case failed at
+# "switch from test1 to test2 failed" instead of showing a broken precondition.
+function create_test_user() {
+    local user=$1 hash
+    grep -q "^${user}:" /etc/passwd && userdel -rf "${user}"
+    useradd "${user}"
+    expect <<EOF
+        set timeout 30
+        spawn passwd ${user}
+        expect {
+            "*assword*" {
+                send "${TEST_PASSWORD}\\r"
+                exp_continue
+            }
+            eof
+        }
+EOF
+    hash=$(getent shadow "${user}" | cut -d: -f2)
+    case "${hash}" in
+        ''|'!'*|'*'*)
+            LOG_ERROR "password for ${user} was not set (shadow field: '${hash}')"
+            return 1
+            ;;
+    esac
+    return 0
+}
+
 function pre_test() {
     LOG_INFO "Start environmental preparation."
-    grep -q "^test1:" /etc/passwd && userdel -rf test1
-    grep -q "^test2:" /etc/passwd && userdel -rf test2
-    useradd test1
-    useradd test2
+    create_test_user test1
+    CHECK_RESULT $? 0 0 "failed to create test1 with a password"
+    create_test_user test2
+    CHECK_RESULT $? 0 0 "failed to create test2 with a password"
     LOG_INFO "End of environmental preparation!"
 }
 
 function run_test() {
     LOG_INFO "Start executing testcase."
-    expect <<EOF
-        set timeout 30
-        spawn passwd test1
-        expect {
-            "*assword*" {
-                send "${TEST_PASSWORD}\\r"
-                exp_continue
-            }
-            eof
-        }
-EOF
-    expect <<EOF
-        set timeout 30
-        spawn passwd test2
-        expect {
-            "*assword*" {
-                send "${TEST_PASSWORD}\\r"
-                exp_continue
-            }
-            eof
-        }
-EOF
     usermod -a -G wheel test1
     # openRuyi 适配：原写法在 "*test2@*" 分支里 exp_continue，shell 提示符本身
     # （[test2@host dir]$）每次都会再次匹配该模式，于是无限 send pwd，用例直到
