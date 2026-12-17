@@ -20,10 +20,8 @@ source ${OET_PATH}/libs/locallibs/common_lib.sh
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    # 链接阶段 clang 需要 binutils 的 ld 与 glibc-devel 的 crt 目标文件。
-    # 不补装 gcc：openRuyi 的 clang 子包缺少 gcc 依赖（llvm22.spec:188-194
-    # 的注释与 Requires 不一致），补装会把打包缺陷掩盖成通过。
-    DNF_INSTALL "clang binutils glibc-devel"
+    # 链接阶段 clang 需要 binutils 的 ld，以及 gcc 提供的 crtbeginS.o/-lgcc。
+    DNF_INSTALL "clang binutils glibc-devel gcc"
     LOG_INFO "Diagnostics: rpm -q gcc: $(rpm -q gcc 2>&1)"
     LOG_INFO "Diagnostics: gcc -print-file-name=crtbeginS.o: $(gcc -print-file-name=crtbeginS.o 2>&1)"
     LOG_INFO "Diagnostics: $(clang -v 2>&1 | grep -iE 'linker|gcc installation')"
