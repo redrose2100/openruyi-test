@@ -22,7 +22,9 @@ function pre_test() {
     LOG_INFO "Diagnostics: systemctl list-unit-files | grep -E firewalld|smb|nfs|rpc-rquotad: $(systemctl list-unit-files 2>&1 | grep -E "firewalld|smb|nfs|rpc-rquotad" 2>&1)"
     DNF_INSTALL "openssh-clients policycoreutils samba firewalld python-policycoreutils selinux-tools"
     LOG_INFO "Start environment preparation."
-    SSH_CMD "yum install -y samba policycoreutils-python-utils; grep 'example' /etc/group || groupadd example;
+    # 子包名是 python-policycoreutils (policycoreutils.spec:92)，不是 Fedora 的
+    # policycoreutils-python-utils；装错会让整条 yum 事务失败，samba 也装不上。
+    SSH_CMD "yum install -y samba python-policycoreutils; grep 'example' /etc/group || groupadd example;
     sed -i '/testsamba/d' /etc/security/opasswd;useradd testsamba;
     (echo ${NODE1_PASSWORD};echo ${NODE1_PASSWORD}) | smbpasswd -a testsamba -s" \
         ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
@@ -59,7 +61,7 @@ function post_test() {
     umount /home/client
     rmdir /home/client
     SSH_CMD "systemctl stop smb || true; rm -f /etc/samba/smb.conf;mv /etc/samba/smb.conf.bak /etc/samba/smb.conf;
-    yum remove samba policycoreutils-python-utils -y;userdel -r testsamba;groupdel example; 
+    yum remove samba python-policycoreutils -y;userdel -r testsamba;groupdel example; 
     rm -rf /tmp/testsamba;rm -rf /var/lib/samba/usershares/; systemctl start firewalld || true" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     DNF_REMOVE
     LOG_INFO "Finish environment cleanup."
