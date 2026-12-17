@@ -38,7 +38,10 @@ function pre_test() {
     su postgres -c "/usr/bin/initdb -D ${pg_data}" >/dev/null 2>&1
     CHECK_RESULT $? 0 0 "initdb should initialize the temporary PostgreSQL cluster"
     su postgres -c "/usr/bin/pg_ctl -D ${pg_data} -l ${pg_data}/logfile start" >/dev/null 2>&1
-    CHECK_RESULT $? 0 0 "pg_ctl should start the temporary PostgreSQL cluster"
+    pg_ctl_rc=$?
+    # stderr 已被丢弃，起不来时唯一的原因在 logfile 里，失败时打印出来。
+    [ ${pg_ctl_rc} -ne 0 ] && LOG_INFO "temporary cluster log: $(tail -n 40 ${pg_data}/logfile 2>&1)"
+    CHECK_RESULT ${pg_ctl_rc} 0 0 "pg_ctl should start the temporary PostgreSQL cluster"
     LOG_INFO "Environmental preparation is over."
 }
 
