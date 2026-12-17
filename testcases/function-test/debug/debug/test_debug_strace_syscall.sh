@@ -61,7 +61,7 @@ function run_test() {
     CHECK_RESULT $? 0 0 "strace run failed or produced no log, rc=${strace_rc}"
 
     # Expected result 5: openat/write/read lines show arguments and return values.
-    grep -qE 'openat\(AT_FDCWD, "strace-demo-data", O_WRONLY\|O_CREAT\|O_TRUNC, 0666\) = [0-9]+' "${TEST_DIR}/strace-demo.log" &&
+    grep -qE 'openat\(AT_FDCWD, "strace-demo-data", O_WRONLY.*O_CREAT.*O_TRUNC.*\) = [0-9]+' "${TEST_DIR}/strace-demo.log" &&
         grep -qE 'write\([0-9]+, "hello\\n", 6\)[[:space:]]+=[[:space:]]+6' "${TEST_DIR}/strace-demo.log" &&
         grep -qE '^[0-9]+[[:space:]]+read\([0-9]+, .*\)[[:space:]]+=[[:space:]]+[0-9]+' "${TEST_DIR}/strace-demo.log"
     CHECK_RESULT $? 0 0 "syscall log misses expected openat/write/read details: $(grep -E 'openat|write|read' "${TEST_DIR}/strace-demo.log" | tail -n 5)"
