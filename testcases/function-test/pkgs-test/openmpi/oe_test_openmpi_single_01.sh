@@ -32,8 +32,12 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
-    test "$(mpiexec --version |
-        grep -Eo "[0-9]\.[0-9]\.[0-9]")" == "$(rpm -qa openmpi | awk -F "-" '{print$2}')"
+    mpiexec_version=$(mpiexec --version | grep -Eo "[0-9]\.[0-9]\.[0-9]")
+    rpm_version=$(rpm -q --qf '%{VERSION}\n' openmpi)
+    if [ "${mpiexec_version}" != "${rpm_version}" ]; then
+        LOG_INFO "openmpi version mismatch: mpiexec reports '${mpiexec_version}', rpm package version is '${rpm_version}'"
+    fi
+    test "${mpiexec_version}" == "${rpm_version}"
     CHECK_RESULT $?
     mpiexec --allow-run-as-root -h | grep "Usage"
     CHECK_RESULT $?
