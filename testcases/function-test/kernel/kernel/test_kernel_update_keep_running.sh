@@ -76,6 +76,22 @@ function run_test() {
     diff -q "${TEST_DIR}/packages-before.log" "${TEST_DIR}/packages-after.log" >/dev/null
     CHECK_RESULT $? 0 0 "running kernel packages changed: $(diff -u "${TEST_DIR}/packages-before.log" "${TEST_DIR}/packages-after.log")"
 
+    # Boot entry and ESP forensics collected before the assertions. Logging only:
+    # a missing entry for the running version and a missing entry for the version
+    # this case installed mean different things, so both are recorded.
+    entry_conf=$(ls -1 /boot/efi/loader/entries/*"${version}"*.conf 2>/dev/null | head -n 1)
+    LOG_INFO "boot entry: ${entry_conf:-<none>}"
+    [ -n "${entry_conf}" ] && while IFS= read -r line; do LOG_INFO "  ${line}"; done <"${entry_conf}"
+    LOG_INFO "ESP dir listing: $(ls -ld /boot/efi 2>&1)"
+    LOG_INFO "ESP version dir: $(ls -1 /boot/efi/"${version}"/ 2>&1 | head -n 20)"
+    LOG_INFO "vmlinuz candidates: $(find /boot -maxdepth 3 -name 'vmlinuz*' 2>/dev/null | head -n 10)"
+    new_ver=$(ls -1 /usr/lib/modules 2>/dev/null | grep -vxF "${version}" | sort -V | tail -n 1)
+    for v in "${version}" "${new_ver:-}"; do
+        [ -z "${v}" ] && continue
+        LOG_INFO "ESP check for version ${v}: $(ls -1 /boot/efi/"${v}"/ 2>&1 | head -n 20)"
+        LOG_INFO "ESP image for version ${v}: $(ls -l /boot/efi/"${v}"/linux 2>&1)"
+    done
+
     # Expected result 5: a loader entry for the running version exists.
     shopt -s nullglob
     entries=(/boot/efi/loader/entries/*"${version}"*.conf)
