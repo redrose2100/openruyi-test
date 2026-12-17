@@ -92,15 +92,31 @@ function run_test() {
         LOG_INFO "ESP image for version ${v}: $(ls -l /boot/efi/"${v}"/linux 2>&1)"
     done
 
+    # The ESP path is named by the boot entry, not by the running version: 179's
+    # entry carries `linux     /openruyi/7.3.6-1.0_575.1.or/linux` and
+    # `initrd    /openruyi/7.3.6-1.0_575.1.or/initrd`, while /boot/efi/7.3.6-1.0_575.1.or/
+    # does not exist. Resolve both from the entry, then assert the resolved files.
+    linux_rel=$(awk '$1=="linux"{print $2}' "${entry_conf}" 2>/dev/null | head -n 1)
+    initrd_rel=$(awk '$1=="initrd"{print $2}' "${entry_conf}" 2>/dev/null | head -n 1)
+    LOG_INFO "boot entry linux line: linux ${linux_rel:-<missing>}"
+    LOG_INFO "boot entry initrd line: initrd ${initrd_rel:-<missing>}"
+    esp_linux=""
+    esp_initrd=""
+    [ -n "${linux_rel}" ] && esp_linux="/boot/efi${linux_rel}"
+    [ -n "${initrd_rel}" ] && esp_initrd="/boot/efi${initrd_rel}"
+    LOG_INFO "resolved ESP paths: linux='${esp_linux:-<unresolved>}' initrd='${esp_initrd:-<unresolved>}'"
+
     # Expected result 5: a loader entry for the running version exists.
     shopt -s nullglob
     entries=(/boot/efi/loader/entries/*"${version}"*.conf)
     test "${#entries[@]}" -ge 1
     CHECK_RESULT $? 0 0 "no /boot/efi/loader/entries/*${version}*.conf found"
 
-    # Expected result 6: ESP linux and initrd are present and non-empty.
-    test -s "/boot/efi/${version}/linux" && test -s "/boot/efi/${version}/initrd"
-    CHECK_RESULT $? 0 0 "ESP image or initrd for ${version} is missing/empty"
+    # Expected result 6: the resolved ESP linux and initrd are present and non-empty.
+    test -n "${esp_linux}" && test -s "${esp_linux}"
+    CHECK_RESULT $? 0 0 "ESP image for ${version} is missing/empty: '${esp_linux}' (entry=${entry_conf:-<none>}, line='linux ${linux_rel:-<missing>}')"
+    test -n "${esp_initrd}" && test -s "${esp_initrd}"
+    CHECK_RESULT $? 0 0 "ESP initrd for ${version} is missing/empty: '${esp_initrd}' (entry=${entry_conf:-<none>}, line='initrd ${initrd_rel:-<missing>}')"
 
     # Expected result 7: driver modules for the running version exist.
     module_count=$(find "/usr/lib/modules/${version}" -name '*.ko*' 2>/dev/null | wc -l)
