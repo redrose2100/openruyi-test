@@ -29,13 +29,14 @@ function run_test() {
     LOG_INFO "Start to run test."
     echo "Hello, world!" >word
     openssl genrsa -out rsakey.pem -passout pass:123123 2048
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "openssl genrsa could not create rsakey.pem"
     grep 'PRIVATE KEY' rsakey.pem
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "rsakey.pem does not contain a PRIVATE KEY block"
     touch rsakey1-pub.pem
-    CHECK_RESULT $?
-    openssl rsautl -encrypt -pubin -inkey rsakey1-pub.pem -in word -out wordencp1 2>&1 | grep -E "unable to load Public Key|Could not read public key|Could not find private key of public key"
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "could not create the empty rsakey1-pub.pem"
+    encrypt_out=$(openssl rsautl -encrypt -pubin -inkey rsakey1-pub.pem -in word -out wordencp1 2>&1)
+    printf '%s\n' "${encrypt_out}" | grep -E "unable to load Public Key|Could not read public key|Could not find private key of public key"
+    CHECK_RESULT $? 0 0 "empty public key was rejected without the expected error: openssl rsautl -encrypt -pubin -inkey rsakey1-pub.pem -> $(printf '%s' "${encrypt_out}" | tail -2)"
     LOG_INFO "End to run test."
 }
 

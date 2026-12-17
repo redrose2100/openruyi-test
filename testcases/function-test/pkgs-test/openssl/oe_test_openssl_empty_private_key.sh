@@ -29,18 +29,19 @@ function run_test() {
     LOG_INFO "Start to run test."
     echo "Hello, world!" >word
     openssl genrsa -out rsakey.pem -passout pass:123123 2048
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "openssl genrsa could not create rsakey.pem"
     grep 'PRIVATE KEY' rsakey.pem
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "rsakey.pem does not contain a PRIVATE KEY block"
     openssl rsa -in rsakey.pem -pubout -out rsakey-pub.pem
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "openssl rsa -pubout could not derive rsakey-pub.pem"
     grep 'BEGIN PUBLIC KEY' rsakey-pub.pem
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "rsakey-pub.pem does not contain a BEGIN PUBLIC KEY block"
     openssl rsautl -encrypt -pubin -inkey rsakey-pub.pem -in word -out wordencp1
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "openssl rsautl -encrypt with the generated public key failed"
     true >rsakey.pem
-    openssl rsautl -decrypt -inkey rsakey.pem -in wordencp1 -out word_replain1 2>&1 | grep -E 'unable to load Private Key|Could not read private key|Could not find private key'
-    CHECK_RESULT $?
+    decrypt_out=$(openssl rsautl -decrypt -inkey rsakey.pem -in wordencp1 -out word_replain1 2>&1)
+    printf '%s\n' "${decrypt_out}" | grep -E 'unable to load Private Key|Could not read private key|Could not find private key'
+    CHECK_RESULT $? 0 0 "empty private key was rejected without the expected error: openssl rsautl -decrypt -inkey rsakey.pem -> $(printf '%s' "${decrypt_out}" | tail -2)"
     LOG_INFO "End to run test."
 }
 
