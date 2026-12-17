@@ -55,7 +55,9 @@ function run_test() {
 function post_test() {
     LOG_INFO "start environment cleanup."
     umount /mnt
-    SSH_CMD "rm -rf /home/nfs;yum remove -y nfs-kernel-server nfs-client rpcbind;mv -f /etc/exports.bak /etc/exports" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    LOG_INFO "removing nfs-kernel-server nfs-client rpcbind"
+    SSH_CMD "rm -rf /home/nfs;dnf remove -y nfs-kernel-server nfs-client rpcbind;mv -f /etc/exports.bak /etc/exports" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    LOG_INFO "NODE2 rpm -q after remove: $(SSH_CMD "rpm -q nfs-kernel-server nfs-client rpcbind || true" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}")"
     DNF_REMOVE "$@"
     DNF_REMOVE 2 "$@"
     LOG_INFO "Finish environment cleanup."

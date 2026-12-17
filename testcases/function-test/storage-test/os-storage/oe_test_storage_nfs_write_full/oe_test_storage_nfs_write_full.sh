@@ -76,8 +76,10 @@ function post_test() {
     LOG_INFO "start environment cleanup."
     umount /home/client
     SLEEP_WAIT 2
-    SSH_CMD "umount /home/nfs;rm -rf /home/nfs;yum remove -y nfs-kernel-server nfs-client rpcbind;mv -f /etc/exports.bak /etc/exports;
+    LOG_INFO "removing nfs-kernel-server nfs-client rpcbind"
+    SSH_CMD "umount /home/nfs;rm -rf /home/nfs;dnf remove -y nfs-kernel-server nfs-client rpcbind;mv -f /etc/exports.bak /etc/exports;
     umount /home/nfs; systemctl start firewalld || true" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
+    LOG_INFO "NODE2 rpm -q after remove: $(SSH_CMD "rpm -q nfs-kernel-server nfs-client rpcbind || true" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER})"
     # 远端卸载的 rc 会被同一条 SSH_CMD 结尾的 systemctl 兜底吞掉，单独确认 NODE2 上的挂载已消失。
     SSH_CMD "! mountpoint -q /home/nfs" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     CHECK_RESULT $? 0 0 "NODE2 /home/nfs is still mounted after umount"
