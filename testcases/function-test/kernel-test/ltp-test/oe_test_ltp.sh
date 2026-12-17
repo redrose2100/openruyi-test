@@ -22,7 +22,7 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    EXECUTE_T="600m"
+    EXECUTE_T="240m"
     DNF_INSTALL "zlib gcc-c++ m4 flex byacc bison keyutils-devel lksctp-tools-devel xfsprogs-devel acl-devel openssl-devel numactl-devel libaio-devel glibc-devel libcap-devel findutils libtirpc libtirpc-devel hwloc-devel linux-headers libelf-devel patch numactl tar automake cmake time psmisc vim git make"
     OLD_LANG=$LANG
     export LANG=en_US.UTF-8
