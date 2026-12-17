@@ -15,8 +15,8 @@ import sys
 
 REPO = r"E:\code\openruyi-test-dev\openruyi-test"
 EPOL = os.path.join(REPO, "testcases", "feature-test", "epol")
-PKGS_TEST = os.path.join(REPO, "testcases", "function-test", "pkgs-test")
-SUITE_JSON = os.path.join(REPO, "suite2cases", "function-test", "pkgs-test")
+PKGS_TEST = os.path.join(REPO, "testcases", "function-test-mugen", "pkgs-test")
+SUITE_JSON = os.path.join(REPO, "suite2cases", "function-test-mugen", "pkgs-test")
 
 
 def clean_name(stem):

@@ -16,8 +16,8 @@ import sys
 
 REPO = r"E:\code\openruyi-test-dev\openruyi-test"
 EPOL = os.path.join(REPO, "testcases", "feature-test", "epol")
-PKGS_TEST = os.path.join(REPO, "testcases", "function-test", "pkgs-test")
-SUITE_JSON = os.path.join(REPO, "suite2cases", "function-test", "pkgs-test")
+PKGS_TEST = os.path.join(REPO, "testcases", "function-test-mugen", "pkgs-test")
+SUITE_JSON = os.path.join(REPO, "suite2cases", "function-test-mugen", "pkgs-test")
 
 # 完全跳过的套件（内容与现有完全重叠）
 SKIP_SUITES = {"wrk"}
@@ -146,7 +146,7 @@ def migrate_suite(suite):
     else:
         # 新 json
         cases = [{"name": dst} for _, dst in new_cases]
-        data = {"path": "$OET_PATH/testcases/function-test/pkgs-test/" + suite, "cases": cases}
+        data = {"path": "$OET_PATH/testcases/function-test-mugen/pkgs-test/" + suite, "cases": cases}
         save_json(suite_json, data)
         print("  wrote new json with %d cases" % len(cases))
 

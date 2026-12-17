@@ -1,0 +1,14 @@
+{
+    "path": "$OET_PATH/testcases/security-test-mugen/shangmi",
+    "machine num": 2,
+    "cases": [
+        {
+            "name": "oe_test_gm_openssl_001",
+            "machine num": 1
+        },
+        {
+            "name": "oe_test_gm_cryptsetup_001",
+            "machine num": 1
+        }
+    ]
+}

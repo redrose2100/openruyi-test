@@ -1,0 +1,11 @@
+{
+    "path": "$OET_PATH/testcases/function-test-mugen/pkgs-test/dejagnu",
+    "cases": [
+        {
+            "name": "oe_test_dejagnu_runtest_02"
+        },
+        {
+            "name": "oe_test_dejagnu_runtest_03"
+        }
+    ]
+}

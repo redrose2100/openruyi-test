@@ -1,0 +1,125 @@
+{
+    "path": "$OET_PATH/testcases/function-test-mugen/pkgs-test/kwin",
+    "cases": [
+        {
+            "name": "oe_test_author",
+            "timeout": 300
+        },
+        {
+            "name": "oe_test_crashes",
+            "timeout": 300
+        },
+        {
+            "name": "oe_test_desktopfile",
+            "timeout": 300
+        },
+        {
+            "name": "oe_test_drm",
+            "timeout": 300
+        },
+        {
+            "name": "oe_test_exit_with_session",
+            "timeout": 300
+        },
+        {
+            "name": "oe_test_height",
+            "timeout": 300
+        },
+        {
+            "name": "oe_test_help_all",
+            "timeout": 300
+        },
+        {
+            "name": "oe_test_help",
+            "timeout": 300
+        },
+        {
+            "name": "oe_test_inputmethod",
+            "timeout": 300
+        },
+        {
+            "name": "oe_test_kwin_wayland_wrapper",
+            "timeout": 300
+        },
+        {
+            "name": "oe_test_license",
+            "timeout": 300
+        },
+        {
+            "name": "oe_test_lock",
+            "timeout": 300
+        },
+        {
+            "name": "oe_test_lockscreen",
+            "timeout": 300
+        },
+        {
+            "name": "oe_test_no_global_shortcuts",
+            "timeout": 300
+        },
+        {
+            "name": "oe_test_no_kactivities",
+            "timeout": 300
+        },
+        {
+            "name": "oe_test_no_lockscreen",
+            "timeout": 300
+        },
+        {
+            "name": "oe_test_output_count",
+            "timeout": 300
+        },
+        {
+            "name": "oe_test_replace",
+            "timeout": 300
+        },
+        {
+            "name": "oe_test_scale",
+            "timeout": 300
+        },
+        {
+            "name": "oe_test_socket",
+            "timeout": 300
+        },
+        {
+            "name": "oe_test_version",
+            "timeout": 300
+        },
+        {
+            "name": "oe_test_virtual",
+            "timeout": 300
+        },
+        {
+            "name": "oe_test_wayland_display",
+            "timeout": 300
+        },
+        {
+            "name": "oe_test_wayland_fd",
+            "timeout": 300
+        },
+        {
+            "name": "oe_test_width",
+            "timeout": 300
+        },
+        {
+            "name": "oe_test_x11_display",
+            "timeout": 300
+        },
+        {
+            "name": "oe_test_xwayland_display",
+            "timeout": 300
+        },
+        {
+            "name": "oe_test_xwayland_fd",
+            "timeout": 300
+        },
+        {
+            "name": "oe_test_xwayland_xauthority",
+            "timeout": 300
+        },
+        {
+            "name": "oe_test_xwayland",
+            "timeout": 300
+        }
+    ]
+}

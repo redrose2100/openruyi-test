@@ -14,10 +14,10 @@ import subprocess
 import sys
 
 REPO = os.path.abspath('.')
-SRC = 'testcases/function-test/feature-test'
-DST = 'testcases/function-test/pkgs-test'
-SJ = 'suite2cases/function-test/feature-test'
-DJ = 'suite2cases/function-test/pkgs-test'
+SRC = 'testcases/function-test-mugen/feature-test'
+DST = 'testcases/function-test-mugen/pkgs-test'
+SJ = 'suite2cases/function-test-mugen/feature-test'
+DJ = 'suite2cases/function-test-mugen/pkgs-test'
 
 # 套件 -> 目标目录
 MOVE = {
@@ -38,9 +38,9 @@ MOVE = {
 
 # 脚本内路径替换（原 feature-test 路径 -> pkgs-test 路径）
 PATH_FIX = {
-    'testcases/function-test/feature-test/oeaware': 'testcases/function-test/pkgs-test/oeAware-manager',
-    'testcases/function-test/feature-test/sysmonitor': 'testcases/function-test/pkgs-test/sysmonitor-kmod',
-    'testcases/function-test/feature-test/pkgship': 'testcases/function-test/pkgs-test/pkgship',
+    'testcases/function-test-mugen/feature-test/oeaware': 'testcases/function-test-mugen/pkgs-test/oeAware-manager',
+    'testcases/function-test-mugen/feature-test/sysmonitor': 'testcases/function-test-mugen/pkgs-test/sysmonitor-kmod',
+    'testcases/function-test-mugen/feature-test/pkgship': 'testcases/function-test-mugen/pkgs-test/pkgship',
 }
 
 def git(*args):
@@ -196,9 +196,9 @@ def main():
             tp = os.path.join(DJ, f)
             j = load_json(sp)
             p = j.get('path', '')
-            if 'testcases/function-test/feature-test/' in p:
-                j['path'] = p.replace('testcases/function-test/feature-test/',
-                                      'testcases/function-test/pkgs-test/')
+            if 'testcases/function-test-mugen/feature-test/' in p:
+                j['path'] = p.replace('testcases/function-test-mugen/feature-test/',
+                                      'testcases/function-test-mugen/pkgs-test/')
             if dry:
                 print('  json %s -> pkgs-test/ (path: %s)' % (f, j['path']))
             else:
@@ -210,7 +210,7 @@ def main():
     tj = os.path.join(DJ, 'sysSentry.json')
     if os.path.exists(fj):
         fj_data = load_json(fj)
-        tj_data = load_json(tj) if os.path.exists(tj) else {'path': '${OET_PATH}/testcases/function-test/pkgs-test/sysSentry', 'cases': []}
+        tj_data = load_json(tj) if os.path.exists(tj) else {'path': '${OET_PATH}/testcases/function-test-mugen/pkgs-test/sysSentry', 'cases': []}
         # 按 name 去重合并
         existing = {c['name'] for c in tj_data.get('cases', [])}
         added = 0
@@ -218,7 +218,7 @@ def main():
             if c['name'] not in existing:
                 tj_data['cases'].append(c)
                 added += 1
-        tj_data['path'] = '${OET_PATH}/testcases/function-test/pkgs-test/sysSentry'
+        tj_data['path'] = '${OET_PATH}/testcases/function-test-mugen/pkgs-test/sysSentry'
         if dry:
             print('  MERGE sysSentry_feature.json -> sysSentry.json (+%d case)' % added)
         else:
@@ -230,14 +230,14 @@ def main():
     tj = os.path.join(DJ, 'sysmonitor-kmod.json')
     if os.path.exists(fj):
         fj_data = load_json(fj)
-        tj_data = load_json(tj) if os.path.exists(tj) else {'path': '${OET_PATH}/testcases/function-test/pkgs-test/sysmonitor-kmod', 'cases': []}
+        tj_data = load_json(tj) if os.path.exists(tj) else {'path': '${OET_PATH}/testcases/function-test-mugen/pkgs-test/sysmonitor-kmod', 'cases': []}
         existing = {c['name'] for c in tj_data.get('cases', [])}
         added = 0
         for c in fj_data.get('cases', []):
             if c['name'] not in existing:
                 tj_data['cases'].append(c)
                 added += 1
-        tj_data['path'] = '${OET_PATH}/testcases/function-test/pkgs-test/sysmonitor-kmod'
+        tj_data['path'] = '${OET_PATH}/testcases/function-test-mugen/pkgs-test/sysmonitor-kmod'
         if dry:
             print('  MERGE sysmonitor.json -> sysmonitor-kmod.json (+%d case)' % added)
         else:
@@ -261,7 +261,7 @@ def main():
             save_json(sec_tj, sec_data)
             # oe_test_secureconfline_checktools -> openscap.json 新建
             osc_tj = os.path.join(DJ, 'openscap.json')
-            osc_data = {'path': '${OET_PATH}/testcases/function-test/pkgs-test/openscap', 'cases': []}
+            osc_data = {'path': '${OET_PATH}/testcases/function-test-mugen/pkgs-test/openscap', 'cases': []}
             for c in sc_data.get('cases', []):
                 if c['name'] == 'oe_test_secureconfline_checktools':
                     osc_data['cases'].append(c)

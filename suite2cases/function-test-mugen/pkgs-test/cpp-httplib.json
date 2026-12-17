@@ -1,0 +1,8 @@
+{
+  "path": "$OET_PATH/testcases/function-test-mugen/pkgs-test/cpp-httplib",
+  "cases": [
+    {
+      "name": "oe_test_cpp-httplib"
+    }
+  ]
+}

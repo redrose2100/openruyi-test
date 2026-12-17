@@ -1,0 +1,8 @@
+{
+    "path": "$OET_PATH/testcases/function-test-mugen/pkgs-test/alsa-lib",
+    "cases": [
+        {
+            "name": "oe_test_alsa-lib_install"
+        }
+    ]
+}

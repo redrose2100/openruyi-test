@@ -2,10 +2,10 @@
 """收集 feature-test -> pkgs-test 迁移数据（预览用）"""
 import os, json
 
-SRC = 'testcases/function-test/feature-test'
-DST = 'testcases/function-test/pkgs-test'
-SJ = 'suite2cases/function-test/feature-test'
-DJ = 'suite2cases/function-test/pkgs-test'
+SRC = 'testcases/function-test-mugen/feature-test'
+DST = 'testcases/function-test-mugen/pkgs-test'
+SJ = 'suite2cases/function-test-mugen/feature-test'
+DJ = 'suite2cases/function-test-mugen/pkgs-test'
 
 mapping = {
     'da-tool': 'da-tool',

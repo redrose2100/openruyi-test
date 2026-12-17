@@ -31,7 +31,7 @@ import mugen_log
 def _find_suite_json(suite):
     """在 suite2cases 目录下递归查找 <suite>.json，返回唯一绝对路径。
 
-    支持任意层级分类目录（如 suite2cases/function-test/pkgs-test/acl.json）。
+    支持任意层级分类目录（如 suite2cases/function-test-mugen/pkgs-test/acl.json）。
     找到 0 个报错退出；找到多个（重名）报错并列出冲突候选，绝不静默任选。
 
     Args:

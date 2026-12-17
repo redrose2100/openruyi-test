@@ -1,8 +1,0 @@
-{
-  "path": "$OET_PATH/testcases/function-test/pkgs-test/ninja-build",
-  "cases": [
-    {
-      "name": "oe_test_ninja-build_ninja"
-    }
-  ]
-}

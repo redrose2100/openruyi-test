@@ -1,0 +1,14 @@
+{
+    "path": "$OET_PATH/testcases/function-test-mugen/pkgs-test/clevis",
+    "machine num": 2,
+    "add disk": [
+        10
+    ],
+    "cases": [
+        {
+            "name": "oe_test_service_clevis-luks-askpass",
+            "machine num": 1,
+            "add disk": []
+        }
+    ]
+}

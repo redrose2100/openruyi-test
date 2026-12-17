@@ -1,8 +1,0 @@
-{
-    "path": "$OET_PATH/testcases/function-test/pkgs-test/elfutils",
-    "cases": [
-        {
-            "name": "oe_test_elfutils"
-        }
-    ]
-}

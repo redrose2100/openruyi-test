@@ -1,0 +1,10 @@
+{
+    "path": "$OET_PATH/testcases/function-test-mugen/pkgs-test/libvirt-python",
+    "machine type": "kvm",
+    "cases": [
+        {
+            "name": "oe_test_libvirt-python_basic",
+            "machine type": "kvm"
+        }
+    ]
+}

@@ -1,0 +1,35 @@
+{
+    "path": "$OET_PATH/testcases/smoke-test-mugen/smoke-baseinfo",
+    "machine num": 2,
+    "cases": [
+        {
+            "name": "oe_test_dmesg_messages_log"
+        },
+        {
+            "name": "oe_test_baseinfo"
+        },
+        {
+            "name": "oe_test_partition"
+        },
+        {
+            "name": "oe_test_system_level",
+            "machine num": 2
+        },
+        {
+            "name": "oe_test_systemctl"
+        },
+        {
+            "name": "oe_test_ssh",
+            "machine num": 2
+        },
+        {
+            "name": "oe_test_rpm_suffix_name"
+        },
+	{
+            "name": "oe_test_cpu_model_name"
+	},
+	{
+            "name": "oe_test_export"
+	}
+    ]
+}
