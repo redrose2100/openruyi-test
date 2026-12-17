@@ -106,15 +106,14 @@ function run_test() {
     test "${ro_mount_rc}" -eq 0 && printf '%s\n' "$(findmnt -n -o OPTIONS "${MNT}" 2>/dev/null)" | grep -qw "ro"
     CHECK_RESULT $? 0 0 "read-only mount failed, rc=${ro_mount_rc}: $(cat "${TEST_DIR}/ro-mount.log")"
 
-    # Expected result 4b: writing on the read-only mount fails.
-    echo "must-fail" >"${MNT}/ro.txt" 2>"${TEST_DIR}/ro-write.log"
+    # Expected result 4b/4c: writing on the read-only mount fails and reports
+    # EROFS. The redirect itself is what fails, so the group carries the stderr
+    # capture; attaching 2> to echo alone leaves the log empty and the grep
+    # would judge a file the shell never wrote.
+    { echo "must-fail" >"${MNT}/ro.txt"; } 2>"${TEST_DIR}/ro-write.log"
     ro_write_rc=$?
-    test "${ro_write_rc}" -ne 0
-    CHECK_RESULT $? 0 0 "write on read-only mount unexpectedly succeeded"
-
-    # Expected result 4c: the failure reports a read-only filesystem.
-    grep -qi "Read-only file system" "${TEST_DIR}/ro-write.log"
-    CHECK_RESULT $? 0 0 "read-only error missing: $(cat "${TEST_DIR}/ro-write.log")"
+    test "${ro_write_rc}" -ne 0 && grep -qi "Read-only file system" "${TEST_DIR}/ro-write.log"
+    CHECK_RESULT $? 0 0 "writing to a read-only mount did not fail with EROFS, rc=${ro_write_rc}: $(cat "${TEST_DIR}/ro-write.log")"
 
     # Expected result 5: mounting with a wrong password is denied and leaves no mount.
     umount "${MNT}"
