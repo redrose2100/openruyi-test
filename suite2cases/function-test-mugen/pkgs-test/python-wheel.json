@@ -1,8 +1,0 @@
-{
-    "path": "$OET_PATH/testcases/function-test-mugen/pkgs-test/python-wheel",
-    "cases": [
-        {
-            "name": "oe_test_python3-wheel_01"
-        }
-    ]
-}

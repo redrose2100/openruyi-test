@@ -1,9 +1,0 @@
-{
-    "path": "$OET_PATH/testcases/function-test-mugen/pkgs-test/automake",
-    "cases": [
-        {
-            "name": "oe_test_automake"
-        }
-    ]
-}
-

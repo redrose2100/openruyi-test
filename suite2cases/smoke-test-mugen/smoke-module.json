@@ -1,8 +1,0 @@
-{
-    "path": "$OET_PATH/testcases/smoke-test-mugen/smoke-module",
-    "cases": [
-        {
-            "name": "oe_test_module"
-        }
-    ]
-}

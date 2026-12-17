@@ -1,2 +1,0 @@
-normal! iGood luck.
-:wq

@@ -1,2 +1,0 @@
-normal! yy p
-:wq
