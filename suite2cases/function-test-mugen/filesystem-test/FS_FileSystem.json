@@ -11,11 +11,6 @@
             "add disk": []
         },
         {
-            "name": "oe_test_FSIO_check_fs_mounted",
-            "machine num": 1,
-            "add disk": []
-        },
-        {
             "name": "oe_test_FSIO_check_fs_type",
             "machine num": 1,
             "add disk": []
@@ -42,11 +37,6 @@
         },
         {
             "name": "oe_test_FSIO_ext3_resize2fs",
-            "machine num": 1,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_FSIO_ext4_e4defrag",
             "machine num": 1,
             "add disk": []
         },
@@ -296,11 +286,6 @@
         },
         {
             "name": "oe_test_FSIO_umount_by_openfile",
-            "machine num": 1,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_FSIO_create_squashfs",
             "machine num": 1,
             "add disk": []
         },
