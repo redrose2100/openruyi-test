@@ -34,6 +34,9 @@ function run_test() {
     SSH_CMD "exportfs -avr" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     CHECK_RESULT $?
     SSH_CMD "systemctl restart nfs-server rpcbind || true" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
+    # 同一套件前序用例可能留下同目录挂载（日志里的 "Stale file handle"）。
+    umount /home/client 2>/dev/null || true
+    rm -rf /home/client
     mkdir /home/client
     systemctl restart nfs-server rpcbind || true
     mount -t nfs ${NODE2_IPV4}:/home/nfs /home/client
