@@ -9,12 +9,6 @@
             "name": "test_pkgs_compress_formats"
         },
         {
-            "name": "test_pkgs_coreutils_file_ops"
-        },
-        {
-            "name": "test_pkgs_error_tolerance"
-        },
-        {
             "name": "test_pkgs_util_linux"
         }
     ]

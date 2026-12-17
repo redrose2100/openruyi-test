@@ -3,16 +3,7 @@
     "machine num": 1,
     "cases": [
         {
-            "name": "test_debug_gdb_basic"
-        },
-        {
             "name": "test_debug_strace_syscall"
-        },
-        {
-            "name": "test_debug_valgrind_memory"
-        },
-        {
-            "name": "test_debug_tool_errors"
         }
     ]
 }

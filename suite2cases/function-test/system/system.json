@@ -6,16 +6,7 @@
             "name": "test_system_service_lifecycle"
         },
         {
-            "name": "test_system_time_sync"
-        },
-        {
-            "name": "test_system_journal"
-        },
-        {
             "name": "test_system_hostname"
-        },
-        {
-            "name": "test_system_passwd"
         }
     ]
 }

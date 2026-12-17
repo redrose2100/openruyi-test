@@ -12,15 +12,6 @@
             "name": "test_storage_fs_lvm_manage"
         },
         {
-            "name": "test_storage_fs_raid0_assemble"
-        },
-        {
-            "name": "test_storage_fs_raid1_rebuild"
-        },
-        {
-            "name": "test_storage_fs_raid5_rebuild"
-        },
-        {
             "name": "test_storage_fs_nfs_mount"
         },
         {

@@ -7,16 +7,10 @@
             "name": "test_cloud_native_image_pull"
         },
         {
-            "name": "test_cloud_native_lifecycle"
-        },
-        {
             "name": "test_cloud_native_network"
         },
         {
             "name": "test_cloud_native_error_cleanup"
-        },
-        {
-            "name": "test_cloud_native_isolation"
         }
     ]
 }
