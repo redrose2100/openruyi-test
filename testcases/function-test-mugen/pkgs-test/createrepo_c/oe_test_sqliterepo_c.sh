@@ -88,7 +88,7 @@ function run_test() {
 
   CHECK_RESULT "$(sqliterepo_c  "${test_path}"/pkg  --force)" "Preparing sqlite DBs" 0 "default create sqlite quiet fail"
   CHECK_RESULT "$(sqliterepo_c  "${test_path}"/pkg  --force -q)" "Preparing sqlite DBs" 0 "create sqlite quiet fail"
-  sqliterepo_c  "${test_path}"/pkg  --force -v 2>&1 |grep "$(date +%H:%M:%S)"
+  sqliterepo_c  "${test_path}"/pkg  --force -v 2>&1 |grep -Eq '[0-9]{2}:[0-9]{2}:[0-9]{2}'
   CHECK_RESULT $? 0 0 "create sqlite verbose fail"
   grep sqlite.bz2 "${test_path}"/pkg/repodata/repomd.xml
   CHECK_RESULT $? 0 0 "default sqlite format check fail"
