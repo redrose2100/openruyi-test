@@ -14,7 +14,7 @@
 # @Contact   :   1820463064@qq.com
 # @Date      :   2020/10/23
 # @License   :   Mulan PSL v2
-# @Desc      :   Test kprop.service restart
+# @Desc      :   Test kpropd.service restart
 # #############################################
 
 source "../common/common_lib.sh"
@@ -49,14 +49,14 @@ function run_test() {
     LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
     trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start testing..."
-    test_execution kprop.service
-    test_reload kprop.service
+    test_execution kpropd.service
+    test_reload kpropd.service
     LOG_INFO "Finish test!"
 }
 
 function post_test() {
     LOG_INFO "start environment cleanup."
-    systemctl stop kprop.service
+    systemctl stop kpropd.service
     rm -rf /var/kerberos/krb5kdc/principal*
     mv -f /var/kerberos/krb5kdc/kpropd.acl /var/kerberos/krb5kdc/kadm5.acl
     sed -i "s\kdc = nfs.server.com\kdc = nfs-server.example.com\g" /etc/krb5.conf
