@@ -18,6 +18,7 @@
 # #############################################
 
 source "../common/common_lib.sh"
+source "./common_gsl.sh"
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
@@ -27,26 +28,16 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
-    gsl-randist 0 10 hypergeometric 6 3 5  | grep '[0-9]'
-    CHECK_RESULT $? 0 0 "Failed option: hypergeometric "
-    gsl-randist 0 10 laplace 1  | grep '[0-9]'
-    CHECK_RESULT $? 0 0 "Failed option: laplace "
-    gsl-randist 1 10 landau | grep '[0-9]'
-    CHECK_RESULT $? 0 0 "Failed option: landau "
-    gsl-randist 1 10 levy 1 2 | grep '[0-9]'
-    CHECK_RESULT $? 0 0 "Failed option: levy "
-    gsl-randist 1 10 levy-skew 1 2 3 | grep '[0-9]'
-    CHECK_RESULT $? 0 0 "Failed option: levy-skew "
-    gsl-randist 1 10 logarithmic 3 | grep '[0-9]'
-    CHECK_RESULT $? 0 0 "Failed option: logarithmic "
-    gsl-randist 1 10 logistic 1  | grep '[0-9]'
-    CHECK_RESULT $? 0 0 "Failed option: logistic "
-    gsl-randist 1 10 lognormal 1 2 | grep '[0-9]'
-    CHECK_RESULT $? 0 0 "Failed option: lognormal "
-    gsl-randist -1 5 negative-binomial -5 -1  | grep '[0-9]'
-    CHECK_RESULT $? 0 0 "Failed option: negative-binomial "
-    gsl-randist 0 5 pareto -5 -1  | grep '[0-9]'
-    CHECK_RESULT $? 0 0 "Failed option: pareto "
+    gsl_assert "Failed option: hypergeometric " 0 10 hypergeometric 6 3 5
+    gsl_assert "Failed option: laplace " 0 10 laplace 1
+    gsl_assert "Failed option: landau " 1 10 landau
+    gsl_assert "Failed option: levy " 1 10 levy 1 2
+    gsl_assert "Failed option: levy-skew " 1 10 levy-skew 1 2 3
+    gsl_assert "Failed option: logarithmic " 1 10 logarithmic 3
+    gsl_assert "Failed option: logistic " 1 10 logistic 1
+    gsl_assert "Failed option: lognormal " 1 10 lognormal 1 2
+    gsl_assert "Failed option: negative-binomial " -1 5 negative-binomial -5 -1
+    gsl_assert "Failed option: pareto " 0 5 pareto -5 -1
     LOG_INFO "End to run test."
 }
 

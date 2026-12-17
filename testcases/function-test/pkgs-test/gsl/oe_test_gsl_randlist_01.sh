@@ -18,6 +18,7 @@
 # #############################################
 
 source "../common/common_lib.sh"
+source "./common_gsl.sh"
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
@@ -27,26 +28,16 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
-    gsl-randist | grep 'Usage:'
-    CHECK_RESULT $? 0 0 "Failed option: gsl-randist"
-    gsl-randist 0 10 beta 1 2 | grep '[0-9]'
-    CHECK_RESULT $? 0 0 "Failed option: beta "
-    gsl-randist 1 10 binomial 0.5 10 | grep '[0-9]'
-    CHECK_RESULT $? 0 0 "Failed option: binomial "
-    gsl-randist 1 10 bivariate-gaussian 0.5 10 1 | grep '[0-9]'
-    CHECK_RESULT $? 0 0 "Failed option: bivariate-gaussian "
-    gsl-randist 1 10 cauchy 10 | grep '[0-9]'
-    CHECK_RESULT $? 0 0 "Failed option: cauchy "
-    gsl-randist 1 10 chisq 10  | grep '[0-9]'
-    CHECK_RESULT $? 0 0 "Failed option: chisq "
-    gsl-randist 1 10 dir-2d 10 | grep '[0-9]'
-    CHECK_RESULT $? 0 0 "Failed option: dir-2d "
-    gsl-randist 1 10 dir-3d 10  | grep '[0-9]'
-    CHECK_RESULT $? 0 0 "Failed option: dir-3d "
-    gsl-randist 1 10 dir-nd 10 | grep '[0-9]'
-    CHECK_RESULT $? 0 0 "Failed option: dir-nd "
-    gsl-randist 1 10 erlang 1 2  | grep '[0-9]'
-    CHECK_RESULT $? 0 0 "Failed option: erlang "
+    gsl_usage_assert "Failed option: gsl-randist"
+    gsl_assert "Failed option: beta " 0 10 beta 1 2
+    gsl_assert "Failed option: binomial " 1 10 binomial 0.5 10
+    gsl_assert "Failed option: bivariate-gaussian " 1 10 bivariate-gaussian 0.5 10 1
+    gsl_assert "Failed option: cauchy " 1 10 cauchy 10
+    gsl_assert "Failed option: chisq " 1 10 chisq 10
+    gsl_assert "Failed option: dir-2d " 1 10 dir-2d 10
+    gsl_assert "Failed option: dir-3d " 1 10 dir-3d 10
+    gsl_assert "Failed option: dir-nd " 1 10 dir-nd 10
+    gsl_assert "Failed option: erlang " 1 10 erlang 1 2
     LOG_INFO "End to run test."
 }
 

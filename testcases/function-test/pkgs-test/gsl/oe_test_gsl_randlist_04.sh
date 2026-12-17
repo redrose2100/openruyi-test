@@ -18,6 +18,7 @@
 # #############################################
 
 source "../common/common_lib.sh"
+source "./common_gsl.sh"
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
@@ -27,22 +28,14 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
-    gsl-randist 2 10 pascal 0.1 6  | grep '[0-9]'
-    CHECK_RESULT $? 0 0 "Failed option: pascal "
-    gsl-randist 2 10 poisson 1  | grep '[0-9]'
-    CHECK_RESULT $? 0 0 "Failed option: poisson "
-    gsl-randist 1 10 rayleigh-tail 1 2 | grep '[0-9]'
-    CHECK_RESULT $? 0 0 "Failed option: rayleigh-tail "
-    gsl-randist 1 10 rayleigh 1  | grep '[0-9]'
-    CHECK_RESULT $? 0 0 "Failed option: rayleigh "
-    gsl-randist 1 10 tdist 1  | grep '[0-9]'
-    CHECK_RESULT $? 0 0 "Failed option: tdist "
-    gsl-randist 1 10 ugaussian-tail 1 | grep '[0-9]'
-    CHECK_RESULT $? 0 0 "Failed option: ugaussian-tail "
-    gsl-randist 1 10 ugaussian | grep '[0-9]'
-    CHECK_RESULT $? 0 0 "Failed option: ugaussian "
-    gsl-randist 1 10 weibull 1 2 | grep '[0-9]'
-    CHECK_RESULT $? 0 0 "Failed option: weibull "
+    gsl_assert "Failed option: pascal " 2 10 pascal 0.1 6
+    gsl_assert "Failed option: poisson " 2 10 poisson 1
+    gsl_assert "Failed option: rayleigh-tail " 1 10 rayleigh-tail 1 2
+    gsl_assert "Failed option: rayleigh " 1 10 rayleigh 1
+    gsl_assert "Failed option: tdist " 1 10 tdist 1
+    gsl_assert "Failed option: ugaussian-tail " 1 10 ugaussian-tail 1
+    gsl_assert "Failed option: ugaussian " 1 10 ugaussian
+    gsl_assert "Failed option: weibull " 1 10 weibull 1 2
     LOG_INFO "End to run test."
 }
 
