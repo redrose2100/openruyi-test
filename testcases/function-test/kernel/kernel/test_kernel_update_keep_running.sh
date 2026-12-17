@@ -1,0 +1,110 @@
+#!/usr/bin/bash
+
+# Copyright (c) 2026. openRuyi contributors. ALL rights reserved.
+# This program is licensed under Mulan PSL v2.
+# You can use it according to the terms and conditions of the Mulan PSL v2.
+#          http://license.coscl.org.cn/MulanPSL2
+# THIS PROGRAM IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+# EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+# MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+# See the Mulan PSL v2 for more details.
+
+# #############################################
+# @Author    :   openruyi-autotest
+# @Contact   :   openruyi@osssc.ac.cn
+# @Date      :   2026-12-17
+# @License   :   Mulan PSL v2
+# @Desc      :   kernel update keeps the running kernel, modules and boot entry
+# @TC        :   TC-TR-0001-01
+# @Upstream  :   testcases/functional/kernel/TC-TR-0001-01.md
+# #############################################
+
+source "${OET_PATH}/libs/locallibs/common_lib.sh"
+
+TEST_DIR="/tmp/oe_test_kernel_update_keep"
+
+function pre_test() {
+    LOG_INFO "Start to prepare the test environment."
+    rm -rf "${TEST_DIR}"
+    mkdir -p "${TEST_DIR}"
+    dnf check-update linux >"${TEST_DIR}/check-update.log" 2>&1
+    check_rc=$?
+    if [ "${check_rc}" -ne 100 ]; then
+        LOG_WARN "skip: no kernel update is available in the configured repositories (rc=${check_rc})"
+        exit 255
+    fi
+    if ! { [ -f /usr/lib/modules/"$(uname -r)"/modules.dep ] || [ -d /usr/lib/modules/"$(uname -r)" ]; }; then
+        LOG_WARN "skip: /usr/lib/modules/$(uname -r) is missing"
+        exit 255
+    fi
+    esp_avail=$(df -m /boot/efi 2>/dev/null | awk 'NR==2 {print $4}')
+    if [ -z "${esp_avail}" ] || [ "${esp_avail}" -lt 100 ]; then
+        LOG_WARN "skip: /boot/efi has less than 100 MB free (avail=${esp_avail:-unknown} MB)"
+        exit 255
+    fi
+    LOG_INFO "End to prepare the test environment."
+}
+
+function run_test() {
+    LOG_INFO "Start to run test."
+    version=$(uname -r)
+
+    # Expected result 1: an upgradeable kernel version is printed.
+    dnf check-update linux >"${TEST_DIR}/check-update-run.log" 2>&1
+    check_rc=$?
+    test "${check_rc}" -eq 100 && grep -q "linux" "${TEST_DIR}/check-update-run.log"
+    CHECK_RESULT $? 0 0 "no upgradeable linux package, rc=${check_rc}: $(tail -n 5 "${TEST_DIR}/check-update-run.log")"
+
+    # Expected result 2: the running version and its package list are recorded.
+    rpm -qa | grep linux | grep "${version}" | sort >"${TEST_DIR}/packages-before.log"
+    test "$(wc -l <"${TEST_DIR}/packages-before.log")" -gt 0
+    CHECK_RESULT $? 0 0 "no package recorded for running kernel ${version}"
+
+    # Expected result 3: the kernel update completes without error.
+    dnf -y update linux >"${TEST_DIR}/update.log" 2>&1
+    update_rc=$?
+    test "${update_rc}" -eq 0 && ! grep -qiE "^Error|Transaction failed" "${TEST_DIR}/update.log"
+    CHECK_RESULT $? 0 0 "kernel update failed, rc=${update_rc}: $(tail -n 10 "${TEST_DIR}/update.log")"
+
+    # Expected result 4: the old kernel package list is unchanged.
+    rpm -qa | grep linux | grep "${version}" | sort >"${TEST_DIR}/packages-after.log"
+    diff -q "${TEST_DIR}/packages-before.log" "${TEST_DIR}/packages-after.log" >/dev/null
+    CHECK_RESULT $? 0 0 "running kernel packages changed: $(diff -u "${TEST_DIR}/packages-before.log" "${TEST_DIR}/packages-after.log")"
+
+    # Expected result 5: a loader entry for the running version exists.
+    shopt -s nullglob
+    entries=(/boot/efi/loader/entries/*"${version}"*.conf)
+    test "${#entries[@]}" -ge 1
+    CHECK_RESULT $? 0 0 "no /boot/efi/loader/entries/*${version}*.conf found"
+
+    # Expected result 6: ESP linux and initrd are present and non-empty.
+    test -s "/boot/efi/${version}/linux" && test -s "/boot/efi/${version}/initrd"
+    CHECK_RESULT $? 0 0 "ESP image or initrd for ${version} is missing/empty"
+
+    # Expected result 7: driver modules for the running version exist.
+    module_count=$(find "/usr/lib/modules/${version}" -name '*.ko*' 2>/dev/null | wc -l)
+    test "${module_count}" -gt 0
+    CHECK_RESULT $? 0 0 "no module files under /usr/lib/modules/${version}"
+
+    # Expected result 8: dummy loads and unloads with matching lsmod state.
+    modprobe dummy >"${TEST_DIR}/modprobe.log" 2>&1
+    load_rc=$?
+    lsmod >"${TEST_DIR}/lsmod-loaded.log" 2>&1
+    modprobe -r dummy >"${TEST_DIR}/rmmod.log" 2>&1
+    unload_rc=$?
+    lsmod >"${TEST_DIR}/lsmod-unloaded.log" 2>&1
+    test "${load_rc}" -eq 0 && grep -q "^dummy" "${TEST_DIR}/lsmod-loaded.log" &&
+        test "${unload_rc}" -eq 0 && ! grep -q "^dummy" "${TEST_DIR}/lsmod-unloaded.log"
+    CHECK_RESULT $? 0 0 "dummy module load/unload mismatch: load=${load_rc} unload=${unload_rc}"
+    LOG_INFO "End to run test."
+}
+
+function post_test() {
+    LOG_INFO "Start to restore the test environment."
+    modprobe -r dummy >/dev/null 2>&1
+    rm -rf "${TEST_DIR}"
+    DNF_REMOVE 1
+    LOG_INFO "End to restore the test environment."
+}
+
+main "$@"
