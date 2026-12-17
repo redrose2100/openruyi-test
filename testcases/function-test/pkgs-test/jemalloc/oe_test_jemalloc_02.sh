@@ -27,17 +27,17 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start to run test."
     jemalloc-config --mandir | grep '/usr/share/man'
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "jemalloc-config --mandir does not point at /usr/share/man"
     jemalloc-config --cc | grep 'gcc\|clang'
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "jemalloc-config --cc does not report gcc or clang"
     jemalloc-config --cflags | grep '\-std\|\-Wundef'
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "jemalloc-config --cflags is missing -std or -Wundef"
     jemalloc-config --cppflags | grep 'D_GNU_SOURCE'
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "jemalloc-config --cppflags is missing D_GNU_SOURCE"
     jemalloc-config --cxxflags | grep 'openEuler-hardened\|generic-hardened'
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "jemalloc-config --cxxflags is missing the hardened macro"
     jemalloc-config --ldflags | grep '\-Wl,\-z,relro'
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "jemalloc-config --ldflags is missing -Wl,-z,relro"
     jemalloc-config --libs | grep 'lm'
     CHECK_RESULT $?
     source /usr/bin/jemalloc.sh
