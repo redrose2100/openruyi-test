@@ -31,6 +31,7 @@ function pre_test() {
     LOG_INFO "diff: $(command -v diff) $(diff --version | head -n 1)"
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}"
+    rpm -qa --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' | grep -E '^linux(-core|-modules|-modules-extra|-dtbs|-headers)?-[0-9]' | sort >"${TEST_DIR}/kernel-before-pkgs.log"
     dnf check-update linux >"${TEST_DIR}/check-update.log" 2>&1
     check_rc=$?
     if [ "${check_rc}" -ne 100 ]; then
@@ -105,6 +106,22 @@ function run_test() {
 
 function post_test() {
     LOG_INFO "Start to restore the test environment."
+    before_pkgs=$(cat "${TEST_DIR}/kernel-before-pkgs.log" 2>/dev/null)
+    new_pkgs=$(
+        sed -nE 's/^[[:space:]]*Installing[[:space:]]*:?[[:space:]]+([^[:space:]]+).*$/\1/p' "${TEST_DIR}/update.log" 2>/dev/null |
+            grep -E '^linux(-core|-modules|-modules-extra|-dtbs|-headers)?-[0-9]' | sort -u
+    )
+    if [ -n "${new_pkgs}" ]; then
+        dnf -y remove ${new_pkgs} >"${TEST_DIR}/remove-new-kernels.log" 2>&1
+        remove_rc=$?
+        if [ "${remove_rc}" -ne 0 ]; then
+            LOG_ERROR "failed to uninstall the kernel installed by this case: $(printf '%s ' ${new_pkgs})"
+        fi
+    fi
+    now_pkgs=$(rpm -qa --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' | grep -E '^linux(-core|-modules|-modules-extra|-dtbs|-headers)?-[0-9]' | sort)
+    if [ "${now_pkgs}" != "${before_pkgs}" ]; then
+        LOG_ERROR "kernel package set did not return to the pre-case state: ${now_pkgs} != ${before_pkgs}"
+    fi
     modprobe -r dummy >/dev/null 2>&1
     rm -rf "${TEST_DIR}"
     DNF_REMOVE 1
