@@ -23,6 +23,13 @@ source "${OET_PATH}/libs/locallibs/common_lib.sh"
 
 TEST_DIR="/tmp/oe_test_kernel_update_keep"
 
+# The installed kernel package set, as NEVRAs. Both the baseline and the
+# post-case comparison use this, so "unchanged" means the rpm database says so.
+function kernel_pkg_set() {
+    rpm -qa --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' |
+        grep -E '^linux(-core|-modules|-modules-extra|-dtbs|-headers)?-[0-9]' | sort
+}
+
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL "diffutils"
@@ -31,7 +38,7 @@ function pre_test() {
     LOG_INFO "diff: $(command -v diff) $(diff --version | head -n 1)"
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}"
-    rpm -qa --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' | grep -E '^linux(-core|-modules|-modules-extra|-dtbs|-headers)?-[0-9]' | sort >"${TEST_DIR}/kernel-before-pkgs.log"
+    kernel_pkg_set >"${TEST_DIR}/kernel-before-pkgs.log"
     dnf check-update linux >"${TEST_DIR}/check-update.log" 2>&1
     check_rc=$?
     if [ "${check_rc}" -ne 100 ]; then
@@ -139,20 +146,30 @@ function run_test() {
 function post_test() {
     LOG_INFO "Start to restore the test environment."
     before_pkgs=$(cat "${TEST_DIR}/kernel-before-pkgs.log" 2>/dev/null)
-    new_pkgs=$(
-        sed -nE 's/^[[:space:]]*Installing[[:space:]]*:?[[:space:]]+([^[:space:]]+).*$/\1/p' "${TEST_DIR}/update.log" 2>/dev/null |
-            grep -E '^linux(-core|-modules|-modules-extra|-dtbs|-headers)?-[0-9]' | sort -u
-    )
-    if [ -n "${new_pkgs}" ]; then
-        dnf -y remove ${new_pkgs} >"${TEST_DIR}/remove-new-kernels.log" 2>&1
-        remove_rc=$?
-        if [ "${remove_rc}" -ne 0 ]; then
-            LOG_ERROR "failed to uninstall the kernel installed by this case: $(printf '%s ' ${new_pkgs})"
+    if [ -n "${before_pkgs}" ]; then
+        # The removal list comes from the rpm database, not from the dnf
+        # transcript. 6d8b58514 parsed "Installing ..." lines out of update.log;
+        # when that parse returns nothing, or only the linux meta package while
+        # linux-core/-modules/-dtbs stay installed, nothing or too little is
+        # removed and 179's "did not return to the pre-case state" is what is
+        # left. The set difference cannot miss a package installed by the
+        # transaction, and repeating it absorbs a partial or blocked removal.
+        attempt=0
+        extra_pkgs=$(printf '%s\n' "$(kernel_pkg_set)" | grep -vxF "${before_pkgs}")
+        while [ -n "${extra_pkgs}" ] && [ "${attempt}" -lt 3 ]; do
+            attempt=$((attempt + 1))
+            dnf -y remove ${extra_pkgs} >"${TEST_DIR}/remove-new-kernels-${attempt}.log" 2>&1
+            remove_rc=$?
+            LOG_INFO "removal attempt ${attempt}: rc=${remove_rc}, packages=$(printf '%s ' ${extra_pkgs})"
+            if [ "${remove_rc}" -ne 0 ]; then
+                LOG_WARN "dnf remove failed on attempt ${attempt}: $(tail -n 5 "${TEST_DIR}/remove-new-kernels-${attempt}.log")"
+            fi
+            extra_pkgs=$(printf '%s\n' "$(kernel_pkg_set)" | grep -vxF "${before_pkgs}")
+        done
+        now_pkgs=$(kernel_pkg_set)
+        if [ "${now_pkgs}" != "${before_pkgs}" ]; then
+            LOG_ERROR "kernel package set did not return to the pre-case state after ${attempt} removal attempt(s): extra='$(printf '%s ' ${extra_pkgs})' missing='$(printf '%s\n' "${before_pkgs}" | grep -vxF "${now_pkgs}" | tr '\n' ' ')'"
         fi
-    fi
-    now_pkgs=$(rpm -qa --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' | grep -E '^linux(-core|-modules|-modules-extra|-dtbs|-headers)?-[0-9]' | sort)
-    if [ "${now_pkgs}" != "${before_pkgs}" ]; then
-        LOG_ERROR "kernel package set did not return to the pre-case state: ${now_pkgs} != ${before_pkgs}"
     fi
     modprobe -r dummy >/dev/null 2>&1
     rm -rf "${TEST_DIR}"
