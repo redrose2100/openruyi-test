@@ -57,6 +57,12 @@ function common_pre() {
     if [ -n "${TEXMF_CNF}" ]; then
         sed -i 's#openout_any = p#openout_any = a#g' "${TEXMF_CNF}"
     fi
+    # The cases pipe dblatex into grep, which drops its stderr, so a failing
+    # "successfully built" check never shows why. Record the LaTeX prerequisites
+    # here (evidence only, every assertion stays where it is).
+    LOG_INFO "latex: $(command -v latex || echo missing)"
+    LOG_INFO "latex.fmt: $(command -v kpsewhich >/dev/null 2>&1 && kpsewhich latex.fmt 2>/dev/null || echo missing)"
+    LOG_INFO "dblatex: $(dblatex --version 2>&1 | head -n 2 | tr '\n' ' ')"
 }
 
 # Environmental recovery
