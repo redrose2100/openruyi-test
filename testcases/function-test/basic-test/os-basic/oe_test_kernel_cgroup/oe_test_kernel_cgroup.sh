@@ -49,8 +49,14 @@ function run_test() {
     CHECK_RESULT $?
     echo ${pid} >"$CGROUP_DIR"/cgroup.procs
     CHECK_RESULT $?
-    ps -o cgroup ${pid} | grep devices | grep pids
-    CHECK_RESULT $?
+    if [ -d /sys/fs/cgroup/memory ]; then
+        ps -o cgroup ${pid} | grep devices | grep pids
+        CHECK_RESULT $? 0 0 "the process should be in the cgroup with the devices and pids controllers"
+    else
+        # cgroup v2 只有统一层级，没有 devices controller；断言进程落在用例建的 cgroup 里。
+        ps -o cgroup ${pid} | grep -F "${CGROUP_DIR#/sys/fs/cgroup}"
+        CHECK_RESULT $? 0 0 "the process should be in the cgroup ${CGROUP_DIR}"
+    fi
     LOG_INFO "End of testcase execution."
 }
 
