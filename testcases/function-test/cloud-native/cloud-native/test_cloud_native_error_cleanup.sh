@@ -34,6 +34,7 @@ TINY_ROOT="${TINY_DIR}/root"
 TINY_RUN="${TINY_DIR}/run"
 
 function cleanup_all() {
+    podman rm -f ruyi-cn04-check >/dev/null 2>&1
     if mountpoint -q "${TINY_DIR}" 2>/dev/null; then
         umount -l "${TINY_DIR}" >/dev/null 2>&1
     fi

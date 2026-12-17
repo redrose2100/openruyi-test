@@ -28,7 +28,7 @@ C1="ruyi-cn02-c1"
 C2="ruyi-cn02-c2"
 
 function cleanup_containers() {
-    podman rm -f "${C1}" "${C2}" >/dev/null 2>&1
+    podman rm -f "${C1}" "${C2}" "${C1}-rc" >/dev/null 2>&1
     podman rmi -f "${IMAGE}" >/dev/null 2>&1
 }
 
