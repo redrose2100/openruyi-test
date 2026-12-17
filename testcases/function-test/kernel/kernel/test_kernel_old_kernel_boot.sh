@@ -63,10 +63,10 @@ function pre_test() {
     trap restore_node2_boot EXIT
 
     node_cmd "test -f /boot/grub/grub.cfg && command -v grub-reboot >/dev/null && command -v grub-editenv >/dev/null" \
-        >"${TEST_DIR}/grub-check.log" 2>&1
+        >"${TEST_DIR}/grub-check.log" 2>"${TEST_DIR}/grub-check.err"
     grub_env_rc=$?
     if [ "${grub_env_rc}" -ne 0 ]; then
-        LOG_ERROR "node2 不具备 grub-reboot/grub-editenv 或 /boot/grub/grub.cfg：rc=${grub_env_rc}: $(cat "${TEST_DIR}/grub-check.log")"
+        LOG_ERROR "node2 不具备 grub-reboot/grub-editenv 或 /boot/grub/grub.cfg：rc=${grub_env_rc}: log=$(cat "${TEST_DIR}/grub-check.log") err=$(tail -n 5 "${TEST_DIR}/grub-check.err")"
         exit 255
     fi
 
@@ -77,7 +77,7 @@ function pre_test() {
     installed_count=$(grep -c . "${TEST_DIR}/modules.log")
     vmlinuz_count=$(grep -c . "${TEST_DIR}/vmlinuz.log")
     if [ "${modules_rc}" -ne 0 ] || [ "${vmlinuz_rc}" -ne 0 ] || [ "${installed_count}" -lt 2 ] || [ "${vmlinuz_count}" -lt 2 ]; then
-        LOG_ERROR "node2 未安装两个内核版本：modules_rc=${modules_rc} vmlinuz_rc=${vmlinuz_rc} installed=${installed_count} vmlinuz=${vmlinuz_count}；modules=[$(tr '\n' ' ' <"${TEST_DIR}/modules.log")] vmlinuz=[$(tr '\n' ' ' <"${TEST_DIR}/vmlinuz.log")]"
+        LOG_ERROR "node2 未安装两个内核版本：modules_rc=${modules_rc} vmlinuz_rc=${vmlinuz_rc} installed=${installed_count} vmlinuz=${vmlinuz_count}；modules=[$(tr '\n' ' ' <"${TEST_DIR}/modules.log")] vmlinuz=[$(tr '\n' ' ' <"${TEST_DIR}/vmlinuz.log")] modules_err=$(tail -n 5 "${TEST_DIR}/modules.err") vmlinuz_err=$(tail -n 5 "${TEST_DIR}/vmlinuz.err")"
         exit 255
     fi
 
@@ -103,7 +103,7 @@ function pre_test() {
 
     node_cmd "grep -nE '^menuentry|vmlinuz-' /boot/grub/grub.cfg" >"${TEST_DIR}/grub-index.log" 2>"${TEST_DIR}/grub-index.err"
     if [ ! -s "${TEST_DIR}/grub-index.log" ]; then
-        LOG_ERROR "node2 无法从 /boot/grub/grub.cfg 读出 menuentry 与 vmlinuz 行：$(cat "${TEST_DIR}/grub-index.log")"
+        LOG_ERROR "node2 无法从 /boot/grub/grub.cfg 读出 menuentry 与 vmlinuz 行：log=$(cat "${TEST_DIR}/grub-index.log") err=$(tail -n 5 "${TEST_DIR}/grub-index.err")"
     fi
     awk '
         /^[0-9]+:menuentry/ {
@@ -153,7 +153,7 @@ function run_test() {
     entry_ok=0
     [ -n "${entry_ref}" ] || entry_ok=1
     if [ -n "${entry_ref}" ]; then
-        node_cmd "grub-reboot '${entry_ref}'" >"${TEST_DIR}/grub-reboot.log" 2>&1
+        node_cmd "grub-reboot '${entry_ref}'" >"${TEST_DIR}/grub-reboot.log" 2>"${TEST_DIR}/grub-reboot.err"
         grub_reboot_rc=$?
     else
         LOG_ERROR "node2 的 grub 菜单中没有旧内核 ${target} 的 menuentry：$(cat "${TEST_DIR}/grub-index.log")"
@@ -163,11 +163,11 @@ function run_test() {
     printf '%s\n' "${editenv_before}" | grep -q '^next_entry='
     next_entry_set_rc=$?
     test "${entry_ok}" -eq 0 && test "${grub_reboot_rc}" -eq 0 && test "${next_entry_set_rc}" -eq 0
-    CHECK_RESULT $? 0 0 "grub-reboot 未生效：entry='${entry_ref}' grub_rc=${grub_reboot_rc} next_entry_rc=${next_entry_set_rc} editenv='${editenv_before}' log=$(tail -n 5 "${TEST_DIR}/grub-reboot.log")"
+    CHECK_RESULT $? 0 0 "grub-reboot 未生效：entry='${entry_ref}' grub_rc=${grub_reboot_rc} next_entry_rc=${next_entry_set_rc} editenv='${editenv_before}' log=$(tail -n 5 "${TEST_DIR}/grub-reboot.log") err=$(tail -n 5 "${TEST_DIR}/grub-reboot.err")"
 
     # Expected result 3 (md step 3): node2 reboots into the old kernel.
     boot_id_before=$(node_cmd "cat /proc/sys/kernel/random/boot_id")
-    node_cmd "reboot" >"${TEST_DIR}/reboot.log" 2>&1
+    node_cmd "reboot" >"${TEST_DIR}/reboot.log" 2>"${TEST_DIR}/reboot.err"
     reboot_cmd_rc=$?
     sleep 5
     wait_node_down 120
@@ -185,7 +185,7 @@ function run_test() {
     test "${down_rc}" -eq 0 && test "${wait_rc}" -eq 0 &&
         test -n "${boot_id_after}" && test "${boot_id_after}" != "${boot_id_before}" &&
         test "${running_after}" = "${target}"
-    CHECK_RESULT $? 0 0 "node2 未启动到旧内核：target='${target}' uname_r='${running_after}' boot_id=${boot_id_before}->${boot_id_after} down_rc=${down_rc} wait_rc=${wait_rc} reboot_cmd_rc=${reboot_cmd_rc} log=$(tail -n 5 "${TEST_DIR}/reboot.log")"
+    CHECK_RESULT $? 0 0 "node2 未启动到旧内核：target='${target}' uname_r='${running_after}' boot_id=${boot_id_before}->${boot_id_after} down_rc=${down_rc} wait_rc=${wait_rc} reboot_cmd_rc=${reboot_cmd_rc} log=$(tail -n 5 "${TEST_DIR}/reboot.log") err=$(tail -n 5 "${TEST_DIR}/reboot.err")"
 
     # Expected result 3 / owner requirement: the one-shot next_entry is consumed by the reboot.
     editenv_after=$(node_cmd "grub-editenv list" 2>&1)
@@ -193,18 +193,18 @@ function run_test() {
     CHECK_RESULT $? 0 0 "重启后 next_entry 未清空：'${editenv_after}'"
 
     # Expected result 4 (md step 4): dummy loads and appears in lsmod.
-    node_cmd "modprobe dummy" >"${TEST_DIR}/modprobe.log" 2>&1
+    node_cmd "modprobe dummy" >"${TEST_DIR}/modprobe.log" 2>"${TEST_DIR}/modprobe.err"
     modprobe_rc=$?
     lsmod_loaded=$(node_cmd "lsmod")
     printf '%s\n' "${lsmod_loaded}" | grep -q '^dummy'
-    CHECK_RESULT $? 0 0 "旧内核下 dummy 加载失败：modprobe_rc=${modprobe_rc} log=$(cat "${TEST_DIR}/modprobe.log")"
+    CHECK_RESULT $? 0 0 "旧内核下 dummy 加载失败：modprobe_rc=${modprobe_rc} log=$(cat "${TEST_DIR}/modprobe.log") err=$(tail -n 5 "${TEST_DIR}/modprobe.err")"
 
     # Expected result 4 (md step 4): dummy unloads and disappears from lsmod.
-    node_cmd "modprobe -r dummy" >"${TEST_DIR}/rmmod.log" 2>&1
+    node_cmd "modprobe -r dummy" >"${TEST_DIR}/rmmod.log" 2>"${TEST_DIR}/rmmod.err"
     rmmod_rc=$?
     lsmod_unloaded=$(node_cmd "lsmod")
     ! printf '%s\n' "${lsmod_unloaded}" | grep -q '^dummy'
-    CHECK_RESULT $? 0 0 "旧内核下 dummy 卸载失败：rmmod_rc=${rmmod_rc} log=$(cat "${TEST_DIR}/rmmod.log")"
+    CHECK_RESULT $? 0 0 "旧内核下 dummy 卸载失败：rmmod_rc=${rmmod_rc} log=$(cat "${TEST_DIR}/rmmod.log") err=$(tail -n 5 "${TEST_DIR}/rmmod.err")"
 
     LOG_INFO "End to run test."
 }
