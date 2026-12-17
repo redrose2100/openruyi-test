@@ -5,6 +5,9 @@
     "cases": [
         {
             "name": "test_cloud_native_image_pull"
+        },
+        {
+            "name": "test_cloud_native_lifecycle"
         }
     ]
 }
