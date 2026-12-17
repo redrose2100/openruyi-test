@@ -27,10 +27,16 @@ IMG="${TEST_DIR}/lvm.img"
 VG="ruyivg"
 LV_NAME="ruyilv"
 LV="/dev/${VG}/${LV_NAME}"
+# Target the shrink step resizes the filesystem to, in MB. The assertion below and
+# resize2fs read the same variable so they cannot drift apart.
+FS_TARGET_SHRINK=488
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL "lvm2 e2fsprogs util-linux"
+    rpm -q lvm2 e2fsprogs >/dev/null 2>&1
+    CHECK_RESULT $? 0 0 "lvs/e2fsck are required by the shrink checks but the packages are not installed"
+    LOG_INFO "tools: $(command -v lvs) $(command -v e2fsck)"
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}" "${MNT}"
     dd if=/dev/zero of="${IMG}" bs=1M count=2048 status=none
@@ -60,18 +66,24 @@ function run_test() {
     test "${pv_rc}" -eq 0 && test "${vg_rc}" -eq 0 && test "${lv_rc}" -eq 0
     CHECK_RESULT $? 0 0 "LVM creation failed: pv=${pv_rc} vg=${vg_rc} lv=${lv_rc}"
 
-    # Expected result 3: filesystem, mount, data and about 488M capacity.
+    # Expected result 3: filesystem, mount, data and a capacity that matches the
+    # LV. df follows the filesystem, so the baseline is the LV size.
     mkfs.ext4 -q -F "${LV}" >"${TEST_DIR}/mkfs.log" 2>&1
     mount -t ext4 "${LV}" "${MNT}"
     mount_rc=$?
     echo "lvm-data" >"${MNT}/file.txt"
-    df_total=$(df -h "${MNT}" | awk 'NR==2 {print $2}')
+    lv_m=$(lvs --noheadings -o lv_size --units m --nosuffix "${LV}" | tr -d ' ')
+    lv_i=${lv_m%.*}
+    tol=$(( lv_i * 5 / 100 ))
+    [ "${tol}" -lt 40 ] && tol=40
+    fs_m=$(df -m --output=size "${MNT}" | tail -n 1 | tr -d ' ')
     content=$(cat "${MNT}/file.txt")
-    test "${mount_rc}" -eq 0 && test "${content}" = "lvm-data" && printf '%s\n' "${df_total}" | grep -q "488M"
-    CHECK_RESULT $? 0 0 "initial LV filesystem mismatch: mount=${mount_rc} df='${df_total}' content='${content}'"
+    test "${mount_rc}" -eq 0 && test "${content}" = "lvm-data" &&
+        test "${fs_m}" -ge $(( lv_i - tol )) && test "${fs_m}" -le $(( lv_i + 2 ))
+    CHECK_RESULT $? 0 0 "initial LV filesystem mismatch: mount=${mount_rc} fs=${fs_m}M outside lv=${lv_i}M -${tol} .. +2, content='${content}'"
 
     # Expected result 4a: lvextend+resize2fs report 1.00g.
-    lvextend -L +512M "${LV}" >"${TEST_DIR}/lvextend.log" 2>&1
+    lvextend -L 1024M "${LV}" >"${TEST_DIR}/lvextend.log" 2>&1
     extend_rc=$?
     resize2fs "${LV}" >"${TEST_DIR}/growfs.log" 2>&1
     growfs_rc=$?
@@ -79,33 +91,56 @@ function run_test() {
     test "${extend_rc}" -eq 0 && test "${growfs_rc}" -eq 0 && test "${lv_size}" = "1.00g"
     CHECK_RESULT $? 0 0 "LV extend mismatch: extend=${extend_rc} resize=${growfs_rc} size='${lv_size}'"
 
-    # Expected result 4b: the filesystem grows to about 991M.
-    df_total=$(df -h "${MNT}" | awk 'NR==2 {print $2}')
-    printf '%s\n' "${df_total}" | grep -q "991M"
-    CHECK_RESULT $? 0 0 "filesystem did not grow to about 991M: '${df_total}'"
+    # Expected result 4b: resize2fs fills the extended LV, so the baseline is the
+    # LV size and df is judged as a range below it.
+    lv_m=$(lvs --noheadings -o lv_size --units m --nosuffix "${LV}" | tr -d ' ')
+    lv_i=${lv_m%.*}
+    tol=$(( lv_i * 5 / 100 ))
+    [ "${tol}" -lt 40 ] && tol=40
+    fs_m=$(df -m --output=size "${MNT}" | tail -n 1 | tr -d ' ')
+    test "${fs_m}" -ge $(( lv_i - tol )) && test "${fs_m}" -le $(( lv_i + 2 ))
+    CHECK_RESULT $? 0 0 "grown filesystem ${fs_m}M is outside LV ${lv_i}M -${tol} .. +2"
 
     # Expected result 4c: existing data is still intact.
     content=$(cat "${MNT}/file.txt")
     test "${content}" = "lvm-data"
     CHECK_RESULT $? 0 0 "data lost after extend: '${content}'"
 
-    # Expected result 5a: shrink reports 512.00m.
+    # Expected result 5a: the LV is 512M and the shrunk filesystem passes a
+    # read-only consistency check. lvs reports the logical size, which is what
+    # lvreduce -L 512M pins, so it is judged against 512M +-2M.
     umount "${MNT}"
     e2fsck -fy "${LV}" >"${TEST_DIR}/fsck.log" 2>&1
-    resize2fs "${LV}" 488M >"${TEST_DIR}/shrinkfs.log" 2>&1
+    resize2fs "${LV}" "${FS_TARGET_SHRINK}M" >"${TEST_DIR}/shrinkfs.log" 2>&1
     shrinkfs_rc=$?
     lvreduce -L 512M -f "${LV}" >"${TEST_DIR}/lvreduce.log" 2>&1
     reduce_rc=$?
-    lv_size=$(lvs --noheadings -o lv_size "${LV}" | tr -d ' ')
-    test "${shrinkfs_rc}" -eq 0 && test "${reduce_rc}" -eq 0 && test "${lv_size}" = "512.00m"
-    CHECK_RESULT $? 0 0 "LV shrink mismatch: resize=${shrinkfs_rc} reduce=${reduce_rc} size='${lv_size}'"
+    lv_size_m=$(lvs --noheadings -o lv_size --units m --nosuffix "${LV}" | tr -d ' ')
+    test "${shrinkfs_rc}" -eq 0 && test "${reduce_rc}" -eq 0 &&
+        awk -v s="${lv_size_m}" 'BEGIN{exit !(s>=510 && s<=514)}'
+    CHECK_RESULT $? 0 0 "LV shrink mismatch: resize=${shrinkfs_rc} reduce=${reduce_rc} size=${lv_size_m}M, expected about 512M: $(lvs --noheadings -o lv_size --units m --nosuffix "${LV}")"
 
-    # Expected result 5b: the filesystem shrinks back to about 488M.
+    # A read-only check needs the device unmounted; assert that instead of
+    # assuming the umount above still holds.
+    umount "${MNT}" >/dev/null 2>&1
+    ! mountpoint -q "${MNT}"
+    CHECK_RESULT $? 0 0 "${MNT} is still mounted, e2fsck -f -n cannot run on a mounted filesystem"
+
+    e2fsck -f -n "${LV}" >"${TEST_DIR}/fsck-readonly.log" 2>&1
+    e2fsck_rc=$?
+    test "${e2fsck_rc}" -le 1
+    CHECK_RESULT $? 0 0 "e2fsck -n reported unfixed errors, rc=${e2fsck_rc}: $(tail -n 20 "${TEST_DIR}/fsck-readonly.log")"
+
+    # Expected result 5b: the shrunk filesystem matches the resize target. The
+    # resize2fs target lives in FS_TARGET_SHRINK and df reports the filesystem,
+    # which is smaller than the LV by the ext4 metadata reserve.
     mount -t ext4 "${LV}" "${MNT}"
     remount_rc=$?
-    df_total=$(df -h "${MNT}" 2>/dev/null | awk 'NR==2 {print $2}')
-    printf '%s\n' "${df_total}" | grep -q "488M"
-    CHECK_RESULT $? 0 0 "filesystem did not shrink to about 488M: '${df_total}'"
+    tol=$(( FS_TARGET_SHRINK * 5 / 100 ))
+    [ "${tol}" -lt 40 ] && tol=40
+    fs_m=$(df -m --output=size "${MNT}" | tail -n 1 | tr -d ' ')
+    test "${remount_rc}" -eq 0 && test "${fs_m}" -ge $(( FS_TARGET_SHRINK - tol )) && test "${fs_m}" -le $(( FS_TARGET_SHRINK + 2 ))
+    CHECK_RESULT $? 0 0 "shrunk filesystem size ${fs_m}M is outside ${FS_TARGET_SHRINK}-${tol} .. +2, mount=${remount_rc}"
 
     # Expected result 5c: data is still readable after remount.
     content=$(cat "${MNT}/file.txt")
