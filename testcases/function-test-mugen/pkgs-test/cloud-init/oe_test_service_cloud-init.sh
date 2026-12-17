@@ -14,7 +14,7 @@
 # @Contact   :   1820463064@qq.com
 # @Date      :   2020/10/23
 # @License   :   Mulan PSL v2
-# @Desc      :   Test cloud-init.service restart
+# @Desc      :   Test cloud-init-main.service restart
 # #############################################
 # shellcheck disable=SC1091
 
@@ -32,8 +32,8 @@ function run_test() {
     LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
     trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start testing..."
-    test_execution cloud-init.service
-    test_reload cloud-init.service
+    test_execution cloud-init-main.service
+    test_reload cloud-init-main.service
     LOG_INFO "Finish test!"
 }
 
