@@ -22,6 +22,10 @@ source "../common/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL systemd-networkd
+    # systemd-networkd.socket refuses to listen while its service is already
+    # active ("Socket service systemd-networkd.service already active, refusing").
+    # This case tests the socket, so stop the service the previous case left up.
+    systemctl stop systemd-networkd.service 2>/dev/null || true
     LOG_INFO "End to prepare the test environment."
 }
 
