@@ -137,13 +137,18 @@ function run_test() {
     test -z "${mounted_now}"
     CHECK_RESULT $? 0 0 "mount point ${MNT} is still mounted: ${mounted_now}"
 
-    # Expected result 7b: the loop device is released.
+    # Expected result 7b: the loop device is released. The release happens first:
+    # as written before, this assertion sat above `losetup -d` and could only pass
+    # if something else had detached the device, which is not what the case claims.
+    losetup -d "${DEV}"
+    detach_rc=$?
     losetup -a >"${TEST_DIR}/losetup.log" 2>&1
     ! grep -q "${DEV}" "${TEST_DIR}/losetup.log"
-    CHECK_RESULT $? 0 0 "loop device ${DEV} is still attached"
+    detached_rc=$?
+    test "${detach_rc}" -eq 0 && test "${detached_rc}" -eq 0
+    CHECK_RESULT $? 0 0 "loop device ${DEV} is still attached: detach_rc=${detach_rc}: $(grep "${DEV}" "${TEST_DIR}/losetup.log")"
 
     # Expected result 7c: image, mount point and baseline files are removed.
-    losetup -d "${DEV}"
     rm -rf "${TEST_DIR}" "${MNT}"
     test ! -e "${IMG}" && test ! -e "${MNT}" && test ! -e "${BASELINE}.md5"
     CHECK_RESULT $? 0 0 "cleanup left artifacts: image=$(test -e "${IMG}" && echo yes || echo no) mnt=$(test -e "${MNT}" && echo yes || echo no)"
