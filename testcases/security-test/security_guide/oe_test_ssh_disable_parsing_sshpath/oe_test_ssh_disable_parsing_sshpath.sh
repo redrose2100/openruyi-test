@@ -74,21 +74,16 @@ function run_test() {
 EOF
     find /root/.ssh -maxdepth 1 | grep id_rsa
     CHECK_RESULT $? 0 0 "id_rsa is not generated"
-    expect <<EOF
-        set timeout 15
-        spawn ssh-copy-id -i /root/.ssh/id_rsa.pub ${NODE2_USER}@${NODE2_IPV4}
-        expect {
-            "*yes/no*" {
-                send "yes\\r"
-            }
-        }
-        expect {
-            "password" {
-                send "${NODE2_PASSWORD}\\r"
-            }
-        }
-        expect eof
-EOF
+    # Install a real public key deterministically instead of relying on the
+    # interactive ssh-copy-id conversation: when that conversation does not
+    # complete, authorized_keys is never created and the sed below dies with
+    # "can't read .../authorized_keys". An empty file is not acceptable either,
+    # because the case sed-es the key line afterwards.
+    client_pubkey=$(cat /root/.ssh/id_rsa.pub)
+    SSH_CMD "mkdir -p ${remote_home}/.ssh && chmod 700 ${remote_home}/.ssh && printf '%s\n' '${client_pubkey}' > ${remote_home}/.ssh/authorized_keys && chmod 600 ${remote_home}/.ssh/authorized_keys && chown -R ${NODE2_USER}: ${remote_home}/.ssh" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    CHECK_RESULT $? 0 0 "failed to install a public key into ${remote_home}/.ssh/authorized_keys"
+    SSH_CMD "test -s ${remote_home}/.ssh/authorized_keys && grep -q ssh-rsa ${remote_home}/.ssh/authorized_keys" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    CHECK_RESULT $? 0 0 "${remote_home}/.ssh/authorized_keys is missing a real public key"
     # Append the environment= option to the authorized_keys of the login user.
     SSH_CMD "sed -i 's|^|environment=\"TESTENV1=testenv1\" |' ${remote_home}/.ssh/authorized_keys" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
     SSH_CMD "cat ${remote_home}/.ssh/authorized_keys | grep 'environment=\"TESTENV1=testenv1\"'" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"

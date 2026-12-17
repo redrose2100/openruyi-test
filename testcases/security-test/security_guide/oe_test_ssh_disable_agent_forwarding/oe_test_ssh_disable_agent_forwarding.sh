@@ -112,14 +112,18 @@ EOF
         echo "ForwardAgent yes" >>/etc/ssh/ssh_config
     grep -qE '^[[:space:]]*ForwardAgent[[:space:]]+yes' /etc/ssh/ssh_config
     CHECK_RESULT $? 0 0 "ForwardAgent is not yes"
-    SSH_CMD "touch /home/test.txt" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
-    SSH_CMD "rm -f /home/test.txt" "${NODE3_IPV4}" "${NODE3_PASSWORD}" "${NODE3_USER}"
+    # The file has to live where the login user can write it: a non-root
+    # ${NODE2_USER} cannot create /home/test.txt (/home is root-owned), which is
+    # why the copy below used to fail with "No such file or directory".
+    SSH_CMD "touch ${remote_home2}/test.txt" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    CHECK_RESULT $? 0 0 "could not create ${remote_home2}/test.txt on NODE2 as ${NODE2_USER}"
+    SSH_CMD "rm -f ${remote_home3}/test.txt" "${NODE3_IPV4}" "${NODE3_PASSWORD}" "${NODE3_USER}"
     # scp between two remote hosts runs on the local side, so the local ssh client
     # forwards the agent and must not be asked for a password.
     expect <<EOF
         set timeout 30
         log_file testlog
-        spawn scp -R ${NODE2_USER}@${NODE2_IPV4}:/home/test.txt ${NODE3_USER}@${NODE3_IPV4}:/home
+        spawn scp -R ${NODE2_USER}@${NODE2_IPV4}:${remote_home2}/test.txt ${NODE3_USER}@${NODE3_IPV4}:${remote_home3}
         expect {
             "*yes/no*" {
                 send "yes\\r"
@@ -132,14 +136,14 @@ EOF
             eof
         }
 EOF
-    SSH_CMD "ls -l /home/test.txt" "${NODE3_IPV4}" "${NODE3_PASSWORD}" "${NODE3_USER}"
+    SSH_CMD "ls -l ${remote_home3}/test.txt" "${NODE3_IPV4}" "${NODE3_PASSWORD}" "${NODE3_USER}"
     CHECK_RESULT $? 0 0 "copy test.txt to NODE3 with agent forwarding disabled failed"
     SSH_CMD "sed -i -E 's/^[#[:space:]]*AllowAgentForwarding.*/AllowAgentForwarding yes/' /etc/ssh/sshd_config
     grep -qE '^[[:space:]]*AllowAgentForwarding[[:space:]]+yes' /etc/ssh/sshd_config || echo 'AllowAgentForwarding yes' >>/etc/ssh/sshd_config
     systemctl restart sshd" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
     SLEEP_WAIT 2
-    SSH_CMD "rm -f /home/test.txt" "${NODE3_IPV4}" "${NODE3_PASSWORD}" "${NODE3_USER}"
-    scp -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${NODE2_USER}"@"${NODE2_IPV4}":/home/test.txt "${NODE3_USER}"@"${NODE3_IPV4}":/home
+    SSH_CMD "rm -f ${remote_home3}/test.txt" "${NODE3_IPV4}" "${NODE3_PASSWORD}" "${NODE3_USER}"
+    scp -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${NODE2_USER}"@"${NODE2_IPV4}":${remote_home2}/test.txt "${NODE3_USER}"@"${NODE3_IPV4}":${remote_home3}
     CHECK_RESULT $? 0 0 "scp failed"
     LOG_INFO "Finish testcase execution."
 }
@@ -150,10 +154,8 @@ function post_test() {
     mv /etc/ssh/sshd_config-bak /etc/ssh/sshd_config -f
     systemctl restart sshd
     proc_kill_pids $(proc_pids_by_cmdline ssh-agent)
-    SSH_CMD "rm -rf ${remote_home2}/.ssh/authorized_keys" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
-    SSH_CMD "rm -rf ${remote_home3}/.ssh/authorized_keys" "${NODE3_IPV4}" "${NODE3_PASSWORD}" "${NODE3_USER}"
-    SSH_CMD "rm -rf /home/test.txt" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
-    SSH_CMD "rm -rf /home/test.txt" "${NODE3_IPV4}" "${NODE3_PASSWORD}" "${NODE3_USER}"
+    [ -n "${remote_home2}" ] && SSH_CMD "rm -rf ${remote_home2}/.ssh/authorized_keys ${remote_home2}/test.txt" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    [ -n "${remote_home3}" ] && SSH_CMD "rm -rf ${remote_home3}/.ssh/authorized_keys ${remote_home3}/test.txt" "${NODE3_IPV4}" "${NODE3_PASSWORD}" "${NODE3_USER}"
     rm -rf /root/.ssh/id_rsa /root/.ssh/id_rsa.pub testlog /home/authorized_keys
     LOG_INFO "Finish environment cleanup!"
 }
