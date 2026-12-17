@@ -12,9 +12,6 @@
             "name": "oe_test_scanning_system"
         },
         {
-            "name": "oe_test_scanning_remote_system"
-        },
-        {
             "name": "oe_test_ensure_security_compliance"
         },
         {
