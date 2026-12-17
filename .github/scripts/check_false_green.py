@@ -18,7 +18,10 @@ mode≠0 时「相等即失败」。因此只有 actual 与 expect 同时是字�
 
 规则：
   FG001 error   actual/expect 均为字面量且按 mode 计算恒真（永不失败）
+                例：0 0 0（mode 0，相等即通过）、1 0 1（mode 1，不等即通过）、x x 0
   FG002 info    actual/expect 均为字面量且按 mode 计算恒假（永远失败）
+                例：1 0 0、0 1 0（mode 0，不等即失败）、0 0 1、1 1 1（mode 1，相等即失败）
+                注意 1 1 1 属本类，不是 FG001：mode≠0 时相等才失败，所以 1 1 1 恒红。
   FG003 error   actual 是 $?，且紧邻上文语句是 echo/true/printf/LOG_*/: 且不含管道
   FG004 error   actual 是 $?，且紧邻上文语句是 VAR=$? 赋值（返回值已被取走）
   FG005 error   CHECK_RESULT 语句含 `|| true` / `|| :`
