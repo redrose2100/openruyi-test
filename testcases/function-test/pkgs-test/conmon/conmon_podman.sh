@@ -18,7 +18,7 @@
 source "$OET_PATH/libs/locallibs/common_lib.sh"
 
 function deploy_env() {
-    DNF_INSTALL "conmon podman runc podman-docker tar"
+    DNF_INSTALL "conmon podman runc tar"
     touch -c /etc/containers/registries.conf
     echo -e "[registries.search]
 registries = ['docker.io']
