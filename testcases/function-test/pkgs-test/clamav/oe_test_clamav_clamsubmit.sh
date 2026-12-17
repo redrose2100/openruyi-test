@@ -34,9 +34,11 @@ function run_test() {
     # clamsubmit 要求 name、email 和恰好一个样本文件同时提供，只传其中一项
     # 必然报 "Name, email, and exactly one sample file are required."；
     # 上传样本依赖外网且会把内容提交到第三方，这里只验证工具本身可用。
-    clamsubmit --version
+    # clamsubmit 只认短选项：长选项会报 "illegal option -- -" 并按用法失败
+    # （日志里 1.5.5 的用法表只列出 -h/-v）。
+    clamsubmit -v
     CHECK_RESULT $? 0 0 "Check clamsubmit version failed."
-    clamsubmit --help
+    clamsubmit -h
     CHECK_RESULT $? 0 0 "Check clamsubmit help message failed."
 
     # test clamav-config
