@@ -1,0 +1,9 @@
+{
+    "path": "$OET_PATH/testcases/function-test/storage-fs/storage-fs-multi",
+    "machine num": 2,
+    "cases": [
+        {
+            "name": "test_storage_fs_node_upgrade_reboot"
+        }
+    ]
+}
