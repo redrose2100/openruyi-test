@@ -14,7 +14,7 @@
 # @Contact   :   1820463064@qq.com
 # @Date      :   2020/10/23
 # @License   :   Mulan PSL v2
-# @Desc      :   Test kadmin.service restart
+# @Desc      :   Test kadmind.service restart
 # #############################################
 
 source "../common/common_lib.sh"
@@ -49,23 +49,23 @@ function run_test() {
     LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
     trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start testing..."
-    test_execution kadmin.service
-    systemctl start kadmin.service
-    sed -i 's\ExecStart=/usr/sbin/kadmind\ExecStart=/usr/sbin/kadmind -m\g' /usr/lib/systemd/system/kadmin.service
+    test_execution kadmind.service
+    systemctl start kadmind.service
+    sed -i 's\ExecStart=/usr/sbin/kadmind\ExecStart=/usr/sbin/kadmind -m\g' /usr/lib/systemd/system/kadmind.service
     systemctl daemon-reload
-    systemctl reload kadmin.service
-    CHECK_RESULT $? 0 0 "kadmin.service reload failed"
-    systemctl status kadmin.service | grep "Active: active"
-    CHECK_RESULT $? 0 0 "kadmin.service reload causes the service status to change"
+    systemctl reload kadmind.service
+    CHECK_RESULT $? 0 0 "kadmind.service reload failed"
+    systemctl status kadmind.service | grep "Active: active"
+    CHECK_RESULT $? 0 0 "kadmind.service reload causes the service status to change"
     LOG_INFO "Finish test!"
 }
 
 function post_test() {
     LOG_INFO "start environment cleanup."
-    sed -i 's\ExecStart=/usr/sbin/kadmind -m\ExecStart=/usr/sbin/kadmind\g' /usr/lib/systemd/system/kadmin.service
+    sed -i 's\ExecStart=/usr/sbin/kadmind -m\ExecStart=/usr/sbin/kadmind\g' /usr/lib/systemd/system/kadmind.service
     systemctl daemon-reload
-    systemctl reload kadmin.service
-    systemctl stop kadmin.service
+    systemctl reload kadmind.service
+    systemctl stop kadmind.service
     rm -rf /var/kerberos/krb5kdc/principal*
     sed -i "s\kdc = nfs.server.com\kdc = nfs-server.example.com\g" /etc/krb5.conf
     sed -i "s\admin_server = nfs.server.com\admin_server = nfs-server.example.com\g" /etc/krb5.conf
