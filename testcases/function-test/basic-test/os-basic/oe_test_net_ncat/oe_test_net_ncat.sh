@@ -22,9 +22,11 @@ function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL "nmap iptables"
     SSH_CMD "
-            yum install -y nmap iptables;
+            dnf install -y nmap iptables;
             iptables -F;
             systemctl stop firewalld 2>/dev/null || true" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    SSH_CMD "rpm -q nmap iptables" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    CHECK_RESULT $? 0 0 "nmap/iptables are not installed on node 2 after dnf install"
     LOG_INFO "End to prepare the test environment."
 }
 
