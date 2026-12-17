@@ -69,7 +69,7 @@ function run_test() {
     install_rc=$?
     rpm -q "${TEST_PKG}" >"${TEST_DIR}/installed_version.log" 2>&1
     rpm_q_rc=$?
-    dnf -q repoquery --requires --resolve --installed "${TEST_PKG}" >"${TEST_DIR}/requires.log" 2>&1
+    rpm -qR "${TEST_PKG}" >"${TEST_DIR}/requires.log" 2>&1
     requires_rc=$?
     dnf -q check --dependencies >"${TEST_DIR}/deps_check.log" 2>&1
     deps_check_rc=$?
