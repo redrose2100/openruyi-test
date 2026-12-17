@@ -39,6 +39,12 @@ function run_test() {
     oscap info /usr/share/xml/scap/ssg/content/ssg-ol7-ds.xml | grep Ref-Id
     CHECK_RESULT $?
     latest_sl_file=$(find /usr/share/xml/scap/ssg/content -name 'ssg-sl[0-9]*-xccdf.xml' -print0 | sort -z -V | tail -z -n 1 | tr -d '\0')
+    # 镜像没有 ssg-sl* 时回退到 datastream，避免把空文件名传给 oscap
+    if [ -z "$latest_sl_file" ]; then
+        latest_sl_file=$(find /usr/share/xml/scap/ssg/content -name 'ssg-*-ds.xml' -print0 | sort -z -V | tail -z -n 1 | tr -d '\0')
+    fi
+    test -n "$latest_sl_file"
+    CHECK_RESULT $? 0 0 "No SCAP datastream or XCCDF file found"
     oscap info --profile pci-dss "$latest_sl_file" | grep pci-dss
     CHECK_RESULT $?
     LOG_INFO "Finish testcase execution."
