@@ -40,6 +40,7 @@ function pre_test() {
 
 [tc]
    path = ${SHARE_DIR}
+   writable = yes
    valid users = ${SMB_USER}
 EOF
     # 可写是 share 段的配置责任：落盘前留痕，再用 sed 强制 writable = yes。
@@ -51,6 +52,14 @@ EOF
         useradd -M -s /sbin/nologin "${SMB_USER}"
         touch "${TEST_DIR}/user_created"
     fi
+    # share 目录是上面 mkdir -p 以 root 建的；writable = yes 只放开 SMB 层，
+    # POSIX 层 root:root 0755 时 tcsmb 仍写不进去，所以属主必须显式交给它。
+    chown "${SMB_USER}" "${SHARE_DIR}"
+    chmod 0775 "${SHARE_DIR}"
+    share_owner=$(stat -c '%U' "${SHARE_DIR}" 2>/dev/null)
+    share_mode=$(stat -c '%a' "${SHARE_DIR}" 2>/dev/null)
+    test "${share_owner}" = "${SMB_USER}"
+    CHECK_RESULT $? 0 0 "share dir owner is '${share_owner}' (mode ${share_mode}), expected '${SMB_USER}' so the SMB session user can write"
     printf '%s\n%s\n' "${SMB_PASS}" "${SMB_PASS}" | smbpasswd -a -s "${SMB_USER}" >"${TEST_DIR}/smbpasswd.log" 2>&1
     systemctl enable --now smb >"${TEST_DIR}/smb-start.log" 2>&1
     printf 'username=%s\npassword=%s\n' "${SMB_USER}" "${SMB_PASS}" >"${CRED}"
