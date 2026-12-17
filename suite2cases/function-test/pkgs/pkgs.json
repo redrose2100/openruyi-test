@@ -1,0 +1,21 @@
+{
+    "path": "$OET_PATH/testcases/function-test/pkgs/pkgs",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_pkgs_tar_archive"
+        },
+        {
+            "name": "test_pkgs_compress_formats"
+        },
+        {
+            "name": "test_pkgs_coreutils_file_ops"
+        },
+        {
+            "name": "test_pkgs_error_tolerance"
+        },
+        {
+            "name": "test_pkgs_util_linux"
+        }
+    ]
+}
