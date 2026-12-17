@@ -20,7 +20,11 @@ source ${OET_PATH}/libs/locallibs/common_lib.sh
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL memcached
-    systemctl start memcached
+    # 本用例自行在 11211 端口起 memcached 守护进程；systemd 服务或上一用例
+    # 残留的进程会先占住端口，这里先停服务并清理残留
+    systemctl stop memcached 2>/dev/null
+    pkill -x memcached 2>/dev/null
+    SLEEP_WAIT 2
     LOG_INFO "End to prepare the test environment."
 }
 function run_test() {
@@ -55,7 +59,8 @@ function run_test() {
 }
 function post_test() {
     LOG_INFO "Start to restore the test environment."
-    systemctl stop memcached
+    pkill -x memcached 2>/dev/null
+    systemctl stop memcached 2>/dev/null
     DNF_REMOVE
     LOG_INFO "End to restore the test environment."
 }
