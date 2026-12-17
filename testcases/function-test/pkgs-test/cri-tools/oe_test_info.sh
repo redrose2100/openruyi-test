@@ -19,6 +19,8 @@ function pre_test() {
 
 # 测试函数
 function run_test() {
+    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
+    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     # 测试 crictl info 命令的基本用法
     crictl info

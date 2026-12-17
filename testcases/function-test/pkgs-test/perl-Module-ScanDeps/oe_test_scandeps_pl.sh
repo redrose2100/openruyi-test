@@ -24,6 +24,8 @@ function pre_test() {
     LOG_INFO "End of environmental preparation!"
 }
 function run_test() {
+    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
+    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     scandeps.pl -B ./data/Html.pm | grep "Encode::Alias"
     CHECK_RESULT $? 0 0 "Check scandeps.pl -B failed"

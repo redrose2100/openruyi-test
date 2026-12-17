@@ -60,6 +60,8 @@ function pre_test() {
 }
 
 function run_test() {
+    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
+    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     cd ltp/testcases/open_posix_testsuite || exit 1
     autoreconf -fvi || { LOG_ERROR "autoreconf failed"; exit 1; }

@@ -27,6 +27,8 @@ function pre_test() {
 }
 
 function run_test() {
+    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
+    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     test_execution systemd-networkd.service
     if [[ $(rpm -qa systemd | awk -F- '{print $2}') == "243" ]]; then

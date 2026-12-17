@@ -23,6 +23,8 @@ function pre_test() {
     LOG_INFO "Environmental preparation is over."
 }
 function run_test() {
+    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
+    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start executing testcase."
     # dnf5 的 config-manager 已删除 --dump，配置信息改由 repoinfo / --help 展示
     dnf config-manager --help | grep -iE "addrepo|setopt"

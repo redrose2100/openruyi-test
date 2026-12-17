@@ -73,6 +73,8 @@ SPEC_EOF
 
 function run_test()
 {
+    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
+    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     # normal
     LOG_INFO "Start to run test1."
     LOG_INFO "rpmdiff sample-v2.rpm sample-v1.rpm: $(rpmdiff ./sample-v2.rpm ./sample-v1.rpm 2>&1)"

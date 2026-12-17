@@ -35,6 +35,8 @@ function pre_test() {
 }
 
 function run_test() {
+    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
+    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     if [ "${config_manager_ready}" -eq 1 ]; then
         # repo id 不能写死成 OS：实际仓库名随镜像而异，写死会取到空并让下面几条

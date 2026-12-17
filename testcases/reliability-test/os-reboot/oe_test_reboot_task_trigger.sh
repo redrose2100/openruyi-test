@@ -34,6 +34,8 @@ function pre_test() {
 }
 
 function run_test() {
+    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
+    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     P_SSH_CMD --node 2 --cmd "date -s '2020-10-11 03:59:00'"
     P_SSH_CMD --node 2 --cmd "cat > /var/spool/cron/root <<EOF

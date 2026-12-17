@@ -26,6 +26,8 @@ function pre_test() {
 }
 
 function run_test() {
+    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
+    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     LOG_INFO "Diagnostics: rpm -q redhat-lsb-core: $(rpm -q redhat-lsb-core 2>&1)"
     LOG_INFO "Diagnostics: ls /etc/lsb-release: $(ls /etc/lsb-release 2>&1)"

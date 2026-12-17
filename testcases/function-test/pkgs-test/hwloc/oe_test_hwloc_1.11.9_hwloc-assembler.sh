@@ -33,6 +33,8 @@ function pre_test()
 
 
 function run_test() {
+    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
+    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start testing..."
     hwloc-assembler ./tmp/output.xml --name host1 ./common/host1.xml --name host2 ./common/host2.xml && grep "host1" tmp/output.xml
     CHECK_RESULT $? 0 0 "hwloc-assembler --name  failed" 

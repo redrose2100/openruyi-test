@@ -20,6 +20,8 @@
 source ${OET_PATH}/libs/locallibs/common_lib.sh
 
 function run_test() {
+    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
+    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Diagnostics: uname -r: $(uname -r 2>&1)"
     LOG_INFO "Diagnostics: lsmod geneve/vxlan: $(lsmod 2>&1 | grep -E 'geneve|vxlan' 2>&1)"
     LOG_INFO "Diagnostics: modinfo geneve: $(modinfo geneve 2>&1)"

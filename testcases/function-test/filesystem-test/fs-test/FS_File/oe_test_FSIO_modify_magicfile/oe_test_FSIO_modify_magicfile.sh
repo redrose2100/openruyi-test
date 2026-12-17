@@ -26,6 +26,8 @@ function pre_test() {
 }
 
 function run_test() {
+    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
+    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     file ./testFile.c | grep "TESTC, ASCII text"
     CHECK_RESULT $? 0 0 "The modified magic file doesn't work."

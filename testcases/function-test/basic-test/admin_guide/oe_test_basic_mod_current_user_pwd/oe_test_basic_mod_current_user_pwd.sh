@@ -28,6 +28,8 @@ EOF
     LOG_INFO "Environmental preparation is over."
 }
 function run_test() {
+    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
+    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start executing testcase!"
     echo test >/home/tmp
     su test26 -c "mkdir -p /tmp/tmp26"

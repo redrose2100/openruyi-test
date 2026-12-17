@@ -19,6 +19,8 @@
 source ../common_lib/fsio_lib.sh
 
 function run_test() {
+    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
+    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     grep -q "alias rm='rm -i'" /root/.bashrc &&
         grep -q "alias cp='cp -i'" /root/.bashrc &&

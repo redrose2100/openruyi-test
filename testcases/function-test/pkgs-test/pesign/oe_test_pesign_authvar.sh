@@ -31,6 +31,8 @@ function pre_test() {
 }
 
 function run_test() {
+    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
+    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     # backtrace 判读口径（developer 2026-12-16）：
     #   - 帧落在 libnss3/libnssutil3  → 疑"pesign 的 Requires: nss 无版本约束 + riscv 上 nss 差异"，属打包/依赖问题；

@@ -18,6 +18,8 @@ function pre_test() {
 
 # 测试函数
 function run_test() {
+    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
+    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     # 测试内容,请尽可能详尽的测试命令的参数,如命令的参数组合,命令的参数顺序等
     yanglint -v

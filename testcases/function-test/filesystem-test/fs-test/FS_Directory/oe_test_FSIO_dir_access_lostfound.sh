@@ -31,6 +31,8 @@ function pre_test() {
 }
 
 function run_test() {
+    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
+    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     find /lost+found -mindepth 1 -print -quit | grep -q .
     CHECK_RESULT $? 1 0 "check /lost+found directory failed."

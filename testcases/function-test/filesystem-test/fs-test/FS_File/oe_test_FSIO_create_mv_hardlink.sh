@@ -31,6 +31,8 @@ function pre_test() {
 }
 
 function run_test() {
+    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
+    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     ori_inode=$(stat "$ext3_point"/testLink | grep Inode | cut -d : -f 3 | awk '{print $1}')
     mv "$ext3_point"/testLink "$ext3_point"/testLink1

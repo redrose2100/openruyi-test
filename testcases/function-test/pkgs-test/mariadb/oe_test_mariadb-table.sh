@@ -28,6 +28,8 @@ function pre_test() {
 }
 
 function run_test() {
+    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
+    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start testing..."
     pushd /tmp/mariadbtab
     mysql -uroot -hlocalhost -p123456 >tmp1_log <<EOF

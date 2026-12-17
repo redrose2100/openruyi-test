@@ -49,6 +49,8 @@ function pre_test() {
 }
 
 function run_test() {
+    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
+    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     docker load -i "$image_name"
     image_id=$(docker images | grep ${TEST_IMAGE} | head -n 1 | awk '{print $3}')

@@ -21,6 +21,8 @@
 source "./common_reboot.sh"
 
 function run_test() {
+    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
+    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     EXECUTE_T="200m"
     flag=0

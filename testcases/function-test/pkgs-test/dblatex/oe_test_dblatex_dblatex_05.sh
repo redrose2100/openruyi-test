@@ -37,6 +37,8 @@ function pre_test() {
 
 # Execution of test points
 function run_test() {
+    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
+    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     # -r SCRIPT, --texpost=SCRIPT
     dblatex -r plugin:common/test-1/test common/test-1/test.xml 2>&1 | grep "Plugin"

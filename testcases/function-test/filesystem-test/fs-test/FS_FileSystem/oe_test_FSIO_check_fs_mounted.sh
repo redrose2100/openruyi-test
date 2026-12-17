@@ -19,6 +19,8 @@
 source ${OET_PATH}/libs/locallibs/common_lib.sh
 
 function run_test() {
+    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
+    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     df -T | grep ext4
     CHECK_RESULT $? 0 0 "The system doesn't mount ext4 defaultly."

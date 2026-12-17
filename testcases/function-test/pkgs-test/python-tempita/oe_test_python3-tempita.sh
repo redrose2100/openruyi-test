@@ -26,6 +26,8 @@ function pre_test() {
 }
 
 function run_test() {
+    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
+    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     python3 common/test_python3-tempita.py |grep "test passed"
     CHECK_RESULT $? 0 0 "python3-tempita test fail"
 }

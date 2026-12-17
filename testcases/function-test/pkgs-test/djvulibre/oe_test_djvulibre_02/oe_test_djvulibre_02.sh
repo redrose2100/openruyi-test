@@ -27,6 +27,8 @@ function pre_test() {
 }
 
 function run_test() {
+    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
+    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     cjb2 --help 2>&1 | grep "Usage: cjb2"
     CHECK_RESULT $? 0 0 "Check cjb2 --help failed."

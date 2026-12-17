@@ -33,6 +33,8 @@ function pre_test() {
 }
 
 function run_test() {
+    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
+    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start testing..."
     # 生成 filelists 元数据，否则 /usr/bin/perl 这类文件依赖无法被本地仓库满足
     createrepo_c --database --filelists .
