@@ -1,7 +1,0 @@
-{
-    "path": "$OET_PATH/testcases/function-test/virtualization-test/virtualization_user_guide",
-    "machine type": "kvm",
-    "add network interface": 1,
-    "cases": [
-    ]
-}
