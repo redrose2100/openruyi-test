@@ -27,11 +27,18 @@ mode≠0 时「相等即失败」。因此只有 actual 与 expect 同时是字�
   FG005 error   CHECK_RESULT 语句含 `|| true` / `|| :`
   FG007 warning grep -v / ! grep / grep -c ... == 0 作通过判据，且同文件无正对照
   FG008 error   断言静默失效：参数不足 4 个，或 mode（第 3 个位置）非整数
+  FG009 warning 「已消失」类断言（still attached/present/mounted/exists/active）在
+                同一函数内找不到先于它的释放/删除动作（losetup -d、umount、rm -f、
+                sed -i ... d、systemctl stop、userdel、从备份还原等）。这类断言
+                结构上只能靠"别的地方已经做过"才成立，等于把假绿换个位置。
 
 退出码：error 级违规（扣除 baseline）> 0 时为 1；warning/info 不影响退出码。
+FG009 只打 WARN：new-findings=<n> 是本次不在基线的条数，baseline-hits=<n> 是已在
+基线的存量，两者都只出现在报告里，退出码不受影响（棘轮先收敛存量，再谈阻塞）。
 """
 
 import argparse
+import hashlib
 import io
 import os
 import re
@@ -57,6 +64,7 @@ RULE_SEVERITY = {
     "FG005": ERROR,
     "FG007": WARNING,
     "FG008": ERROR,
+    "FG009": WARNING,
 }
 
 RULE_DESC = {
@@ -67,6 +75,7 @@ RULE_DESC = {
     "FG005": "CHECK_RESULT is followed by `|| true` / `|| :`, so every failure is swallowed",
     "FG007": "negative grep (-v / ! grep / `grep -c ... == 0`) is the pass criterion and the file has no positive grep control",
     "FG008": "CHECK_RESULT arguments are broken (missing message or non-integer mode); the assertion silently does nothing",
+    "FG009": "a gone/released/deleted assertion runs before the action that makes it true, or in a function that has no such action",
 }
 
 # 这些命令的退出码恒为 0（或与断言无关），紧跟其后的 `CHECK_RESULT $?` 必然通过
@@ -80,21 +89,84 @@ GLOB_CHARS = "*?["
 
 SHELL_CONTINUATION_ENDINGS = ("\\", "|", "&&", "||")
 
+FUNC_DEF_RE = re.compile(
+    r"^\s*(?:function\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:\(\s*\))?|([A-Za-z_][A-Za-z0-9_]*)\s*\(\s*\))\s*\{\s*$"
+)
+
+# FG009：短语 -> (标签, 所需动作的说明, 动作正则, 是否要求动作提到同一对象)。
+# 只覆盖"已消失"这一族，不做通用静态分析。前四条与 mdadm 是专用释放动作，
+# 出现即可；通用删除动作（rm/rmdir/sed -i/cp 回备份）太宽，要求动作行提到
+# 断言里的同一个路径或变量，否则 `rmdir "${MNT}"` 会替 /etc/exports 的断言背书。
+FG009_OBJECT_RE = re.compile(r"\$\{[A-Za-z_][A-Za-z0-9_]*\}|/[A-Za-z0-9_.${}/-]+")
+FG009_MARKER_ACTIONS = (
+    (
+        re.compile(r"\bstill attached\b", re.IGNORECASE),
+        "still attached",
+        "`losetup -d`",
+        re.compile(r"\blosetup\b[^|;&]*\s(?:-d\b|--detach\b)"),
+        False,
+    ),
+    (
+        re.compile(r"\bstill mounted\b", re.IGNORECASE),
+        "still mounted",
+        "`umount`",
+        re.compile(r"\bumount\b"),
+        False,
+    ),
+    (
+        re.compile(r"\bstill active\b", re.IGNORECASE),
+        "still active",
+        "`systemctl stop/disable/mask`",
+        re.compile(r"\bsystemctl\b[^|;&]*\b(?:stop|disable|mask)\b"),
+        False,
+    ),
+    (
+        re.compile(r"\bstill exported\b", re.IGNORECASE),
+        "still exported",
+        "`exportfs -r` / `exportfs -u`",
+        re.compile(r"\bexportfs\b[^|;&]*\s-(?:r\b|u\b)"),
+        False,
+    ),
+    (
+        re.compile(r"\bstill present in /proc/mdstat\b", re.IGNORECASE),
+        "still present in /proc/mdstat",
+        "`mdadm --stop`",
+        re.compile(r"\bmdadm\b[^|;&]*\s(?:--stop\b|-S\b)"),
+        False,
+    ),
+    (
+        re.compile(r"\bstill (?:present|exists?)\b", re.IGNORECASE),
+        "still present / still exists",
+        "`rm -f` / `rmdir` / `sed -i ... d` / `userdel` / restoring a `*bak*` file",
+        re.compile(
+            r"\b(?:rm\s+-[A-Za-z]*[rf]\b|rmdir\b|userdel\b|gpasswd\s+-d\b|"
+            r"ip\s+netns\s+del\b|ip\s+link\s+del\b|nft\s+(?:delete|flush)\b|"
+            r"dnf\s+(?:-y\s+)?remove\b|rpm\s+-e\b|sed\s+-i\b[^|;&]*\bd\b|"
+            r"(?:cp|mv)\s+-f\b[^|;&]*\b(?:bak|backup|\.orig|\.save)\b)"
+        ),
+        True,
+    ),
+)
+
 
 class Finding(object):
     """一条扫描结果。"""
 
-    __slots__ = ("path", "line", "rule", "severity", "message")
+    __slots__ = ("path", "line", "rule", "severity", "message", "fingerprint")
 
-    def __init__(self, path, line, rule, message):
+    def __init__(self, path, line, rule, message, fingerprint=None):
         self.path = path
         self.line = line
         self.rule = rule
         self.severity = RULE_SEVERITY[rule]
         self.message = message
+        self.fingerprint = fingerprint
 
     @property
     def key(self):
+        # 带指纹的规则按内容记账，加一行注释不会让存量移位；其余规则仍按行号。
+        if self.fingerprint:
+            return self.fingerprint
         return "%s:%d:%s" % (self.path, self.line, self.rule)
 
     def format(self):
@@ -414,6 +486,83 @@ def _display_path(path, root):
         return os.path.abspath(path).replace(os.sep, "/")
 
 
+def _function_spans(code_lines):
+    """返回 [(函数名, 起始行下标, 结束行下标)]；花括号按代码行计数。
+
+    用例里的 ${var} 展开成对出现，字符串里的花括号在本仓库同样是配对的，
+    所以这里不再做引号解析：误判只会让 FG009 漏报或落在相邻函数，而 FG009
+    是 warning，不会因为边界估算错误改变退出码。
+    """
+    spans = []
+    for idx, line in enumerate(code_lines):
+        match = FUNC_DEF_RE.match(line)
+        if not match:
+            continue
+        name = match.group(1) or match.group(2)
+        depth = 0
+        for end in range(idx, len(code_lines)):
+            depth += code_lines[end].count("{") - code_lines[end].count("}")
+            if depth <= 0:
+                spans.append((name, idx, end))
+                break
+    return spans
+
+
+def _fg009_fingerprint(rel_path, function, text):
+    normalized = " ".join(text.split())
+    digest = hashlib.sha1(normalized.encode("utf-8", "replace")).hexdigest()[:8]
+    return "FG009:%s:%s:%s" % (rel_path, function, digest)
+
+
+def _fg009_findings(rel_path, code_lines):
+    """「已消失」断言与同一函数内先于它的释放/删除动作。"""
+    findings = []
+    for function, start, end in _function_spans(code_lines):
+        for idx in range(start, end + 1):
+            code = code_lines[idx]
+            if not code.strip():
+                continue
+            bounds = statement_lines(code_lines, idx)
+            if bounds[0] != idx:
+                continue
+            text = statement_text(code_lines, bounds)
+            following = next_code_line(code_lines, bounds[1])
+            if following is not None and following <= end and CHECK_RE.match(code_lines[following].lstrip()):
+                # 判据常写成 `! grep ...` / `test -z ...`，短语在紧随其后的失败信息里
+                text = "%s %s" % (text, statement_text(code_lines, statement_lines(code_lines, following)))
+            if not _is_pass_criterion(code_lines, idx, code):
+                continue
+            for phrase, label, action, action_re, needs_object in FG009_MARKER_ACTIONS:
+                if not phrase.search(text):
+                    continue
+                preceding = "\n".join(code_lines[start:idx])
+                objects = FG009_OBJECT_RE.findall(text)
+                matched = None
+                for before in preceding.splitlines():
+                    if not action_re.search(before):
+                        continue
+                    if needs_object and not any(obj in before for obj in objects):
+                        continue
+                    matched = before
+                    break
+                if matched:
+                    break
+                findings.append(
+                    Finding(
+                        rel_path,
+                        idx + 1,
+                        "FG009",
+                        "`%s` is asserted gone, but function `%s` runs no %s on the same "
+                        "object before this statement, so it can only pass if something "
+                        "else did the work; move the assertion after the action: %s"
+                        % (label, function, action, _quote_names(text)),
+                        fingerprint=_fg009_fingerprint(rel_path, function, text),
+                    )
+                )
+                break
+    return findings
+
+
 def analyze_file(rel_path, content):
     """扫描一个脚本，返回 Finding 列表。"""
     code_lines = [strip_comment(line) for line in content.splitlines()]
@@ -475,6 +624,9 @@ def analyze_file(rel_path, content):
                     % _quote_names(code),
                 )
             )
+
+    # FG009：「已消失」类断言（warning，走 baseline 棘轮）
+    findings.extend(_fg009_findings(rel_path, code_lines))
     return findings
 
 
@@ -804,11 +956,16 @@ def regen_baseline(root, target, rev):
         pairs = [(path, read_worktree_file(root, path)) for path in paths]
         commit = run_git(root, ["rev-parse", "HEAD"]).strip()
     findings, _ = scan_files(pairs)
-    gating = [item for item in findings if item.severity == ERROR]
+    # error 级进 baseline（棘轮只减不增），FG009 的存量也一并记账：
+    # 它按指纹而不是行号记账，所以挪动注释、增加行都不会让存量变成"新引入"。
+    gating = [
+        item for item in findings if item.severity == ERROR or item.rule == "FG009"
+    ]
     lines = [
         "# generated by: python3 .github/scripts/check_false_green.py --regen-baseline %s" % target,
         "# commit: %s" % commit,
-        "# format: path:line:RULE_ID (a hit is skipped; delete lines as the debt is fixed)",
+        "# format: path:line:RULE_ID for errors, FG009:<path>:<function>:<sha1-8> for warning debt",
+        "# (a hit is skipped; delete lines as the debt is fixed)",
     ]
     lines.extend(sorted(item.key for item in gating))
     with open(target, "w", encoding="utf-8", newline="\n") as handle:
@@ -816,7 +973,7 @@ def regen_baseline(root, target, rev):
     return len(gating)
 
 
-def build_report(root, scope, pairs, findings, gating_count, calls):
+def build_report(root, scope, pairs, findings, gating_count, calls, baseline_hits=0):
     counts = {}
     for item in findings:
         counts[item.rule] = counts.get(item.rule, 0) + 1
@@ -827,6 +984,8 @@ def build_report(root, scope, pairs, findings, gating_count, calls):
     lines = ["# false-green scan report", "root: %s" % root, "scope: %s" % scope]
     lines.append("files scanned: %d" % len(pairs))
     lines.append("CHECK_RESULT calls: %d" % calls)
+    # 棘轮两栏：不在基线的本次结果，与已在基线的存量。
+    lines.append("new-findings=%d baseline-hits=%d" % (len(findings), baseline_hits))
     lines.append(
         "findings: %d (error %d, warning %d, info %d); gating errors: %d"
         % (
@@ -918,6 +1077,17 @@ SELF_TEST_CASES = {
             '        CHECK_RESULT 127 0 "tool not visible to ${TEST_USER} (rc=127), this is not a ptrace denial: gdb=${gdb_attach_rc} strace=${strace_attach_rc}"',
         ],
     ),
+    # FG009：断言在 losetup -d 之前，同一函数内没有释放动作（179 ext4/xfs 的 7b）
+    "fg009.sh": (
+        "FG009",
+        [
+            "function check_release() {",
+            "    grep -q loop /proc/devices",
+            '    ! grep -q "${DEV}" "${TEST_DIR}/losetup.log"',
+            '    CHECK_RESULT $? 0 0 "loop device ${DEV} is still attached"',
+            "}",
+        ],
+    ),
 }
 
 SELF_TEST_CLEAN = {
@@ -948,6 +1118,15 @@ SELF_TEST_CLEAN = {
         'CHECK_RESULT $? 0 0 "log must not contain the error marker"',
         'grep -q "ready" "${LOG}"',
         'CHECK_RESULT $? 0 0 "service must report ready"',
+    ],
+    # FG009：释放动作先执行、断言在其后，不能报
+    "clean_fg009.sh": [
+        "function check_release() {",
+        "    grep -q loop /proc/devices",
+        '    losetup -d "${DEV}"',
+        '    ! grep -q "${DEV}" "${TEST_DIR}/losetup.log"',
+        '    CHECK_RESULT $? 0 0 "loop device ${DEV} is still attached"',
+        "}",
     ],
 }
 
@@ -1120,16 +1299,18 @@ def main(argv=None):
         default_baseline = os.path.join(root, DEFAULT_BASELINE)
         if os.path.exists(default_baseline):
             baseline_path = default_baseline
+    baseline_hits = 0
     if baseline_path:
         if not os.path.exists(baseline_path):
             sys.stderr.write("ERROR baseline %s does not exist\n" % baseline_path)
             return 2
         baseline = load_baseline(baseline_path)
+        baseline_hits = len([item for item in findings if item.key in baseline])
         findings = [item for item in findings if item.key not in baseline]
         scope = "%s; baseline %s" % (scope, _display_path(baseline_path, root))
 
     gating = [item for item in findings if item.severity == ERROR]
-    report = build_report(root, scope, pairs, findings, len(gating), calls)
+    report = build_report(root, scope, pairs, findings, len(gating), calls, baseline_hits)
     sys.stdout.write(report)
     if args.report:
         with open(args.report, "w", encoding="utf-8", newline="\n") as handle:
