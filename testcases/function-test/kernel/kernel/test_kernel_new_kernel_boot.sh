@@ -70,9 +70,32 @@ function pre_test() {
         exit 255
     fi
 
-    node_cmd "ls -1 /usr/lib/modules" >"${TEST_DIR}/modules.log" 2>&1
+    # This case needs a second kernel on node2 and is the only place in the
+    # suite that upgrades it: node1 only issues the command and observes.
+    node_cmd "rpm -qa --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' | grep -E '^linux(-core|-modules|-modules-extra|-dtbs|-headers)?-[0-9]' | sort" \
+        >"${TEST_DIR}/kernel-before-pkgs.log" 2>"${TEST_DIR}/kernel-before-pkgs.err"
+    before_rc=$?
+    if [ "${before_rc}" -ne 0 ]; then
+        LOG_ERROR "cannot list the kernel packages installed on node2: rc=${before_rc}: $(cat "${TEST_DIR}/kernel-before-pkgs.err")"
+        exit 1
+    fi
+
+    P_SSH_CMD --node 2 --cmd "dnf -y update linux" >"${TEST_DIR}/update.log" 2>&1
+    update_rc=$?
+    if [ "${update_rc}" -ne 0 ]; then
+        LOG_ERROR "dnf update linux failed on node2, rc=${update_rc}: $(tail -n 10 "${TEST_DIR}/update.log")"
+        exit 1
+    fi
+    if ! grep -qE '^[[:space:]]*Installing[[:space:]]*:?[[:space:]]*linux' "${TEST_DIR}/update.log"; then
+        LOG_WARN "skip: no kernel update is available on node2, the boot case needs a second kernel"
+        exit 255
+    fi
+    sed -nE 's/^[[:space:]]*Installing[[:space:]]*:?[[:space:]]+([^[:space:]]+).*$/\1/p' "${TEST_DIR}/update.log" |
+        grep -E '^linux(-core|-modules|-modules-extra|-dtbs|-headers)?-[0-9]' | sort -u >"${TEST_DIR}/case-installed-pkgs.log"
+
+    node_cmd "ls -1 /usr/lib/modules" >"${TEST_DIR}/modules.log" 2>"${TEST_DIR}/modules.err"
     modules_rc=$?
-    node_cmd "ls -1 /boot/vmlinuz-* 2>/dev/null | sed 's#^/boot/vmlinuz-##'" >"${TEST_DIR}/vmlinuz.log" 2>&1
+    node_cmd "ls -1 /boot/vmlinuz-* 2>/dev/null | sed 's#^/boot/vmlinuz-##'" >"${TEST_DIR}/vmlinuz.log" 2>"${TEST_DIR}/vmlinuz.err"
     vmlinuz_rc=$?
     installed_count=$(grep -c . "${TEST_DIR}/modules.log")
     vmlinuz_count=$(grep -c . "${TEST_DIR}/vmlinuz.log")
@@ -83,12 +106,16 @@ function pre_test() {
 
     running=$(node_cmd "uname -r")
     target=$(grep . "${TEST_DIR}/modules.log" | sort -V | tail -n 1)
+    if ! printf '%s' "${target}" | grep -qE '^[0-9]+\.[0-9]'; then
+        LOG_ERROR "captured kernel version is not a version string: '${target}' (raw: ${TEST_DIR}/modules.log)"
+        exit 1
+    fi
     LOG_INFO "node2 running kernel: ${running}; installed kernels: $(sort -V "${TEST_DIR}/modules.log" | tr '\n' ' '); new kernel target: ${target}"
     if [ "${running}" = "${target}" ]; then
         LOG_WARN "node2 已在运行目标新内核 ${target}，md 前置条件（新内核已装但未重启）未满足，启动验证退化为同版本重启。"
     fi
 
-    node_cmd "grep -nE '^menuentry|vmlinuz-' /boot/grub/grub.cfg" >"${TEST_DIR}/grub-index.log" 2>&1
+    node_cmd "grep -nE '^menuentry|vmlinuz-' /boot/grub/grub.cfg" >"${TEST_DIR}/grub-index.log" 2>"${TEST_DIR}/grub-index.err"
     if [ ! -s "${TEST_DIR}/grub-index.log" ]; then
         LOG_ERROR "node2 无法从 /boot/grub/grub.cfg 读出 menuentry 与 vmlinuz 行：$(cat "${TEST_DIR}/grub-index.log")"
     fi
@@ -199,6 +226,19 @@ function run_test() {
 function post_test() {
     LOG_INFO "Start to restore the test environment."
     restore_node2_boot
+    if [ -n "${NODE2_IPV4:-}" ] && [ -s "${TEST_DIR}/case-installed-pkgs.log" ]; then
+        before_pkgs=$(cat "${TEST_DIR}/kernel-before-pkgs.log" 2>/dev/null)
+        case_pkgs=$(tr '\n' ' ' <"${TEST_DIR}/case-installed-pkgs.log")
+        P_SSH_CMD --node 2 --cmd "dnf -y remove ${case_pkgs}" >"${TEST_DIR}/remove-case-kernels.log" 2>&1
+        remove_rc=$?
+        if [ "${remove_rc}" -ne 0 ]; then
+            LOG_ERROR "failed to uninstall the kernel installed by this case: ${case_pkgs} (rc=${remove_rc}, log: ${TEST_DIR}/remove-case-kernels.log)"
+        fi
+        now_pkgs=$(node_cmd "rpm -qa --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' | grep -E '^linux(-core|-modules|-modules-extra|-dtbs|-headers)?-[0-9]' | sort" 2>/dev/null)
+        if [ "${now_pkgs}" != "${before_pkgs}" ]; then
+            LOG_ERROR "node2 kernel package set did not return to the pre-case state: ${now_pkgs} != ${before_pkgs}"
+        fi
+    fi
     if [ -n "${NODE2_IPV4:-}" ]; then
         LOG_WARN "node2 当前运行内核为 $(node_cmd "uname -r" 2>/dev/null)；next_entry 已清空，node2 下次正常重启会回到 grub 默认项。"
     fi

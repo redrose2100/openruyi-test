@@ -70,9 +70,9 @@ function pre_test() {
         exit 255
     fi
 
-    node_cmd "ls -1 /usr/lib/modules" >"${TEST_DIR}/modules.log" 2>&1
+    node_cmd "ls -1 /usr/lib/modules" >"${TEST_DIR}/modules.log" 2>"${TEST_DIR}/modules.err"
     modules_rc=$?
-    node_cmd "ls -1 /boot/vmlinuz-* 2>/dev/null | sed 's#^/boot/vmlinuz-##'" >"${TEST_DIR}/vmlinuz.log" 2>&1
+    node_cmd "ls -1 /boot/vmlinuz-* 2>/dev/null | sed 's#^/boot/vmlinuz-##'" >"${TEST_DIR}/vmlinuz.log" 2>"${TEST_DIR}/vmlinuz.err"
     vmlinuz_rc=$?
     installed_count=$(grep -c . "${TEST_DIR}/modules.log")
     vmlinuz_count=$(grep -c . "${TEST_DIR}/vmlinuz.log")
@@ -82,10 +82,26 @@ function pre_test() {
     fi
 
     running=$(node_cmd "uname -r")
-    target=$(grep . "${TEST_DIR}/modules.log" | sort -V | head -n 1)
+    if [ -z "${running}" ]; then
+        LOG_ERROR "node2 did not report a running kernel version through uname -r"
+        exit 1
+    fi
+    target=$(grep . "${TEST_DIR}/modules.log" | sort -V | awk -v r="${running}" '
+        $0 == r {found = 1; exit}
+        {last = $0}
+        END {if (found) {print last}}
+    ')
+    if [ -z "${target}" ]; then
+        LOG_WARN "skip: no older kernel is installed on node2, TC-TR-0001-02 needs one to boot into (环境不具备：无更旧内核可引导; running=${running} installed=[$(tr '\n' ' ' <"${TEST_DIR}/modules.log")])"
+        exit 255
+    fi
+    if ! printf '%s' "${target}" | grep -qE '^[0-9]+\.[0-9]'; then
+        LOG_ERROR "captured kernel version is not a version string: '${target}' (raw: ${TEST_DIR}/modules.log)"
+        exit 1
+    fi
     LOG_INFO "node2 running kernel: ${running}; installed kernels: $(sort -V "${TEST_DIR}/modules.log" | tr '\n' ' '); old kernel target: ${target}"
 
-    node_cmd "grep -nE '^menuentry|vmlinuz-' /boot/grub/grub.cfg" >"${TEST_DIR}/grub-index.log" 2>&1
+    node_cmd "grep -nE '^menuentry|vmlinuz-' /boot/grub/grub.cfg" >"${TEST_DIR}/grub-index.log" 2>"${TEST_DIR}/grub-index.err"
     if [ ! -s "${TEST_DIR}/grub-index.log" ]; then
         LOG_ERROR "node2 无法从 /boot/grub/grub.cfg 读出 menuentry 与 vmlinuz 行：$(cat "${TEST_DIR}/grub-index.log")"
     fi
