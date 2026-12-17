@@ -3,12 +3,12 @@ name: quality-gate
 on:
   pull_request:
     branches:
-      - dev
-      - master
+      - mugen
+      - openruyi
   push:
     branches:
-      - dev
-      - master
+      - mugen
+      - openruyi
 
 permissions:
   contents: read
