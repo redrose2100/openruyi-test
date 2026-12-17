@@ -29,7 +29,26 @@ function iw_deploy_env() {
         break
     done
     if [ -z "$HWSIM_DEV" ]; then
-        LOG_INFO "Cannot create virtual wireless device, skip the test."
+        hwsim_modinfo_out=$(modinfo mac80211_hwsim 2>&1)
+        hwsim_modinfo_rc=$?
+        LOG_INFO "hwsim probe: modinfo mac80211_hwsim rc=$hwsim_modinfo_rc"
+        LOG_INFO "hwsim probe: modinfo mac80211_hwsim first 3 lines: $(printf '%s\n' "$hwsim_modinfo_out" | head -n 3 | tr '\n' '|')"
+        hwsim_lsmod_out=$(lsmod | grep mac80211_hwsim)
+        hwsim_lsmod_rc=$?
+        LOG_INFO "hwsim probe: lsmod | grep mac80211_hwsim rc=$hwsim_lsmod_rc output: ${hwsim_lsmod_out:-no match}"
+        hwsim_ip_link_out=$(ip link | grep wlan)
+        hwsim_ip_link_rc=$?
+        LOG_INFO "hwsim probe: ip link | grep wlan rc=$hwsim_ip_link_rc output: ${hwsim_ip_link_out:-no wlan interface}"
+        hwsim_config_out=$(grep -E 'CONFIG_MAC80211_HWSIM' "/boot/config-$(uname -r)" 2>/dev/null || zcat /proc/config.gz 2>/dev/null | grep -E 'CONFIG_MAC80211_HWSIM')
+        hwsim_config_rc=$?
+        if [ -n "$hwsim_config_out" ]; then
+            LOG_INFO "hwsim probe: kernel config CONFIG_MAC80211_HWSIM rc=$hwsim_config_rc output: $hwsim_config_out"
+        elif [ ! -r "/boot/config-$(uname -r)" ] && [ ! -r /proc/config.gz ]; then
+            LOG_INFO "hwsim probe: kernel config CONFIG_MAC80211_HWSIM rc=$hwsim_config_rc output: no kernel config available"
+        else
+            LOG_INFO "hwsim probe: kernel config CONFIG_MAC80211_HWSIM rc=$hwsim_config_rc output: no matching CONFIG"
+        fi
+        LOG_WARN "Cannot create virtual wireless device, skip the test."
         exit 255
     fi
     HWSIM_PHY_NUM=$(iw dev "$HWSIM_DEV" info 2>&1 | grep -i "wiphy" | awk '{print $2}')
