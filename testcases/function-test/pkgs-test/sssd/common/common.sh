@@ -28,6 +28,8 @@ dnf install -y openldap openldap-client openssl expect
 hostnamectl set-hostname ldap.huawei.com
 cp /etc/hosts /etc/hosts_bak
 echo "${NODE2_IPV4} ldap.huawei.com" >> /etc/hosts
+# openldap.spec does not ship /etc/openldap/certs, create it before use.
+mkdir -p /etc/openldap/certs
 cd /etc/openldap/certs/
 openssl genrsa -out rootCA.key 4096
 
@@ -63,7 +65,9 @@ EOF
 
 openssl x509 -req -in ldapserver.csr -CA rootCA.pem -CAkey rootCA.key -CAcreateserial -out ldapserver.csr -days 1460 -sha256
 chown -R ldap:ldap /etc/openldap/certs
-cp /usr/share/openldap/slapd.ldif /etc/openldap/
+# openldap.spec installs the template as %{_defaultdocdir}/openldap/slapd.ldif.default
+# (openldap.spec:271,285-286); there is no /usr/share/openldap/slapd.ldif.
+cp /usr/share/doc/openldap/slapd.ldif.default /etc/openldap/slapd.ldif
 password=\$(slappasswd -s "${NODE2_PASSWORD}")
 sed -i '/olcRootDN/a\olcRootPW: '"\${password}" /etc/openldap/slapd.ldif
 sed -i '/dn: cn=config/a\olcTLSCACertificateFile: /etc/openldap/certs/rootCA.pem\nolcTLSCertificateFile: /etc/openldap/certs/ldapserver.csr\nolcTLSCertificateKeyFile: /etc/openldap/certs/ldapserver.key' /etc/openldap/slapd.ldif
