@@ -5,4 +5,3 @@
 # Before deleting any of them, make `--self-test` fail first: the line
 # "FG008 caught the pre-fix line" must go red, otherwise the entry would vanish
 # silently instead of the debt being paid.
-testcases/function-test/debug/debug/test_debug_tool_errors.sh:98:FG008

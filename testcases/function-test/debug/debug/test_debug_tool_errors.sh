@@ -90,12 +90,17 @@ function run_test() {
     test "${gdb_attach_root_rc}" -eq 0
     CHECK_RESULT $? 0 0 "root cannot attach to its own process, a denial below would be meaningless: rc=${gdb_attach_root_rc}: $(tail -n 3 "${TEST_DIR}/gdb-attach-root.log")"
 
-    timeout 30 run_as_user gdb -batch -p "${ptrace_target}" >"${TEST_DIR}/gdb-attach.log" 2>&1
+    run_as_user timeout 30 gdb -batch -p "${ptrace_target}" >"${TEST_DIR}/gdb-attach.log" 2>&1
     gdb_attach_rc=$?
-    timeout 30 run_as_user strace -p "${ptrace_target}" >"${TEST_DIR}/strace-attach.log" 2>&1
+    run_as_user timeout 30 strace -p "${ptrace_target}" >"${TEST_DIR}/strace-attach.log" 2>&1
     strace_attach_rc=$?
     if [ "${gdb_attach_rc}" -eq 127 ] || [ "${strace_attach_rc}" -eq 127 ]; then
-        CHECK_RESULT 127 0 "tool not visible to ${TEST_USER} (rc=127), this is not a ptrace denial: gdb=${gdb_attach_rc} strace=${strace_attach_rc}"
+        # rc=127 means the tool was not visible to the restricted user at all: that is an
+        # environment problem, not a ptrace denial, so it has to be recorded as a failure.
+        # Both rc values stay in the message so it is clear which tool was missing.
+        worst_rc=${gdb_attach_rc}
+        [ "${strace_attach_rc}" -eq 127 ] && worst_rc=127
+        CHECK_RESULT "${worst_rc}" 127 "tool not visible to ${TEST_USER} (rc=127), this is not a ptrace denial: gdb_attach_rc=${gdb_attach_rc} strace_attach_rc=${strace_attach_rc}" 1
     else
         test "${gdb_attach_rc}" -ne 0 && test "${strace_attach_rc}" -ne 0 &&
             grep -qiE "Operation not permitted|Permission denied" "${TEST_DIR}/gdb-attach.log" &&
