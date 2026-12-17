@@ -28,7 +28,9 @@ TEST_DIR="/tmp/oe_test_storage_fs_nfs"
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    DNF_INSTALL "nfs-utils util-linux"
+    DNF_INSTALL "nfs-utils nfs-kernel-server util-linux"
+    rpm -q nfs-kernel-server >/dev/null 2>&1
+    CHECK_RESULT $? 0 0 "nfs-kernel-server is required for nfs-server.service but it is not installed"
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}" "${MNT}" "${BAD_MNT}" "${EXPORT_DIR}"
     cp -f /etc/exports "${TEST_DIR}/exports.bak" 2>/dev/null
