@@ -36,13 +36,24 @@ function run_test() {
     CHECK_RESULT $?
     grep 'BEGIN PUBLIC KEY' rsakey-pub.pem
     CHECK_RESULT $?
-    echo "999" >error_rsakey-pub.pem
-    openssl rsautl -encrypt -pubin -inkey error_rsakey-pub.pem -in word -out wordencp2 2>&1 | grep -E "unable to load Public Key|Could not read public key|Could not find private key of public key"
-    CHECK_RESULT $? 0 0 "Incorrect public key succeeded in encrypting the file"
-    openssl rsautl -encrypt -pubin -inkey rsakey-pub.pem -in word -out wordencp2
+    openssl genrsa -out other_rsakey.pem 2048
     CHECK_RESULT $?
+    openssl rsa -in other_rsakey.pem -pubout -out other_rsakey-pub.pem
+    CHECK_RESULT $?
+    openssl rsautl -encrypt -pubin -inkey other_rsakey-pub.pem -in word -out wordencp2
+    CHECK_RESULT $? 0 0 "encrypting with the other key pair's public key failed"
+    openssl rsautl -decrypt -inkey rsakey.pem -in wordencp2 -out word_wrongkey 2>&1
+    CHECK_RESULT $? 0 1 "a foreign private key successfully decrypted data encrypted with another public key"
+    test ! -s word_wrongkey
+    CHECK_RESULT $?
+    openssl rsautl -encrypt -pubin -inkey rsakey-pub.pem -in word -out wordencp2
+    CHECK_RESULT $? 0 0 "encrypting with the key pair's own public key failed"
     test -f wordencp2
     CHECK_RESULT $?
+    openssl rsautl -decrypt -inkey rsakey.pem -in wordencp2 -out word_replain2
+    CHECK_RESULT $? 0 0 "the matching private key failed to decrypt its own public key's data"
+    diff word word_replain2
+    CHECK_RESULT $? 0 0 "decrypted plaintext differs from the original"
     echo "999" >error_rsakey.pem
     openssl rsautl -decrypt -inkey error_rsakey.pem -in wordencp2 -out word_replain2 2>&1 | grep -E 'unable to load Private Key|Could not read private key|Could not find private key'
     CHECK_RESULT $? 0 0 "The wrong private key successfully decrypted the file"
