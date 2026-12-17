@@ -62,11 +62,16 @@ function run_test() {
     sshd_config=$(sshd -T 2>/dev/null)
 
     # Expected result 1: password/pubkey auth enabled, root key-only, MaxAuthTries 6.
-    printf '%s\n' "${sshd_config}" | grep -qx "passwordauthentication yes" &&
-        printf '%s\n' "${sshd_config}" | grep -qx "pubkeyauthentication yes" &&
-        printf '%s\n' "${sshd_config}" | grep -qxE "permitrootlogin (prohibit-password|without-password)" &&
-        printf '%s\n' "${sshd_config}" | grep -qx "maxauthtries 6"
-    CHECK_RESULT $? 0 0 "sshd policy mismatch: $(printf '%s\n' "${sshd_config}" | grep -E 'passwordauthentication|pubkeyauthentication|permitrootlogin|maxauthtries')"
+    # `sshd -T` prints the keyword in its own CamelCase (179: `MaxAuthTries 6`,
+    # `PermitRootLogin prohibit-password`, `PubkeyAuthentication yes`), so the
+    # whole match is case-insensitive, not just the key side. The diagnostic grep
+    # gets the same flag: without it the message was an empty `sshd policy
+    # mismatch: ` on exactly the run that failed.
+    printf '%s\n' "${sshd_config}" | grep -qxi "passwordauthentication yes" &&
+        printf '%s\n' "${sshd_config}" | grep -qxi "pubkeyauthentication yes" &&
+        printf '%s\n' "${sshd_config}" | grep -qxiE "permitrootlogin (prohibit-password|without-password)" &&
+        printf '%s\n' "${sshd_config}" | grep -qxi "maxauthtries 6"
+    CHECK_RESULT $? 0 0 "sshd policy mismatch: $(printf '%s\n' "${sshd_config}" | grep -iE 'passwordauthentication|pubkeyauthentication|permitrootlogin|maxauthtries')"
 
     # Expected result 2: a valid password logs in and whoami is openruyi.
     login_name=$(sshpass -p "${TEST_PASS}" ssh ${SSH_OPTS} "${TEST_USER}@127.0.0.1" whoami 2>"${TEST_DIR}/valid.log")
@@ -74,23 +79,27 @@ function run_test() {
     test "${valid_rc}" -eq 0 && test "${login_name}" = "${TEST_USER}"
     CHECK_RESULT $? 0 0 "valid password login failed: rc=${valid_rc} whoami='${login_name}': $(cat "${TEST_DIR}/valid.log")"
 
-    # Expected result 3: a wrong password is denied with 255.
+    # Expected result 3: a wrong password is denied. sshpass exits 5 when it hands
+    # over a password the server rejects (179: `rc=5: ... Permission denied, please
+    # try again.`); 255 is ssh's own auth failure, which sshpass replaces. The
+    # criterion is therefore "non-zero and Permission denied", and the measured rc
+    # is printed so a future exit-code change is visible instead of guessed.
     sshpass -p "WrongPass@1" ssh ${SSH_OPTS} "${TEST_USER}@127.0.0.1" true >"${TEST_DIR}/wrong.log" 2>&1
     wrong_rc=$?
-    test "${wrong_rc}" -eq 255 && grep -qi "Permission denied" "${TEST_DIR}/wrong.log"
+    test "${wrong_rc}" -ne 0 && grep -qi "Permission denied" "${TEST_DIR}/wrong.log"
     CHECK_RESULT $? 0 0 "wrong password was not denied as expected: rc=${wrong_rc}: $(cat "${TEST_DIR}/wrong.log")"
 
-    # Expected result 4: a non-existent user is denied with 255.
+    # Expected result 4: a non-existent user is denied (sshpass rc != 0, see 3).
     sshpass -p "WrongPass@1" ssh ${SSH_OPTS} "no-such-user-xyz@127.0.0.1" true >"${TEST_DIR}/nouser.log" 2>&1
     nouser_rc=$?
-    test "${nouser_rc}" -eq 255 && grep -qi "Permission denied" "${TEST_DIR}/nouser.log"
+    test "${nouser_rc}" -ne 0 && grep -qi "Permission denied" "${TEST_DIR}/nouser.log"
     CHECK_RESULT $? 0 0 "unknown user was not denied as expected: rc=${nouser_rc}: $(cat "${TEST_DIR}/nouser.log")"
 
-    # Expected result 5: root password login is denied with 255.
+    # Expected result 5: root password login is denied (sshpass rc != 0, see 3).
     sshpass -p "x" ssh ${SSH_OPTS} -o PreferredAuthentications=password -o PubkeyAuthentication=no \
         root@127.0.0.1 true >"${TEST_DIR}/root.log" 2>&1
     root_rc=$?
-    test "${root_rc}" -eq 255 && grep -qi "Permission denied" "${TEST_DIR}/root.log"
+    test "${root_rc}" -ne 0 && grep -qi "Permission denied" "${TEST_DIR}/root.log"
     CHECK_RESULT $? 0 0 "root password login was not denied as expected: rc=${root_rc}: $(cat "${TEST_DIR}/root.log")"
 
     # Expected result 6: the registered key logs in and an unregistered key is denied.
