@@ -1,0 +1,24 @@
+{
+    "path": "$OET_PATH/testcases/function-test/security-auth/security-auth",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_security_auth_tls_cert"
+        },
+        {
+            "name": "test_security_auth_ssh_credentials"
+        },
+        {
+            "name": "test_security_auth_pam_auth"
+        },
+        {
+            "name": "test_security_auth_pam_limits"
+        },
+        {
+            "name": "test_security_auth_audit"
+        },
+        {
+            "name": "test_security_auth_disk_encryption"
+        }
+    ]
+}

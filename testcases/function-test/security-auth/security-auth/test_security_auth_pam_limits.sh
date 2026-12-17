@@ -1,0 +1,157 @@
+#!/usr/bin/bash
+
+# Copyright (c) 2026. openRuyi contributors. ALL rights reserved.
+# This program is licensed under Mulan PSL v2.
+# You can use it according to the terms and conditions of the Mulan PSL v2.
+#          http://license.coscl.org.cn/MulanPSL2
+# THIS PROGRAM IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+# EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+# MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+# See the Mulan PSL v2 for more details.
+
+# #############################################
+# @Author    :   openruyi-autotest
+# @Contact   :   openruyi@osssc.ac.cn
+# @Date      :   2026-12-17
+# @License   :   Mulan PSL v2
+# @Desc      :   PAM authorisation for sudo/su and pam_limits enforcement
+# @TC        :   TC-TR-0013-04
+# @Upstream  :   testcases/functional/security-auth/TC-TR-0013-04.md
+# #############################################
+
+source "${OET_PATH}/libs/locallibs/common_lib.sh"
+
+TEST_DIR="/tmp/oe_test_security_auth_limits"
+SUDO_USER="sudoer-test"
+NOSUDO_USER="nosudo-test"
+TEST_PASS="PamLimit@123"
+LIMITS_FILE="/etc/security/limits.d/99-nofile-test.conf"
+
+function pre_test() {
+    LOG_INFO "Start to prepare the test environment."
+    DNF_INSTALL "pam sudo util-linux"
+    rm -rf "${TEST_DIR}"
+    mkdir -p "${TEST_DIR}"
+    if [ "$(id -u)" -ne 0 ]; then
+        LOG_WARN "skip: root is required to create users and limits files"
+        exit 255
+    fi
+    cp -f /etc/sudoers "${TEST_DIR}/sudoers.bak"
+    getent group wheel >"${TEST_DIR}/wheel.bak"
+    ls -A /etc/security/limits.d >"${TEST_DIR}/limits.bak" 2>/dev/null
+    for user in "${SUDO_USER}" "${NOSUDO_USER}"; do
+        if ! id -u "${user}" >/dev/null 2>&1; then
+            useradd -m "${user}"
+            printf '%s\n%s\n' "${TEST_PASS}" "${TEST_PASS}" | passwd "${user}" >/dev/null 2>&1
+            touch "${TEST_DIR}/created_${user}"
+        fi
+    done
+    usermod -aG wheel "${SUDO_USER}"
+    rm -f "${LIMITS_FILE}"
+    LOG_INFO "End to prepare the test environment."
+}
+
+function run_test() {
+    LOG_INFO "Start to run test."
+
+    # Expected result 1.1: the group rule is %wheel, the only user rule is root and sudoers.d is empty.
+    grep -qE '^%wheel[[:space:]]+ALL=\(ALL\)[[:space:]]+ALL' /etc/sudoers &&
+        grep -qE '^root[[:space:]]+ALL=\(ALL\)[[:space:]]+ALL' /etc/sudoers &&
+        test -z "$(ls -A /etc/sudoers.d 2>/dev/null)"
+    CHECK_RESULT $? 0 0 "sudoers baseline mismatch"
+
+    # Expected result 1.2: wheel initially contains openruyi.
+    getent group wheel | grep -qE ':openruyi(,|$)'
+    CHECK_RESULT $? 0 0 "wheel is not the default group of openruyi: $(getent group wheel)"
+
+    # Expected result 1.3: /etc/pam.d/su does not enable pam_wheel.
+    ! grep -qE '^[^#]*pam_wheel' /etc/pam.d/su
+    CHECK_RESULT $? 0 0 "/etc/pam.d/su still enables pam_wheel"
+
+    # Expected result 1.4: limits.d is empty before the test.
+    test -z "$(ls -A /etc/security/limits.d 2>/dev/null)"
+    CHECK_RESULT $? 0 0 "limits.d is not empty: $(ls -A /etc/security/limits.d)"
+
+    # Expected result 2: both users exist; only sudoer-test is in wheel.
+    id -u "${SUDO_USER}" >/dev/null 2>&1 && id -u "${NOSUDO_USER}" >/dev/null 2>&1 &&
+        id -nG "${SUDO_USER}" | grep -qw wheel && ! id -nG "${NOSUDO_USER}" | grep -qw wheel
+    CHECK_RESULT $? 0 0 "test account/group state mismatch: $(id -nG "${SUDO_USER}") / $(id -nG "${NOSUDO_USER}")"
+
+    # Expected result 3: sudoer-test escalates to uid 0.
+    sudo_uid=$(printf '%s\n' "${TEST_PASS}" | runuser -u "${SUDO_USER}" -- sudo -S id -u 2>"${TEST_DIR}/sudo.log")
+    test "${sudo_uid}" = "0"
+    CHECK_RESULT $? 0 0 "sudoer-test could not escalate: uid='${sudo_uid}': $(cat "${TEST_DIR}/sudo.log")"
+
+    # Expected result 4: nosudo-test is rejected by sudoers.
+    printf '%s\n' "${TEST_PASS}" | runuser -u "${NOSUDO_USER}" -- sudo -S id >"${TEST_DIR}/nosudo.log" 2>&1
+    nosudo_rc=$?
+    test "${nosudo_rc}" -ne 0 && grep -qi "not in the sudoers file" "${TEST_DIR}/nosudo.log"
+    CHECK_RESULT $? 0 0 "nosudo-test escalation was not rejected, rc=${nosudo_rc}: $(cat "${TEST_DIR}/nosudo.log")"
+
+    # Expected result 5: su only checks the target password and switches to sudoer-test.
+    printf '%s\n' "${TEST_PASS}" | runuser -u "${NOSUDO_USER}" -- script -qec "su - ${SUDO_USER} -c whoami" /dev/null >"${TEST_DIR}/su.log" 2>&1
+    grep -qw "${SUDO_USER}" "${TEST_DIR}/su.log"
+    CHECK_RESULT $? 0 0 "su did not switch to ${SUDO_USER}: $(tail -n 5 "${TEST_DIR}/su.log")"
+
+    # Expected result 6.1: record the original soft/hard nofile limits.
+    original_limits=$(runuser -u "${NOSUDO_USER}" -- sh -c 'ulimit -Sn; ulimit -Hn')
+    soft_original=$(printf '%s\n' "${original_limits}" | sed -n 1p)
+    hard_original=$(printf '%s\n' "${original_limits}" | sed -n 2p)
+    test -n "${soft_original}" && test -n "${hard_original}"
+    CHECK_RESULT $? 0 0 "cannot read original nofile limits: '${original_limits}'"
+
+    # Expected result 6.2: the limits file is created.
+    echo "${NOSUDO_USER} hard nofile 512" >"${LIMITS_FILE}"
+    test -s "${LIMITS_FILE}"
+    CHECK_RESULT $? 0 0 "limits file ${LIMITS_FILE} was not created"
+
+    # Expected result 6.3: a new session gets 512 for both soft and hard limits.
+    limited=$(runuser -u "${NOSUDO_USER}" -- sh -c 'ulimit -Sn; ulimit -Hn')
+    test "$(printf '%s\n' "${limited}" | sed -n 1p)" = "512" &&
+        test "$(printf '%s\n' "${limited}" | sed -n 2p)" = "512"
+    CHECK_RESULT $? 0 0 "pam_limits not applied: '${limited}'"
+
+    # Expected result 6.4: the limits file is removed.
+    rm -f "${LIMITS_FILE}"
+    test ! -e "${LIMITS_FILE}"
+    CHECK_RESULT $? 0 0 "limits file ${LIMITS_FILE} was not removed"
+
+    # Expected result 6.5: a new session is back to the original limits.
+    restored=$(runuser -u "${NOSUDO_USER}" -- sh -c 'ulimit -Sn; ulimit -Hn')
+    test "$(printf '%s\n' "${restored}" | sed -n 1p)" = "${soft_original}" &&
+        test "$(printf '%s\n' "${restored}" | sed -n 2p)" = "${hard_original}"
+    CHECK_RESULT $? 0 0 "limits were not restored: '${restored}' original='${original_limits}'"
+
+    # Expected result 7: users/files are gone and sudoers/wheel stay unchanged.
+    userdel -rf "${SUDO_USER}" >/dev/null 2>&1
+    userdel -rf "${NOSUDO_USER}" >/dev/null 2>&1
+    rm -f "${TEST_DIR}/created_${SUDO_USER}" "${TEST_DIR}/created_${NOSUDO_USER}"
+    diff -q "${TEST_DIR}/sudoers.bak" /etc/sudoers >/dev/null
+    sudoers_rc=$?
+    getent group wheel >"${TEST_DIR}/wheel.after"
+    diff -q "${TEST_DIR}/wheel.bak" "${TEST_DIR}/wheel.after" >/dev/null
+    wheel_rc=$?
+    test "${sudoers_rc}" -eq 0 && test "${wheel_rc}" -eq 0 &&
+        ! id -u "${SUDO_USER}" >/dev/null 2>&1 && ! id -u "${NOSUDO_USER}" >/dev/null 2>&1 &&
+        test ! -e "${LIMITS_FILE}"
+    CHECK_RESULT $? 0 0 "final state mismatch: sudoers=${sudoers_rc} wheel=${wheel_rc}"
+    LOG_INFO "End to run test."
+}
+
+function post_test() {
+    LOG_INFO "Start to restore the test environment."
+    rm -f "${LIMITS_FILE}"
+    diff -q "${TEST_DIR}/sudoers.bak" /etc/sudoers >/dev/null 2>&1 || cp -f "${TEST_DIR}/sudoers.bak" /etc/sudoers
+    for user in "${SUDO_USER}" "${NOSUDO_USER}"; do
+        if [ -f "${TEST_DIR}/created_${user}" ]; then
+            userdel -rf "${user}" >/dev/null 2>&1
+        else
+            gpasswd -d "${user}" wheel >/dev/null 2>&1
+        fi
+    done
+    rm -rf "${TEST_DIR}"
+    DNF_REMOVE 1
+    LOG_INFO "End to restore the test environment."
+}
+
+main "$@"
