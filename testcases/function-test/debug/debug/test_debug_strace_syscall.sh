@@ -60,16 +60,24 @@ function run_test() {
     test "${strace_rc}" -eq 0 && test -s "${TEST_DIR}/strace-demo.log"
     CHECK_RESULT $? 0 0 "strace run failed or produced no log, rc=${strace_rc}"
 
-    # Expected result 5: tracing a fixed call sequence records the file access.
+    # Expected result 5: openat/write/read lines show arguments and return values.
+    grep -qE 'openat\(AT_FDCWD, "strace-demo-data", O_WRONLY\|O_CREAT\|O_TRUNC, 0666\) = [0-9]+' "${TEST_DIR}/strace-demo.log" &&
+        grep -qE 'write\([0-9]+, "hello\\n", 6\)[[:space:]]+=[[:space:]]+6' "${TEST_DIR}/strace-demo.log" &&
+        grep -qE '^[0-9]+[[:space:]]+read\([0-9]+, .*\)[[:space:]]+=[[:space:]]+[0-9]+' "${TEST_DIR}/strace-demo.log"
+    CHECK_RESULT $? 0 0 "syscall log misses expected openat/write/read details: $(grep -E 'openat|write|read' "${TEST_DIR}/strace-demo.log" | tail -n 5)"
+
+    # Expected result 5b: tracing a fixed call sequence records the file access.
     strace -f -e trace=%file,write,read -o "${TEST_DIR}/strace-file.log" \
         sh -c 'cat /etc/hostname >/dev/null' >/dev/null 2>&1
-    grep -q 'openat.*"/etc/hostname"' "${TEST_DIR}/strace-file.log"
+    grep -Eq 'openat\(AT_FDCWD,[[:space:]]+"/etc/hostname"' "${TEST_DIR}/strace-file.log"
     CHECK_RESULT $? 0 0 "strace did not record the openat of /etc/hostname: $(head -n 5 "${TEST_DIR}/strace-file.log")"
 
     # Expected result 6/7: the signal trace records SIGTERM for a child that is not
     # exec'd; a shell that execs its own killer leaves no separate SIGTERM line.
     sh -c 'strace -f -e trace=signal -o "${1}/strace-signal.log" sh -c "sleep 30 & kill -TERM \$!"' _ "${TEST_DIR}" >/dev/null 2>&1
-    grep -qE 'SIGTERM|\+\+\+ killed by SIGTERM \+\+\+' "${TEST_DIR}/strace-signal.log"
+    grep -qE 'kill\([0-9]+, SIGTERM\)[[:space:]]+=[[:space:]]+0' "${TEST_DIR}/strace-signal.log" &&
+        grep -qE 'si_signo=SIGTERM, si_code=SI_USER' "${TEST_DIR}/strace-signal.log" &&
+        grep -qF '+++ killed by SIGTERM +++' "${TEST_DIR}/strace-signal.log"
     CHECK_RESULT $? 0 0 "strace did not record SIGTERM: $(head -n 5 "${TEST_DIR}/strace-signal.log")"
 
     # Expected result 8: no leftover tracee or tracer process.
