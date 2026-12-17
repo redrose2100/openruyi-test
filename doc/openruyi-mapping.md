@@ -4,7 +4,7 @@
 - 目标分支：`openruyi`
 - 判定口径：md 表格字段 + 本任务硬性脚本规范（禁公网/第三方源、禁用例自身重启被测机、禁 ISO/桌面/物理机专项）
 - `覆盖设备 = KVM/物理机` 视为可在 KVM 上自动化；只有 `物理机` 的行才因设备被排除。
-- Phase 1 = 48 例；Phase 2 = 19 例（owner 放行的 TC-TR-0001-02、TC-TR-0002-02、TC-TR-0023-01..05 已补入 Phase 1）。
+- Phase 1 = 53 例；Phase 2 = 14 例（owner 放行的 TC-TR-0001-02、TC-TR-0002-02、TC-TR-0023-01..05 已补入 Phase 1），其中 5 条已于 2026-12-17 实现（2 机，见 network-multi / storage-fs-multi）。
 
 ## 命名与关联
 
@@ -36,13 +36,13 @@
 | TC-TR-0009-06 | testcases/functional/storage-fs/TC-TR-0009-06.md | testcases/function-test/storage-fs/storage-fs/test_storage_fs_raid5_rebuild.sh | suite2cases/function-test/storage-fs/storage-fs.json | P1 | KVM/物理机 | 1 | 字段满足；单机，三块 loop 成员盘，无外部依赖 | oe_test_storage_fs_raid5_rebuild.sh → test_storage_fs_raid5_rebuild.sh |
 | TC-TR-0009-07 | testcases/functional/storage-fs/TC-TR-0009-07.md | testcases/function-test/storage-fs/storage-fs/test_storage_fs_nfs_mount.sh | suite2cases/function-test/storage-fs/storage-fs.json | P1 | KVM/物理机 | 1 | 字段满足；单机，NFS 服务端与客户端同机走 127.0.0.1 | oe_test_storage_fs_nfs_mount.sh → test_storage_fs_nfs_mount.sh |
 | TC-TR-0009-08 | testcases/functional/storage-fs/TC-TR-0009-08.md | testcases/function-test/storage-fs/storage-fs/test_storage_fs_cifs_mount.sh | suite2cases/function-test/storage-fs/storage-fs.json | P1 | KVM/物理机 | 1 | 字段满足；单机，Samba 服务端与客户端同机走 127.0.0.1 | oe_test_storage_fs_cifs_mount.sh → test_storage_fs_cifs_mount.sh |
-| TC-TR-0009-09 | testcases/functional/storage-fs/TC-TR-0009-09.md | - | - | P1 | KVM/物理机 | 2 | 需 `dnf upgrade` 整机升级 + 重启复核，md 要求专用机 | - |
-| TC-TR-0010-01 | testcases/functional/network/TC-TR-0010-01.md | - | - | P1 | KVM/物理机 | 2 | 断言依赖公网域名 getent/curl 200，且需整机重启；与"禁公网依赖"冲突 | - |
-| TC-TR-0010-02 | testcases/functional/network/TC-TR-0010-02.md | - | - | P1 | KVM/物理机 | 2 | 同上，另需网段内 DHCP 服务端 | - |
+| TC-TR-0009-09 | testcases/functional/storage-fs/TC-TR-0009-09.md | testcases/function-test/storage-fs/storage-fs-multi/test_storage_fs_node_upgrade_reboot.sh | suite2cases/function-test/storage-fs/storage-fs-multi.json | P1 | KVM/物理机 | 1 | 2 机：node1 跑脚本，node2 `dnf upgrade` 后 `REMOTE_REBOOT 2 600` 回连复核版本；有包则版本必须变，无包则 rc=0 且版本不变 | - |
+| TC-TR-0010-01 | testcases/functional/network/TC-TR-0010-01.md | testcases/function-test/network/network-multi/test_network_connectivity_reboot.sh | suite2cases/function-test/network/network-multi.json | P1 | KVM/物理机 | 1 | 2 机：node2 重启；重启前后各做一次 getent/curl 200（owner 已放行公网） | - |
+| TC-TR-0010-02 | testcases/functional/network/TC-TR-0010-02.md | testcases/function-test/network/network-multi/test_network_dhcp_client.sh | suite2cases/function-test/network/network-multi.json | P1 | KVM/物理机 | 1 | 2 机 + 各 1 张测试网卡：node1 起 dnsmasq 作 DHCP 服务端，node2 取租约并重启后再取 | - |
 | TC-TR-0010-03 | testcases/functional/network/TC-TR-0010-03.md | testcases/function-test/network/network/test_network_link_recovery.sh | suite2cases/function-test/network/network.json | P1 | KVM/物理机 | 1 | 字段满足；单机 netns + veth 制造链路故障，无重启 | oe_test_network_link_recovery.sh → test_network_link_recovery.sh |
-| TC-TR-0010-04 | testcases/functional/network/TC-TR-0010-04.md | - | - | P1 | KVM/物理机 | 2 | 需外部对端主机访问 + 整机重启，超出单机自闭环 | - |
+| TC-TR-0010-04 | testcases/functional/network/TC-TR-0010-04.md | testcases/function-test/network/network-multi/test_network_external_peer_after_reboot.sh | suite2cases/function-test/network/network-multi.json | P1 | KVM/物理机 | 1 | 2 机：node1 起对端服务，node2 重启后访问对端 | - |
 | TC-TR-0010-05 | testcases/functional/network/TC-TR-0010-05.md | testcases/function-test/network/network/test_network_nftables_rules.sh | suite2cases/function-test/network/network.json | P1 | KVM/物理机 | 1 | 字段满足；单机 netns 作为对端，nft 规则自闭环 | oe_test_network_nftables_rules.sh → test_network_nftables_rules.sh |
-| TC-TR-0010-06 | testcases/functional/network/TC-TR-0010-06.md | - | - | P1 | KVM/物理机 | 2 | 需断开本机唯一管理链路并依赖带外控制台兜底，脚本无法自恢复 | - |
+| TC-TR-0010-06 | testcases/functional/network/TC-TR-0010-06.md | testcases/function-test/network/network-multi/test_network_link_down_recovery.sh | suite2cases/function-test/network/network-multi.json | P1 | KVM/物理机 | 1 | 2 机 + 各 1 张测试网卡：只断测试网、管理网不动；单网卡直接 `exit 1` | - |
 | TC-TR-0011-01 | testcases/functional/network/TC-TR-0011-01.md | - | - | P2 | 物理机 | 2 | 覆盖设备=物理机；需真实无线网卡、AP 与已知 SSID/密码 | - |
 | TC-TR-0011-02 | testcases/functional/network/TC-TR-0011-02.md | - | - | P2 | 物理机 | 2 | 覆盖设备=物理机；需真实无线网卡、AP 与已知 SSID/密码 | - |
 | TC-TR-0012-01 | testcases/functional/network/TC-TR-0012-01.md | testcases/function-test/network/network/test_network_ssh_session.sh | suite2cases/function-test/network/network.json | P2 | KVM/物理机 | 1 | 字段满足；单机 localhost ssh，pre_test 为用户设置已知口令并还原 | oe_test_network_ssh_session.sh → test_network_ssh_session.sh |
@@ -89,16 +89,23 @@
 
 | 模块 | 用例数 |
 |---|---|
+| cloud-native | 5 |
 | debug | 4 |
-| kernel | 3 |
+| kernel | 5 |
 | network | 3 |
+| network-multi | 4 |
 | package-mgmt | 4 |
 | pkgs | 5 |
 | security-auth | 6 |
 | storage-fs | 8 |
+| storage-fs-multi | 1 |
 | system | 5 |
 | toolchain | 2 |
 | smoke | 1 |
-| **合计** | **41** |
+| **合计** | **53** |
 
-Phase 2 = 26（cloud-native 5、desktop 1、install 6、kernel 2、network 6、storage-fs 1、system 1、virtualization 4）。
+- `network-multi` 外层 `machine num` 2、`add network interface` 1；`storage-fs-multi` 外层 2 机。
+- `network`(3 例) 与 `storage-fs`(8 例) 的外层资源位**保持 1 机不变**——需要 node2 的用例一律进 `*-multi`，不许抬高原套件。
+- 与集合 122（`343123195` 时点解析出 11 套 48 例）相比，本次新增 2 套 5 例。
+
+Phase 2 = 14（desktop 1、install 6、network 2、system 1、virtualization 4）。
