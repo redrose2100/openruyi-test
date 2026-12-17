@@ -18,6 +18,7 @@
 ###################################
 
 source "${OET_PATH}"/libs/locallibs/common_lib.sh
+source "./common_speechd.sh"
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment"
@@ -34,29 +35,21 @@ function run_test() {
     speech-dispatcher -v | grep "speech-dispatcher"
     CHECK_RESULT $? 0 0 "L$LINENO: -v No Pass"
     ### -d ###
-    speech-dispatcher -d | grep "starting"
-    CHECK_RESULT $? 0 0 "L$LINENO: -d No Pass"
+    speechd_assert "L$LINENO: -d No Pass" speech-dispatcher -d
     ### -s ###
-    speech-dispatcher -s | grep "starting"
-    CHECK_RESULT $? 0 0 "L$LINENO: -s No Pass"
+    speechd_assert "L$LINENO: -s No Pass" speech-dispatcher -s
     ### -a ###
-    speech-dispatcher -a | grep "starting"
-    CHECK_RESULT $? 0 0 "L$LINENO: -a No Pass"
+    speechd_assert "L$LINENO: -a No Pass" speech-dispatcher -a
     ### -l ###
-    speech-dispatcher -l 1 | grep "starting"
-    CHECK_RESULT $? 0 0 "L$LINENO: -l No Pass"
+    speechd_assert "L$LINENO: -l No Pass" speech-dispatcher -l 1
     ### -L ###
-    speech-dispatcher -L ./ | grep "starting"
-    CHECK_RESULT $? 0 0 "L$LINENO: -L No Pass"
+    speechd_assert "L$LINENO: -L No Pass" speech-dispatcher -L ./
     ### -c ###
-    speech-dispatcher -c unix_socket | grep "starting"
-    CHECK_RESULT $? 0 0 "L$LINENO: -c No Pass"
+    speechd_assert "L$LINENO: -c No Pass" speech-dispatcher -c unix_socket
     ### -S ###
-    speech-dispatcher -S default | grep "starting"
-    CHECK_RESULT $? 0 0 "L$LINENO: -S No Pass"
+    speechd_assert "L$LINENO: -S No Pass" speech-dispatcher -S default
     ### -p ###
-    speech-dispatcher -p 789 | grep "starting"
-    CHECK_RESULT $? 0 0 "L$LINENO: -p No Pass"
+    speechd_assert "L$LINENO: -p No Pass" speech-dispatcher -p 789
     LOG_INFO "End to run test."
 }
 function post_test() {

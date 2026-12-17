@@ -18,6 +18,7 @@
 ###################################
 
 source "${OET_PATH}"/libs/locallibs/common_lib.sh
+source "./common_speechd.sh"
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment"
@@ -28,21 +29,16 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start to run testcase:oe_test_pyjunitxml."
     ### -t ###
-    speech-dispatcher -t 30 | grep "starting"
-    CHECK_RESULT $? 0 0 "L$LINENO: -t No Pass"
+    speechd_assert "L$LINENO: -t No Pass" speech-dispatcher -t 30
     ### -P ###
-    speech-dispatcher -P ./ | grep "starting"
-    CHECK_RESULT $? 0 0 "L$LINENO: -P No Pass"
+    speechd_assert "L$LINENO: -P No Pass" speech-dispatcher -P ./
     ### -C ###
-    speech-dispatcher -C /etc/speech-dispatcher | grep "starting"
-    CHECK_RESULT $? 0 0 "L$LINENO: -C No Pass"
+    speechd_assert "L$LINENO: -C No Pass" speech-dispatcher -C /etc/speech-dispatcher
     ### -m ###
-    speech-dispatcher -m ./ | grep "starting"
-    CHECK_RESULT $? 0 0 "L$LINENO: -m No Pass"
+    speechd_assert "L$LINENO: -m No Pass" speech-dispatcher -m ./
     ### -D ###
     rm -rf /tmp/speechd-debug
-    speech-dispatcher -D | grep "starting"
-    CHECK_RESULT $? 0 0 "L$LINENO: -D No Pass"
+    speechd_assert "L$LINENO: -D No Pass" speech-dispatcher -D
     LOG_INFO "End to run test."
 }
 function post_test() {
