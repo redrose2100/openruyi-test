@@ -25,3 +25,4 @@
 bed7041c137148dbc2c829f932b080117433372a  header "httpd: drop cases for units not shipped by openRuyi spec" uses unsupported type "httpd"
 66a524fda1c06081f39b7e9a1febe72368a9e432  header "Move reboot test cases from os-basic to os-reboot suite" has no "type:" prefix
 5629b9edb3be99a00261d327131eceb5b47db267  header "Remove 516 pkgs-test suites without spec and NOPKG skip reason" has no "type:" prefix
+f45a3ad32c728e75b5c555beba8d4db515501704  header used 'fs-test:' which is not an allowed type (should be fix(fs-test)); already published on dev, repository policy forbids force-push
