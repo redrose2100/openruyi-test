@@ -21,7 +21,7 @@ source "${OET_PATH}/libs/locallibs/common_lib.sh"
 
 function pre_test() {
     LOG_INFO "Start environmental preparation."
-    DNF_INSTALL "man-db"
+    DNF_INSTALL "man-db man-pages"
     mandb
     LOG_INFO "End of environmental preparation!"
 }

@@ -20,7 +20,7 @@ source "${OET_PATH}"/libs/locallibs/common_lib.sh
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    DNF_INSTALL "opensp"
+    DNF_INSTALL "opensp docbook-dtds"
     cp -r ../common/normal.sgml ./normal.sgml
     cp -r normal.sgml normal2.sgml
     printf "DOCUMENT normal.sgml\nDOCUMENT normal2.sgml" >catalogs

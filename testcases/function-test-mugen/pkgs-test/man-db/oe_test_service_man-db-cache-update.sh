@@ -22,6 +22,8 @@ source "$OET_PATH/testcases/function-test-mugen/pkgs-test/common/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     # openRuyi 的 man-db 提供 man-db.service 与 man-db.timer（非 man-db-cache-update.service）
+    # 缓存更新依赖 man-db 本体；vi.1.gz 由 man-pages 提供
+    DNF_INSTALL "man-db man-pages"
     systemctl start man-db.timer
     LOG_INFO "End of environmental preparation!"
 }
@@ -59,6 +61,7 @@ function run_test() {
 function post_test() {
     LOG_INFO "Start to clean the test environment."
     mv /usr/share/man/man1/vi.1.gz.bak /usr/share/man/man1/vi.1.gz
+    DNF_REMOVE
     LOG_INFO "End to clean the test environment."
 }
 main "$@"
