@@ -45,6 +45,13 @@ function pre_test() {
     fi
     printf '%s\n' "${candidates[@]:0:${sample_count}}" | grep -E '^[a-zA-Z0-9]' >"${TEST_DIR}/sample-pkgs.txt"
     LOG_INFO "sampled $(wc -l <"${TEST_DIR}/sample-pkgs.txt")/${total_candidates} packages"
+    # multi-version.log holds one name per package that the repository lists with
+    # two or more versions, so an empty sample means the sampling or the version
+    # filter broke, not that the repository lacks candidates.
+    multi_cnt=$(grep -c '[a-zA-Z0-9]' "${TEST_DIR}/multi-version.log" 2>/dev/null || true)
+    LOG_INFO "multi-version candidates: ${multi_cnt}"
+    test "${multi_cnt}" -ge 1 && test -s "${TEST_DIR}/sample-pkgs.txt"
+    CHECK_RESULT $? 0 0 "sampled ${sample_count} packages but none has a second version; sample: $(head -n 5 "${TEST_DIR}/sample-pkgs.txt" 2>/dev/null)"
 
     candidate=""
     start_ts=$(date +%s)
@@ -79,6 +86,7 @@ function pre_test() {
 }
 
 function run_test() {
+    start_ts=$(date +%s)
     LOG_INFO "Start to run test."
     pkg=$(cat "${TEST_DIR}/pkg_name")
     mapfile -t versions <"${TEST_DIR}/versions.log"
@@ -133,6 +141,9 @@ function run_test() {
 }
 
 function post_test() {
+    if [ -n "${start_ts:-}" ]; then
+        LOG_INFO "elapsed=$(( $(date +%s) - start_ts ))s for ${sample_count:-0} sampled packages"
+    fi
     LOG_INFO "Start to restore the test environment."
     if [ -f "${TEST_DIR}/pkg_name" ]; then
         pkg=$(cat "${TEST_DIR}/pkg_name")
