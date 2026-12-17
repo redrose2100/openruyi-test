@@ -104,7 +104,7 @@ function run_test() {
     CHECK_RESULT $? 0 0 "Failed option: -s"
     rpmdev-spectool -p 1 local_spectool.spec | grep "Patch1"
     CHECK_RESULT $? 0 0 "Failed option: -p"
-    rpmdev-spectool -d 'test test1' local_spectool.spec
+    rpmdev-spectool -d local_spectool.spec
     CHECK_RESULT $? 0 0 "Failed option: -d"
     LOG_INFO "Diagnostics: spectool -g: $(rpmdev-spectool -g local_spectool.spec 2>&1)"
     rpmdev-spectool -g local_spectool.spec

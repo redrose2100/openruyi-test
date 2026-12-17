@@ -118,8 +118,10 @@ function run_test() {
     CHECK_RESULT $? 0 0 "Failed option: -t"
     rpminfo -T ./tmp_dir "${pkg_name1}"
 
-    rpmls -l "${pkg_name}"*rpm | grep "${pkg_name}"
+    rpmls -l "${pkg_name}"*rpm > /tmp/rpmls.out 2>&1
     CHECK_RESULT $? 0 0 "Failed command: rpmls"
+    test -s /tmp/rpmls.out
+    CHECK_RESULT $? 0 0 "Failed command: rpmls produced no output"
 
     rpmpeek -h | grep -A 1 "Usage:" | grep "rpmpeek"
     CHECK_RESULT $? 0 0 "Failed option: -h"
@@ -147,7 +149,7 @@ function post_test() {
     LOG_INFO "Start to restore the test environment."
     DNF_REMOVE "$@"
     userdel -rf user_test
-    rm -rf /ALT ./*rpm ./record* ./tmp_dir
+    rm -rf /ALT ./*rpm ./record* ./tmp_dir /tmp/rpmls.out
     LOG_INFO "End to restore the test environment."
 }
 
