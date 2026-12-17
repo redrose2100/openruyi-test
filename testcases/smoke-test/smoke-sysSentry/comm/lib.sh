@@ -37,7 +37,7 @@ function pre_env(){
     start_sentry
 
     SSH_CMD "
-    yum -y install sentry_msg_monitor
+    dnf -y install sentry_msg_monitor
     systemctl start xalarmd
     systemctl start sysSentry
     sleep 5
@@ -46,9 +46,11 @@ function pre_env(){
     sleep 5
     lsmod | grep sentry
     " "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    SSH_CMD "rpm -q sentry_msg_monitor" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    CHECK_RESULT $? 0 0 "sentry_msg_monitor is not installed on node 2 after dnf"
 
    [ -n "${node_num}" ] && SSH_CMD "
-    yum -y install sentry_msg_monitor
+    dnf -y install sentry_msg_monitor
     systemctl start xalarmd
     systemctl start sysSentry
     sleep 5
@@ -57,6 +59,8 @@ function pre_env(){
     sleep 5
     lsmod | grep sentry
     " "${NODE3_IPV4}" "${NODE3_PASSWORD}" "${NODE3_USER}"
+    SSH_CMD "rpm -q sentry_msg_monitor" "${NODE3_IPV4}" "${NODE3_PASSWORD}" "${NODE3_USER}"
+    CHECK_RESULT $? 0 0 "sentry_msg_monitor is not installed on node 3 after dnf"
 
     get_eid
     systemctl status ubse || systemctl start ubse
@@ -65,7 +69,9 @@ function pre_env(){
 
 }
 function pre_oom_env(){
-    yum -y install sentry_msg_monitor
+    dnf -y install sentry_msg_monitor
+    rpm -q sentry_msg_monitor
+    CHECK_RESULT $? 0 0 "sentry_msg_monitor is not installed after dnf"
     modprobe sentry_msg_helper
     modprobe sentry_reporter
     systemctl start xalarmd
@@ -77,7 +83,9 @@ function pre_oom_env(){
 
 function pre_xalarm_env(){
     DNF_INSTALL "sysSentry" 1
-    yum -y install sentry_msg_monitor
+    dnf -y install sentry_msg_monitor
+    rpm -q sentry_msg_monitor
+    CHECK_RESULT $? 0 0 "sentry_msg_monitor is not installed after dnf"
     systemctl start xalarmd
     systemctl start sysSentry
     sleep 5
@@ -85,7 +93,9 @@ function pre_xalarm_env(){
 }
 
 function start_sentry(){
-    yum -y install sentry_msg_monitor
+    dnf -y install sentry_msg_monitor
+    rpm -q sentry_msg_monitor
+    CHECK_RESULT $? 0 0 "sentry_msg_monitor is not installed after dnf"
     systemctl start xalarmd
     systemctl start sysSentry
     sleep 5
@@ -109,7 +119,9 @@ function get_eid(){
 function gcc_ra(){
     local ra_type="$1"
     [ -n "${ra_type}" ] && ra_type="_$ra_type"
-    yum -y install sentry_msg_monitor libxalarm-devel gcc
+    dnf -y install sentry_msg_monitor libxalarm-devel gcc
+    rpm -q sentry_msg_monitor libxalarm-devel gcc
+    CHECK_RESULT $? 0 0 "sentry_msg_monitor/libxalarm-devel/gcc are not installed after dnf"
     gcc "${ra_path}"/RA"${ra_type}".c -Wall -o3 -lxalarm -o "${ra_path}"/RA"${ra_type}"
     chmod 777 "${ra_path}/RA${ra_type}"
 }
