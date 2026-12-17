@@ -25,7 +25,7 @@ function pre_test() {
     OLD_LANG=$LANG
     export LANG=en_US.UTF-8
     # 清理上次运行残留，避免 bzip2 报 "Output file ... already exists"
-    rm -f /tmp/testfile /tmp/testfile.bz2
+    rm -f /tmp/testfile /tmp/testfile.bz2 /tmp/bzip2_02.out /tmp/bzip2_02.dec /tmp/bzip2_02.ref
     LOG_INFO "End to prepare the test environment."
 }
 
@@ -33,25 +33,33 @@ function run_test() {
     LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
     trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start testing..."
+    # Report 174: the log tail of this case was a raw bzip2 stream fragment
+    # ("BZh9rE8P...") instead of text. Every bzip2 invocation below now writes
+    # its stdout/stderr to /tmp/bzip2_02.out, so no bzip2 byte can reach the log;
+    # the log only keeps byte counts and a 200 byte head of that text output.
+    bz_out=/tmp/bzip2_02.out
     cd /tmp  || exit
     touch testfile
     CHECK_RESULT $? 0 0 "compress fail"
-    bzip2 --compress testfile
+    bzip2 --compress testfile >"${bz_out}" 2>&1
     test -e /tmp/testfile.bz2
     CHECK_RESULT $? 0 0 "bzip2 --compress command execution failure"
-    bzip2 -L 
+    bzip2 -L >"${bz_out}" 2>&1 && test -s "${bz_out}"
     CHECK_RESULT $? 0 0 "bzip2 -L command execution failure"
-    bzip2 -d testfile.bz2
-    bzip2 -s testfile 
-    test -e testfile.bz2
+    LOG_INFO "bzip2 -L text output: bytes=$(stat -c%s "${bz_out}") head=$(head -c 200 "${bz_out}" | tr '\n' ' ')"
+    bzip2 -d testfile.bz2 >>"${bz_out}" 2>&1 && cp testfile /tmp/bzip2_02.ref
+    # The stream is verified against the bytes it was built from: decompress
+    # testfile.bz2 into a file and compare it with the pre-compression copy.
+    bzip2 -s testfile >>"${bz_out}" 2>&1 && bzip2 -dc testfile.bz2 >/tmp/bzip2_02.dec 2>>"${bz_out}" && cmp -s /tmp/bzip2_02.dec /tmp/bzip2_02.ref
     CHECK_RESULT $? 0 0 "bzip2 -s command execution failur"
+    LOG_INFO "compressed file: bytes=$(stat -c%s /tmp/testfile.bz2) decompressed bytes=$(stat -c%s /tmp/bzip2_02.dec) reference bytes=$(stat -c%s /tmp/bzip2_02.ref)"
     LOG_INFO "Finish test!"
 }
 
 function post_test() {
     LOG_INFO "Start to clean the test environment."
     export LANG=${OLD_LANG}
-    rm -f /tmp/testfile /tmp/testfile.bz2
+    rm -f /tmp/testfile /tmp/testfile.bz2 "${bz_out}" /tmp/bzip2_02.out /tmp/bzip2_02.dec /tmp/bzip2_02.ref
     DNF_REMOVE "$@"
     LOG_INFO "End to clean the test environment."
 }
