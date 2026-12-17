@@ -24,6 +24,14 @@ function pre_test() {
     LOG_INFO "Start to prepare the database config."
 
     DNF_INSTALL clamav
+    # 病毒库（CVD/CLD）只能联网取得；本环境无库时 clamscan 全部子项都返回 2，
+    # 逐条断言只会产生一串同因失败，故整例跳过并写明原因。
+    # 任一后缀缺失时 `ls a/*.cvd b/*.cld` 都会非零，故用输出是否为空判断，
+    # 只有两个后缀都没有匹配才跳过。
+    if [ -z "$(ls /var/lib/clamav/*.cvd /var/lib/clamav/*.cld 2>/dev/null)" ]; then
+        LOG_WARN "skip: no virus database in /var/lib/clamav (*.cvd/*.cld); clamscan sub-items need it and CVD download requires network"
+        exit 255
+    fi
     mkdir test_virus_collection
     echo "test1" >test_virus_collection/testfile1
     echo "test2" >test_virus_collection/testfile2
