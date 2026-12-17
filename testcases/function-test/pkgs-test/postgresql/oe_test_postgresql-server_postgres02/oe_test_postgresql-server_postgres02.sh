@@ -27,45 +27,50 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
-    su - postgres -c "pg_ctl stop"
+    # openRuyi 的 postgresql.spec 声明了 Source3 postgresql-bashprofile 却从未安装，
+    # postgres 用户没有 PGDATA，pg_ctl/postgres 直接报 "no database directory
+    # specified and environment variable PGDATA unset"；用例自己传入数据目录，
+    # 不依赖发行版 profile。
+    local pgdata=/var/lib/pgsql/data
+    su - postgres -c "pg_ctl -D ${pgdata} stop"
     CHECK_RESULT $?
-    su - postgres -c 'postgres  "-p 5222" &'
+    su - postgres -c "postgres -D ${pgdata} -p 5222 &"
     CHECK_RESULT $?
-    su - postgres -c "pg_ctl status" | grep "running (PID"
+    su - postgres -c "pg_ctl -D ${pgdata} status" | grep "running (PID"
     CHECK_RESULT $?
-    su - postgres -c "pg_ctl stop"
+    su - postgres -c "pg_ctl -D ${pgdata} stop"
     CHECK_RESULT $?
-    su - postgres -c "postgres  -N 33 &"
+    su - postgres -c "postgres -D ${pgdata} -N 33 &"
     CHECK_RESULT $?
-    su - postgres -c "pg_ctl status" | grep "running (PID"
+    su - postgres -c "pg_ctl -D ${pgdata} status" | grep "running (PID"
     CHECK_RESULT $?
-    su - postgres -c "pg_ctl stop"
+    su - postgres -c "pg_ctl -D ${pgdata} stop"
     CHECK_RESULT $?
-    su - postgres -c "postgres  -p 5434 & "
+    su - postgres -c "postgres -D ${pgdata} -p 5434 &"
     CHECK_RESULT $?
-    su - postgres -c "pg_ctl status" | grep "running (PID"
+    su - postgres -c "pg_ctl -D ${pgdata} status" | grep "running (PID"
     CHECK_RESULT $?
-    su - postgres -c "pg_ctl stop"
+    su - postgres -c "pg_ctl -D ${pgdata} stop"
     CHECK_RESULT $?
-    su - postgres -c "postgres  -s &"
+    su - postgres -c "postgres -D ${pgdata} -s &"
     CHECK_RESULT $?
-    su - postgres -c "pg_ctl status" | grep "running (PID"
+    su - postgres -c "pg_ctl -D ${pgdata} status" | grep "running (PID"
     CHECK_RESULT $?
-    su - postgres -c "pg_ctl stop"
+    su - postgres -c "pg_ctl -D ${pgdata} stop"
     CHECK_RESULT $?
-    su - postgres -c "postgres  -S 1234 &"
+    su - postgres -c "postgres -D ${pgdata} -S 1234 &"
     CHECK_RESULT $?
-    su - postgres -c "pg_ctl status" | grep "running (PID"
+    su - postgres -c "pg_ctl -D ${pgdata} status" | grep "running (PID"
     CHECK_RESULT $?
-    su - postgres -c "pg_ctl stop"
+    su - postgres -c "pg_ctl -D ${pgdata} stop"
     CHECK_RESULT $?
     postgres -V | grep "(PostgreSQL)"
     CHECK_RESULT $?
     postgres -? | grep "Usage:"
     CHECK_RESULT $?
-    su - postgres -c "postgres -k /tmp &"
+    su - postgres -c "postgres -D ${pgdata} -k /tmp &"
     CHECK_RESULT $?
-    su - postgres -c "pg_ctl status" | grep "running (PID"
+    su - postgres -c "pg_ctl -D ${pgdata} status" | grep "running (PID"
     CHECK_RESULT $?
     LOG_INFO "End to run test."
 }

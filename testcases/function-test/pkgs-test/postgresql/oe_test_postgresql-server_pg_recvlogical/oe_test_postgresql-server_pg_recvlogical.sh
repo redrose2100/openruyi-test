@@ -29,7 +29,9 @@ function run_test() {
     LOG_INFO "Start to run test."
     echo "wal_level = logical" >>/var/lib/pgsql/data/postgresql.conf
     CHECK_RESULT $?
-    su - postgres -c "pg_ctl restart"
+    # openRuyi 的 postgresql.spec 未安装 Source3 postgresql-bashprofile，
+    # postgres 用户没有 PGDATA，pg_ctl 必须显式给数据目录。
+    su - postgres -c "pg_ctl -D /var/lib/pgsql/data restart"
     CHECK_RESULT $?
     su - postgres -c "pg_recvlogical -d postgres --slot test --create-slot"
     CHECK_RESULT $?

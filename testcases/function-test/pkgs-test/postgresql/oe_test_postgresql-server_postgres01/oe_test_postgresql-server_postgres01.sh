@@ -27,53 +27,58 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
-    su - postgres -c "postgres -B 150MB &"
+    # openRuyi 的 postgresql.spec 声明了 Source3 postgresql-bashprofile 却从未安装，
+    # postgres 用户没有 PGDATA，pg_ctl/postgres 直接报 "no database directory
+    # specified and environment variable PGDATA unset"；用例自己传入数据目录，
+    # 不依赖发行版 profile。
+    local pgdata=/var/lib/pgsql/data
+    su - postgres -c "postgres -D ${pgdata} -B 150MB &"
     CHECK_RESULT $?
-    su - postgres -c "pg_ctl status" | grep "running (PID"
+    su - postgres -c "pg_ctl -D ${pgdata} status" | grep "running (PID"
     CHECK_RESULT $?
-    su - postgres -c "pg_ctl stop"
+    su - postgres -c "pg_ctl -D ${pgdata} stop"
     CHECK_RESULT $?
-    su - postgres -c "postgres -c shared_buffers=150MB &"
+    su - postgres -c "postgres -D ${pgdata} -c shared_buffers=150MB &"
     CHECK_RESULT $?
-    su - postgres -c "pg_ctl status" | grep "running (PID"
+    su - postgres -c "pg_ctl -D ${pgdata} status" | grep "running (PID"
     CHECK_RESULT $?
-    su - postgres -c "pg_ctl stop"
+    su - postgres -c "pg_ctl -D ${pgdata} stop"
     CHECK_RESULT $?
-    su - postgres -c "postgres -C shared_buffers"
+    su - postgres -c "postgres -D ${pgdata} -C shared_buffers"
     CHECK_RESULT $?
-    su - postgres -c "postgres -d 3 &"
+    su - postgres -c "postgres -D ${pgdata} -d 3 &"
     CHECK_RESULT $?
-    su - postgres -c "pg_ctl status" | grep "running (PID"
+    su - postgres -c "pg_ctl -D ${pgdata} status" | grep "running (PID"
     CHECK_RESULT $?
-    su - postgres -c "pg_ctl stop"
+    su - postgres -c "pg_ctl -D ${pgdata} stop"
     CHECK_RESULT $?
-    su - postgres -c "postgres -D /var/lib/pgsql/data/ &"
+    su - postgres -c "postgres -D ${pgdata} &"
     CHECK_RESULT $?
-    su - postgres -c "pg_ctl status" | grep "running (PID"
+    su - postgres -c "pg_ctl -D ${pgdata} status" | grep "running (PID"
     CHECK_RESULT $?
-    su - postgres -c "pg_ctl stop"
+    su - postgres -c "pg_ctl -D ${pgdata} stop"
     CHECK_RESULT $?
-    su - postgres -c "postgres -e &"
+    su - postgres -c "postgres -D ${pgdata} -e &"
     CHECK_RESULT $?
-    su - postgres -c "pg_ctl status" | grep "running (PID"
+    su - postgres -c "pg_ctl -D ${pgdata} status" | grep "running (PID"
     CHECK_RESULT $?
-    su - postgres -c "pg_ctl stop -t 5"
+    su - postgres -c "pg_ctl -D ${pgdata} stop -t 5"
     CHECK_RESULT $?
-    su - postgres -c "postgres -F &"
+    su - postgres -c "postgres -D ${pgdata} -F &"
     CHECK_RESULT $?
-    su - postgres -c "pg_ctl status" | grep "running (PID"
+    su - postgres -c "pg_ctl -D ${pgdata} status" | grep "running (PID"
     CHECK_RESULT $?
-    su - postgres -c "pg_ctl stop"
+    su - postgres -c "pg_ctl -D ${pgdata} stop"
     CHECK_RESULT $?
-    su - postgres -c "postgres -h 127.0.0.1 &"
+    su - postgres -c "postgres -D ${pgdata} -h 127.0.0.1 &"
     CHECK_RESULT $?
-    su - postgres -c "pg_ctl status" | grep "running (PID"
+    su - postgres -c "pg_ctl -D ${pgdata} status" | grep "running (PID"
     CHECK_RESULT $?
-    su - postgres -c "pg_ctl stop"
+    su - postgres -c "pg_ctl -D ${pgdata} stop"
     CHECK_RESULT $?
-    su - postgres -c "postgres -i &"
+    su - postgres -c "postgres -D ${pgdata} -i &"
     CHECK_RESULT $?
-    su - postgres -c "pg_ctl status" | grep "running (PID"
+    su - postgres -c "pg_ctl -D ${pgdata} status" | grep "running (PID"
     CHECK_RESULT $?
     LOG_INFO "End to run test."
 }
