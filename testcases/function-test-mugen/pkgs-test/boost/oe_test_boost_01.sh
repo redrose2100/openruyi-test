@@ -41,7 +41,8 @@ function run_test()
     CHECK_RESULT $? 0 0 "Failed to get boost version"
     cp -f "$(cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1; pwd)/common/boost_test.c" "${TEST_TMP_DIR}/boost_test.c"
     CHECK_RESULT $? 0 0 "Failed to copy boost test source file"
-    g++ -std=c++11 -DBOOST_TEST_FILESYSTEM -DBOOST_TEST_SYSTEM "${TEST_TMP_DIR}/boost_test.c" -o "${TEST_TMP_DIR}/boost_test" -lboost_filesystem -lboost_system
+    # Boost >= 1.69 的 Boost.System 是 header-only，没有 libboost_system 可供链接
+    g++ -std=c++11 -DBOOST_TEST_FILESYSTEM -DBOOST_TEST_SYSTEM "${TEST_TMP_DIR}/boost_test.c" -o "${TEST_TMP_DIR}/boost_test" -lboost_filesystem
     CHECK_RESULT $? 0 0 "Failed to compile boost test program"
     "${TEST_TMP_DIR}/boost_test" filesystem | grep "BOOST_FS_EXISTS_OK"
     CHECK_RESULT $? 0 0 "Boost filesystem exists test failed"

@@ -43,7 +43,7 @@ function run_test()
     CHECK_RESULT $? 0 0 "Boost regex replace test failed"
     "${TEST_TMP_DIR}/boost_test_regex" regex | grep "BOOST_REGEX_MATCH_OK"
     CHECK_RESULT $? 0 0 "Boost regex match test failed"
-    g++ -std=c++11 -DBOOST_TEST_THREAD "${TEST_TMP_DIR}/boost_test.c" -o "${TEST_TMP_DIR}/boost_test_thread" -lboost_thread -lboost_system -lboost_chrono -lpthread
+    g++ -std=c++11 -DBOOST_TEST_THREAD "${TEST_TMP_DIR}/boost_test.c" -o "${TEST_TMP_DIR}/boost_test_thread" -lboost_thread -lboost_chrono -lpthread
     CHECK_RESULT $? 0 0 "Failed to compile boost thread test"
     "${TEST_TMP_DIR}/boost_test_thread" thread | grep "BOOST_THREAD_SYNC_OK"
     CHECK_RESULT $? 0 0 "Boost thread sync test failed"

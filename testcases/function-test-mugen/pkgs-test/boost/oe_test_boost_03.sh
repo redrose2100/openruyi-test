@@ -35,7 +35,7 @@ function run_test()
     LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
     trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
-    g++ -std=c++11 -DBOOST_TEST_ASIO "${TEST_TMP_DIR}/boost_test.c" -o "${TEST_TMP_DIR}/boost_test_asio" -lboost_system
+    g++ -std=c++11 -DBOOST_TEST_ASIO "${TEST_TMP_DIR}/boost_test.c" -o "${TEST_TMP_DIR}/boost_test_asio"
     CHECK_RESULT $? 0 0 "Failed to compile boost asio test"
     "${TEST_TMP_DIR}/boost_test_asio" asio | grep "BOOST_ASIO_TIMER_OK"
     CHECK_RESULT $? 0 0 "Boost asio timer test failed"
