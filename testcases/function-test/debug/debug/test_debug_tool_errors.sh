@@ -43,7 +43,7 @@ function pre_test() {
         exit 255
     fi
     cap_hex=$(grep -i '^CapEff' /proc/self/status | awk '{print $2}')
-    user_cap_hex=$(runuser -u "${TEST_USER}" -- grep -i '^CapEff' /proc/self/status | awk '{print $2}')
+    user_cap_hex=$(runuser -u "${TEST_USER}" -- env PATH=/usr/bin:/usr/sbin:/bin:/sbin grep -i '^CapEff' /proc/self/status | awk '{print $2}')
     if [ -z "${user_cap_hex}" ]; then
         LOG_WARN "skip: cannot read CapEff of ${TEST_USER}"
         exit 255
@@ -58,14 +58,20 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
-    run_as_user() { runuser -u "${TEST_USER}" -- "$@"; }
+    run_as_user() { runuser -u "${TEST_USER}" -- env PATH=/usr/bin:/usr/sbin:/bin:/sbin "$@"; }
 
     # Expected result 1: CAP_SYS_PTRACE (0x80000) is not set for the test user.
     user_cap_hex=$(run_as_user grep -i '^CapEff' /proc/self/status | awk '{print $2}')
     test -n "${user_cap_hex}" && test $((16#${user_cap_hex} & 16#80000)) -eq 0
     CHECK_RESULT $? 0 0 "CapEff of ${TEST_USER} has CAP_SYS_PTRACE set: ${user_cap_hex}"
 
-    # Expected result 2: all three tools run /bin/true successfully.
+    # Expected result 2: the three tools are visible to the restricted user and run
+    # /bin/true successfully. A tool that is simply not on that PATH is reported as
+    # such, not as a permission problem.
+    missing=$(runuser -u "${TEST_USER}" -- env PATH=/usr/bin:/usr/sbin:/bin:/sbin sh -c 'for c in gdb strace valgrind; do command -v "$c" >/dev/null 2>&1 || echo "$c"; done')
+    test -z "${missing}"
+    CHECK_RESULT $? 0 0 "tools not visible in the restricted user's PATH: ${missing}"
+
     run_as_user gdb -batch -ex run /bin/true >"${TEST_DIR}/gdb-true.log" 2>&1
     gdb_true_rc=$?
     run_as_user strace -o /dev/null /bin/true >"${TEST_DIR}/strace-true.log" 2>&1
@@ -75,15 +81,29 @@ function run_test() {
     test "${gdb_true_rc}" -eq 0 && test "${strace_true_rc}" -eq 0 && test "${valgrind_true_rc}" -eq 0
     CHECK_RESULT $? 0 0 "positive control failed: gdb=${gdb_true_rc} strace=${strace_true_rc} valgrind=${valgrind_true_rc}"
 
-    # Expected result 3: attaching to PID 1 is denied with Operation not permitted and returns fast.
-    timeout 30 run_as_user gdb -batch -p 1 >"${TEST_DIR}/gdb-attach.log" 2>&1
+    # Expected result 3: ptrace works for root and is denied to the restricted user.
+    # The root attach is the positive control: without it a denial proves nothing.
+    sleep 60 &
+    ptrace_target=$!
+    timeout 30 gdb -batch -ex detach -p "${ptrace_target}" >"${TEST_DIR}/gdb-attach-root.log" 2>&1
+    gdb_attach_root_rc=$?
+    test "${gdb_attach_root_rc}" -eq 0
+    CHECK_RESULT $? 0 0 "root cannot attach to its own process, a denial below would be meaningless: rc=${gdb_attach_root_rc}: $(tail -n 3 "${TEST_DIR}/gdb-attach-root.log")"
+
+    timeout 30 run_as_user gdb -batch -p "${ptrace_target}" >"${TEST_DIR}/gdb-attach.log" 2>&1
     gdb_attach_rc=$?
-    timeout 30 run_as_user strace -p 1 >"${TEST_DIR}/strace-attach.log" 2>&1
+    timeout 30 run_as_user strace -p "${ptrace_target}" >"${TEST_DIR}/strace-attach.log" 2>&1
     strace_attach_rc=$?
-    test "${gdb_attach_rc}" -eq 1 && test "${strace_attach_rc}" -eq 1 &&
-        grep -qi "Operation not permitted" "${TEST_DIR}/gdb-attach.log" &&
-        grep -qi "Operation not permitted" "${TEST_DIR}/strace-attach.log"
-    CHECK_RESULT $? 0 0 "PTRACE denial mismatch: gdb rc=${gdb_attach_rc} strace rc=${strace_attach_rc}: $(tail -n 3 "${TEST_DIR}/gdb-attach.log" "${TEST_DIR}/strace-attach.log")"
+    if [ "${gdb_attach_rc}" -eq 127 ] || [ "${strace_attach_rc}" -eq 127 ]; then
+        CHECK_RESULT 127 0 "tool not visible to ${TEST_USER} (rc=127), this is not a ptrace denial: gdb=${gdb_attach_rc} strace=${strace_attach_rc}"
+    else
+        test "${gdb_attach_rc}" -ne 0 && test "${strace_attach_rc}" -ne 0 &&
+            grep -qiE "Operation not permitted|Permission denied" "${TEST_DIR}/gdb-attach.log" &&
+            grep -qiE "Operation not permitted|Permission denied" "${TEST_DIR}/strace-attach.log"
+        CHECK_RESULT $? 0 0 "PTRACE denial mismatch: gdb rc=${gdb_attach_rc} strace rc=${strace_attach_rc}: $(tail -n 3 "${TEST_DIR}/gdb-attach.log" "${TEST_DIR}/strace-attach.log")"
+    fi
+    kill "${ptrace_target}" 2>/dev/null
+    wait "${ptrace_target}" 2>/dev/null
 
     # Expected result 4: gdb reports a missing target and exits 1.
     run_as_user gdb -batch ./no-such-file >"${TEST_DIR}/gdb-missing.log" 2>&1
