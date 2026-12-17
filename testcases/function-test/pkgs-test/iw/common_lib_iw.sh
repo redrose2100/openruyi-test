@@ -39,6 +39,7 @@ function iw_deploy_env() {
         hwsim_ip_link_out=$(ip link | grep wlan)
         hwsim_ip_link_rc=$?
         LOG_INFO "hwsim probe: ip link | grep wlan rc=$hwsim_ip_link_rc output: ${hwsim_ip_link_out:-no wlan interface}"
+        LOG_INFO "hwsim probe: kernel $(uname -r)"
         hwsim_config_out=$(grep -E 'CONFIG_MAC80211_HWSIM' "/boot/config-$(uname -r)" 2>/dev/null || zcat /proc/config.gz 2>/dev/null | grep -E 'CONFIG_MAC80211_HWSIM')
         hwsim_config_rc=$?
         if [ -n "$hwsim_config_out" ]; then

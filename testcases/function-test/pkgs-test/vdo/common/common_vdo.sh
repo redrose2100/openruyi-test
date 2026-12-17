@@ -34,6 +34,7 @@ function deploy_env() {
         kvdo_lsmod_out=$(lsmod | grep kvdo)
         kvdo_lsmod_rc=$?
         LOG_INFO "kvdo probe: lsmod | grep kvdo rc=$kvdo_lsmod_rc output: ${kvdo_lsmod_out:-no match}"
+        LOG_INFO "kvdo probe: kernel $(uname -r)"
         kvdo_config_out=$(grep -E 'CONFIG_BLK_DEV_VDO|CONFIG_DM_VDO' "/boot/config-$(uname -r)" 2>/dev/null || zcat /proc/config.gz 2>/dev/null | grep -E 'CONFIG_BLK_DEV_VDO|CONFIG_DM_VDO')
         kvdo_config_rc=$?
         if [ -n "$kvdo_config_out" ]; then
