@@ -74,7 +74,7 @@ function run_test() {
     LOG_INFO "Start testing..."
     rpm -qa | grep nspr
     CHECK_RESULT $? 0 0 "Return value error"
-    cd /tmp && g++ test_nspr2.cpp -o test_nspr2 -I /usr/include/nspr4 -L /usr/lib64 -lnspr4
+    cd /tmp && g++ test_nspr2.cpp -o test_nspr2 -I /usr/include/nspr -L /usr/lib64 -lnspr4
     test -f /tmp/test_nspr2
     CHECK_RESULT $? 0 0 "compile testfile fail"
     ./test_nspr2 > test
