@@ -83,12 +83,40 @@ function run_test() {
     ip netns exec "${NS}" python3 -m http.server "${PORT_CLOSED}" --bind "${IP_NS}" \
         >"${TEST_DIR}/http-closed.log" 2>&1 &
     closed_pid=$!
-    sleep 2
-    ip netns exec "${NS}" ss -ltn >"${TEST_DIR}/listen.log" 2>&1
-    grep -q ":${PORT_OPEN} " "${TEST_DIR}/listen.log" && grep -q ":${PORT_CLOSED} " "${TEST_DIR}/listen.log"
-    listen_rc=$?
+    # Bounded poll instead of one ss after a fixed sleep. 179 sampled `ss -ltn`
+    # before python had bound the ports, saw a header-only table, and recorded
+    # listen=1 while the HTTP requests right after it returned 200/200. Two local
+    # `python3 -m http.server` listeners are up in under 3 seconds, so 60
+    # one-second attempts is a generous ceiling, and the attempt count in the log
+    # separates "the listener is slow" from "the listener never started".
+    listen_rc=1
+    attempt=0
+    elapsed=0
+    if [ "${setup_rc}" -eq 0 ]; then
+        listening=0
+        while [ "${attempt}" -lt 60 ]; do
+            attempt=$((attempt + 1))
+            elapsed=$((attempt - 1))
+            ip netns exec "${NS}" ss -ltn >"${TEST_DIR}/listen.log" 2>&1
+            listening=0
+            grep -q ":${PORT_OPEN} " "${TEST_DIR}/listen.log" && listening=$((listening + 1))
+            grep -q ":${PORT_CLOSED} " "${TEST_DIR}/listen.log" && listening=$((listening + 1))
+            LOG_INFO "attempt=${attempt} elapsed=${elapsed}s listening=${listening}/2"
+            [ "${listening}" -eq 2 ] && break
+            sleep 1
+        done
+        [ "${listening}" -eq 2 ] && listen_rc=0
+    fi
+    if [ "${listen_rc}" -eq 0 ]; then
+        LOG_INFO "listeners ready after ${attempt} attempt(s), elapsed=${elapsed}s"
+    else
+        LOG_INFO "listeners not ready after ${attempt} attempt(s), elapsed=${elapsed}s"
+        LOG_ERROR "ss -ltn: $(cat "${TEST_DIR}/listen.log")"
+        LOG_ERROR "http-open.log: $(cat "${TEST_DIR}/http-open.log")"
+        LOG_ERROR "http-closed.log: $(cat "${TEST_DIR}/http-closed.log")"
+    fi
     test "${setup_rc}" -eq 0 && test "${listen_rc}" -eq 0
-    CHECK_RESULT $? 0 0 "namespace/setup failed: setup=${setup_rc} listen=${listen_rc}: $(cat "${TEST_DIR}/listen.log")"
+    CHECK_RESULT $? 0 0 "namespace/setup failed: setup=${setup_rc} listen=${listen_rc} attempts=${attempt} elapsed=${elapsed}s listen.log=$(cat "${TEST_DIR}/listen.log") http-open.log=$(cat "${TEST_DIR}/http-open.log") http-closed.log=$(cat "${TEST_DIR}/http-closed.log")"
 
     # Expected result 3: without rules both ports return 200.
     code_open=$(http_code "http://${IP_NS}:${PORT_OPEN}/")
