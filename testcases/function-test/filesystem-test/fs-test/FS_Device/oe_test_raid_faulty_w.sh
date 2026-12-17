@@ -18,6 +18,7 @@
 # shellcheck disable=SC1090
 
 source "${OET_PATH}"/libs/locallibs/common_lib.sh
+source "${OET_PATH}"/libs/locallibs/disk_select_lib.sh
 
 function config_params() {
     LOG_INFO "Start to prepare the database config."
