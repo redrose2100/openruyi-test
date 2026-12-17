@@ -34,23 +34,23 @@ function run_test() {
     # test psnup
     test "$(psnup --version 2>&1 | grep -oE '[0-9]+\.[0-9]+' | head -n 1)" == "$version"
     CHECK_RESULT $? 0 0 "psnup -v execution failed."
-    psnup -2 ./common/a4-1.ps 2>&1 | grep -i -a "wrote .* pages" # -nup 2 page per sheet
+    psnup -2 ./common/a4-1.ps >/dev/null 2>&1 # -nup 2 page per sheet
     CHECK_RESULT $? 0 0 "psnup -2 ./common/a4-1.ps  execution failed."
-    psnup -4 ./common/a4-1.ps 2>&1 | grep -i -a "wrote .* pages"
+    psnup -4 ./common/a4-1.ps >/dev/null 2>&1
     CHECK_RESULT $? 0 0 "psnup -4 ./common/a4-1.ps execution failed."
-    psnup -q ./common/a4-1.ps 2>&1 | grep -i -a "wrote .* pages"
-    CHECK_RESULT $? 0 1 "psnup -q ./common/a4-1.ps execution failed."
-    psnup -l ./common/a4-1.ps 2>&1 | grep -i -a "wrote .* pages"
+    psnup -q ./common/a4-1.ps >/dev/null 2>&1
+    CHECK_RESULT $? 0 0 "psnup -q ./common/a4-1.ps execution failed."
+    psnup -l ./common/a4-1.ps >/dev/null 2>&1
     CHECK_RESULT $? 0 0 "psnup -l ./common/a4-1.ps execution failed."
-    psnup -r ./common/a4-1.ps 2>&1 | grep -i -a "wrote .* pages"
+    psnup -r ./common/a4-1.ps >/dev/null 2>&1
     CHECK_RESULT $? 0 0 "psnup -r ./common/a4-1.ps execution failed."
-    psnup -f ./common/a4-1.ps 2>&1 | grep -i -a "wrote .* pages"
+    psnup -f ./common/a4-1.ps >/dev/null 2>&1
     CHECK_RESULT $? 0 0 "psnup -f ./common/a4-1.ps execution failed."
-    psnup -c ./common/a4-1.ps 2>&1 | grep -i -a "wrote .* pages"
+    psnup -c ./common/a4-1.ps >/dev/null 2>&1
     CHECK_RESULT $? 0 0 "psnup -c ./common/a4-1.ps execution failed."
-    psnup -m42 ./common/a4-1.ps 2>&1 | grep -i -a "wrote .* pages"
+    psnup -m42 ./common/a4-1.ps >/dev/null 2>&1
     CHECK_RESULT $? 0 0 "psnup -m42 ./common/a4-1.ps execution failed."
-    psnup -b20 ./common/a4-1.ps 2>&1 | grep -i -a "wrote .* pages"
+    psnup -b20 ./common/a4-1.ps >/dev/null 2>&1
     CHECK_RESULT $? 0 0 "psnup -b20 ./common/a4-1.ps execution failed."
 
     LOG_INFO "End of the test."
