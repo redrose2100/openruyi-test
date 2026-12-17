@@ -97,8 +97,10 @@ function post_test() {
     LOG_INFO "start environment cleanup."
     umount /home/client
     rmdir /home/client
+    LOG_INFO "removing samba"
     SSH_CMD "umount /home/testsamba;systemctl stop smb || true;rm -f /etc/samba/smb.conf;mv /etc/samba/smb.conf.bak /etc/samba/smb.conf;
-    yum remove samba -y;userdel -r testsamba; systemctl start firewalld || true" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    dnf remove samba -y;userdel -r testsamba; systemctl start firewalld || true" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    LOG_INFO "NODE2 rpm -q after remove: $(SSH_CMD "rpm -q samba || true" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}")"
     # 远端卸载的 rc 会被同一条 SSH_CMD 里的 systemctl 兜底吞掉，单独确认 NODE2 上的挂载已消失。
     SSH_CMD "! mountpoint -q /home/testsamba" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
     CHECK_RESULT $? 0 0 "NODE2 /home/testsamba is still mounted after umount"
