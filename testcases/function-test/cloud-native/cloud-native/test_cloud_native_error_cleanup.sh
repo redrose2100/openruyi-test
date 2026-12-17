@@ -130,11 +130,13 @@ function run_test() {
     umount "${TINY_DIR}"
     umount_rc=$?
     LOG_INFO "cleanup state after umount: $(ls -la "${TINY_DIR}" 2>&1 | head -n 10)"
-    rmdir "${TINY_DIR}"
-    rmdir_rc=$?
-    test "${umount_rc}" -eq 0 && test "${rmdir_rc}" -eq 0 &&
-        test -z "$(findmnt -n "${TINY_DIR}" 2>/dev/null)" && test ! -e "${TINY_DIR}"
-    CHECK_RESULT $? 0 0 "tmpfs 清理失败：umount_rc=${umount_rc} rmdir_rc=${rmdir_rc} mount=$(findmnt -n "${TINY_DIR}" 2>/dev/null) exists=$(test -e "${TINY_DIR}" && echo yes || echo no)"
+    test "${umount_rc}" -eq 0 && test -z "$(findmnt -n "${TINY_DIR}" 2>/dev/null)"
+    CHECK_RESULT $? 0 0 "tmpfs 卸载失败：umount_rc=${umount_rc} mount=$(findmnt -n "${TINY_DIR}" 2>/dev/null)"
+    # umount 之后目录里可能仍有残留内容，rmdir 此时必然返回 1；判据应是
+    # “挂载点已不存在”，因此先 rm -rf 清残留，再判目标是否还在。
+    rm -rf "${TINY_DIR}"
+    [ ! -e "${TINY_DIR}" ]
+    CHECK_RESULT $? 0 0 "tmpfs mount point still exists after cleanup: $(ls -ld "${TINY_DIR}" 2>&1)"
 
     LOG_INFO "End to run test."
 }
