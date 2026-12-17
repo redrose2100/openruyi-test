@@ -37,9 +37,9 @@ function download_and_compile_redis() {
         cd /root/rpmbuild/SPECS || return
         rpmbuild -ba redis.spec
         cp /root/rpmbuild/SRPMS/* /root/
-        cp "/root/rpmbuild/RPMS/$(arch)/*" /root/
+        cp "/root/rpmbuild/RPMS/$(uname -m)/*" /root/
         cd /root || return
-        rpm -ivh "$(ls | grep "^redis-[1-9].*$(arch).rpm")"
+        rpm -ivh "$(ls | grep "^redis-[1-9].*$(uname -m).rpm")"
     }
     popd || return
 }

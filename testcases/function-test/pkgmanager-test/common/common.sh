@@ -103,7 +103,7 @@ function check_pkg_suffix() {
 
 # Check package number
 function check_pkg_num() {
-    curl http://"${service_ip}"/repo.openeuler.org/"${openeulerversion}"/"${test_update_repo}"/"$(arch)"/Packages/ >repo_packages
+    curl http://"${service_ip}"/repo.openeuler.org/"${openeulerversion}"/"${test_update_repo}"/"$(uname -m)"/Packages/ >repo_packages
     curl http://"${service_ip}"/repo.openeuler.org/"${openeulerversion}"/"${test_update_repo}"/aarch64/Packages/ >repo_packages_arm
     curl http://"${service_ip}"/repo.openeuler.org/"${openeulerversion}"/"${test_update_repo}"/x86_64/Packages/ >repo_packages_x86
     repo_pkgs_num=$(grep -ci ".rpm" repo_packages)
@@ -116,7 +116,7 @@ function check_pkg_num() {
 
     if [ "${openeulerversion}"x == "openEuler-20.03-LTS-SP1"x ]; then
         if [ -s EPOL_update_list ]; then
-            curl http://"${service_ip}"/repo.openeuler.org/"${openeulerversion}"/EPOL/"${test_update_repo}"/"$(arch)"/Packages/ >epol_repo_packages
+            curl http://"${service_ip}"/repo.openeuler.org/"${openeulerversion}"/EPOL/"${test_update_repo}"/"$(uname -m)"/Packages/ >epol_repo_packages
             curl http://"${service_ip}"/repo.openeuler.org/"${openeulerversion}"/EPOL/"${test_update_repo}"/aarch64/Packages/ >epol_repo_packages_arm
             curl http://"${service_ip}"/repo.openeuler.org/"${openeulerversion}"/EPOL/"${test_update_repo}"/x86_64/Packages/ >epol_repo_packages_x86
             EPOL_repo_pkgs_num=$(grep -ci ".rpm" epol_repo_packages)
@@ -133,7 +133,7 @@ function check_pkg_num() {
         fi
     else
         if [ -s EPOL_update_list ]; then
-            curl http://"${service_ip}"/repo.openeuler.org/"${openeulerversion}"/EPOL/"${test_update_repo}"/main/"$(arch)"/Packages/ >epol_repo_packages
+            curl http://"${service_ip}"/repo.openeuler.org/"${openeulerversion}"/EPOL/"${test_update_repo}"/main/"$(uname -m)"/Packages/ >epol_repo_packages
             curl http://"${service_ip}"/repo.openeuler.org/"${openeulerversion}"/EPOL/"${test_update_repo}"/main/aarch64/Packages/ >epol_repo_packages_arm
             curl http://"${service_ip}"/repo.openeuler.org/"${openeulerversion}"/EPOL/"${test_update_repo}"/main/x86_64/Packages/ >epol_repo_packages_x86
             EPOL_repo_pkgs_num=$(grep -ci ".rpm" epol_repo_packages)

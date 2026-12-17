@@ -35,7 +35,7 @@ function run_test() {
     CHECK_RESULT $?
     dnf install tree --exclude=tree | grep "filtering for argument: tree"
     CHECK_RESULT $?
-    dnf --forcearch=$(arch) repolist | grep "repo"
+    dnf --forcearch=$(uname -m) repolist | grep "repo"
     CHECK_RESULT $?    
     if grep "gpgkey" /etc/yum.repos.d/*.repo; then
         sed -i '/^gpgcheck/c gpgcheck=1' /etc/yum.repos.d/*.repo
