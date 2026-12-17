@@ -29,6 +29,10 @@ function pre_test() {
     DNF_INSTALL "selinux-tools" 2
     SSH_CMD "cp /etc/selinux/config /etc/selinux/config-bak" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
     SSH_CMD "cp /etc/httpd/conf/httpd.conf /etc/httpd/conf/httpd.conf.bak" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    LOG_INFO "selinux-probe: cmdline: $(cat /proc/cmdline)"
+    LOG_INFO "selinux-probe: /sys/fs/selinux: $(ls -ld /sys/fs/selinux 2>&1)"
+    LOG_INFO "selinux-probe: getenforce: $(getenforce 2>&1)"
+    LOG_INFO "selinux-probe: policy packages: $(dnf list 'selinux-policy*' 2>&1 | head -20 | tr '\n' '|')"
     SSH_CMD "setenforce 1" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
     SSH_CMD "getenforce | grep Disabled" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}" && exit 255
     LOG_INFO "End of environmental preparation!"
