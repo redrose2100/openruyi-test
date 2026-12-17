@@ -95,7 +95,7 @@ function run_test() {
     query_log="${TEST_DIR}/system_service_query.log"
     systemctl is-enabled "${SERVICE_NAME}" >"${query_log}" 2>&1
     query_rc=$?
-    test "${query_rc}" -ne 0 && grep -qiE "No such file|not found|Failed to get unit file state" "${query_log}"
+    test "${query_rc}" -ne 0 && grep -qiE "No such file|not found|Failed to get unit file state|not-found" "${query_log}"
     CHECK_RESULT $? 0 0 "removed unit is still reported by systemctl, rc=${query_rc}: $(cat "${query_log}")"
     LOG_INFO "End to run test."
 }
