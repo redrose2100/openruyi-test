@@ -27,7 +27,7 @@ function pre_test() {
     LOG_INFO "Start environment preparation."
     # 盘上残留的 ext3 签名会让内核拒绝重读新分区表，先清签名再分区。
     wipefs -a /dev/${local_disk}
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "oe_test_storage_diskpartiton_fdisk_delete: wipe the stale signature on /dev/${local_disk} failed"
     echo -e "m\np\nn\np\n1\n2048\n+1G\np\nw\n" | fdisk /dev/${local_disk} >log
     CHECK_RESULT $?
     partprobe /dev/${local_disk} 2>/dev/null || true
