@@ -111,8 +111,21 @@ function run_test() {
     ! grep -qE '^[^#]*pam_wheel' /etc/pam.d/su
     CHECK_RESULT $? 0 0 "/etc/pam.d/su still enables pam_wheel"
 
+    # Discriminator: root needs no password for su. Green here + red below means the
+    # failure is authentication (hash/PAM), not the PAM stack or the limits file.
+    su_root_out=$(su - "${SUDO_USER}" -c whoami 2>"${TEST_DIR}/su-root.log")
+    su_root_rc=$?
+    test "${su_root_rc}" -eq 0 && printf '%s\n' "${su_root_out}" | grep -qx "${SUDO_USER}"
+    CHECK_RESULT $? 0 0 "root su to ${SUDO_USER} failed, rc=${su_root_rc}: $(tail -n 5 "${TEST_DIR}/su-root.log") out='${su_root_out}'"
+
+    LOG_INFO "login.defs: $(grep -iE '^ENCRYPT_METHOD' /etc/login.defs 2>/dev/null || echo 'ENCRYPT_METHOD not set')"
+    LOG_INFO "pam_unix: $(grep -n pam_unix /etc/pam.d/system-auth /etc/pam.d/system-auth-ac 2>/dev/null || echo 'no pam_unix in system-auth')"
+
     # Expected result 5: su only checks the target password and switches to sudoer-test.
-    printf '%s\n' "${TEST_PASS}" | runuser -u "${WHEEL_USER}" -- script -qec "su - ${SUDO_USER} -c whoami" /dev/null >"${TEST_DIR}/su.log" 2>&1
+    # The password is delayed one beat: under `script -qec` su may flush its input
+    # queue before the prompt, which would drop an immediately piped password.
+    ( sleep 1; printf '%s\n' "${TEST_PASS}" ) |
+        runuser -u "${WHEEL_USER}" -- script -qec "su - ${SUDO_USER} -c whoami" /dev/null >"${TEST_DIR}/su.log" 2>&1
     su_rc=$?
     grep -qw "${SUDO_USER}" "${TEST_DIR}/su.log"
     CHECK_RESULT $? 0 0 "su did not switch to ${SUDO_USER}, rc=${su_rc}: $(tail -n 5 "${TEST_DIR}/su.log")"
