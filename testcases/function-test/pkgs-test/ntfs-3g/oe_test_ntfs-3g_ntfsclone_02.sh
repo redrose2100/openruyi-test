@@ -27,18 +27,12 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
-    ntfsclone --overwrite /dev/"${disk1}" /dev/"${disk2}" --new-serial 2>&1 | grep "Syncing"
-    CHECK_RESULT $? 0 0 "Check ntfsclone --new-serial failed."
-    ntfsclone --overwrite /dev/"${disk1}" /dev/"${disk2}" --new-half-serial 2>&1 | grep "Syncing"
-    CHECK_RESULT $? 0 0 "Check ntfsclone --new-half-serial failed."
-    ntfsclone --overwrite /dev/"${disk1}" /dev/"${disk2}" --preserve-timestamps 2>&1 | grep "Syncing"
-    CHECK_RESULT $? 0 0 "Check ntfsclone --preserve-timestamps failed."
-    ntfsclone --overwrite /dev/"${disk1}" /dev/"${disk2}" --quiet 2>&1 | grep "Syncing"
-    CHECK_RESULT $? 0 0 "Check ntfsclone --quiet failed."
-    ntfsclone --overwrite /dev/"${disk1}" /dev/"${disk2}" --force 2>&1 | grep "Syncing"
-    CHECK_RESULT $? 0 0 "Check ntfsclone --force failed."
-    ntfsclone --overwrite /dev/"${disk1}" /dev/"${disk2}" --full-logfile 2>&1 | grep "Syncing"
-    CHECK_RESULT $? 0 0 "Check ntfsclone --full-logfile failed."
+    ntfsclone_assert "Check ntfsclone --new-serial failed." "Syncing" "" /dev/"${disk1}" ntfsclone --overwrite /dev/"${disk1}" /dev/"${disk2}" --new-serial
+    ntfsclone_assert "Check ntfsclone --new-half-serial failed." "Syncing" "" /dev/"${disk1}" ntfsclone --overwrite /dev/"${disk1}" /dev/"${disk2}" --new-half-serial
+    ntfsclone_assert "Check ntfsclone --preserve-timestamps failed." "Syncing" "" /dev/"${disk1}" ntfsclone --overwrite /dev/"${disk1}" /dev/"${disk2}" --preserve-timestamps
+    ntfsclone_assert "Check ntfsclone --quiet failed." "Syncing" "" /dev/"${disk1}" ntfsclone --overwrite /dev/"${disk1}" /dev/"${disk2}" --quiet
+    ntfsclone_assert "Check ntfsclone --force failed." "Syncing" "" /dev/"${disk1}" ntfsclone --overwrite /dev/"${disk1}" /dev/"${disk2}" --force
+    ntfsclone_assert "Check ntfsclone --full-logfile failed." "Syncing" "" /dev/"${disk1}" ntfsclone --overwrite /dev/"${disk1}" /dev/"${disk2}" --full-logfile
     ntfsfix --help 2>&1 | grep "Usage: ntfsfix \[options\]"
     CHECK_RESULT $? 0 0 "Check ntfsfix --help failed."
     ntfsfix --version 2>&1 | grep "ntfsfix v"

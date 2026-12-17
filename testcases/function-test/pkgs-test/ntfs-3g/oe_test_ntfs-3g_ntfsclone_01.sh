@@ -31,22 +31,15 @@ function run_test() {
     CHECK_RESULT $? 0 0 "Check ntfsclone --help failed."
     ntfsclone --version 2>&1 | grep "ntfsclone v"
     CHECK_RESULT $? 0 0 "Check ntfsclone --version failed."
-    ntfsclone --output test.txt /dev/"${disk1}" 2>&1 | grep "Syncing"
-    CHECK_RESULT $? 0 0 "Check ntfsclone --output failed."
-    ntfsclone --overwrite /dev/"${disk1}" /dev/"${disk2}" 2>&1 | grep "Syncing"
-    CHECK_RESULT $? 0 0 "Check ntfsclone --overwrite failed."
-    ntfsclone --save-image --output backup.img /dev/"${disk1}" 2>&1 | grep "Syncing"
-    CHECK_RESULT $? 0 0 "Check ntfsclone --save-image failed."
-    ntfsclone --restore-image --overwrite /dev/"${disk1}" backup.img 2>&1 | grep "Syncing"
-    CHECK_RESULT $? 0 0 "Check ntfsclone --restore-image failed."
-    ntfsclone --metadata --output ntfsmeta.img /dev/"${disk1}" 2>&1 | grep "Syncing"
-    CHECK_RESULT $? 0 0 "Check ntfsclone --metadata failed."
-    ntfsclone --overwrite /dev/"${disk1}" /dev/"${disk2}" --rescue 2>&1 | grep "Syncing"
-    CHECK_RESULT $? 0 0 "Check ntfsclone --rescue failed."
+    ntfsclone_assert "Check ntfsclone --output failed." "Syncing" test.txt test.txt ntfsclone --output test.txt /dev/"${disk1}"
+    ntfsclone_assert "Check ntfsclone --overwrite failed." "Syncing" "" /dev/"${disk1}" ntfsclone --overwrite /dev/"${disk1}" /dev/"${disk2}"
+    ntfsclone_assert "Check ntfsclone --save-image failed." "Syncing" backup.img backup.img ntfsclone --save-image --output backup.img /dev/"${disk1}"
+    ntfsclone_assert "Check ntfsclone --restore-image failed." "Syncing" "" /dev/"${disk1}" ntfsclone --restore-image --overwrite /dev/"${disk1}" backup.img
+    ntfsclone_assert "Check ntfsclone --metadata failed." "Syncing" ntfsmeta.img ntfsmeta.img ntfsclone --metadata --output ntfsmeta.img /dev/"${disk1}"
+    ntfsclone_assert "Check ntfsclone --rescue failed." "Syncing" "" /dev/"${disk1}" ntfsclone --overwrite /dev/"${disk1}" /dev/"${disk2}" --rescue
     ntfsclone --restore-image backup.img --no-action 2>&1 | grep "completed"
     CHECK_RESULT $? 0 0 "Check ntfsclone --no-action failed."
-    ntfsclone --metadata --overwrite ntfsmeta.img /dev/"${disk1}" --ignore-fs-check 2>&1 | grep "Syncing"
-    CHECK_RESULT $? 0 0 "Check ntfsclone --ignore-fs-check failed."
+    ntfsclone_assert "Check ntfsclone --ignore-fs-check failed." "Syncing" ntfsmeta.img ntfsmeta.img ntfsclone --metadata --overwrite ntfsmeta.img /dev/"${disk1}" --ignore-fs-check
     LOG_INFO "End of the test."
 }
 
