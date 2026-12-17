@@ -4,7 +4,7 @@
 - 目标分支：`openruyi`
 - 判定口径：md 表格字段 + 本任务硬性脚本规范（禁公网/第三方源、禁用例自身重启被测机、禁 ISO/桌面/物理机专项）
 - `覆盖设备 = KVM/物理机` 视为可在 KVM 上自动化；只有 `物理机` 的行才因设备被排除。
-- Phase 1 = 41 例；Phase 2 = 26 例。
+- Phase 1 = 43 例；Phase 2 = 24 例（TC-TR-0001-02、TC-TR-0023-01 经 owner 放行后补入 Phase 1）。
 
 ## 命名与关联
 
@@ -18,7 +18,7 @@
 | TC 号 | 上游 md 路径 | 脚本相对路径 | suite json 路径 | 优先级 | 覆盖设备 | Phase | 理由 | 旧名→新名 |
 |---|---|---|---|---|---|---|---|---|
 | TC-TR-0001-01 | testcases/functional/kernel/TC-TR-0001-01.md | testcases/function-test/kernel/kernel/test_kernel_update_keep_running.sh | suite2cases/function-test/kernel/kernel.json | P2 | KVM/物理机 | 1 | 字段满足；单机，dnf 源内更新内核后校验旧内核包/引导项/模块保留，无重启 | oe_test_kernel_update_keep_running.sh → test_kernel_update_keep_running.sh |
-| TC-TR-0001-02 | testcases/functional/kernel/TC-TR-0001-02.md | - | - | P2 | KVM/物理机 | 2 | 需重启并在引导菜单选择旧内核，用例进程随重启中断，菜单选择无法脚本化 | - |
+| TC-TR-0001-02 | testcases/functional/kernel/TC-TR-0001-02.md | testcases/function-test/kernel/kernel/test_kernel_old_kernel_boot.sh | suite2cases/function-test/kernel/kernel.json | P2 | KVM/物理机 | 1 | 2 机：node1 跑脚本，node2 用 grub-reboot 指定旧内核后重启，REMOTE_REBOOT_WAIT 回连断言 uname/next_entry | - |
 | TC-TR-0001-03 | testcases/functional/kernel/TC-TR-0001-03.md | testcases/function-test/kernel/kernel/test_kernel_retention_keep_running.sh | suite2cases/function-test/kernel/kernel.json | P2 | KVM/物理机 | 1 | 字段满足；单机；保留上限未达时按 md 前置条件跳过 | oe_test_kernel_retention_keep_running.sh → test_kernel_retention_keep_running.sh |
 | TC-TR-0002-01 | testcases/functional/kernel/TC-TR-0002-01.md | testcases/function-test/kernel/kernel/test_kernel_update_new_entry.sh | suite2cases/function-test/kernel/kernel.json | P1 | KVM/物理机 | 1 | 字段满足；单机，dnf 更新后校验新内核包/映像/模块/引导项 | oe_test_kernel_update_new_entry.sh → test_kernel_update_new_entry.sh |
 | TC-TR-0002-02 | testcases/functional/kernel/TC-TR-0002-02.md | - | - | P1 | KVM/物理机 | 2 | 需重启并在引导菜单选择新内核，用例进程随重启中断 | - |
@@ -71,7 +71,7 @@
 | TC-TR-0022-02 | testcases/functional/virtualization/TC-TR-0022-02.md | - | - | P1 | KVM/物理机 | 2 | 同上，另需串口控制台登录客户机并重启客户机 | - |
 | TC-TR-0022-03 | testcases/functional/virtualization/TC-TR-0022-03.md | - | - | P1 | KVM/物理机 | 2 | 同上，另需三台客户机与两个虚拟网络 | - |
 | TC-TR-0022-04 | testcases/functional/virtualization/TC-TR-0022-04.md | - | - | P2 | KVM/物理机 | 2 | 同上，依赖客户机镜像与客户机内操作 | - |
-| TC-TR-0023-01 | testcases/functional/cloud-native/TC-TR-0023-01.md | - | - | P1 | KVM/物理机 | 2 | 需预置容器镜像；拉取镜像依赖公网/第三方 registry，与"禁外部源"冲突 | - |
+| TC-TR-0023-01 | testcases/functional/cloud-native/TC-TR-0023-01.md | testcases/function-test/cloud-native/cloud-native/test_cloud_native_image_pull.sh | suite2cases/function-test/cloud-native/cloud-native.json | P1 | KVM/物理机 | 1 | 单机；owner 放行从公网 registry podman pull alpine:3.21（timeout 包住），校验收到的 digest 与本地一致、容器 uname -m、rmi | - |
 | TC-TR-0023-02 | testcases/functional/cloud-native/TC-TR-0023-02.md | - | - | P1 | KVM/物理机 | 2 | 同上 | - |
 | TC-TR-0023-03 | testcases/functional/cloud-native/TC-TR-0023-03.md | - | - | P1 | KVM/物理机 | 2 | 同上，且镜像内需 ip/ping 等工具 | - |
 | TC-TR-0023-04 | testcases/functional/cloud-native/TC-TR-0023-04.md | - | - | P1 | KVM/物理机 | 2 | 同上，且需预置大于 1M 的镜像归档 | - |
