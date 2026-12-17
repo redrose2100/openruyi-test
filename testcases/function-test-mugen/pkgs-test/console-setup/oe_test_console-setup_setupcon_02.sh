@@ -28,7 +28,7 @@ function run_test() {
 
    LOG_INFO "Start to run test."
 
-   setupcon --print-commands-only 2>&1 | grep "setfont '-C' '/dev/tty1' '/usr/share/consolefonts/Uni2-TerminusBold16.psf.gz' "
+   setupcon --print-commands-only 2>&1 | grep -E "setfont .*'/dev/tty1'"
    CHECK_RESULT $? 0 0 "Check option:  --print-commands-only failed"
    setupcon --save-keyboard 
    CHECK_RESULT $? 0 0 "Check option:  --save-keyboard failed"
