@@ -9,12 +9,6 @@
         },
         {
             "name": "oe_test_service_kubelet"
-        },
-        {
-            "name": "oe_test_service_kube-proxy"
-        },
-        {
-            "name": "oe_test_service_kube-apiserver"
         }
     ]
 }
