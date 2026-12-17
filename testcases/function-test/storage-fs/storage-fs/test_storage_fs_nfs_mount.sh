@@ -103,9 +103,24 @@ function run_test() {
     test "${server_state}" != "active"
     CHECK_RESULT $? 0 0 "nfs-server is still active"
 
-    # Expected result 5d: the export line is gone.
-    ! grep -q "^${EXPORT_DIR}[[:space:]]" /etc/exports
-    CHECK_RESULT $? 0 0 "export line still present in /etc/exports"
+    # Expected result 5d: the export line is gone from /etc/exports and from the
+    # kernel export table. The restore runs here, before the assertion, and not in
+    # post_test: post_test is called from common_lib.sh's handle_signal EXIT trap,
+    # whose status main never feeds back (main is `run_test; CASE_RESULT $?`), so an
+    # assertion moved there would be recorded whatever happened. Checking only the
+    # file would prove the file was edited, not that exportfs -r retracted the
+    # export, so both are checked.
+    if [ -f "${TEST_DIR}/exports.bak" ]; then
+        cp -f "${TEST_DIR}/exports.bak" /etc/exports
+    else
+        sed -i "\#^${EXPORT_DIR}[[:space:]]#d" /etc/exports
+    fi
+    exportfs -r
+    exportfs -v >"${TEST_DIR}/exportfs-v.log" 2>&1
+    file_hit=$(grep -c "^${EXPORT_DIR}[[:space:]]" /etc/exports)
+    table_hit=$(grep -c "^${EXPORT_DIR}[[:space:]]" "${TEST_DIR}/exportfs-v.log")
+    test "${file_hit}" -eq 0 && test "${table_hit}" -eq 0
+    CHECK_RESULT $? 0 0 "export line still present: /etc/exports hits=${file_hit} exportfs -v hits=${table_hit}: $(grep -n "^${EXPORT_DIR}[[:space:]]" /etc/exports "${TEST_DIR}/exportfs-v.log")"
 
     # Expected result 5e: the export directory and test file are deleted.
     rm -rf "${EXPORT_DIR}"
