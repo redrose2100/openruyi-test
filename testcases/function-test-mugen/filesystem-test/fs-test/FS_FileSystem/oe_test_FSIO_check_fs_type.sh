@@ -22,17 +22,16 @@ function run_test() {
     LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
     trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
-    config=$(ls /lib/modules)
     if [[ ${NODE1_FRAME} != "riscv64" ]]; then
-        find "/lib/modules/$config/kernel/fs" -maxdepth 1 | grep ext4
+        grep -qw ext4 /proc/filesystems
     fi
     CHECK_RESULT $? 0 0 "The system doesn't support ext4."
-    find "/lib/modules/$config/kernel/fs" -maxdepth 1 | grep xfs
+    grep -qw xfs /proc/filesystems
     CHECK_RESULT $? 0 0 "The system doesn't support xfs."
-    find "/lib/modules/$config/kernel/fs" -maxdepth 1 | grep nfs
+    grep -qw nfs /proc/filesystems
     CHECK_RESULT $? 0 0 "The system doesn't support nfs."
     if [[ ${NODE1_FRAME} != "riscv64" ]]; then
-        find "/lib/modules/$config/kernel/fs" -maxdepth 1 | grep overlayfs
+        grep -qw overlay /proc/filesystems
     fi
     CHECK_RESULT $? 0 0 "The system doesn't support overlayfs."
     LOG_INFO "End to run test."
