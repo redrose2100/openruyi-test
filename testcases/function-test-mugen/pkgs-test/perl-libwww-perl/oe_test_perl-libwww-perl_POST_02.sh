@@ -49,7 +49,7 @@ function run_test() {
     CHECK_RESULT $? 0 0 "Check POST -d failed"
     POST -v 2>&1 | grep 'This is lwp-request version '
     CHECK_RESULT $? 0 0 "Check POST -v failed"
-    POST -h 2>&1 | grep 'Usage: POST '
+    POST -h 2>&1 | grep -E 'Usage: (lwp-request|POST)'
     CHECK_RESULT $? 0 0 "Check POST -h failed"
     LOG_INFO "End to run test."
 }

@@ -53,7 +53,7 @@ function run_test() {
     CHECK_RESULT $? 0 0 "Check HEAD -o  failed"
     HEAD -v 2>&1 | grep 'This is lwp-request version'
     CHECK_RESULT $? 0 0 "Check HEAD -v failed"
-    HEAD -h 2>&1 | grep 'Usage: HEAD '
+    HEAD -h 2>&1 | grep -E 'Usage: (lwp-request|HEAD)'
     CHECK_RESULT $? 0 0 "Check HEAD  -h failed"
     LOG_INFO "End to run test."
 }

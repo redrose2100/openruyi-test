@@ -51,7 +51,7 @@ function run_test() {
     CHECK_RESULT $? 0 0 "Check GET -d failed"
     GET -v 2>&1 | grep 'This is lwp-request version'
     CHECK_RESULT $? 0 0 "Check GET -v failed"
-    GET -h 2>&1 | grep 'Usage: GET'
+    GET -h 2>&1 | grep -E 'Usage: (lwp-request|GET)'
     CHECK_RESULT $? 0 0 "Check GET -h failed"
     LOG_INFO "End to run test."
 }
