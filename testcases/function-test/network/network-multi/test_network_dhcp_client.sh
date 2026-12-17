@@ -120,6 +120,11 @@ function pre_test() {
         exit 255
     fi
 
+    DNF_INSTALL "dnsmasq"
+    rpm -q dnsmasq >/dev/null 2>&1
+    CHECK_RESULT $? 0 0 "dnsmasq is required as the DHCP server for this case but is not installed"
+    LOG_INFO "dnsmasq: $(command -v dnsmasq) $(dnsmasq --version | head -n 1)"
+
     NIC1=$(TEST_NIC 1 | awk '{print $1}')
     NIC2=$(TEST_NIC 2 | awk '{print $1}')
     LOG_INFO "node1 test NIC '${NIC1}', node2 test NIC '${NIC2}', node2 management address ${NODE2_IPV4}"
@@ -135,11 +140,6 @@ function pre_test() {
     NIC1_ORIG=$(ip -4 -o addr show dev "${NIC1}" 2>/dev/null | awk '{print $4}')
     NIC2_ORIG=$(node_cmd "ip -4 -o addr show dev ${NIC2}" | awk '{print $4}')
     LOG_INFO "original addresses: node1 ${NIC1}=[${NIC1_ORIG}] node2 ${NIC2}=[${NIC2_ORIG}]"
-
-    if ! command -v dnsmasq >/dev/null 2>&1; then
-        LOG_WARN "skip: dnsmasq is not installed on node1; the DHCP server side cannot be provided without downloading packages"
-        exit 255
-    fi
 
     if ! node_cmd "command -v nmcli" >/dev/null 2>&1; then
         LOG_WARN "skip: nmcli (NetworkManager) is not installed on node2; the DHCP client side cannot be exercised without downloading packages"
