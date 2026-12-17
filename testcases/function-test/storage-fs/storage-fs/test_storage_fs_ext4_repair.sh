@@ -163,7 +163,10 @@ function run_test() {
     losetup -d "${DEV}"
     detach_rc=$?
     losetup -a >"${TEST_DIR}/losetup.log" 2>&1
-    ! grep -q "${DEV}" "${TEST_DIR}/losetup.log"
+    # An exact NAME match: `grep -q "${DEV}"` would also accept /dev/loop30 when
+    # the case uses /dev/loop3, so a busy loop device left by another test read as released.
+    ! grep -qE "^${DEV}:" "${TEST_DIR}/losetup.log"
+
     detached_rc=$?
     test "${detach_rc}" -eq 0 && test "${detached_rc}" -eq 0
     CHECK_RESULT $? 0 0 "loop device ${DEV} is still attached: detach_rc=${detach_rc}: $(grep "${DEV}" "${TEST_DIR}/losetup.log")"
