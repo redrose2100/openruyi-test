@@ -24,7 +24,11 @@ function pre_test() {
     LOG_INFO "Start environment preparation."
     # 子包名是 python-policycoreutils (policycoreutils.spec:92)，不是 Fedora 的
     # policycoreutils-python-utils；装错会让整条 yum 事务失败，samba 也装不上。
-    SSH_CMD "yum install -y samba python-policycoreutils; grep 'example' /etc/group || groupadd example;
+    SSH_CMD "dnf -y install samba python-policycoreutils" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
+    CHECK_RESULT $? 0 0 "install samba on NODE2 failed"
+    SSH_CMD "rpm -q samba python-policycoreutils" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
+    CHECK_RESULT $? 0 0 "samba packages missing on NODE2 after install"
+    SSH_CMD "grep 'example' /etc/group || groupadd example;
     sed -i '/testsamba/d' /etc/security/opasswd;useradd testsamba;
     (echo ${NODE1_PASSWORD};echo ${NODE1_PASSWORD}) | smbpasswd -a testsamba -s" \
         ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
@@ -39,8 +43,14 @@ function pre_test() {
     sed -i \\\"/\\[global\\]/a \\tusershare max shares = 100\\\" /etc/samba/smb.conf;
     sed -i \\\"/\\[global\\]/a \\tusershare prefix allow list = /data /srv\\\" /etc/samba/smb.conf" \
         ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
-    SSH_CMD "systemctl stop firewalld || true; smbcontrol all reload-config;systemctl restart smb || systemctl start smb || true;systemctl enable smb || true;
-    setsebool -P samba_export_all_ro on;setsebool -p samba_export_all_rw on" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
+    SSH_CMD "systemctl stop firewalld || true; smbcontrol all reload-config" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
+    SSH_CMD "systemctl restart smb" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
+    CHECK_RESULT $? 0 0 "start smb on NODE2 failed"
+    SSH_CMD "systemctl is-active smb" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
+    CHECK_RESULT $? 0 0 "smb not active on NODE2"
+    SSH_CMD "systemctl enable smb" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
+    CHECK_RESULT $? 0 0 "enable smb on NODE2 failed"
+    SSH_CMD "setsebool -P samba_export_all_ro on;setsebool -p samba_export_all_rw on" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     DNF_INSTALL cifs-utils
     systemctl stop firewalld || true
     mkdir -p /home/client

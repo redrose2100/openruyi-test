@@ -23,8 +23,12 @@ function pre_test() {
     DNF_INSTALL "openssh-clients firewalld iptables-legacy nfs-kernel-server rpcbind"
     LOG_INFO "Start environment preparation."
     DNF_INSTALL "nfs-kernel-server nfs-client rpcbind"
-    SSH_CMD "systemctl stop firewalld || true;iptables -F;yum install nfs-kernel-server nfs-client rpcbind -y;
-    mkdir /home/nfs;chmod 777 /home/nfs;mv /etc/exports /etc/exports.bak;
+    SSH_CMD "systemctl stop firewalld || true;iptables -F" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
+    SSH_CMD "dnf -y install nfs-kernel-server nfs-client rpcbind" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
+    CHECK_RESULT $? 0 0 "install nfs-utils on NODE2 failed"
+    SSH_CMD "rpm -q nfs-kernel-server nfs-client rpcbind" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
+    CHECK_RESULT $? 0 0 "nfs packages missing on NODE2 after install"
+    SSH_CMD "mkdir /home/nfs;chmod 777 /home/nfs;mv /etc/exports /etc/exports.bak;
     echo '/home/nfs *(rw,sync,all_squash)' >/etc/exports" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     SSH_CMD "exportfs -avr" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     SSH_CMD "systemctl restart nfs-server rpcbind || true" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}

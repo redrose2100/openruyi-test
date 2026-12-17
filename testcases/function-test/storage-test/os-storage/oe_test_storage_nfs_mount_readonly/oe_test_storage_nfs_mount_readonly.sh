@@ -29,13 +29,19 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start executing testcase."
-    SSH_CMD "yum install nfs-kernel-server nfs-client rpcbind -y;mkdir /home/nfs;touch /home/nfs/testnfs;chmod -R 777 /home/nfs;
+    SSH_CMD "dnf -y install nfs-kernel-server nfs-client rpcbind" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
+    CHECK_RESULT $? 0 0 "install nfs-utils on NODE2 failed"
+    SSH_CMD "rpm -q nfs-kernel-server nfs-client rpcbind" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
+    CHECK_RESULT $? 0 0 "nfs packages missing on NODE2 after install"
+    SSH_CMD "mkdir /home/nfs;touch /home/nfs/testnfs;chmod -R 777 /home/nfs;
     mv /etc/exports /etc/exports.bak;echo '/home/nfs *(ro,sync,all_squash)' >/etc/exports;" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     SSH_CMD "exportfs -avr" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     CHECK_RESULT $?
     SSH_CMD "systemctl restart nfs-server rpcbind || true" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     # 同一套件前序用例可能留下同目录挂载（日志里的 "Stale file handle"）。
     umount /home/client 2>/dev/null || true
+    ! mountpoint -q /home/client
+    CHECK_RESULT $? 0 0 "/home/client is still mounted after umount"
     rm -rf /home/client
     mkdir /home/client
     systemctl restart nfs-server rpcbind || true
