@@ -65,8 +65,10 @@ function post_test() {
     LOG_INFO "start environment cleanup."
     umount /home/client
     rmdir /home/client
+    LOG_INFO "removing samba"
     SSH_CMD "systemctl stop smb || true; rm -f /etc/samba/smb.conf;mv /etc/samba/smb.conf.bak /etc/samba/smb.conf; 
-    yum remove samba -y; userdel -r testsamba; systemctl stop firewalld || true" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
+    dnf remove samba -y; userdel -r testsamba; systemctl stop firewalld || true" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
+    LOG_INFO "NODE2 rpm -q after remove: $(SSH_CMD "rpm -q samba || true" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER})"
     DNF_REMOVE
     rm -f /root/smb.cred /etc/fstab
     mv /etc/fstab.bak /etc/fstab

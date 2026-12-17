@@ -66,8 +66,10 @@ function post_test() {
     LOG_INFO "start environment cleanup."
     umount /home/client
     rmdir /home/client
+    LOG_INFO "removing samba policycoreutils"
     SSH_CMD "systemctl stop smb || true; rm -f /etc/samba/smb.conf;mv /etc/samba/smb.conf.bak /etc/samba/smb.conf;
-    yum remove samba policycoreutils -y; userdel -rf testsamba; systemctl start firewalld || true" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    dnf remove samba policycoreutils -y; userdel -rf testsamba; systemctl start firewalld || true" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    LOG_INFO "NODE2 rpm -q after remove: $(SSH_CMD "rpm -q samba policycoreutils || true" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}")"
     DNF_REMOVE "$@"
     systemctl start firewalld || true
     LOG_INFO "Finish environment cleanup."
