@@ -31,10 +31,7 @@ function run_test() {
     systemctl start gssproxy.service
     sed -i 's\/usr/sbin/gssproxy -D\/usr/sbin/gssproxy -D --debug-level=1\g' /usr/lib/systemd/system/gssproxy.service
     systemctl daemon-reload
-    systemctl reload gssproxy.service
-    CHECK_RESULT $? 0 0 "gssproxy.service reload failed"
-    systemctl status gssproxy.service | grep "Active: active"
-    CHECK_RESULT $? 0 0 "gssproxy.service reload causes the service status to change"
+    test_reload gssproxy.service
     LOG_INFO "Finish test!"
 }
 

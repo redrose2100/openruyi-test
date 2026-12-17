@@ -32,10 +32,7 @@ function run_test() {
     systemctl start crond.service
     sed -i 's\ExecStart=/usr/sbin/crond -n\ExecStart=/usr/sbin/crond -n -c\g' /usr/lib/systemd/system/crond.service
     systemctl daemon-reload
-    systemctl reload crond.service
-    CHECK_RESULT $? 0 0 "crond.service reload failed"
-    systemctl status crond.service | grep "Active: active"
-    CHECK_RESULT $? 0 0 "crond.service reload causes the service status to change"
+    test_reload crond.service
     LOG_INFO "Finish test!"
 }
 

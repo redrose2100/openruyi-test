@@ -31,10 +31,7 @@ function run_test() {
     systemctl start autofs.service
     sed -i 's\ExecStart=/usr/sbin/automount\ExecStart=/usr/sbin/automount -d\g' /usr/lib/systemd/system/autofs.service
     systemctl daemon-reload
-    systemctl reload autofs.service
-    CHECK_RESULT $? 0 0 "autofs.service reload failed"
-    systemctl status autofs.service | grep "Active: active"
-    CHECK_RESULT $? 0 0 "autofs.service reload causes the service status to change"
+    test_reload autofs.service
     LOG_INFO "Finish test!"
 }
 

@@ -42,10 +42,7 @@ function run_test() {
     systemctl start "${service}"
     sed -i "s\ExecStart=/usr/bin/dbus-daemon\ExecStart=/usr/bin/dbus-daemon --session\g" /usr/lib/systemd/system/"${service}"
     systemctl daemon-reload
-    systemctl reload "${service}"
-    CHECK_RESULT $? 0 0 "${service} reload failed"
-    systemctl status "${service}" | grep "Active: active"
-    CHECK_RESULT $? 0 0 "${service} reload causes the service status to change"
+    test_reload "${service}"
     LOG_INFO "Finish test!"
 }
 

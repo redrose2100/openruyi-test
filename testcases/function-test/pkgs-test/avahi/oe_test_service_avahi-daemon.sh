@@ -31,10 +31,7 @@ function run_test() {
     systemctl start avahi-daemon.service
     sed -i 's\ExecStart=/usr/sbin/avahi-daemon\ExecStart=/usr/sbin/avahi-daemon --debug\g' /usr/lib/systemd/system/avahi-daemon.service
     systemctl daemon-reload
-    systemctl reload avahi-daemon.service
-    CHECK_RESULT $? 0 0 "avahi-daemon.service reload failed"
-    systemctl status avahi-daemon.service | grep "Active: active"
-    CHECK_RESULT $? 0 0 "avahi-daemon.service reload causes the service status to change"
+    test_reload avahi-daemon.service
     LOG_INFO "Finish test!"
 }
 

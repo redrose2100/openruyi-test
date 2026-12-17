@@ -32,10 +32,7 @@ function run_test() {
     systemctl start nscd.service
     sed -i 's\ExecStart=/usr/sbin/nscd\ExecStart=/usr/sbin/nscd -d\g' /usr/lib/systemd/system/nscd.service
     systemctl daemon-reload
-    systemctl reload nscd.service
-    CHECK_RESULT $? 0 0 "nscd.service reload failed"
-    systemctl status nscd.service | grep "Active: active"
-    CHECK_RESULT $? 0 0 "nscd.service reload causes the service status to change"
+    test_reload nscd.service
     LOG_INFO "Finish test!"
 }
 
