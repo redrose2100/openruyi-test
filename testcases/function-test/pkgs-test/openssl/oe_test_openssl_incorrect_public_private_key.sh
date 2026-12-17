@@ -29,27 +29,27 @@ function run_test() {
     LOG_INFO "Start to run test."
     echo "Hello, world!" >word
     openssl genrsa -out rsakey.pem -passout pass:123123 2048
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "openssl genrsa could not create rsakey.pem"
     grep 'PRIVATE KEY' rsakey.pem
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "rsakey.pem does not contain a PRIVATE KEY block"
     openssl rsa -in rsakey.pem -pubout -out rsakey-pub.pem
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "openssl rsa -pubout could not derive rsakey-pub.pem"
     grep 'BEGIN PUBLIC KEY' rsakey-pub.pem
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "rsakey-pub.pem does not contain a BEGIN PUBLIC KEY block"
     openssl genrsa -out other_rsakey.pem 2048
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "openssl genrsa could not create other_rsakey.pem (second key pair)"
     openssl rsa -in other_rsakey.pem -pubout -out other_rsakey-pub.pem
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "openssl rsa -pubout could not derive other_rsakey-pub.pem"
     openssl rsautl -encrypt -pubin -inkey other_rsakey-pub.pem -in word -out wordencp2
     CHECK_RESULT $? 0 0 "encrypting with the other key pair's public key failed"
     openssl rsautl -decrypt -inkey rsakey.pem -in wordencp2 -out word_wrongkey 2>&1
     CHECK_RESULT $? 0 1 "a foreign private key successfully decrypted data encrypted with another public key"
     test ! -s word_wrongkey
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "a wrong-key decryption left data in word_wrongkey"
     openssl rsautl -encrypt -pubin -inkey rsakey-pub.pem -in word -out wordencp2
     CHECK_RESULT $? 0 0 "encrypting with the key pair's own public key failed"
     test -f wordencp2
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "wordencp2 was not created"
     openssl rsautl -decrypt -inkey rsakey.pem -in wordencp2 -out word_replain2
     CHECK_RESULT $? 0 0 "the matching private key failed to decrypt its own public key's data"
     diff word word_replain2
