@@ -36,6 +36,10 @@ function pre_test() {
     DNF_INSTALL "postgresql-server selinux-tools"
     su - postgres -c "/usr/bin/initdb -D /tmp/data/"
     su - postgres -c "/usr/bin/pg_ctl -D /tmp/data/ -l /tmp/data/logfile start"
+    pg_ctl_rc=$?
+    # pg_ctl 起不来时原因只在 logfile 里（psql 随后只会报 socket 不存在）。
+    [ ${pg_ctl_rc} -ne 0 ] && LOG_INFO "temporary cluster log: $(tail -n 40 /tmp/data/logfile 2>&1)"
+    CHECK_RESULT ${pg_ctl_rc} 0 0 "the temporary PostgreSQL cluster should start"
     LOG_INFO "Environmental preparation is over."
 }
 
