@@ -25,6 +25,10 @@ TEST_DIR="/tmp/oe_test_kernel_update_keep"
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
+    DNF_INSTALL "diffutils"
+    rpm -q diffutils >/dev/null 2>&1
+    CHECK_RESULT $? 0 0 "diffutils is required for this case's comparisons but it is not installed"
+    LOG_INFO "diff: $(command -v diff) $(diff --version | head -n 1)"
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}"
     dnf check-update linux >"${TEST_DIR}/check-update.log" 2>&1

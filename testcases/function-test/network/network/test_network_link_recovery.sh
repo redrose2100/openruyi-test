@@ -35,6 +35,10 @@ function packet_loss() {
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL "iproute2 iputils"
+    DNF_INSTALL "diffutils"
+    rpm -q diffutils >/dev/null 2>&1
+    CHECK_RESULT $? 0 0 "diffutils is required for this case's comparisons but it is not installed"
+    LOG_INFO "diff: $(command -v diff) $(diff --version | head -n 1)"
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}"
     if [ "$(systemctl is-active NetworkManager 2>/dev/null)" != "active" ]; then

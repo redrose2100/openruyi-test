@@ -39,6 +39,10 @@ function collect_baseline() {
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL "e2fsprogs util-linux"
+    DNF_INSTALL "diffutils"
+    rpm -q diffutils >/dev/null 2>&1
+    CHECK_RESULT $? 0 0 "diffutils is required for this case's comparisons but it is not installed"
+    LOG_INFO "diff: $(command -v diff) $(diff --version | head -n 1)"
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}" "${MNT}"
     dd if=/dev/zero of="${IMG}" bs=1M count=512 status=none

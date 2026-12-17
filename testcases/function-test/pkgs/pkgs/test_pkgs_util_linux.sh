@@ -29,6 +29,11 @@ TEST_USER="openruyi"
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL "util-linux dosfstools"
+    DNF_INSTALL "diffutils"
+    rpm -q diffutils >/dev/null 2>&1
+    CHECK_RESULT $? 0 0 "diffutils is required for this case's comparisons but it is not installed"
+    LOG_INFO "diff: $(command -v diff) $(diff --version | head -n 1)"
+    CHECK_RESULT "$(command -v column >/dev/null 2>&1; echo $?)" 0 0 "column is not available but this case uses it"
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}" "${MOUNT_TARGET}"
     if [ -z "$(findmnt -t vfat -n -o TARGET 2>/dev/null)" ]; then

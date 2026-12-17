@@ -26,6 +26,10 @@ TEST_DIR="/tmp/oe_test_pkgs_compress"
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL "gzip xz zstd tar coreutils"
+    DNF_INSTALL "diffutils"
+    rpm -q diffutils >/dev/null 2>&1
+    CHECK_RESULT $? 0 0 "diffutils is required for this case's comparisons but it is not installed"
+    LOG_INFO "diff: $(command -v diff) $(diff --version | head -n 1)"
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}/pkgsrc/sub" "${TEST_DIR}/out-gz" "${TEST_DIR}/out-xz" "${TEST_DIR}/out-zst"
     head -c 4194304 /dev/urandom >"${TEST_DIR}/data.bin"
