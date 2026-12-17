@@ -24,8 +24,8 @@ REMOTE_DIR=""
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL "openssh-server openssh-clients"
-    # Missing sftp here is the thing this case measures, so it is a red, never a
-    # skip: install and if it is still absent, fail.
+    # Missing sftp here is the thing this case measures: it must fail, never a
+    # pass. The install above has to make it available.
     command -v sftp >/dev/null 2>&1
     CHECK_RESULT $? 0 0 "sftp command is unavailable even after installing openssh-clients"
     command -v sshd >/dev/null 2>&1
