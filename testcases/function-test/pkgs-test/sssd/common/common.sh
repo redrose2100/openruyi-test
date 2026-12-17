@@ -20,6 +20,10 @@
 source "../common/common_lib.sh"
 
 function openldap_server_pre() {
+    # The next step SCPs server.sh to node 2; without openssh-clients the scp
+    # binary is absent and every case of the suite stops at "Failed in remote
+    # SCP operation: 1". The suite's own DNF_INSTALL runs after this helper.
+    DNF_INSTALL "openssh-clients"
     old_hostname=$(hostname)
     cat > server.sh << !
 systemctl stop firewalld
