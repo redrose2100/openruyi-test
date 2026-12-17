@@ -31,16 +31,27 @@ function run_test() {
     LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
     trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start executing testcase."
-    oscap oval eval --report vulnerability.html /usr/share/xml/scap/ssg/content/ssg-ol7-oval.xml
+    # Report 174: "oscap oval eval" prints one "Definition oval:ssg-...: true/
+    # false" line per definition, which filled the platform log (truncated at
+    # 10000 lines) for the whole 60m of EXECUTE_T. The evaluation itself is
+    # unchanged - same profile, same ssg-ol7-oval.xml - only its stdout/stderr go
+    # to a file and the log gets a summary.
+    oscap_eval_out=/tmp/oscap_eval.out
+    oscap oval eval --report vulnerability.html /usr/share/xml/scap/ssg/content/ssg-ol7-oval.xml >"${oscap_eval_out}" 2>&1
     CHECK_RESULT $?
-    grep oscap vulnerability.html
+    LOG_INFO "oscap oval eval summary: $(wc -l <"${oscap_eval_out}") output lines, $(grep -c '^Definition' "${oscap_eval_out}" || true) Definition lines"
+    LOG_INFO "oscap oval eval first 20 output lines:"
+    head -20 "${oscap_eval_out}"
+    grep -q oscap vulnerability.html
     CHECK_RESULT $?
+    LOG_INFO "vulnerability.html: $(stat -c%s vulnerability.html) bytes, $(grep -c oscap vulnerability.html || true) lines mention oscap"
     LOG_INFO "Finish testcase execution."
 }
 
 function post_test() {
     LOG_INFO "start environment cleanup."
     DNF_REMOVE "$@"
+    rm -f "${oscap_eval_out}" /tmp/oscap_eval.out
     rm -rf vulnerability.html
     LOG_INFO "Finish environment cleanup!"
 }
