@@ -5,10 +5,12 @@ on:
     branches:
       - mugen
       - openruyi
+      - os
   push:
     branches:
       - mugen
       - openruyi
+      - os
 
 permissions:
   contents: read

@@ -1,8 +1,0 @@
-{
-    "path": "$OET_PATH/testcases/function-test-mugen/pkgs-test/python-scikit-learn",
-    "cases": [
-        {
-            "name": "oe_test_python3-scikit-learn"
-        }
-    ]
-}

@@ -1,8 +1,0 @@
-{
-    "path": "$OET_PATH/testcases/function-test-mugen/pkgs-test/squashfs-tools",
-    "cases": [
-        {
-            "name": "oe_test_squashfs-tools"
-        }
-    ]
-}

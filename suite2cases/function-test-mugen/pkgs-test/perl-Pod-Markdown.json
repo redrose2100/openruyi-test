@@ -1,8 +1,0 @@
-{
-    "path": "$OET_PATH/testcases/function-test-mugen/pkgs-test/perl-Pod-Markdown",
-    "cases": [
-        {
-            "name": "oe_test_perl-Pod-Markdown_pod2markdown"
-        }
-    ]
-}

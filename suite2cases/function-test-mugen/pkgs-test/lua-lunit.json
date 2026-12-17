@@ -1,9 +1,0 @@
-{
-"path": "$OET_PATH/testcases/function-test-mugen/pkgs-test/lua-lunit",
-
-    "cases": [
-        {
-            "name": "oe_test_lua-lunit_base"
-        }
-    ]
-}

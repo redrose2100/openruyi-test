@@ -1,8 +1,0 @@
-{
-    "path": "$OET_PATH/testcases/function-test-mugen/pkgs-test/rubberband",
-    "cases": [
-        {
-            "name": "oe_test_rubberband"
-        }
-    ]
-}

@@ -1,9 +1,0 @@
-syntax = "proto3";
-package tencent;
-
-message Person
-{
-    string name = 1;
-    uint32 age  = 2;
-    uint64 phnum = 3;
-}
