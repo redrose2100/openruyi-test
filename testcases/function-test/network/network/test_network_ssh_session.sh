@@ -26,6 +26,12 @@ TEST_USER="openruyi"
 TEST_PASS="NetSsh@123"
 SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10"
 
+# `ssh -tt` 的转录里混着 shell 集成用的 OSC（\E]3008;…\E\\）和 bracketed
+# paste 等 CSI（\E[?2004l），它们会粘在真实输出行上；断言前先剥掉。
+clean_pty_output() {
+    sed -E $'s/\x1b\\][0-9]+;[^\x1b]*\x1b\\\\//g; s/\x1b\\][0-9]+;[^\x07]*\x07//g; s/\x1b\\[[0-9;?]*[a-zA-Z]//g' "$1"
+}
+
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL "openssh-server openssh-clients sshpass"
@@ -69,7 +75,7 @@ test ! -e tc-file.txt && echo FILE_DELETED
 exit
 EOF
 session_rc=$?
-    tr -d '\r' <"${TEST_DIR}/session.log" >"${TEST_DIR}/session.clean"
+    clean_pty_output "${TEST_DIR}/session.log" | tr -d '\r' >"${TEST_DIR}/session.clean"
     grep -q "\[${TEST_USER}@" "${TEST_DIR}/session.clean"
     CHECK_RESULT $? 0 0 "interactive prompt missing, rc=${session_rc}: $(tail -n 10 "${TEST_DIR}/session.clean")"
 
