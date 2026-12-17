@@ -100,8 +100,11 @@ function run_test() {
 
 function post_test() {
     LOG_INFO "Start to restore the test environment."
-    [[ "$sshpass_status" == "0" ]] && \
-	    P_SSH_CMD --node 2 --cmd "yum remove sshpass -y"
+    if [[ "$sshpass_status" == "0" ]]; then
+        P_SSH_CMD --node 2 --cmd "dnf remove -y sshpass"
+        P_SSH_CMD --node 2 --cmd "! rpm -q sshpass"
+        CHECK_RESULT $? 0 0 "sshpass is still installed after dnf remove"
+    fi
 
     LOG_INFO "Remove test zone: $tstz"
     firewall-cmd --get-zones | grep "$tstz"  && \
