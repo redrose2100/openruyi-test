@@ -14,15 +14,15 @@
 # @Contact   :   renwenjie5@huawei.com
 # @Date      :   2025/3/26
 # @License   :   Mulan PSL v2
-# @Desc      :   test python3-vllm
+# @Desc      :   test python-vllm
 # ############################################
 # shellcheck disable=SC2119
 source "$OET_PATH/libs/locallibs/common_lib.sh"
 
 function pre_test() {
     LOG_INFO "Start environmental preparation."
-    DNF_INSTALL "python3-vllm"
-    if ! rpm -q python3-vllm; then
+    DNF_INSTALL "python-vllm"
+    if ! rpm -q python-vllm; then
         exit 255
     fi
     LOG_INFO "End of environmental preparation!"
