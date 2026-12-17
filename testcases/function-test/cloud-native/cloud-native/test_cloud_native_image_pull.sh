@@ -84,8 +84,16 @@ function run_test() {
     local_digest=$(podman image inspect --format '{{.Digest}}' "${IMAGE}" 2>"${TEST_DIR}/inspect.log")
     repo_digest=$(podman image inspect --format '{{index .RepoDigests 0}}' "${IMAGE}" 2>>"${TEST_DIR}/inspect.log" | sed 's/.*@//')
     LOG_INFO "digests: registry_pull='${pull_digest}' local='${local_digest}' repo='${repo_digest}'"
-    grep -qE '^Digest: sha256:[0-9a-f]{64}' "${TEST_DIR}/pull.log"
-    CHECK_RESULT $? 0 0 "pull log has no Digest line: $(tail -n 10 "${TEST_DIR}/pull.log")"
+    # This podman version does not print a `Digest:` line when its output is not a
+    # TTY, which is what >pull.log is: 179 had pull_rc=0, exists_rc=0 and three
+    # distinct sha256 values, yet no `Digest:` line, so the assertion above turned
+    # a good pull red. 8970378a1 was right to stop pinning the transcript; the
+    # mistake was replacing one transcript assertion with another. What is checked
+    # now is the digest podman actually stored, and it is complementary evidence:
+    # the pull_rc/exists_rc assertion above and the run assertions below carry the
+    # verdict on the image being usable.
+    printf '%s\n' "${local_digest}" | grep -qE '^sha256:[0-9a-f]{64}$'
+    CHECK_RESULT $? 0 0 "local image digest is missing or malformed: local_digest='${local_digest}' repo_digest='${repo_digest}' registry_pull='${pull_digest}': $(tail -n 10 "${TEST_DIR}/pull.log")"
 
     podman run --rm --name "${CONTAINER_NAME}-digest" "${IMAGE}" /bin/sh -c 'echo ok' >"${TEST_DIR}/run-digest.log" 2>&1
     run_digest_rc=$?
