@@ -21,15 +21,20 @@ source ${OET_PATH}/libs/locallibs/common_lib.sh
 function pre_test() {
     LOG_INFO "Diagnostics: systemctl list-unit-files | grep -E firewalld|smb|nfs|rpc-rquotad: $(systemctl list-unit-files 2>&1 | grep -E "firewalld|smb|nfs|rpc-rquotad" 2>&1)"
     LOG_INFO "Start environment preparation."
-    DNF_INSTALL "nfs-kernel-server nfs-client rpcbind procps"
+    # rpc-rquotad.service 与 /etc/sysconfig/rpc-rquotad 都由 quota 提供
+    # (quota.spec:91-92)；nfs 栈不会带上它。
+    DNF_INSTALL "nfs-kernel-server nfs-client rpcbind procps quota"
     LOG_INFO "Environmental preparation is over."
 }
 
 function run_test() {
     LOG_INFO "Start executing testcase."
-    systemctl enable --now rpc-rquotad || true
-    sed 's/RPCRQUOTADOPTS=""/RPCRQUOTADOPTS="1289"/g' /etc/sysconfig/rpc-rquotad
-    systemctl restart --now rpc-rquotad || true
+    systemctl enable --now rpc-rquotad
+    CHECK_RESULT $?
+    # 原写法没有 -i，配置从未写入；systemctl restart --now 也不是合法组合。
+    sed -i 's/RPCRQUOTADOPTS=""/RPCRQUOTADOPTS="1289"/g' /etc/sysconfig/rpc-rquotad
+    CHECK_RESULT $?
+    systemctl restart rpc-rquotad
     CHECK_RESULT $?
     ps -aux | grep rpc.rquotad | grep "/usr/sbin/rpc.rquotad 1289"
     CHECK_RESULT $?
