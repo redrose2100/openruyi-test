@@ -28,9 +28,9 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
-    dd if=/dev/zero of=/tmp/test_dirty_page_file_1 bs=10K count=100
-    dirty1=$(grep Dirty /proc/meminfo | awk '{print $2}')
     sysctl vm.dirty_ratio=0
+    dirty1=$(grep Dirty /proc/meminfo | awk '{print $2}')
+    dd if=/dev/zero of=/tmp/test_dirty_page_file_1 bs=10K count=100
     SLEEP_WAIT 30
     dirty2=$(grep Dirty /proc/meminfo | awk '{print $2}')
     dd if=/dev/zero of=/tmp/test_dirty_page_file_2 bs=10K count=100
