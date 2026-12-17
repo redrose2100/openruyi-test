@@ -49,7 +49,7 @@ function run_test() {
         if [ -f "${path}/testfile" ] && [ -f "${path}/test.map" ]; then
         CHECK_RESULT 0 0 0 "compile output present: testfile and test.map"
     else
-        CHECK_RESULT 1 0 1 "Compilation failure"
+        CHECK_RESULT 1 0 0 "Compilation failure"
     fi
     size ${path}/testfile |grep -E "hex|testfile" |grep "testfile"
     CHECK_RESULT $? 0 0 "command2 failure"

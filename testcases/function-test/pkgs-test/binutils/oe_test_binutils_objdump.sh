@@ -58,7 +58,7 @@ function run_test() {
     if [ -f main.o ] && [ -f hello.o ] && [ -f bye.o ]; then
         CHECK_RESULT 0 0 0 "compile output present: main.o hello.o bye.o"
     else
-        CHECK_RESULT 1 0 1 "Compilation failure"
+        CHECK_RESULT 1 0 0 "Compilation failure"
     fi
     nm main.o hello.o bye.o > nm.txt
     test -f nm.txt

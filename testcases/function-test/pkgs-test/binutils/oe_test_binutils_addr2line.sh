@@ -51,7 +51,7 @@ function run_test() {
     if [ -f "${path}/testfile" ] && [ -f "${path}/test.map" ]; then
         CHECK_RESULT 0 0 0 "compile output present: testfile and test.map"
     else
-        CHECK_RESULT 0 0 1 "Compilation failure"
+        CHECK_RESULT 1 0 0 "Compilation failure"
     fi
     address=$(grep divide ${path}/test.map |awk '{print $1}')
     addr2line "${address}" -e "${path}/testfile" -f -C -s |grep cpp

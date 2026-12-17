@@ -49,7 +49,7 @@ function run_test() {
     if [ -f "${path}/testfile" ] && [ -f "${path}/test.map" ]; then
         CHECK_RESULT 0 0 0 "compile output present: testfile and test.map"
     else
-        CHECK_RESULT 1 0 1 "Compilation failure"
+        CHECK_RESULT 1 0 0 "Compilation failure"
     fi
     objcopy -O srec ${path}/testfile ${path}/test.srec
     CHECK_RESULT $? 0 0 "command failure"
