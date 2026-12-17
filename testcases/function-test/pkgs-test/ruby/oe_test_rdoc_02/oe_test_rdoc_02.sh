@@ -27,24 +27,20 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
-    rdoc ../common/main.rb --main=test | grep -E "Parsing sources|doc"
-    CHECK_RESULT $?
+    rdoc_assert "rdoc --main=test" "Parsing sources|doc" file doc/index.html ../common/main.rb --main=test
     test -d doc && rm -rf doc
     rdoc ../common/main.rb -N | grep "/common/main.rb"
     CHECK_RESULT $?
     test -d doc && rm -rf doc
-    rdoc ../common/main.rb -H | grep "Parsing sources"
-    CHECK_RESULT $?
+    rdoc_assert "rdoc -H" "Parsing sources" file doc/index.html ../common/main.rb -H
     test -d doc && rm -rf doc
     rdoc ../common/main.rb --template=test | grep -E "Total|4"
     CHECK_RESULT $?
     test -d doc && rm -rf doc
-    rdoc ../common/main.rb --template-stylesheets=../common/main.rb | grep "Parsing sources"
-    CHECK_RESULT $?
+    rdoc_assert "rdoc --template-stylesheets" "Parsing sources" file doc/index.html ../common/main.rb --template-stylesheets=../common/main.rb
     grep -i "customer" doc/main.rb
     CHECK_RESULT $?
-    rdoc ../common/main.rb -t "my rdoc document" | grep "Parsing sources"
-    CHECK_RESULT $?
+    rdoc_assert "rdoc -t" "Parsing sources" file doc/index.html ../common/main.rb -t "my rdoc document"
     grep "my rdoc document" doc/index.html
     CHECK_RESULT $?
     grep "my rdoc document" doc/Customer.html
@@ -55,14 +51,11 @@ function run_test() {
     CHECK_RESULT $?
     mkdir testdoc && touch testdoc/testfile1 testdoc/testfile2
     CHECK_RESULT $?
-    rdoc ../common/main.rb --copy-files=testdoc/ | grep "Parsing sources"
-    CHECK_RESULT $?
+    rdoc_assert "rdoc --copy-files" "Parsing sources" file doc/testfile1 ../common/main.rb --copy-files=testdoc/
     test -f doc/testfile1 -a -f doc/testfile2 && rm -rf doc
-    rdoc ../common/main.rb --format=pot | grep "Parsing sources"
-    CHECK_RESULT $?
+    rdoc_assert "rdoc --format=pot" "Parsing sources" file doc/rdoc.pot ../common/main.rb --format=pot
     test -f doc/created.rid -a -f doc/rdoc.pot && rm -rf doc
-    rdoc ../common/main.rb --format=ri | grep "Parsing sources"
-    CHECK_RESULT $?
+    rdoc_assert "rdoc --format=ri" "Parsing sources" file doc/cache.ri ../common/main.rb --format=ri
     test -f doc/cache.ri && rm -rf doc
     rdoc ../common/main.rb -C2 | grep -iE "in file|class Customer|def"
     CHECK_RESULT $?
@@ -70,8 +63,7 @@ function run_test() {
     CHECK_RESULT $?
     test -d doc
     CHECK_RESULT $? 1
-    rdoc ../common/main.rb --op=mydoc/ | grep "Parsing sources"
-    CHECK_RESULT $?
+    rdoc_assert "rdoc --op=mydoc" "Parsing sources" file mydoc/index.html ../common/main.rb --op=mydoc/
     test -d mydoc
     CHECK_RESULT $?
     LOG_INFO "End of the test."

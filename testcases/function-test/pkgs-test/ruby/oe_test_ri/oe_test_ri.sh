@@ -51,8 +51,7 @@ EOF
 EOF
     grep "[0-9]" result2
     CHECK_RESULT $?
-    rdoc ../common/main.rb --format=ri | grep "Parsing sources"
-    CHECK_RESULT $?
+    rdoc_assert "rdoc --format=ri" "Parsing sources" file doc/cache.ri ../common/main.rb --format=ri
     test -f doc/cache.ri
     CHECK_RESULT $?
     ri --dump=doc/cache.ri | grep -E "Object|:"

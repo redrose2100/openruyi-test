@@ -35,31 +35,26 @@ function run_test() {
     CHECK_RESULT $?
     rdoc --help | grep "Usage: rdoc"
     CHECK_RESULT $?
-    rdoc -V ../common/main.rb | grep "Parsing sources"
-    CHECK_RESULT $?
+    rdoc_assert "rdoc -V" "Parsing sources" file doc/index.html -V ../common/main.rb
     test -d doc && rm -rf doc
     rdoc -q ../common/main.rb
     CHECK_RESULT $?
     test -d doc && rm -rf doc
     rdoc ../common/main.rb --write-options
     CHECK_RESULT $?
-    rdoc ../common/main.rb --dry-run | grep "Parsing sources"
-    CHECK_RESULT $?
+    rdoc_assert "rdoc --dry-run" "Parsing sources" absent doc ../common/main.rb --dry-run
     test -d doc
     CHECK_RESULT $? 1
     rdoc ../common/main.rb -D
     CHECK_RESULT $?
     test -d doc && rm -rf doc
-    rdoc ../common/main.rb --ignore-invalid | grep "Parsing sources"
-    CHECK_RESULT $?
-    rdoc ../common/main.rb -r | grep "Parsing sources"
-    CHECK_RESULT $?
+    rdoc_assert "rdoc --ignore-invalid" "Parsing sources" file doc/index.html ../common/main.rb --ignore-invalid
+    rdoc_assert "rdoc -r" "Parsing sources" dirnonempty "$path_rdoc" ../common/main.rb -r
     test -n "$(ls -d $path_rdoc/Customer $path_rdoc/*/Customer 2>/dev/null)"
     CHECK_RESULT $?
     test -f $path_rdoc/cache.ri -o -f $path_rdoc/created.rid
     CHECK_RESULT $?
-    rdoc ../common/main.rb -R | grep "Parsing sources"
-    CHECK_RESULT $?
+    rdoc_assert "rdoc -R" "Parsing sources" dirnonempty /usr/share/ri ../common/main.rb -R
     # rdoc 7 起系统级 RI 目录带 ruby ABI 版本号，如 /usr/share/ri/4.0.0/site
     ls -d /usr/share/ri/*/site/Customer /usr/share/ri/site/Customer >/dev/null 2>&1
     CHECK_RESULT $?
