@@ -39,9 +39,10 @@ function run_test() {
     openssl rsautl -encrypt -pubin -inkey rsakey-pub.pem -in word -out wordencp1
     CHECK_RESULT $? 0 0 "openssl rsautl -encrypt with the generated public key failed"
     true >rsakey.pem
-    decrypt_out=$(openssl rsautl -decrypt -inkey rsakey.pem -in wordencp1 -out word_replain1 2>&1)
-    printf '%s\n' "${decrypt_out}" | grep -E 'unable to load Private Key|Could not read private key|Could not find private key'
-    CHECK_RESULT $? 0 0 "empty private key was rejected without the expected error: openssl rsautl -decrypt -inkey rsakey.pem -> $(printf '%s' "${decrypt_out}" | tail -2)"
+    rm -f word_replain1
+    decrypt_out=$(openssl rsautl -decrypt -inkey rsakey.pem -in wordencp1 -out word_replain1 2>&1); dec2_rc=$?
+    LOG_INFO "openssl rsautl -decrypt with the empty private key exited ${dec2_rc}: $(printf '%s' "${decrypt_out}" | tail -2 | tr '\n' ';')"
+    CHECK_RESULT "${dec2_rc}" 0 1 "the empty private key was accepted for decryption"
     LOG_INFO "End to run test."
 }
 

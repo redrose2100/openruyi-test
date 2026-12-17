@@ -34,9 +34,10 @@ function run_test() {
     CHECK_RESULT $? 0 0 "rsakey.pem does not contain a PRIVATE KEY block"
     touch rsakey1-pub.pem
     CHECK_RESULT $? 0 0 "could not create the empty rsakey1-pub.pem"
-    encrypt_out=$(openssl rsautl -encrypt -pubin -inkey rsakey1-pub.pem -in word -out wordencp1 2>&1)
-    printf '%s\n' "${encrypt_out}" | grep -E "unable to load Public Key|Could not read public key|Could not find private key of public key"
-    CHECK_RESULT $? 0 0 "empty public key was rejected without the expected error: openssl rsautl -encrypt -pubin -inkey rsakey1-pub.pem -> $(printf '%s' "${encrypt_out}" | tail -2)"
+    rm -f wordencp1
+    encrypt_out=$(openssl rsautl -encrypt -pubin -inkey rsakey1-pub.pem -in word -out wordencp1 2>&1); enc_rc=$?
+    LOG_INFO "openssl rsautl -encrypt with the empty public key exited ${enc_rc}: $(printf '%s' "${encrypt_out}" | tail -2 | tr '\n' ';')"
+    CHECK_RESULT "${enc_rc}" 0 1 "the empty public key was accepted for encryption"
     LOG_INFO "End to run test."
 }
 

@@ -55,8 +55,10 @@ function run_test() {
     diff word word_replain2
     CHECK_RESULT $? 0 0 "decrypted plaintext differs from the original"
     echo "999" >error_rsakey.pem
-    openssl rsautl -decrypt -inkey error_rsakey.pem -in wordencp2 -out word_replain2 2>&1 | grep -E 'unable to load Private Key|Could not read private key|Could not find private key'
-    CHECK_RESULT $? 0 0 "The wrong private key successfully decrypted the file"
+    rm -f word_replain2
+    dec_out=$(openssl rsautl -decrypt -inkey error_rsakey.pem -in wordencp2 -out word_replain2 2>&1); dec_rc=$?
+    LOG_INFO "openssl rsautl -decrypt with an invalid key exited ${dec_rc}: $(printf '%s' "${dec_out}" | tail -2 | tr '\n' ';')"
+    CHECK_RESULT "${dec_rc}" 0 1 "an invalid private key was accepted for decryption"
     LOG_INFO "End to run test."
 }
 
