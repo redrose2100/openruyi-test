@@ -1,0 +1,10 @@
+{
+    "path": "$OET_PATH/testcases/function-test/cloud-native/cloud-native",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_cloud_native_image_pull"
+        }
+    ]
+}
