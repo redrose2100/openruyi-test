@@ -25,6 +25,11 @@ function pre_test() {
 	    P_SSH_CMD --node 2 --cmd "yum install sshpass -y"
             sshpass_status=0
     }
+    # node 2 上由 sshpass 拉起 ssh；基础镜像没有客户端时 sshpass 只会报
+    # "SSHPASS: Failed to run command: No such file or directory"。
+    P_SSH_CMD --node 2 --cmd "which ssh" ||
+        P_SSH_CMD --node 2 --cmd "yum install openssh-clients -y"
+    CHECK_RESULT $? 0 0 "node 2 needs an ssh client for the sshpass checks"
 
     LOG_INFO "Start firewalld"
     DNF_INSTALL firewalld
