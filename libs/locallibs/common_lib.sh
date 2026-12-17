@@ -262,13 +262,6 @@ function ensure_ssh_client() {
     command -v ssh >/dev/null 2>&1
 }
 
-function FIREWALLD_SKIP_IF_LOCKDOWN_REMOVED() {
-    if sudo firewall-cmd --query-lockdown 2>&1 | grep -q "deprecated and removed"; then
-        LOG_INFO "Lockdown feature is deprecated and removed, skip testcase."
-        exit 255
-    fi
-}
-
 function FIREWALLD_KERNEL_LOG() {
     if [ -f /var/log/messages ]; then
         cat /var/log/messages

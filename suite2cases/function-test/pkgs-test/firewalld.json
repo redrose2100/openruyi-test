@@ -84,11 +84,6 @@
             "add network interface": 0
         },
         {
-            "name": "oe_test_firewalld_lockdown",
-            "machine num": 1,
-            "add network interface": 0
-        },
-        {
             "name": "oe_test_firewalld_log_denied",
             "machine num": 2,
             "add network interface": 0
@@ -185,26 +180,6 @@
         },
         {
             "name": "oe_test_firewalld_start_stop",
-            "machine num": 1,
-            "add network interface": 0
-        },
-        {
-            "name": "oe_test_firewalld_whitelist_command",
-            "machine num": 1,
-            "add network interface": 0
-        },
-        {
-            "name": "oe_test_firewalld_whitelist_contexts",
-            "machine num": 1,
-            "add network interface": 0
-        },
-        {
-            "name": "oe_test_firewalld_whitelist_uids",
-            "machine num": 1,
-            "add network interface": 0
-        },
-        {
-            "name": "oe_test_firewalld_whitelist_user",
             "machine num": 1,
             "add network interface": 0
         },
