@@ -44,7 +44,12 @@ COMMIT" > iptables_rule
 function post_test() {
     LOG_INFO "start environment cleanup."
     iptables-restore -n iptables_bak
-    CHECK_RESULT $? 0 0 "Failed to restore environment"
+    restore_rc=$?
+    if [ "${restore_rc}" -ne 0 ]; then
+        LOG_ERROR "cleanup phase failed: restore iptables rules (case logic may have passed; environment left dirty)"
+        LOG_INFO "iptables -S: $(iptables -S 2>&1)"
+    fi
+    CHECK_RESULT "${restore_rc}" 0 0 "cleanup phase failed: restore iptables rules (case logic may have passed; environment left dirty)"
     rm -fr iptables*
     DNF_REMOVE "$@"
     LOG_INFO "Finish environment cleanup!"

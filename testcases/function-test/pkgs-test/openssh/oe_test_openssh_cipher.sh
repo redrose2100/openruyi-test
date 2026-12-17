@@ -89,7 +89,12 @@ function post_test() {
     mv /etc/ssh/sshd_config.bak /etc/ssh/sshd_config -f
     systemctl restart sshd
     " "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
-    CHECK_RESULT $? 0 0 "Failed to restore sshd_config on NODE2"
+    restore_rc=$?
+    if [ "${restore_rc}" -ne 0 ]; then
+        LOG_ERROR "cleanup phase failed: restore sshd_config on NODE2 (case logic may have passed; environment left dirty)"
+        LOG_INFO "systemctl status sshd --no-pager (NODE2): $(SSH_CMD "systemctl status sshd --no-pager" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}" 2>&1)"
+    fi
+    CHECK_RESULT "${restore_rc}" 0 0 "cleanup phase failed: restore sshd_config on NODE2 (case logic may have passed; environment left dirty)"
     rm -rf /tmp/log_256 /tmp/log_128 /root/.ssh/known_hosts
     LOG_INFO "End to restore the test environment."
 }

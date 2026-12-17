@@ -44,7 +44,12 @@ COMMIT" > ip6tables_rule
 function post_test() {
     LOG_INFO "start environment cleanup."
     ip6tables-restore -n ip6tables_bak
-    CHECK_RESULT $? 0 0 "Failed to restore environment"
+    restore_rc=$?
+    if [ "${restore_rc}" -ne 0 ]; then
+        LOG_ERROR "cleanup phase failed: restore ip6tables rules (case logic may have passed; environment left dirty)"
+        LOG_INFO "ip6tables -S: $(ip6tables -S 2>&1)"
+    fi
+    CHECK_RESULT "${restore_rc}" 0 0 "cleanup phase failed: restore ip6tables rules (case logic may have passed; environment left dirty)"
     rm -fr ip6tables*
     DNF_REMOVE "$@"
     LOG_INFO "Finish environment cleanup!"
