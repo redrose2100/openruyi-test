@@ -128,7 +128,7 @@ function run_test() {
     sleep 1
     if ! ps -p $EVENT_PID > /dev/null 2>&1; then
         LOG_ERROR "Conntrack events process failed to start"
-        CHECK_RESULT 1 0 1 "Conntrack events process should be running"
+        CHECK_RESULT 1 0 0 "Conntrack events process should be running" 1
     fi
     
     # Generate activity during monitoring
@@ -153,7 +153,7 @@ function run_test() {
     sleep 1
     if ! ps -p $EVENT_PID > /dev/null 2>&1; then
         LOG_ERROR "Conntrack events with NEW mask failed to start"
-        CHECK_RESULT 1 0 1 "Conntrack NEW mask process should be running"
+        CHECK_RESULT 1 0 0 "Conntrack NEW mask process should be running" 1
     fi
     
     # Create new connections
@@ -184,7 +184,7 @@ function run_test() {
     sleep 1
     if ! ps -p $EVENT_PID > /dev/null 2>&1; then
         LOG_ERROR "Conntrack events with DESTROY mask failed to start"
-        CHECK_RESULT 1 0 1 "Conntrack DESTROY mask process should be running"
+        CHECK_RESULT 1 0 0 "Conntrack DESTROY mask process should be running" 1
     fi
     
     # Wait for connection timeouts to generate DESTROY events
@@ -207,7 +207,7 @@ function run_test() {
     sleep 1
     if ! ps -p $EVENT_PID > /dev/null 2>&1; then
         LOG_ERROR "Conntrack events with multiple masks failed to start"
-        CHECK_RESULT 1 0 1 "Conntrack multiple masks process should be running"
+        CHECK_RESULT 1 0 0 "Conntrack multiple masks process should be running" 1
     fi
     
     generate_network_activity
@@ -230,7 +230,7 @@ function run_test() {
     sleep 1
     if ! ps -p $EVENT_PID > /dev/null 2>&1; then
         LOG_ERROR "Conntrack events with XML output failed to start"
-        CHECK_RESULT 1 0 1 "Conntrack XML output process should be running"
+        CHECK_RESULT 1 0 0 "Conntrack XML output process should be running" 1
     fi
     
     generate_network_activity
@@ -249,7 +249,7 @@ function run_test() {
         else
             LOG_ERROR "XML output format is invalid"
             LOG_DEBUG "XML output sample: $(head -n 3 "$EVENT_OUTPUT")"
-            CHECK_RESULT 1 0 1 "Conntrack XML output format is incorrect"
+            CHECK_RESULT 1 0 0 "Conntrack XML output format is incorrect" 1
         fi
     else
         LOG_WARN "skip: no XML events captured, XML format assertion not executed."
