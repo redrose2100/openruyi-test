@@ -24,7 +24,9 @@ function config_params() {
     LOG_INFO "Start to prepare the database config."
     free_disk=$(lsblk | grep disk | awk '{print $1}' | tail -n 1)
     disk_name="/dev/"$free_disk
-    kernel_version=$(find /usr/lib/modules -name "*$NODE1_FRAME" | awk -F "/" '{print $NF}' | tail -n 1)
+    # 原来的 find 按架构后缀匹配 /usr/lib/modules 里的文件，取不到版本目录，
+    # 得到空串 -> insmod /usr/lib/modules//kernel/...（173 日志原文）。
+    kernel_version=$(uname -r)
     LOG_INFO "Finish to prepare the database config."
 }
 
