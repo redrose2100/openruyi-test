@@ -73,7 +73,7 @@
 | TC-TR-0022-04 | testcases/functional/virtualization/TC-TR-0022-04.md | - | - | P2 | KVM/物理机 | 2 | 同上，依赖客户机镜像与客户机内操作 | - |
 | TC-TR-0023-01 | testcases/functional/cloud-native/TC-TR-0023-01.md | testcases/function-test/cloud-native/cloud-native/test_cloud_native_image_pull.sh | suite2cases/function-test/cloud-native/cloud-native.json | P1 | KVM/物理机 | 1 | 单机；owner 放行从公网 registry podman pull alpine:3.21（timeout 包住），校验收到的 digest 与本地一致、容器架构==宿主架构、rmi。镜像选型依据：需 riscv64 manifest，nginx 官方无，故用 alpine | - |
 | TC-TR-0023-02 | testcases/functional/cloud-native/TC-TR-0023-02.md | testcases/function-test/cloud-native/cloud-native/test_cloud_native_lifecycle.sh | suite2cases/function-test/cloud-native/cloud-native.json | P1 | KVM/物理机 | 1 | 单机；alpine:3.21，校验 create/start/logs 输出 hello/退出码 0/宿主侧透传 42/stop 后 137/rm 后无残留 | - |
-| TC-TR-0023-03 | testcases/functional/cloud-native/TC-TR-0023-03.md | - | - | P1 | KVM/物理机 | 2 | 同上，且镜像内需 ip/ping 等工具 | - |
+| TC-TR-0023-03 | testcases/functional/cloud-native/TC-TR-0023-03.md | testcases/function-test/cloud-native/cloud-native/test_cloud_native_network.sh | suite2cases/function-test/cloud-native/cloud-native.json | P1 | KVM/物理机 | 1 | 单机；alpine 内 apk add iproute2/iputils 后 commit 本地工具镜像（日志打 rc），校验地址/路由/DNS/跨网/isolate 双向隔离与清理 | - |
 | TC-TR-0023-04 | testcases/functional/cloud-native/TC-TR-0023-04.md | - | - | P1 | KVM/物理机 | 2 | 同上，且需预置大于 1M 的镜像归档 | - |
 | TC-TR-0023-05 | testcases/functional/cloud-native/TC-TR-0023-05.md | - | - | P1 | KVM/物理机 | 2 | 同上，且需 nc/mount 等容器内工具 | - |
 | TC-TR-0024-01 | testcases/functional/desktop/TC-TR-0024-01.md | - | - | P2 | 物理机 | 2 | md 标可自动化=否；需物理显示器与人工观察 | - |

@@ -8,6 +8,9 @@
         },
         {
             "name": "test_cloud_native_lifecycle"
+        },
+        {
+            "name": "test_cloud_native_network"
         }
     ]
 }
