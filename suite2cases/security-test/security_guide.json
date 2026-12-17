@@ -189,6 +189,10 @@
         {
             "name": "oe_test_security_guide_check",
             "machine num": 1
+        },
+        {
+            "name": "oe_test_ssh_sftp_capability",
+            "machine num": 1
         }
     ]
 }
