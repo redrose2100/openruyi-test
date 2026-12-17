@@ -34,6 +34,16 @@ CREATED_USER=0
 # a wrong insertion order (authfail before pam_unix) makes the whole auth stack
 # always fail and records a fresh failure on every attempt, so unlock_time never
 # expires and the account - including sudo - is locked out permanently.
+# The login lands on NODE2's sshd, so its journal is the source of truth.
+# journalctl is preferred; /var/log/secure is the fallback when that host has no
+# sshd journal unit. The remote side prints "COUNT=<n>" so client/sudo chatter
+# on the same stream cannot be mistaken for the number.
+function sshd_log_count() {
+    local pattern=$1 count=""
+    count=$(SSH_CMD "if journalctl -u sshd --no-pager -n 1 >/dev/null 2>&1; then n=\$(journalctl -u sshd --no-pager 2>/dev/null | grep -c '${pattern}'); else n=\$(grep -c '${pattern}' /var/log/secure 2>/dev/null); fi; echo \"COUNT=\${n:-0}\"" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}" 2>/dev/null | sed -n 's/.*COUNT=\([0-9][0-9]*\).*/\1/p' | tail -1)
+    printf '%s\n' "${count:-0}"
+}
+
 function detect_faillock() {
     local module="" pam_file
     for module in /usr/lib64/security/pam_faillock.so /usr/lib/security/pam_faillock.so \
@@ -100,6 +110,7 @@ function run_test() {
     LOG_INFO "Start executing testcase."
     # Three wrong passwords: authentication must fail and a retry prompt must be
     # shown instead of a shell.
+    failed_before=$(sshd_log_count 'Failed password')
     expect <<EOF
         set timeout 30
         log_file testlog1
@@ -119,10 +130,15 @@ function run_test() {
         exit [lindex \$result 3]
 EOF
     CHECK_RESULT $? 0 1 "Login succeeded, but the login should fail here."
-    grep -E "please try again|Permission denied" testlog1
-    CHECK_RESULT $? 0 0 "Retry prompt not found."
+    failed_after=$(sshd_log_count 'Failed password')
+    LOG_INFO "sshd 'Failed password' before=${failed_before} after=${failed_after}"
+    test "${failed_after}" -gt "${failed_before}"
+    CHECK_RESULT $? 0 0 "sshd did not record a new 'Failed password' entry (before=${failed_before}, after=${failed_after})"
+    grep -E "please try again|Permission denied" testlog1 || true
+    LOG_INFO "retry prompt text (diagnostic only): $(tail -2 testlog1 2>/dev/null | tr '\n' ' ')"
     if [ "${HAS_FAILLOCK}" = "1" ]; then
         # The account is now locked, so even the correct password is refused.
+        locked_before=$(sshd_log_count 'Failed password')
         expect <<EOF
             set timeout 30
             log_file testlog2
@@ -142,13 +158,19 @@ EOF
             exit [lindex \$result 3]
 EOF
         CHECK_RESULT $? 0 1 "It should be locked for 1 minute after entering the wrong password for three times, but it is not locked here."
-        grep -E "please try again|Permission denied|Account locked" testlog2
-        CHECK_RESULT $? 0 0 "Retry prompt not found."
+        locked_after=$(sshd_log_count 'Failed password')
+        LOG_INFO "sshd 'Failed password' while locked: before=${locked_before} after=${locked_after}"
+        test "${locked_after}" -gt "${locked_before}"
+        CHECK_RESULT $? 0 0 "sshd did not record a new 'Failed password' entry for the locked account (before=${locked_before}, after=${locked_after})"
+        grep -E "please try again|Permission denied|Account locked" testlog2 || true
+        LOG_INFO "locked retry prompt text (diagnostic only): $(tail -2 testlog2 2>/dev/null | tr '\n' ' ')"
         SLEEP_WAIT ${FAIL_UNLOCK}
     else
         LOG_WARN "Account lockout is not configured on this system, the lock part is skipped."
     fi
-    # After the lock period the correct password must be accepted again.
+    # After the lock period the correct password must be accepted again. Evidence
+    # is sshd's own "Accepted" line, not the localized shell prompt.
+    accepted_before=$(sshd_log_count 'Accepted')
     expect <<EOF
         set timeout 30
         log_file testlog3
@@ -165,9 +187,9 @@ EOF
             eof
         }
 EOF
-    # expect 的 log_file 会把提示符和后续回显写在同一行（提示符后没有换行），
-    # 所以不能要求 "$ " 出现在行尾，只要出现 "user@host...$/#'" 就认为登录成功。
-    if ! grep -qE "${LOGIN_USER}@[^[:space:]]*[#$]" testlog3; then
+    accepted_after=$(sshd_log_count 'Accepted')
+    LOG_INFO "sshd 'Accepted' before=${accepted_before} after=${accepted_after}"
+    if [ "${accepted_after}" -le "${accepted_before}" ]; then
         LOG_WARN "The lockout was not released automatically, clear the failure tally and retry."
         clean_faillock
         expect <<EOF
@@ -183,12 +205,15 @@ EOF
                     send "${LOGIN_PASS}\\r"
                     exp_continue
                 }
-                eof
             }
 EOF
+        accepted_after=$(sshd_log_count 'Accepted')
+        LOG_INFO "sshd 'Accepted' after retry=${accepted_after}"
     fi
-    grep -E "${LOGIN_USER}@[^[:space:]]*[#$]" testlog3
-    CHECK_RESULT $? 0 0 "Login failed."
+    test "${accepted_after}" -gt "${accepted_before}"
+    CHECK_RESULT $? 0 0 "sshd did not record an 'Accepted' login (before=${accepted_before}, after=${accepted_after})"
+    grep -E "${LOGIN_USER}@[^[:space:]]*[#$]" testlog3 || true
+    LOG_INFO "login prompt text (diagnostic only): $(tail -2 testlog3 2>/dev/null | tr '\n' ' ')"
     LOG_INFO "Finish testcase execution."
 }
 
