@@ -1,0 +1,9 @@
+{
+    "path": "$OET_PATH/testcases/smoke-test/smoke",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_smoke_boot_login"
+        }
+    ]
+}
