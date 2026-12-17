@@ -22,8 +22,10 @@ test_log=tmp_test.log
 bin_dir=../usr
 
 function pre_test() {
+    DNF_INSTALL "elfutils"
     DNF_INSTALL "diffutils"
-    which eu-strings || yum -y install elfutils
+    command -v eu-strings
+    CHECK_RESULT $? 0 0 "eu-strings not available after install"
 }
 
 function run_test() {
@@ -111,7 +113,9 @@ function run_test() {
 
 function post_test() {
     cat ${test_log} # debug info
-    yum -y remove elfutils
+    dnf remove -y elfutils
+    ! rpm -q elfutils
+    CHECK_RESULT $? 0 0 "elfutils still installed after remove"
 }
 
 main "$@"

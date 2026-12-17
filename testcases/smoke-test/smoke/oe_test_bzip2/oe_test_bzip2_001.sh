@@ -24,7 +24,9 @@ set +e
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    which bzip2 || yum install -y bzip2
+    DNF_INSTALL "bzip2"
+    command -v bzip2
+    CHECK_RESULT $? 0 0 "bzip2 not available after install"
     LOG_INFO "End to prepare the test environment."
 }
 
@@ -39,8 +41,7 @@ function run_test() {
 
 function post_test() {
     LOG_INFO "Start to clean the test environment."
-    id=$(yum history | grep "install -y bzip2" | head -n1 | awk '{print $1}')
-    [ -z "${id}" ] || yum history undo -y "$id"
+    DNF_REMOVE
     rm -fr "${testfile}"*
     LOG_INFO "End to clean the test environment."
 }

@@ -22,15 +22,17 @@ test_log=tmp_test.log
 bin_dir=../usr
 
 function pre_test() {
+    DNF_INSTALL "elfutils"
     DNF_INSTALL "diffutils"
-    which eu-strip || yum -y install elfutils
+    command -v eu-strip
+    CHECK_RESULT $? 0 0 "eu-strip not available after install"
 }
 
 function run_test() {
     LOG_INFO "Start to run test."
     cp $bin_dir/test_main ./tmp_test_default
     if ! rpm -q binutils; then
-        yum -y install binutils
+        DNF_INSTALL "binutils"
     fi
     readelf -S tmp_test_default > ${test_log}_elf_origin
     CHECK_RESULT $? 0 0
@@ -77,7 +79,9 @@ function run_test() {
 
 function post_test() {
     cat ${test_log}_elf_origin # debug info
-    yum -y remove elfutils binutils
+    dnf remove -y elfutils
+    ! rpm -q elfutils
+    CHECK_RESULT $? 0 0 "elfutils still installed after remove"
 }
 
 main "$@"

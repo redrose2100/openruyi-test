@@ -42,7 +42,9 @@ function post_test() {
     LOG_INFO "start environment cleanup."
     SSH_CMD "rm -rf /tmp/tmp_log /tmp/panic.sh" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
     SSH_CMD "sudo systemctl stop firewalld" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
-    SSH_CMD "sudo yum remove -y firewalld" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    SSH_CMD "sudo dnf remove -y firewalld" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    SSH_CMD "! rpm -q firewalld" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    CHECK_RESULT $? 0 0 "firewalld still installed after remove"
     LOG_INFO "Finish environment cleanup!"
 }
 main "$@"

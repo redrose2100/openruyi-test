@@ -22,8 +22,10 @@ test_log=tmp_test.log
 bin_dir=../usr
 
 function pre_test() {
+    DNF_INSTALL "elfutils"
     DNF_INSTALL "diffutils"
-    which eu-size || yum -y install elfutils
+    command -v eu-size
+    CHECK_RESULT $? 0 0 "eu-size not available after install"
 }
 
 function run_test() {
@@ -117,7 +119,9 @@ function post_test() {
     cat ${test_log}_d # debug info
     cat ${test_log}_o # debug info
     cat ${test_log}_x # debug info
-    yum -y remove elfutils
+    dnf remove -y elfutils
+    ! rpm -q elfutils
+    CHECK_RESULT $? 0 0 "elfutils still installed after remove"
 }
 
 main "$@"

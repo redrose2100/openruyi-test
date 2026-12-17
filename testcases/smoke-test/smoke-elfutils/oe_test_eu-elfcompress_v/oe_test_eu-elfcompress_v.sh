@@ -22,8 +22,10 @@ test_log=tmp_test.log
 bin_dir=../usr
 
 function pre_test() {
+    DNF_INSTALL "elfutils"
     DNF_INSTALL "diffutils"
-    which eu-elfcompress || yum -y install elfutils
+    command -v eu-elfcompress
+    CHECK_RESULT $? 0 0 "eu-elfcompress not available after install"
 }
 
 function run_test() {
@@ -110,7 +112,9 @@ function run_test() {
 }
 
 function post_test() {
-    yum -y remove elfutils
+    dnf remove -y elfutils
+    ! rpm -q elfutils
+    CHECK_RESULT $? 0 0 "elfutils still installed after remove"
 }
 
 main "$@"
