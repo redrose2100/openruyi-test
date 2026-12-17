@@ -21,6 +21,8 @@ source ${OET_PATH}/libs/locallibs/common_lib.sh
 function pre_test() {
     LOG_INFO "Start environment preparation."
     DNF_INSTALL "nfs-kernel-server nfs-client rpcbind"
+    # 安装 rpcbind 不会启动它；rpcinfo -p 直接报 "can't contact portmapper".
+    systemctl start rpcbind
     LOG_INFO "Environmental preparation is over."
 }
 
