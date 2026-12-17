@@ -34,14 +34,19 @@ function pre_test() {
     DNF_INSTALL "cifs-utils samba util-linux"
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}" "${MNT}" "${BAD_MNT}" "${SHARE_DIR}"
+    LOG_INFO "share dir: $(ls -ld "${SHARE_DIR}" 2>&1); session user: ${SMB_USER}"
     cp -f /etc/samba/smb.conf "${TEST_DIR}/smb.conf.bak" 2>/dev/null
     cat >>/etc/samba/smb.conf <<EOF
 
 [tc]
    path = ${SHARE_DIR}
-   writable = yes
    valid users = ${SMB_USER}
 EOF
+    # 可写是 share 段的配置责任：落盘前留痕，再用 sed 强制 writable = yes。
+    LOG_INFO "smb.conf [tc] before writable fix: $(grep -A5 '^\[tc\]' /etc/samba/smb.conf 2>&1)"
+    sed -i '/^\[tc\]$/,/^$/{/^[[:space:]]*writable[[:space:]]*=/d}' /etc/samba/smb.conf
+    sed -i '/^\[tc\]$/a\   writable = yes' /etc/samba/smb.conf
+    LOG_INFO "smb.conf [tc] after writable fix: $(grep -A5 '^\[tc\]' /etc/samba/smb.conf 2>&1)"
     if ! id -u "${SMB_USER}" >/dev/null 2>&1; then
         useradd -M -s /sbin/nologin "${SMB_USER}"
         touch "${TEST_DIR}/user_created"
@@ -81,10 +86,14 @@ function run_test() {
     # Expected result 3a: the file inside the mount point matches the source md5.
     echo "cifs-data" >"${TEST_DIR}/source.txt"
     source_md5=$(md5sum "${TEST_DIR}/source.txt" | awk '{print $1}')
-    cp -f "${TEST_DIR}/source.txt" "${MNT}/file.txt"
-    md5_mount=$(md5sum "${MNT}/file.txt" | awk '{print $1}')
+    cp -f "${TEST_DIR}/source.txt" "${MNT}/file.txt" 2>"${TEST_DIR}/cp.log"
+    cp_rc=$?
+    CHECK_RESULT "${cp_rc}" 0 0 "copy into CIFS mount failed, rc=${cp_rc}: $(cat "${TEST_DIR}/cp.log")"
+    md5_mount=$(md5sum "${MNT}/file.txt" 2>/dev/null | awk '{print $1}')
+    [ -n "${md5_mount}" ]
+    CHECK_RESULT $? 0 0 "md5_mount='${md5_mount}' source_md5='${source_md5}' (empty means md5sum found no file)"
     test "${md5_mount}" = "${source_md5}"
-    CHECK_RESULT $? 0 0 "md5 inside mount point mismatch: ${md5_mount}/${source_md5}"
+    CHECK_RESULT $? 0 0 "md5_mount='${md5_mount}' source_md5='${source_md5}'"
 
     # Expected result 3b: the share directory sees the same md5.
     md5_share=$(md5sum "${SHARE_DIR}/file.txt" | awk '{print $1}')
@@ -175,6 +184,7 @@ function post_test() {
     systemctl stop smb >/dev/null 2>&1
     if [ -f "${TEST_DIR}/smb.conf.bak" ]; then
         cp -f "${TEST_DIR}/smb.conf.bak" /etc/samba/smb.conf
+        systemctl restart smb >/dev/null 2>&1
     fi
     smbpasswd -x "${SMB_USER}" >/dev/null 2>&1
     userdel -rf "${SMB_USER}" >/dev/null 2>&1
