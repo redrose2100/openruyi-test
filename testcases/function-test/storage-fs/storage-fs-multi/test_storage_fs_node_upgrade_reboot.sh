@@ -53,9 +53,10 @@ function wait_boot_id_change() {
     return 1
 }
 
-# rpm -q kernel prints kernel-<version>-<release>; uname -r prints <version>-<release>.
+# rpm -q linux prints linux-<version>-<release>; uname -r prints <version>-<release>.
+# The kernel ships as Name: linux with no kernel or linux-core package.
 function newest_kernel() {
-    printf '%s\n' "$1" | sed 's/^kernel-//' | sort -V | tail -n 1
+    printf '%s\n' "$1" | sed 's/^linux-//' | sort -V | tail -n 1
 }
 
 function pre_test() {
@@ -76,7 +77,13 @@ function run_test() {
     node_cmd "true" >/dev/null 2>&1
     CHECK_RESULT $? 0 0 "node2 (${NODE2_IPV4}) does not answer ssh before the upgrade starts"
 
-    kernel_pkgs_before=$(node_cmd "rpm -q kernel | sort -V")
+    kern_pkg=$(node_cmd "rpm -q --qf '%{NAME}-%{VERSION}-%{RELEASE}\n' linux" 2>&1)
+    kern_owner=$(node_cmd "rpm -qf --qf '%{NAME}-%{VERSION}-%{RELEASE}\n' /usr/lib/modules/\$(uname -r)" 2>&1)
+    LOG_INFO "kernel package: rpm -q linux='${kern_pkg}' whatprovides-modules='${kern_owner}' uname_r=$(node_cmd 'uname -r')"
+    printf '%s' "${kern_pkg}" | grep -qE '^linux-[0-9]'
+    CHECK_RESULT $? 0 0 "no linux kernel package on node2: rpm -q linux='${kern_pkg}' owner='${kern_owner}'"
+
+    kernel_pkgs_before=$(node_cmd "rpm -q linux | sort -V")
     running_before=$(node_cmd "uname -r")
     kernel_newest_before=$(newest_kernel "${kernel_pkgs_before}")
     boot_id_before=$(node_boot_id)
@@ -89,7 +96,7 @@ function run_test() {
     LOG_INFO "node2 dnf upgrade rc=${upgrade_rc}, tail: $(tail -n 5 "${TEST_DIR}/dnf-upgrade.log" | tr '\n' '|')"
     CHECK_RESULT "${upgrade_rc}" 0 0 "node2 dnf upgrade failed with rc=${upgrade_rc}: $(tail -n 10 "${TEST_DIR}/dnf-upgrade.log" | tr '\n' '|')"
 
-    kernel_pkgs_after=$(node_cmd "rpm -q kernel | sort -V")
+    kernel_pkgs_after=$(node_cmd "rpm -q linux | sort -V")
     kernel_newest_after=$(newest_kernel "${kernel_pkgs_after}")
     LOG_INFO "node2 after upgrade: kernel packages [$(printf '%s' "${kernel_pkgs_after}" | tr '\n' ' ')]"
     if [ "${kernel_newest_after}" != "${kernel_newest_before}" ]; then
@@ -113,7 +120,7 @@ function run_test() {
     CHECK_RESULT "${boot_change_rc}" 0 0 "node2 boot id did not change (still '${boot_id_before}'), the reboot command did not take effect"
 
     running_after=$(node_cmd "uname -r")
-    kernel_pkgs_final=$(node_cmd "rpm -q kernel | sort -V")
+    kernel_pkgs_final=$(node_cmd "rpm -q linux | sort -V")
     kernel_newest_final=$(newest_kernel "${kernel_pkgs_final}")
     LOG_INFO "node2 after reboot: running '${running_after}', boot_id '${boot_id_before}' -> '${boot_id_after}', kernel packages [$(printf '%s' "${kernel_pkgs_final}" | tr '\n' ' ')]"
     test "${running_after}" = "${kernel_newest_final}"
