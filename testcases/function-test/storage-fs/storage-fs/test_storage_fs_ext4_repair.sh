@@ -111,7 +111,10 @@ function run_test() {
     CHECK_RESULT $? 0 0 "e2fsck -fn on a clean fs failed, rc=${fsck_clean_rc}: $(tail -n 10 "${TEST_DIR}/fsck-clean.log")"
 
     # Expected result 5: freeing a used block is detected and not repaired by -n.
-    block=$(debugfs -R 'blocks file.txt' "${DEV}" 2>/dev/null | head -n 1)
+    # debugfs prints the block followed by a space (`block=33280 ` in 179), and
+    # `grep -q -- "33280 "` cannot match the fsck line `+33280`. Taking the first
+    # awk field drops it; `${block// /}` would only remove one of them.
+    block=$(debugfs -R 'blocks file.txt' "${DEV}" 2>/dev/null | awk 'NR==1{print $1}')
     test -n "${block}" || {
         LOG_ERROR "cannot resolve the block of file.txt"
         exit 1
@@ -121,7 +124,7 @@ function run_test() {
     fsck_bad_rc=$?
     test "${fsck_bad_rc}" -ne 0 && grep -q "Block bitmap differences" "${TEST_DIR}/fsck-bad.log" &&
         grep -q -- "${block}" "${TEST_DIR}/fsck-bad.log"
-    CHECK_RESULT $? 0 0 "block bitmap fault not detected, rc=${fsck_bad_rc} block=${block}: $(grep -A3 'Block bitmap' "${TEST_DIR}/fsck-bad.log")"
+    CHECK_RESULT $? 0 0 "block bitmap fault not detected, rc=${fsck_bad_rc} block='${block}': $(grep -A3 'Block bitmap' "${TEST_DIR}/fsck-bad.log")"
 
     # Expected result 6a: e2fsck -fy reports FILE SYSTEM WAS MODIFIED.
     e2fsck -fy "${DEV}" >"${TEST_DIR}/fsck-fix.log" 2>&1
@@ -154,13 +157,18 @@ function run_test() {
     test -z "${mounted_now}"
     CHECK_RESULT $? 0 0 "mount point ${MNT} is still mounted: ${mounted_now}"
 
-    # Expected result 7b: the loop device is released.
+    # Expected result 7b: the loop device is released. The release happens first:
+    # as written before, this assertion sat above `losetup -d` and could only pass
+    # if something else had detached the device, which is not what the case claims.
+    losetup -d "${DEV}"
+    detach_rc=$?
     losetup -a >"${TEST_DIR}/losetup.log" 2>&1
     ! grep -q "${DEV}" "${TEST_DIR}/losetup.log"
-    CHECK_RESULT $? 0 0 "loop device ${DEV} is still attached: $(grep "${DEV}" "${TEST_DIR}/losetup.log")"
+    detached_rc=$?
+    test "${detach_rc}" -eq 0 && test "${detached_rc}" -eq 0
+    CHECK_RESULT $? 0 0 "loop device ${DEV} is still attached: detach_rc=${detach_rc}: $(grep "${DEV}" "${TEST_DIR}/losetup.log")"
 
     # Expected result 7c: image, mount point and baseline directory are removed.
-    losetup -d "${DEV}"
     rm -rf "${TEST_DIR}" "${MNT}"
     test ! -e "${IMG}" && test ! -e "${MNT}" && test ! -e "${BASELINE}.md5"
     CHECK_RESULT $? 0 0 "cleanup left artifacts: image=$(test -e "${IMG}" && echo yes || echo no) mnt=$(test -e "${MNT}" && echo yes || echo no)"
