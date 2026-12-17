@@ -28,7 +28,7 @@ function run_test() {
     LOG_INFO "Start to run test."
     curl-config --built-shared | grep "yes"
     CHECK_RESULT $? 0 0 "check bnd curl-config --built-shared failed"
-    test -s "$(curl-config --ca 2>/dev/null)"
+    curl-config --ca 2>/dev/null | grep -F "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem"
     CHECK_RESULT $? 0 0 "check curl-config --ca failed"
     curl-config --cc | grep "gcc"
     CHECK_RESULT $? 0 0 "check curl-config --cc failed"
