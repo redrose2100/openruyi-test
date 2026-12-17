@@ -48,7 +48,9 @@ function post_test() {
     LOG_INFO "Start to restore the test environment."
     rm -rf ncat_log
     DNF_REMOVE
-    SSH_CMD "yum remove -y nmap; rm -f /home/${NODE2_USER}/ncat_log" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    LOG_INFO "removing nmap"
+    SSH_CMD "dnf remove -y nmap; rm -f /home/${NODE2_USER}/ncat_log" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    LOG_INFO "NODE2 rpm -q after remove: $(SSH_CMD "rpm -q nmap || true" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}")"
     LOG_INFO "End to restore the test environment."
 }
 
