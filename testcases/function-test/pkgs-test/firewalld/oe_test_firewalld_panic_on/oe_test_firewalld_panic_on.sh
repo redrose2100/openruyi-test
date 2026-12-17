@@ -22,7 +22,9 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL "openssh-clients"
-    SSH_CMD "sudo yum install -y firewalld" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    SSH_CMD "sudo dnf -y install firewalld" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    SSH_CMD "rpm -q firewalld" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    CHECK_RESULT $? 0 0 "firewalld is not installed on node 2 after dnf"
     FIREWALLD_START_REMOTE 2
     LOG_INFO "End of environmental preparation!"
 }

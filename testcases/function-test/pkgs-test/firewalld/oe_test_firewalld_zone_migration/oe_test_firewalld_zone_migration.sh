@@ -22,14 +22,18 @@ function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     sshpass_status=1
     P_SSH_CMD --node 2 --cmd "which sshpass" || {
-	    P_SSH_CMD --node 2 --cmd "yum install sshpass -y"
+	    P_SSH_CMD --node 2 --cmd "dnf -y install sshpass"
             sshpass_status=0
     }
+    P_SSH_CMD --node 2 --cmd "rpm -q sshpass"
+    CHECK_RESULT $? 0 0 "sshpass is not installed on node 2 after dnf"
     # node 2 上由 sshpass 拉起 ssh；基础镜像没有客户端时 sshpass 只会报
     # "SSHPASS: Failed to run command: No such file or directory"。
     P_SSH_CMD --node 2 --cmd "which ssh" ||
-        P_SSH_CMD --node 2 --cmd "yum install openssh-clients -y"
+        P_SSH_CMD --node 2 --cmd "dnf -y install openssh-clients"
     CHECK_RESULT $? 0 0 "node 2 needs an ssh client for the sshpass checks"
+    P_SSH_CMD --node 2 --cmd "rpm -q openssh-clients"
+    CHECK_RESULT $? 0 0 "openssh-clients is not installed on node 2 after dnf"
 
     LOG_INFO "Start firewalld"
     DNF_INSTALL firewalld
