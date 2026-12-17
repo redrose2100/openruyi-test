@@ -22,7 +22,7 @@ source ./common.sh
 
 function config_params() {
     LOG_INFO "Start to config params of the case."
-    EXECUTE_T="60m"
+    EXECUTE_T="20m"
     LOG_INFO "End to config params of the case."
 }
 
