@@ -27,6 +27,13 @@ function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}"
+    LOG_INFO "chrony package: $(rpm -q chrony 2>&1 || true)"
+    LOG_INFO "chronyd is-enabled: $(systemctl is-enabled chronyd 2>&1 || true)"
+    LOG_INFO "chronyd is-active: $(systemctl is-active chronyd 2>&1 || true)"
+    LOG_INFO "chronyd status: $(systemctl status --no-pager --lines=0 chronyd 2>&1 || true)"
+    if ! systemctl is-active --quiet chronyd; then
+        LOG_INFO "chronyd journal (tail 20): $(journalctl -u chronyd -n 20 --no-pager 2>&1 || true)"
+    fi
     LOG_INFO "End to prepare the test environment."
 }
 
