@@ -51,10 +51,10 @@ function run_test() {
 
     byacc -l ./common/test.y -o ./tmp/test_l.tab.c
     cat ./tmp/test_l.tab.c | grep "#line"
-    CHECK_RESULT $? 0 "Failed option: -l" 0 
+    CHECK_RESULT $? 0 0 "Failed option: -l"
     byacc --no-lines ./common/test.y -o ./tmp/test_ll.tab.c
     cat ./tmp/test_ll.tab.c | grep "#line"
-    CHECK_RESULT $? 0 "Failed option: --no-lines" 0
+    CHECK_RESULT $? 0 0 "Failed option: --no-lines"
 
     LOG_INFO "Finish test!"
 

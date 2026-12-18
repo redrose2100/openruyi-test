@@ -54,7 +54,7 @@ function run_test() {
             i=$(($i - 1))
         done
         [ "$(pwd)" == "/mnt" ]
-        CHECK_RESULT $? 0 "Check pwd failed."
+        CHECK_RESULT $? 0 0 "Check pwd failed."
         SLEEP_WAIT 10
         end_time=$(date +%s)
         exec_time=$(expr $(("$end_time" - "$start_time")))
