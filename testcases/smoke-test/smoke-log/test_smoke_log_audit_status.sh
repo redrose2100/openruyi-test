@@ -14,7 +14,7 @@
 # @Contact   :   openruyi@osssc.ac.cn
 # @Date      :   2026-12-18
 # @License   :   Mulan PSL v2
-# @Desc      :   Smoke test: auditctl reports the audit subsystem status when packaged
+# @Desc      :   Smoke test: auditctl reports the audit subsystem status
 # @TC        :   TC-SMOKE-LOG-10
 # #############################################
 
@@ -25,10 +25,8 @@ TEST_DIR="/tmp/smoke_log_audit_status_optional"
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    if ! command -v auditctl >/dev/null 2>&1; then
-        LOG_INFO "[skip-optional] auditctl not packaged"
-        exit 0
-    fi
+    DNF_INSTALL "audit"
+    command -v auditctl >/dev/null 2>&1 || { LOG_ERROR "audit 安装了但 auditctl 不存在"; exit 1; }
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}"
     LOG_INFO "End to prepare the test environment."

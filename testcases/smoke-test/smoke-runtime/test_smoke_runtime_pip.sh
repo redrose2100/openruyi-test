@@ -14,7 +14,7 @@
 # @Contact   :   openruyi@osssc.ac.cn
 # @Date      :   2026-12-18
 # @License   :   Mulan PSL v2
-# @Desc      :   Smoke test: pip is usable when packaged (optional component)
+# @Desc      :   Smoke test: pip is usable
 # @TC        :   TC-SMOKE-RUNTIME-02
 # #############################################
 
@@ -25,10 +25,8 @@ TEST_DIR="/tmp/smoke_runtime_pip_optional"
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    if ! command -v pip3 >/dev/null 2>&1 && ! python3 -m pip --version >/dev/null 2>&1; then
-        LOG_INFO "[skip-optional] pip not packaged"
-        exit 0
-    fi
+    DNF_INSTALL "python-pip"
+    command -v pip3 >/dev/null 2>&1 || command -v pip >/dev/null 2>&1 || { LOG_ERROR "python-pip 安装了但 pip3/pip 不存在"; exit 1; }
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}"
     LOG_INFO "End to prepare the test environment."

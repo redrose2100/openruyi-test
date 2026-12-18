@@ -4,7 +4,7 @@
     "machine num": 1,
     "cases": [
         {
-            "name": "test_smoke_log_audit_status_optional"
+            "name": "test_smoke_log_audit_status"
         },
         {
             "name": "test_smoke_log_chronyd_running"

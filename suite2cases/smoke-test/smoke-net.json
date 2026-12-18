@@ -7,7 +7,7 @@
             "name": "test_smoke_net_default_route"
         },
         {
-            "name": "test_smoke_net_ethtool_optional"
+            "name": "test_smoke_net_ethtool"
         },
         {
             "name": "test_smoke_net_getent_hosts"

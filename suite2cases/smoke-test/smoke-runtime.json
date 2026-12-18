@@ -13,7 +13,7 @@
             "name": "test_smoke_runtime_ldd"
         },
         {
-            "name": "test_smoke_runtime_make_optional"
+            "name": "test_smoke_runtime_make"
         },
         {
             "name": "test_smoke_runtime_openssl"
@@ -22,7 +22,7 @@
             "name": "test_smoke_runtime_perl"
         },
         {
-            "name": "test_smoke_runtime_pip_optional"
+            "name": "test_smoke_runtime_pip"
         },
         {
             "name": "test_smoke_runtime_python3"

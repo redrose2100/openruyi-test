@@ -7,7 +7,7 @@
             "name": "test_smoke_text_awk"
         },
         {
-            "name": "test_smoke_text_diff_optional"
+            "name": "test_smoke_text_diff"
         },
         {
             "name": "test_smoke_text_grep"
