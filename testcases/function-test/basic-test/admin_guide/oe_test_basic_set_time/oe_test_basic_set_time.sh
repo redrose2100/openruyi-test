@@ -94,8 +94,10 @@ function post_test() {
     clock_restore_rc=$?
     [ "${clock_restore_rc}" -eq 0 ] || LOG_ERROR "restore system clock failed, current=$(date '+%F %T')"
     CHECK_RESULT "${clock_restore_rc}" 0 0 "restore system clock failed"
-    [ -n "${localzone}" ] && timedatectl set-timezone "${localzone}" || true
+    # 立刻恢复 NTP：时钟已复位，让 chronyd 尽快把时间校准到真实时刻；
+    # 放到函数末尾会因后续任一步失败/被杀而永远执行不到（本用例原 bug 的一部分）。
     timedatectl set-ntp yes || true
+    [ -n "${localzone}" ] && timedatectl set-timezone "${localzone}" || true
     LOG_INFO "Finish environment cleanup."
 }
 
