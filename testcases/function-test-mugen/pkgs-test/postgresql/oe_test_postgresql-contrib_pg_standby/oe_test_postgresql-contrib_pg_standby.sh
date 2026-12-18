@@ -15,6 +15,9 @@
 # @License   :   Mulan PSL v2
 # @Desc      :   pg_standby
 # ############################################
+# TODO(developer): pg_standby 已从 PostgreSQL 上游移除（PG 14 起），openRuyi 的
+# postgresql 18.4 (%files contrib) 不再提供该命令；用例保留但跳过，待 developer
+# 判是否该删。
 # shellcheck disable=SC1091,SC2046
 
 source ../common/lib.sh
@@ -24,8 +27,8 @@ function pre_test() {
     postgresql_install
     mkdir -p /var/lib/pgsql/standby_log
     if ! rpm -ql postgresql-contrib | grep bin | grep pg_standby; then
-        LOG_INFO "The command pg_standby does not exist."
-        exit 0
+        LOG_WARN "pg_standby is deprecated and no longer shipped (removed upstream since PG 14; postgresql-contrib 18.4 has no such binary), skipped"
+        exit 255
     fi
     LOG_INFO "End to prepare the test environment."
 }
