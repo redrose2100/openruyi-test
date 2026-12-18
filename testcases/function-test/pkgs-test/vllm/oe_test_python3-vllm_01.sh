@@ -22,9 +22,8 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL "python-vllm"
-    if ! rpm -q python-vllm; then
-        exit 255
-    fi
+    rpm -q python-vllm
+    CHECK_RESULT $? 0 0 "python-vllm is not installed after DNF_INSTALL"
     LOG_INFO "End of environmental preparation!"
 }
 
