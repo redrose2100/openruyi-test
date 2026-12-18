@@ -19,6 +19,7 @@
 # #############################################
 
 source "${OET_PATH}/libs/locallibs/common_lib.sh"
+source "${OET_PATH}/testcases/smoke-test/smoke-net/common/net_common.sh"
 
 EXECUTE_T=60
 TEST_DIR="/tmp/smoke_net_getent_hosts"
@@ -35,9 +36,7 @@ function run_test() {
 
     getent hosts localhost >"${TEST_DIR}/localhost.lookup" 2>"${TEST_DIR}/getent.err"
     getent_rc=$?
-    # 回环名可以解析到 IPv4 127.0.0.0/8，也可以解析到 IPv6 ::1（压缩或展开写法），
-    # 本镜像先返回 ::1 属合法排序，不按 IPv4 单一族判红。
-    loopback=$(awk '($1 == "::1" || $1 ~ /^127\.[0-9]+\.[0-9]+\.[0-9]+$/ || $1 ~ /^0*:0*:0*:0*:0*:0*:0*:0*1$/) && $0 ~ /localhost/ {n++} END {print n + 0}' "${TEST_DIR}/localhost.lookup")
+    loopback=$(loopback_hits "${TEST_DIR}/localhost.lookup")
     hosts_entries=$(grep -vE '^[[:space:]]*(#|$)' /etc/hosts | wc -l)
     malformed=$(awk '!/^[[:space:]]*#/ && NF > 0 && NF < 2 {print}' /etc/hosts | wc -l)
 
