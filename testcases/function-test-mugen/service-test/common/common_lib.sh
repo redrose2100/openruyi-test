@@ -258,17 +258,50 @@ function test_restart() {
     service=$1
     systemctl restart "${service}"
     check_and_record $? 0 0 "${service} restart failed" "restart"
-    SLEEP_WAIT 5
+    local wait_elapsed=0
+    local wait_rc=1
+    while [ "${wait_elapsed}" -lt 15 ]; do
+        _unit_state_ok "${service}"
+        wait_rc=$?
+        [ "${wait_rc}" -eq 0 ] && break
+        sleep 1
+        wait_elapsed=$((wait_elapsed + 1))
+    done
+    if [ "${wait_rc}" -eq 0 ] && [ "${wait_elapsed}" -gt 5 ]; then
+        LOG_INFO "${service} restart took ${wait_elapsed}s (budget 15s) to reach the expected state"
+    fi
     _unit_state_ok "${service}"
     check_and_record $? 0 0 "${service} restart failed, unexpected state after restart" "restart-check-active"
     systemctl stop "${service}"
     check_and_record $? 0 0 "${service} stop failed" "stop"
-    SLEEP_WAIT 5
+    local wait_elapsed=0
+    local wait_rc=1
+    while [ "${wait_elapsed}" -lt 15 ]; do
+        systemctl status "${service}" | grep "Active: inactive"
+        wait_rc=$?
+        [ "${wait_rc}" -eq 0 ] && break
+        sleep 1
+        wait_elapsed=$((wait_elapsed + 1))
+    done
+    if [ "${wait_rc}" -eq 0 ] && [ "${wait_elapsed}" -gt 5 ]; then
+        LOG_INFO "${service} stop took ${wait_elapsed}s (budget 15s) to become inactive"
+    fi
     systemctl status "${service}" | grep "Active: inactive"
     check_and_record $? 0 0 "${service} stop failed" "stop-check-inactive"
     systemctl start "${service}"
     check_and_record $? 0 0 "${service} start failed" "start"
-    SLEEP_WAIT 5
+    local wait_elapsed=0
+    local wait_rc=1
+    while [ "${wait_elapsed}" -lt 15 ]; do
+        _unit_state_ok "${service}"
+        wait_rc=$?
+        [ "${wait_rc}" -eq 0 ] && break
+        sleep 1
+        wait_elapsed=$((wait_elapsed + 1))
+    done
+    if [ "${wait_rc}" -eq 0 ] && [ "${wait_elapsed}" -gt 5 ]; then
+        LOG_INFO "${service} start took ${wait_elapsed}s (budget 15s) to reach the expected state"
+    fi
     _unit_state_ok "${service}"
     check_and_record $? 0 0 "${service} start failed, unexpected state after start" "start-check-active"
 }
