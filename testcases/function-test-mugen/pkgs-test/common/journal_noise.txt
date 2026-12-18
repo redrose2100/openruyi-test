@@ -42,3 +42,14 @@ Error opening rules directory: Error opening directory “/usr/local/share/polki
 # the message and the /run/gpm.pid path, so other gpm ERRORs still fail.
 # verified: 2026-12-16, openRuyi riscv64, gpm
 Failed to create reference to PID from file /run/gpm.pid
+
+# reason: etcd warns on every start that /var/lib/etcd is 0750 while it
+# recommends 0700. The directory mode is intentional in the package
+# (etcd.spec:135 install -dpm0750, :182 %attr(0750,etcd,etcd)), so the warning
+# is expected for this packaging and not a defect. The text travels in the JSON
+# "error" field, so its double quotes appear in the journal escaped as \" and
+# the entry keeps that escaping; the unescaped form never matches.
+# removal: drop it if etcd.spec switches the directory to 0700, or if etcd stops
+# emitting this warning.
+# verified: 2026-12-19 task189 "error":"directory \"/var/lib/etcd\" exist, but the permission is \"drwxr-x---\". The recommended permission is \"-rwx------\" to prevent possible unprivileged access to the data"
+directory \"/var/lib/etcd\" exist, but the permission is \"drwxr-x---\"
