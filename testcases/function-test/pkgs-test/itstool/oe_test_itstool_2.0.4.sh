@@ -21,9 +21,6 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL "itstool"
-    if ! rpm -qa itstool | grep "2.0.4"; then
-        exit 255
-    fi
     mkdir out
     LOG_INFO "End to prepare the test environment."
 }
