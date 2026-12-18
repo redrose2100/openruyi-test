@@ -27,6 +27,9 @@ function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}"
+    # sshd -T 读不到主机密钥会直接失败，镜像里没跑过 sshd-keygen 时先生成。
+    # 生成失败不判红，只留痕；结果仍由 sshd -T 的退出码与 stderr 决定。
+    ssh-keygen -A >"${TEST_DIR}/keygen.out" 2>"${TEST_DIR}/keygen.err"
     LOG_INFO "End to prepare the test environment."
 }
 
@@ -35,10 +38,11 @@ function run_test() {
 
     sshd -t >"${TEST_DIR}/sshd.out" 2>"${TEST_DIR}/sshd.err"
     sshd_rc=$?
-    effective=$(sshd -T 2>>"${TEST_DIR}/sshd.err" | grep -cE '^(port|permitrootlogin|passwordauthentication) ')
+    sshd -T >"${TEST_DIR}/effective.txt" 2>>"${TEST_DIR}/sshd.err"
     effective_rc=$?
+    effective=$(grep -cE '^(port|permitrootlogin|passwordauthentication) ' "${TEST_DIR}/effective.txt")
 
-    test "${sshd_rc}" -eq 0 && test "${effective}" -ge 2 && test -r /etc/ssh/sshd_config
+    test "${sshd_rc}" -eq 0 && test "${effective_rc}" -eq 0 && test "${effective}" -ge 2 && test -r /etc/ssh/sshd_config
     CHECK_RESULT $? 0 0 "sshd -t 应无语法错误且 sshd -T 能导出配置项, 实际: config_rc=${sshd_rc} effective_items=${effective} effective_rc=${effective_rc} stderr='$(cat "${TEST_DIR}/sshd.err")'"
 
     LOG_INFO "End to run test."
