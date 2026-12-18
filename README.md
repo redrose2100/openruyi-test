@@ -6,18 +6,18 @@ openRuyi 发行版的黑盒测试仓库：测试团队用可重复执行的脚�
 - 本仓库**不改 openRuyi 的构建配置与宏**。打包错误、宏定义缺失、版本号不一致一律提 issue 到发行版仓库，由发行版维护者修改；测试仓库只负责稳定复现。
 - 缺陷统一提到 <https://github.com/woqidaideshi/openRuyi-test/issues>，这是本项目的唯一缺陷入口。
 
-## 本分支（`main`）只放文档
+## 本分支（`master`）只放文档
 
-`main` 是**文档主干**，只包含 `README.md` 与 `doc/`，没有任何测试代码、框架、配置。
+`master` 是**文档主干**，只包含 `README.md` 与 `doc/`，没有任何测试代码、框架、配置。
 
 | 分支 | 内容 | 谁维护 |
 | --- | --- | --- |
-| `main` | 仓库落地页 + 治理/设计文档 | 全体，评审走文档 PR |
+| `master` | 仓库落地页 + 治理/设计文档 | 全体，评审走文档 PR |
 | `mugen` | 继承上游 mugen 框架的用例集，`testcases/*-mugen/` | 框架同步者 |
 | `openruyi` | 测试人员按 openRuyi 需求新增的用例 | 测试人员 |
 | `os` | 自由新增的自动化用例（已清空过 `suite2cases/` 与 `testcases/`） | 自动化作者 |
 
-**代码不在 `main`。** 要跑用例、要改用例，请切到 `openruyi` 或 `os` 分支；三个代码分支的分工、改动流向与 `main` 的定位见 [doc/分支模型.md](doc/分支模型.md)。
+**代码不在 `master`。** 要跑用例、要改用例，请切到 `openruyi` 或 `os` 分支；三个代码分支的分工、改动流向与 `master` 的定位见 [doc/分支模型.md](doc/分支模型.md)。
 
 ## 文档索引
 
@@ -27,19 +27,19 @@ openRuyi 发行版的黑盒测试仓库：测试团队用可重复执行的脚�
 | --- | --- |
 | [doc/测试用例架构.md](doc/测试用例架构.md) | 目录树、9 个顶层类别与平台 `suiteTestType` 的对应、2 层/3 层深度规则、`testcases` 与 `suite2cases` 同构、套件与用例的区别、命名规则、json 字段含义 |
 | [doc/smoke-test设计.md](doc/smoke-test设计.md) | smoke 的设计原则、10 个套件按模块划分、每套 10 例共 100 例的理由与清单 |
-| [doc/分支模型.md](doc/分支模型.md) | `mugen` / `os` / `openruyi` 三分支分工、改动流向、"`main` 只放文档"的理由 |
+| [doc/分支模型.md](doc/分支模型.md) | `mugen` / `os` / `openruyi` 三分支分工、改动流向、"`master` 只放文档"的理由 |
 
-治理类文档（从代码分支迁入，正文未改，原文件名保留）：
+治理类文档（从代码分支收拢，正文未改，原文件名保留）：
 
-| 文档 | 内容 | 迁入来源 |
-| --- | --- | --- |
-| [doc/commit规范说明.md](doc/commit规范说明.md) | Conventional Commits 规范与流水线校验方式 | `master` |
-| [doc/suite2cases校验规则说明.md](doc/suite2cases校验规则说明.md) | `suite2cases/` JSON 的 12 条校验规则、字段继承语义、运行时风险检查 | `master` |
-| [doc/测试用例检视规范.md](doc/测试用例检视规范.md) | 用例命名、拆分/合并、注释与临时文件要求、PR 检视口径 | `master` |
-| [doc/非root用户支持说明.md](doc/非root用户支持说明.md) | 普通用户登录 + `sudo` 提权的配置、部署路径变化、常见问题 | `master` |
-| [doc/外部依赖跳过规范.md](doc/外部依赖跳过规范.md) | 依赖外部资源时 `exit 255` 跳过的唯一写法与自证要求 | `os`（`master` 无此文件，`os`/`mugen`/`openruyi` 三分支均有） |
+| 文档 | 内容 |
+| --- | --- |
+| [doc/commit规范说明.md](doc/commit规范说明.md) | Conventional Commits 规范与流水线校验方式 |
+| [doc/suite2cases校验规则说明.md](doc/suite2cases校验规则说明.md) | `suite2cases/` JSON 的 12 条校验规则、字段继承语义、运行时风险检查 |
+| [doc/测试用例检视规范.md](doc/测试用例检视规范.md) | 用例命名、拆分/合并、注释与临时文件要求、PR 检视口径 |
+| [doc/非root用户支持说明.md](doc/非root用户支持说明.md) | 普通用户登录 + `sudo` 提权的配置、部署路径变化、常见问题 |
+| [doc/外部依赖跳过规范.md](doc/外部依赖跳过规范.md) | 依赖外部资源时 `exit 255` 跳过的唯一写法与自证要求 |
 
-> 迁入的治理文档里引用的脚本与目录（`.github/scripts/check_suite_cases.py`、`libs/locallibs/check_environment.py`、`mugen.sh`、`check_casename.py` 等）都在**代码分支**上，`main` 不承载这些文件；阅读这些路径时请对照 `os` / `openruyi` / `mugen` 分支。
+> 上述治理文档引用的脚本与目录（`.github/scripts/check_suite_cases.py`、`libs/locallibs/check_environment.py`、`mugen.sh`、`check_casename.py` 等）都在**代码分支**上，`master` 不承载这些文件；阅读这些路径时请对照 `os` / `openruyi` / `mugen` 分支。
 
 ## 如何跑一轮测试
 
