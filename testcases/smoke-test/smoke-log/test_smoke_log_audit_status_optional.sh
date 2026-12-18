@@ -39,6 +39,12 @@ function run_test() {
 
     auditctl -s >"${TEST_DIR}/audit.log" 2>"${TEST_DIR}/audit.err"
     audit_rc=$?
+    # 环境不具备（内核未启用 audit，auditctl 打不开 netlink socket）→ 留痕跳过，
+    # 不是把红改成绿：只在这个确切错误上跳过，其余非零 rc 仍按下面三条断言判红。
+    if [ "${audit_rc}" -ne 0 ] && grep -qi 'Cannot open netlink audit socket' "${TEST_DIR}/audit.err"; then
+        LOG_WARN "skip: kernel audit is disabled, auditctl cannot open the netlink socket (rc=${audit_rc}, stderr=$(tr '\n' '|' <"${TEST_DIR}/audit.err"))"
+        return
+    fi
     enabled=$(grep -cE '^enabled[[:space:]]+[0-9]+' "${TEST_DIR}/audit.log")
     pid_field=$(awk '/^pid[[:space:]]+/ {print $2}' "${TEST_DIR}/audit.log")
 
