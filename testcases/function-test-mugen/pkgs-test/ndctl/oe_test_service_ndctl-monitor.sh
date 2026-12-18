@@ -24,8 +24,8 @@ function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL ndctl
     ndctl monitor | grep "no dimms to monitor, exiting" && {
-        LOG_INFO "The environment does not support test!"
-        exit 0
+        LOG_WARN "no NVDIMM to monitor (ndctl reports no dimms), skipped"
+        exit 255
     }
     LOG_INFO "End of environmental preparation!"
 }

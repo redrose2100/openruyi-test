@@ -23,8 +23,8 @@ function pre_test() {
     DNF_INSTALL "inetutils wget"
     frame="aarch64"
     [[ "${NODE1_FRAME}" = "${frame}" ]] && {
-        LOG_INFO "tunctl doesn't support aarch64."
-        exit 0
+        LOG_WARN "tunctl does not support aarch64 (NODE1_FRAME=${NODE1_FRAME}), skipped"
+        exit 255
     }
     if [[ "${NODE1_FRAME}" = "riscv64" ]]; then
         file="https://download.opensuse.org/repositories/openSUSE:/Factory:/RISCV/standard/riscv64/tunctl-1.5-28.1.riscv64.rpm"

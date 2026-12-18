@@ -22,8 +22,8 @@ source "${OET_PATH}"/libs/locallibs/common_lib.sh
 function config_params() {
     LOG_INFO "Start to config params of the case."
     if grep docker /proc/1/cgroup; then
-        LOG_INFO "The current environment is Docker."
-        exit 0
+        LOG_WARN "docker environment, skipped"
+        exit 255
     else
         test_user=nfs_test_$$
         server_dir=/home/nfs_server_$$

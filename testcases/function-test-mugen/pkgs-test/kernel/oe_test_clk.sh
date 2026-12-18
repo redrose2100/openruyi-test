@@ -22,8 +22,8 @@ source "${OET_PATH}/libs/locallibs/common_lib.sh"
 function run_test() {
     LOG_INFO "Start testing..."
     if [ "${NODE1_FRAME}" != "aarch64" ]; then
-        LOG_INFO "The environment does not support testing"
-        exit 0
+        LOG_WARN "requires aarch64 frame (NODE1_FRAME=${NODE1_FRAME}), skipped"
+        exit 255
     fi
     kernel_name=$(uname -r)
     cd /usr/lib/modules/"${kernel_name}"/kernel/drivers/clk ||return

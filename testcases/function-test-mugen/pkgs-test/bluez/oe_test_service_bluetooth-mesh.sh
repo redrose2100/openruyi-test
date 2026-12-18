@@ -22,8 +22,8 @@ source "../common/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     if ! lsmod | grep bluetooth; then
-        LOG_INFO "The environment does not support testing"
-        exit 0
+        LOG_WARN "bluetooth kernel module not loaded (no bluetooth hardware), skipped"
+        exit 255
     else
         DNF_INSTALL bluez
         hciconfig

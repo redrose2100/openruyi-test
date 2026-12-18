@@ -22,8 +22,8 @@ source "${OET_PATH}"/libs/locallibs/common_lib.sh
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     if grep docker /proc/1/cgroup; then
-        LOG_INFO "The current environment is Docker."
-        exit 0
+        LOG_WARN "Docker environment (docker in /proc/1/cgroup), skipped"
+        exit 255
     else
         DNF_INSTALL "dnsmasq bind-utils"
         cp /etc/dnsmasq.conf /etc/dnsmasq.conf.bak

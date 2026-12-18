@@ -23,8 +23,8 @@ source "$OET_PATH/testcases/function-test-mugen/pkgs-test/common/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     if ! lspci | grep -i audio; then
-        LOG_INFO "The environment does not support test"
-        exit 0
+        LOG_WARN "no audio controller on this machine (lspci has no audio device), skipped"
+        exit 255
     else
         DNF_INSTALL "speech-dispatcher alsa-utils"
         rpm -e --nodeps pulseaudio

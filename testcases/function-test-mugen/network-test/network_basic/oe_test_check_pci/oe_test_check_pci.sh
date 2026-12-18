@@ -22,8 +22,8 @@ function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL pciutils
     if ! lspci | grep "PCI bridge"; then
-        echo "The environment is not support!"
-        exit 0
+        LOG_WARN "no PCI bridge on this machine (lspci has no 'PCI bridge' entry), skipped"
+        exit 255
     fi
     LOG_INFO "End to prepare the test environment."
 }
