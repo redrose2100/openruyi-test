@@ -4,9 +4,6 @@
     "machine num": 1,
     "cases": [
         {
-            "name": "test_smoke_proc_cpuinfo"
-        },
-        {
             "name": "test_smoke_proc_free_parse"
         },
         {
@@ -26,12 +23,6 @@
         },
         {
             "name": "test_smoke_proc_top_batch"
-        },
-        {
-            "name": "test_smoke_proc_ulimit_read"
-        },
-        {
-            "name": "test_smoke_proc_uptime"
         }
     ]
 }

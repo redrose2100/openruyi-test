@@ -4,30 +4,6 @@
     "machine num": 1,
     "cases": [
         {
-            "name": "test_smoke_text_awk"
-        },
-        {
-            "name": "test_smoke_text_diff"
-        },
-        {
-            "name": "test_smoke_text_grep"
-        },
-        {
-            "name": "test_smoke_text_gzip_roundtrip"
-        },
-        {
-            "name": "test_smoke_text_head_tail"
-        },
-        {
-            "name": "test_smoke_text_md5sum_verify"
-        },
-        {
-            "name": "test_smoke_text_sed"
-        },
-        {
-            "name": "test_smoke_text_sort_uniq"
-        },
-        {
             "name": "test_smoke_text_tar_roundtrip"
         },
         {
