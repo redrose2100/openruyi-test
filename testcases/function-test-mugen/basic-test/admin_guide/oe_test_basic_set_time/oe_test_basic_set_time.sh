@@ -30,7 +30,23 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
+    # 单条 EXIT trap：结束时间与恢复时钟必须写在同一个 trap 里，两个 trap 会互相覆盖。
+    _got_signal=0
+    _restore_clock() { date -s "${current_time}" >/dev/null 2>&1 || true; }
+    _on_exit() {
+        local rc=$?
+        # 先恢复时钟再打 timing 行：顺序反了，end 会带上跳变后的时间戳，把问题掩盖掉
+        _restore_clock
+        if [ "${_got_signal}" = "1" ]; then
+            # TERM/INT 退出时 $? 是 128+N（信号导致的退出码），不是用例结论
+            LOG_WARN "[case-timing] end $(date +%s) $(date +%FT%T) exit=${rc} reason=signal"
+        else
+            LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=${rc} reason=exit"
+        fi
+    }
+    trap '_got_signal=1; exit 130' INT
+    trap '_got_signal=1; exit 143' TERM
+    trap '_on_exit' EXIT
     LOG_INFO "Start executing testcase!"
     timedatectl | grep "Local time"
     CHECK_RESULT $?
@@ -41,12 +57,15 @@ function run_test() {
     CHECK_RESULT $?
     timedatectl set-ntp no
     SLEEP_WAIT 5
-    # systemd 拒绝把时钟设置到编译时间之前，因此使用相对当前时间的将来时间点
-    target_date=$(date -d '+2 days' '+%Y-%m-%d')
-    timedatectl set-time "${target_date}"
+    # systemd 拒绝把时钟设置到编译时间之前，因此使用相对当前时间的将来时间点。
+    # 只前跳 5 分钟：前跳 2 天会让墙钟 elapsed 瞬间超过 1800s 硬超时，旧 runner 直接 killpg。
+    # 必须给完整时间戳：set-time 接受部分格式并把缺失部分归零，
+    # 报告 173 的 48 条污染正是 set-time 2026-12-18 被补成 00:00:00 造成的。
+    target_time=$(date -d '+5 minutes' '+%Y-%m-%d %H:%M:%S')
+    timedatectl set-time "${target_time}"
     SLEEP_WAIT 5
     CHECK_RESULT $?
-    timedatectl | grep "Local time" | grep "${target_date}"
+    timedatectl | grep "Local time" | grep -F "${target_time%:*}"
     CHECK_RESULT $?
     timedatectl set-time 03:04:05
     SLEEP_WAIT 5
@@ -65,9 +84,13 @@ function run_test() {
 
 function post_test() {
     LOG_INFO "start environment cleanup."
-    # 恢复现场失败不应影响用例结果
     timedatectl set-ntp no || true
-    timedatectl set-time "${current_time}" || true
+    # 用 date -s 恢复：set-time 子命令会撞 systemd 的编译时间下限（见 run_test 注释），
+    # 同套件的 oe_test_basic_Hwclcok_setting、oe_test_basic_date_common 都用 date -s 恢复成功。
+    date -s "${current_time}"
+    clock_restore_rc=$?
+    [ "${clock_restore_rc}" -eq 0 ] || LOG_ERROR "restore system clock failed, current=$(date '+%F %T')"
+    CHECK_RESULT "${clock_restore_rc}" 0 0 "restore system clock failed"
     [ -n "${localzone}" ] && timedatectl set-timezone "${localzone}" || true
     timedatectl set-ntp yes || true
     LOG_INFO "Finish environment cleanup."
