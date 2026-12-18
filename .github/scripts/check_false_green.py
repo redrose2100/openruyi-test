@@ -37,9 +37,19 @@ mode≠0 时「相等即失败」。因此只有 actual 与 expect 同时是字�
                 time_out 变成多行，未加引号的 `SLEEP_WAIT $TIMEOUT` 把多出来的词当成
                 参数，实测 `--mode '10000'`、`--mode '['`、`只支持小时(h)` 三种症状
                 同一根因。所以整个用例只能有一处 EXECUTE_T，且必须是行首赋值。
-  FG011 error   pre_test() 函数体内出现 `exit 0`。mugen 把 exit 0 记成 passed，
-                于是"环境缺工具就跳过"的用例在缺工具的机器上假通过、什么都没测
-                （实测 5 个 *_optional 用例）。缺前置条件时用 exit 255 + LOG_WARN。
+                误报面是有意保留的：注释里提到 EXECUTE_T 也算违规，因为 mugen.sh
+                的 grep 不区分注释（上游 openscap 的 scanning_system 就踩在注释里）。
+                不要为了让这类命中消失而把规则改成跳过注释。
+  FG011 error   下列函数体内出现 `exit 0`。判定走 shell 词法，不看文本，所以
+                注释、LOG_INFO 文案、echo 出来的 fixture、grep "exit 0" 都不算。
+                  pre_test       mugen 把 exit 0 记成 passed，环境缺工具的用例在
+                                 缺工具的机器上假通过、什么都没测（实测 5 个
+                                 *_optional 用例）。
+                  config_params  common_lib.sh 无条件先调它，比 pre_test 更隐蔽：
+                                 用例还没跑到 pre_test/run_test 就被记 passed。
+                  run_test       exit 0 只有"跳过"和"提前成功"两种用途；前者用
+                                 exit 255 + LOG_WARN，后者写 `return 0` 更清楚。
+                post_test 不纳入：那里 exit 0 只提前结束清理，不改变判定。
 
 退出码：error 级违规（扣除 baseline）> 0 时为 1；warning/info 不影响退出码。
 FG009 只打 WARN：new-findings=<n> 是本次不在基线的条数，baseline-hits=<n> 是已在
@@ -542,6 +552,7 @@ def _fg010_findings(rel_path, raw_lines):
     实测 `--mode '10000'`、`--mode '['`、`只支持小时(h)` 三种报错都是这一根因：
     超时值被拆成了参数，而不是数字。因此计数按出现次数（grep -o 语义），不是行数。
     报告格式是 `文件:行:内容`，同一行上的多次出现合并为一条并注明次数。
+    注释里的提及同样算违规（grep 不看注释），这是有意保留的误报面。
     """
     hits = []
     for idx, line in enumerate(raw_lines):
@@ -598,11 +609,30 @@ def _exit_zero_in_code(code):
     return False
 
 
+# FG011 覆盖的函数与各自的判定理由。post_test 只提前结束清理，不改变判定，不纳入。
+FG011_FUNCTIONS = ("pre_test", "config_params", "run_test")
+FG011_REASON = {
+    "pre_test": "mugen records the case as passed even though nothing was tested",
+    "config_params": (
+        "common_lib.sh calls config_params unconditionally before pre_test/run_test, "
+        "so the case is recorded as passed before either of them starts"
+    ),
+    "run_test": (
+        "it only means skip or early success; an early success must use `return 0`"
+    ),
+}
+
+
 def _fg011_findings(rel_path, code_lines, raw_lines):
-    """pre_test() 函数体内的 `exit 0`：mugen 记为 passed，用例什么也没测。"""
+    """pre_test()/config_params()/run_test() 里的 `exit 0`。
+
+    判定只看 shell 词法（_exit_zero_in_code），所以注释、LOG_INFO 文案、echo 出来
+    的 fixture、`grep "exit 0"` 的参数都不会命中。post_test 不纳入。
+    """
     findings = []
     for function, start, end in _function_spans(code_lines):
-        if function != "pre_test":
+        reason = FG011_REASON.get(function)
+        if reason is None:
             continue
         for idx in range(start, end + 1):
             if not _exit_zero_in_code(code_lines[idx]):
@@ -612,9 +642,9 @@ def _fg011_findings(rel_path, code_lines, raw_lines):
                     rel_path,
                     idx + 1,
                     "FG011",
-                    "`exit 0` in pre_test() makes mugen record the case as passed even "
-                    "though nothing was tested; skip must fail loudly (exit 255 + LOG_WARN): %s"
-                    % raw_lines[idx].strip(),
+                    "`exit 0` in %s(): %s; a skip must fail loudly "
+                    "(exit 255 + LOG_WARN): %s"
+                    % (function, reason, raw_lines[idx].strip()),
                 )
             )
     return findings
@@ -1202,11 +1232,46 @@ SELF_TEST_CASES = {
             "export EXECUTE_T=60",
         ],
     ),
+    # FG010 正对照：注释里的第二次提及同样被 mugen.sh 的 grep 命中
+    # （上游 openscap/oe_test_scanning_system.sh 的形态）
+    "fg010_comment.sh": (
+        "FG010",
+        [
+            'EXECUTE_T="60m"',
+            "# the whole 60m of EXECUTE_T is spent in this scan",
+        ],
+    ),
     # FG011：缺工具就 exit 0，mugen 记 passed
     "fg011.sh": (
         "FG011",
         [
             "function pre_test() {",
+            "    command -v ethtool >/dev/null 2>&1",
+            "    if [ $? -ne 0 ]; then",
+            '        LOG_WARN "ethtool is missing, skipping the case"',
+            "        exit 0",
+            "    fi",
+            "}",
+        ],
+    ),
+    # FG011：config_params 无条件先跑，exit 0 比 pre_test 更早把用例记 passed
+    "fg011_config_params.sh": (
+        "FG011",
+        [
+            "function config_params() {",
+            "    command -v ethtool >/dev/null 2>&1",
+            "    if [ $? -ne 0 ]; then",
+            '        LOG_WARN "ethtool is missing, skipping the case"',
+            "        exit 0",
+            "    fi",
+            "}",
+        ],
+    ),
+    # FG011：run_test 的 exit 0 只能表示跳过或提前成功，两者都不该这么写
+    "fg011_run_test.sh": (
+        "FG011",
+        [
+            "function run_test() {",
             "    command -v ethtool >/dev/null 2>&1",
             "    if [ $? -ne 0 ]; then",
             '        LOG_WARN "ethtool is missing, skipping the case"',
@@ -1262,6 +1327,12 @@ SELF_TEST_CLEAN = {
         "EXECUTE_T=600",
         'LOG_INFO "the case budget is set above; do not read the variable back"',
     ],
+    # FG010 反对照：上游 mugen 的缩进 + 引号赋值，只有一个 EXECUTE_T，不能报
+    "clean_fg010_mugen.sh": [
+        "function pre_test() {",
+        '    EXECUTE_T="600m"',
+        "}",
+    ],
     # FG011：pre_test 缺前置条件时 exit 255 + LOG_WARN，允许
     "clean_fg011.sh": [
         "function pre_test() {",
@@ -1270,6 +1341,30 @@ SELF_TEST_CLEAN = {
         '        LOG_WARN "ethtool is missing"',
         "        exit 255",
         "    fi",
+        "}",
+    ],
+    # FG011：run_test 的正常结束用 return 0，不是 exit 0
+    "clean_fg011_run_test.sh": [
+        "function run_test() {",
+        "    command -v ethtool >/dev/null 2>&1",
+        '    test "$?" -ne 0 && return 1',
+        "    return 0",
+        "}",
+    ],
+    # FG011：post_test 里的 exit 0 只提前结束清理，不改变判定，不能报
+    "clean_fg011_post_test.sh": [
+        "function post_test() {",
+        "    rm -rf /tmp/oe_test_fg011",
+        "    exit 0",
+        "}",
+    ],
+    # FG011：文本里的 "exit 0" 一律不是违规（注释、日志文案、fixture、grep 参数）
+    "clean_fg011_text.sh": [
+        "function pre_test() {",
+        "    # exit 0 would make mugen record this case as passed",
+        '    LOG_INFO "the helper reports exit 0 when everything is fine"',
+        '    grep "exit 0" "${LOG}" || true',
+        "    printf '%s\\n' 'if [ -z \"${x}\" ]; then exit 0; fi' >/tmp/fg011_fixture.sh",
         "}",
     ],
     # FG009：释放动作先执行、断言在其后，不能报
@@ -1366,14 +1461,36 @@ def run_self_test():
                 "FG010 prefix sample: expected one hit explaining the missing leading assignment, got %s"
                 % "; ".join(item.format() for item in fg010_prefix)
             )
-        fg011 = by_file.get("fg011.sh", [])
-        if len(fg011) == 1 and fg011[0].line == 6:
-            print("FG011 ok (exit 0 inside pre_test flagged)")
+        fg010_comment = by_file.get("fg010_comment.sh", [])
+        if (
+            len(fg010_comment) == 1
+            and fg010_comment[0].line == 3
+            and "occurs 2 times" in fg010_comment[0].message
+        ):
+            print("FG010 ok (comment mention is in scope)")
         else:
             failures.append(
-                "FG011 sample: expected one hit at line 6, got %s"
-                % "; ".join(item.format() for item in fg011)
+                "FG010 comment sample: expected the comment-only second mention at line 3, got %s"
+                % "; ".join(item.format() for item in fg010_comment)
             )
+        fg011_samples = {
+            "fg011.sh": "pre_test",
+            "fg011_config_params.sh": "config_params",
+            "fg011_run_test.sh": "run_test",
+        }
+        for name, function in fg011_samples.items():
+            hits = by_file.get(name, [])
+            if (
+                len(hits) == 1
+                and hits[0].line == 6
+                and ("in %s()" % function) in hits[0].message
+            ):
+                print("FG011 ok (exit 0 inside %s() flagged)" % function)
+            else:
+                failures.append(
+                    "FG011 sample %s: expected one hit at line 6 naming %s(), got %s"
+                    % (name, function, "; ".join(item.format() for item in hits))
+                )
 
         # 真实回归样例：命中的行号必须是 2（第 1 行是 shebang），且只有一条 FG008
         prefix_hits = [

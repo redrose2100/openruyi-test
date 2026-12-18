@@ -13,3 +13,25 @@
 testcases/function-test/package-mgmt/package-mgmt/test_package_mgmt_upgrade_downgrade.sh:62:FG010
 testcases/function-test/storage-fs/storage-fs-multi/test_storage_fs_node_upgrade_reboot.sh:103:FG010
 testcases/function-test/storage-fs/storage-fs-multi/test_storage_fs_node_upgrade_reboot.sh:136:FG010
+#
+# FG011 (exit 0 in pre_test / config_params / run_test) on the mugen tree at
+# c07416f10: 15 pre_test + 1 config_params + 1 run_test. Land the rule first
+# with this debt, fix the cases, then delete these entries in the same push so
+# the ratchet cannot treat the fixed cases as still violating.
+testcases/function-test-mugen/basic-test/os-basic/oe_test_disk_tuned_set/oe_test_disk_tuned_set.sh:32:FG011
+testcases/function-test-mugen/network-test/network_basic/oe_test_check_pci/oe_test_check_pci.sh:26:FG011
+testcases/function-test-mugen/network-test/network_virtual/oe_test_modprobe_tun/oe_test_modprobe_tun.sh:27:FG011
+testcases/function-test-mugen/pkgs-test/bluez/oe_test_service_bluetooth-mesh.sh:26:FG011
+testcases/function-test-mugen/pkgs-test/bluez/oe_test_service_bluetooth.sh:26:FG011
+testcases/function-test-mugen/pkgs-test/java-17-openjdk/oe_test_keytool.sh:31:FG011
+testcases/function-test-mugen/pkgs-test/kernel/oe_test_clk.sh:26:FG011
+testcases/function-test-mugen/pkgs-test/ndctl/oe_test_service_ndctl-monitor.sh:28:FG011
+testcases/function-test-mugen/pkgs-test/postgresql/oe_test_postgresql-contrib_pg_standby/oe_test_postgresql-contrib_pg_standby.sh:28:FG011
+testcases/function-test-mugen/pkgs-test/speech-dispatcher/oe_test_service_speech-dispatcherd.sh:27:FG011
+testcases/function-test-mugen/pkgs-test/valgrind/oe_test_cg_merge_01.sh:26:FG011
+testcases/smoke-test-mugen/smoke/oe_test_ipv6_dnsmasq/oe_test_ipv6_dnsmasq.sh:26:FG011
+testcases/smoke-test-mugen/smoke/oe_test_losetup/oe_test_losetup.sh:26:FG011
+testcases/smoke-test-mugen/smoke/oe_test_nfs/oe_test_nfs.sh:26:FG011
+testcases/smoke-test-mugen/smoke/oe_test_nfs_03/oe_test_nfs_03.sh:26:FG011
+testcases/smoke-test-mugen/smoke/oe_test_os-prober_02/oe_test_os-prober_02.sh:27:FG011
+testcases/smoke-test-mugen/smoke/oe_test_rsyslog_10/oe_test_rsyslog_10.sh:26:FG011
