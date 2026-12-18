@@ -28,6 +28,9 @@ OLD_PASS="OldRuyi@123"
 NEW_PASS="NewRuyi@456"
 OTHER_PASS="OtherRuyi@789"
 SSH_OPTS="-tt -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10"
+# Set only if pre_test has to append to the main sshd_config; post_test restores
+# from this path and verifies the restore with sha256sum.
+SSHD_CONFIG_BAK=""
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
@@ -55,6 +58,40 @@ function pre_test() {
     mkdir -p /etc/ssh/sshd_config.d
     printf 'PasswordAuthentication yes\nUsePAM yes\n' >/etc/ssh/sshd_config.d/99-openruyi-test.conf
     systemctl restart sshd
+    # Unconditional evidence for the next run: the include wiring, the drop-in
+    # directory, and sshd's own view of both keys, whether or not the verdict
+    # below passes.
+    LOG_INFO "sshd include lines: $(grep -n '^\s*Include' /etc/ssh/sshd_config | tr '\n' '|')"
+    LOG_INFO "drop-in ls: $(ls -l /etc/ssh/sshd_config.d/ 2>&1 | tr '\n' '|')"
+    LOG_INFO "sshd -T passwordauth: $(sshd -T 2>&1 | grep -i passwordauth)"
+    LOG_INFO "sshd -T include: $(sshd -T 2>&1 | grep -i '^include')"
+    sshd_t_rc=0
+    sshd_t_out=$(sshd -t 2>&1) || sshd_t_rc=$?
+    LOG_INFO "sshd -t rc: ${sshd_t_rc}, out: $(printf '%s' "${sshd_t_out}" | tr '\n' '|')"
+    # A drop-in is only effective when the main config Includes sshd_config.d/*.conf
+    # and sshd accepts the file. If it still refuses, fall back once to the main
+    # config, which is backed up and restored with a sha256 check, and retry with
+    # the drop-in's permissions fixed; the verdict below is not relaxed.
+    if ! sshd -T 2>/dev/null | grep -qx "passwordauthentication yes"; then
+        if ! grep -qE '^[[:space:]]*Include[[:space:]]+/etc/ssh/sshd_config\.d/\*\.conf([[:space:]]|$)' /etc/ssh/sshd_config; then
+            SSHD_CONFIG_BAK="/etc/ssh/sshd_config.bak.$(date +%s)"
+            if cp -a /etc/ssh/sshd_config "${SSHD_CONFIG_BAK}"; then
+                if printf '\n# openruyi-test (auto-added, restored in post_test)\nPasswordAuthentication yes\nUsePAM yes\n' >>/etc/ssh/sshd_config; then
+                    LOG_WARN "sshd_config has no Include for sshd_config.d/*.conf (defect candidate, not asserted here); appended password authentication to the main config, backup ${SSHD_CONFIG_BAK}"
+                else
+                    LOG_WARN "backup ${SSHD_CONFIG_BAK} exists but appending to /etc/ssh/sshd_config failed; post_test restores the backup"
+                fi
+            else
+                SSHD_CONFIG_BAK=""
+                LOG_WARN "could not back up /etc/ssh/sshd_config; main config left untouched"
+            fi
+        fi
+        if ! sshd -T 2>/dev/null | grep -qx "passwordauthentication yes"; then
+            # The drop-in may exist but be unreadable to sshd: fix permissions once.
+            chmod 600 /etc/ssh/sshd_config.d/99-openruyi-test.conf 2>/dev/null
+        fi
+        systemctl restart sshd >/dev/null 2>&1
+    fi
     if ! sshd -T 2>/dev/null | grep -qx "passwordauthentication yes"; then
         # The drop-in was written and sshd restarted, so a config that still refuses password
         # authentication is a failure of this case's own precondition, not the environment's.
@@ -120,6 +157,21 @@ function post_test() {
     fi
     if [ -f "${TEST_DIR}/other_user_created" ]; then
         userdel -rf "${OTHER_USER}" >/dev/null 2>&1
+    fi
+    if [ -n "${SSHD_CONFIG_BAK}" ] && [ -f "${SSHD_CONFIG_BAK}" ]; then
+        if cp -a "${SSHD_CONFIG_BAK}" /etc/ssh/sshd_config; then
+            restored_sum=$(sha256sum /etc/ssh/sshd_config | awk '{print $1}')
+            backup_sum=$(sha256sum "${SSHD_CONFIG_BAK}" | awk '{print $1}')
+            if [ "${restored_sum}" = "${backup_sum}" ]; then
+                systemctl restart sshd >/dev/null 2>&1
+                LOG_INFO "restored /etc/ssh/sshd_config from ${SSHD_CONFIG_BAK}; sha256 matches"
+                rm -f "${SSHD_CONFIG_BAK}"
+            else
+                LOG_ERROR "restored /etc/ssh/sshd_config sha256 ${restored_sum} does not match ${SSHD_CONFIG_BAK} (${backup_sum}); backup kept at ${SSHD_CONFIG_BAK}"
+            fi
+        else
+            LOG_ERROR "failed to copy ${SSHD_CONFIG_BAK} back to /etc/ssh/sshd_config; backup kept at ${SSHD_CONFIG_BAK}"
+        fi
     fi
     [ -f /etc/ssh/sshd_config.d/99-openruyi-test.conf ] && rm -f /etc/ssh/sshd_config.d/99-openruyi-test.conf && systemctl restart sshd >/dev/null 2>&1
     rm -rf "${TEST_DIR}"
