@@ -57,6 +57,10 @@ mode≠0 时「相等即失败」。因此只有 actual 与 expect 同时是字�
                 expect/mode 有缺省值（`expect_result=${2-0}` / `mode=${3-0}`），
                 断言照常工作，只是失败时没有 message。只报 warning、不进
                 gating/baseline，避免用存量噪声废掉 FG008 这道门禁。
+  CHECK_RESULT 的实参按 shell 词法切分：双引号内嵌套的 `$(...)`、其中的
+  再一层双引号、`\"`/`\'` 转义、`awk -F '"'` 都算同一个实参，不按空格裸切。
+  包装函数 `CHECK_RESULT "$1" "$2" "$3" "$4"`（实参全是与位置一一对应的
+  裸位置变量）的判据取决于调用者，静态无法判定，整条跳过、不进 baseline。
 
 退出码：error 级违规（扣除 baseline）> 0 时为 1；warning/info 不影响退出码。
 FG009 只打 WARN：new-findings=<n> 是本次不在基线的条数，baseline-hits=<n> 是已在
@@ -117,6 +121,7 @@ VACUOUS_COMMANDS = frozenset(
 
 ASSIGN_RC_RE = re.compile(r"^(?:local\s+|export\s+|declare\s+)?[A-Za-z_][A-Za-z0-9_]*=\$\?$")
 INT_RE = re.compile(r"^-?[0-9]+$")
+POSITIONAL_ARG_RE = re.compile(r"^\$(?:([1-9][0-9]*)|\{([1-9][0-9]*)\})$")
 GLOB_CHARS = "*?["
 
 SHELL_CONTINUATION_ENDINGS = ("\\", "|", "&&", "||")
@@ -380,6 +385,183 @@ def literal_of(raw):
     if inner.startswith("~") or "{" in inner or "}" in inner:
         return None
     return inner
+
+
+def _scan_single_quoted(code, i):
+    """code[i] 是单引号，返回配对单引号之后的下标（没有闭合则到行尾）。"""
+    end = code.find("'", i + 1)
+    return len(code) if end < 0 else end + 1
+
+
+def _scan_backtick(code, i):
+    """code[i] 是反引号，返回配对反引号之后的下标；`\\`` 转义不结束。"""
+    j = i + 1
+    length = len(code)
+    while j < length:
+        if code[j] == "\\":
+            j += 2
+            continue
+        if code[j] == "`":
+            return j + 1
+        j += 1
+    return length
+
+
+def _scan_command_substitution(code, i):
+    """code[i] 是 `$(` 的左括号，返回配对右括号之后的下标。
+
+    `$(...)` 内部重新按 shell 词法处理：单引号、双引号（可再嵌 `$(...)`）、
+    反引号、`\\` 转义、`${...}` 都不参与括号配对；只有未加引号的括号计数。
+    """
+    depth = 0
+    j = i
+    length = len(code)
+    while j < length:
+        char = code[j]
+        if char == "(":
+            depth += 1
+            j += 1
+        elif char == ")":
+            depth -= 1
+            j += 1
+            if depth == 0:
+                return j
+        elif char == "'":
+            j = _scan_single_quoted(code, j)
+        elif char == '"':
+            j = _scan_double_quoted(code, j)
+        elif char == "\\":
+            j += 2
+        elif char == "`":
+            j = _scan_backtick(code, j)
+        elif char == "$" and code[j:j + 2] == "$(":
+            j = _scan_command_substitution(code, j + 1)
+        elif char == "$" and code[j:j + 2] == "${":
+            j = _scan_braced(code, j + 1)
+        else:
+            j += 1
+    return length
+
+
+def _scan_braced(code, i):
+    """code[i] 是 `${` 的花括号，返回配对右花括号之后的下标（支持嵌套与引号）。"""
+    depth = 0
+    j = i
+    length = len(code)
+    while j < length:
+        char = code[j]
+        if char == "{":
+            depth += 1
+            j += 1
+        elif char == "}":
+            depth -= 1
+            j += 1
+            if depth == 0:
+                return j
+        elif char == "'":
+            j = _scan_single_quoted(code, j)
+        elif char == '"':
+            j = _scan_double_quoted(code, j)
+        elif char == "\\":
+            j += 2
+        elif char == "`":
+            j = _scan_backtick(code, j)
+        elif char == "$" and code[j:j + 2] == "$(":
+            j = _scan_command_substitution(code, j + 1)
+        elif char == "$" and code[j:j + 2] == "${":
+            j = _scan_braced(code, j + 1)
+        else:
+            j += 1
+    return length
+
+
+def _scan_double_quoted(code, i):
+    """code[i] 是双引号，返回配对双引号之后的下标。
+
+    `$()` / `${}` / 反引号内的内容不按外层引号处理，所以
+    `"$(cmd "inner arg")"` 里内层双引号不会提前结束外层实参。
+    """
+    j = i + 1
+    length = len(code)
+    while j < length:
+        char = code[j]
+        if char == "\\":
+            j += 2
+            continue
+        if char == '"':
+            return j + 1
+        if char == "$" and code[j:j + 2] == "$(":
+            j = _scan_command_substitution(code, j + 1)
+            continue
+        if char == "$" and code[j:j + 2] == "${":
+            j = _scan_braced(code, j + 1)
+            continue
+        if char == "`":
+            j = _scan_backtick(code, j)
+            continue
+        j += 1
+    return length
+
+
+CHECK_ARG_END = "\n;|&()"
+
+
+def split_check_args(code, start):
+    """从 START（CHECK_RESULT 之后）按 shell 词法切出实参原始文本。
+
+    引号、转义、`$(...)` / `${...}` / 反引号都保持在同一实参里；遇到未加引号
+    的控制操作符（`;` `|` `&` `(` `)` 或换行）即结束，所以
+    `[ -n "${x}" ] || CHECK_RESULT ...` 只取 `CHECK_RESULT` 之后的词。
+    """
+    args = []
+    i = start
+    length = len(code)
+    word_start = None
+    while i < length:
+        char = code[i]
+        if char in " \t\r":
+            if word_start is not None:
+                args.append(code[word_start:i])
+                word_start = None
+            i += 1
+            continue
+        if char in CHECK_ARG_END:
+            if word_start is not None:
+                args.append(code[word_start:i])
+            return args
+        if word_start is None:
+            word_start = i
+        if char == "'":
+            i = _scan_single_quoted(code, i)
+        elif char == '"':
+            i = _scan_double_quoted(code, i)
+        elif char == "\\":
+            i += 2
+        elif char == "`":
+            i = _scan_backtick(code, i)
+        elif char == "$" and code[i:i + 2] == "$(":
+            i = _scan_command_substitution(code, i + 1)
+        elif char == "$" and code[i:i + 2] == "${":
+            i = _scan_braced(code, i + 1)
+        else:
+            i += 1
+    if word_start is not None:
+        args.append(code[word_start:length])
+    return args
+
+
+def is_positional_forwarding(args):
+    """实参是否全是与位置一一对应的裸位置变量（包装函数形态）。"""
+    if not args:
+        return False
+    for index, raw in enumerate(args, 1):
+        match = POSITIONAL_ARG_RE.match(unquote(raw))
+        if not match:
+            return False
+        number = match.group(1) or match.group(2)
+        if int(number) != index:
+            return False
+    return True
 
 
 CHECK_RE = re.compile(r"(?<![\w.])CHECK_RESULT\b")
@@ -729,17 +911,11 @@ def analyze_file(rel_path, content):
 
         segment_start = code.rfind(";", 0, match.start()) + 1
         segment = code[segment_start:]
+        # 实参必须从 CHECK_RESULT 这个词之后按 shell 词法单独切，不能复用
+        # tokenize 的结果：tokenize 的词扫描在“双引号里再嵌 $(... "...")”时
+        # 会被内层引号提前截断，也会把 `|| CHECK_RESULT` 前面的词算进来。
         tokens = tokenize(segment)
-        if tokens and tokens[0][0] == "word" and unquote(tokens[0][1]) == "CHECK_RESULT":
-            tokens = tokens[1:]
-        args = []
-        closed = False
-        for kind, raw in tokens:
-            if kind == "op":
-                closed = True
-                continue
-            if not closed:
-                args.append(raw)
+        args = split_check_args(segment, match.end() - segment_start)
 
         findings.extend(_check_rules(rel_path, line_no, code_lines, idx, code, tokens, args))
 
@@ -840,6 +1016,11 @@ def _check_rules(rel_path, line_no, code_lines, idx, code, tokens, args):
                 )
             )
             break
+
+    # 包装函数 `CHECK_RESULT "$1" "$2" "$3" "$4"`：判据由调用者决定，
+    # 静态无法判定，整条跳过（FG008/FG012/FG001/FG002 都不适用）。
+    if is_positional_forwarding(args):
+        return findings
 
     # FG008: 0 个参数，或第 3 个位置存在且非整数字面量 -> 断言真失效
     mode_literal = "0"
@@ -1232,6 +1413,15 @@ SELF_TEST_CASES = {
             'CHECK_RESULT 127 0 "tool not visible to ${TEST_USER} (rc=127), this is not a ptrace denial"',
         ],
     ),
+    # FG008 真问题：message 顶掉 mode 槽，断言无法按预期运行
+    "fg008_message_in_mode.sh": (
+        "FG008",
+        [
+            'CHECK_RESULT $? 0 "Check pwd failed."',
+            'CHECK_RESULT $? 0 "Failed option: -l" 0',
+            'CHECK_RESULT $? "Test passed!" "Test failed!" "yes"',
+        ],
+    ),
     # FG008：0 个参数，common_lib.sh 走 `Missing parameter error code` 分支
     "fg008_zero_args.sh": (
         "FG008",
@@ -1420,6 +1610,22 @@ SELF_TEST_CLEAN = {
         "    printf '%s\\n' 'if [ -z \"${x}\" ]; then exit 0; fi' >/tmp/fg011_fixture.sh",
         "}",
     ],
+    # 实参按 shell 词法切分：双引号里嵌 $(...)，其内再嵌双引号，外层实参不被截断
+    "clean_quote_nested.sh": [
+        'CHECK_RESULT "$(P_SSH_CMD --node 2 --cmd "firewall-cmd --state")" "running" 0 "firewalld.service not running"',
+    ],
+    # $() 内的 \" 转义不能提前结束外层双引号
+    "clean_quote_escaped.sh": [
+        r'''CHECK_RESULT "$(su postgres -c "psql -d postgres -Atqc \"SELECT count(*) FROM pg_roles WHERE rolname='${role_name}';\"" )" 1 0 "role ${role_name} should exist exactly once"''',
+    ],
+    # awk -F '"'：单引号里的双引号只是普通字符
+    "clean_quote_awk.sh": [
+        r'''CHECK_RESULT "$(grep -r -i "checksum type=" DIR-algorithm |awk -F '"' '{print $2}' |uniq)" "sha256" 0 "default algorithm fail"''',
+    ],
+    # 包装函数：实参全是裸位置变量，判据由调用者决定，整条跳过（不能报 FG008）
+    "clean_fg008_wrapper.sh": [
+        'CHECK_RESULT "$1" "$2" "$3" "$4"',
+    ],
     # FG009：释放动作先执行、断言在其后，不能报
     "clean_fg009.sh": [
         "function check_release() {",
@@ -1503,6 +1709,24 @@ def run_self_test():
             print("FG008 ok (non-integer mode explained)")
         else:
             failures.append("FG008 sample: expected one hit that explains the non-integer mode")
+
+        wrapper_hits = by_file.get("clean_fg008_wrapper.sh", [])
+        if wrapper_hits:
+            failures.append(
+                "FG008 wrapper sample: a bare positional forwarding call must be skipped, got %s"
+                % "; ".join(item.format() for item in wrapper_hits)
+            )
+        else:
+            print("FG008 ok (positional forwarding wrapper skipped)")
+
+        mode_hits = by_file.get("fg008_message_in_mode.sh", [])
+        if len(mode_hits) == 3 and all(item.rule == "FG008" for item in mode_hits):
+            print("FG008 caught the three real message-in-mode lines")
+        else:
+            failures.append(
+                "FG008 real samples: expected 3 FG008 hits for the message-in-mode forms, got %s"
+                % ("; ".join(item.format() for item in mode_hits) or "none")
+            )
 
         fg008_zero = by_file.get("fg008_zero_args.sh", [])
         if len(fg008_zero) == 1 and "no arguments" in fg008_zero[0].message:
