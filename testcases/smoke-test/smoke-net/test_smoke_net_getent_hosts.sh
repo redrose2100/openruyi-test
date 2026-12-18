@@ -35,12 +35,14 @@ function run_test() {
 
     getent hosts localhost >"${TEST_DIR}/localhost.lookup" 2>"${TEST_DIR}/getent.err"
     getent_rc=$?
-    loopback=$(grep -c '^127\.0\.0\.1[[:space:]].*localhost' "${TEST_DIR}/localhost.lookup")
+    # 回环名可以解析到 IPv4 127.0.0.0/8，也可以解析到 IPv6 ::1（压缩或展开写法），
+    # 本镜像先返回 ::1 属合法排序，不按 IPv4 单一族判红。
+    loopback=$(awk '($1 == "::1" || $1 ~ /^127\.[0-9]+\.[0-9]+\.[0-9]+$/ || $1 ~ /^0*:0*:0*:0*:0*:0*:0*:0*1$/) && $0 ~ /localhost/ {n++} END {print n + 0}' "${TEST_DIR}/localhost.lookup")
     hosts_entries=$(grep -vE '^[[:space:]]*(#|$)' /etc/hosts | wc -l)
     malformed=$(awk '!/^[[:space:]]*#/ && NF > 0 && NF < 2 {print}' /etc/hosts | wc -l)
 
     test "${getent_rc}" -eq 0 && test "${loopback}" -ge 1 && test "${hosts_entries}" -ge 1 && test "${malformed}" -eq 0
-    CHECK_RESULT $? 0 0 "getent hosts localhost 应回到 127.0.0.1 且 /etc/hosts 每行至少两列, 实际: rc=${getent_rc} loopback=${loopback} entries=${hosts_entries} malformed=${malformed} lookup='$(tr '\n' '|' <"${TEST_DIR}/localhost.lookup")' stderr='$(cat "${TEST_DIR}/getent.err")'"
+    CHECK_RESULT $? 0 0 "getent hosts localhost 应解析到回环地址(127.0.0.0/8 或 ::1) 且 /etc/hosts 每行至少两列, 实际: rc=${getent_rc} loopback=${loopback} entries=${hosts_entries} malformed=${malformed} lookup='$(tr '\n' '|' <"${TEST_DIR}/localhost.lookup")' stderr='$(cat "${TEST_DIR}/getent.err")'"
 
     LOG_INFO "End to run test."
 }
