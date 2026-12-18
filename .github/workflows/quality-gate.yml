@@ -302,3 +302,20 @@ jobs:
       - name: Show report
         if: always()
         run: cat false-green-report.txt || true
+
+  journal-noise-selftest:
+    name: journal noise allowlist fixtures
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      # 起步为 warning（一轮后升 error）：本轮只覆盖 pkgs-test/common 这一份清单，
+      # service-test 那份的分叉留到 R3 合并，不因它阻塞门禁。
+      - name: Run journal_noise fixtures
+        continue-on-error: true
+        run: |
+          set -eu
+          bash testcases/function-test-mugen/pkgs-test/common/journal_noise_selftest.sh

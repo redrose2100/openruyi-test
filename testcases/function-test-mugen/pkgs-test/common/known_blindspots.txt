@@ -1,0 +1,29 @@
+# Known blind spots of the journal noise filter: this is a ratchet, not an
+# allowlist. An entry registers a known hole that is accepted only until its
+# expiry condition is met, so it stays visible instead of quietly swallowing
+# noise:
+#
+#   1. journal_noise_selftest.sh replays the line in the second field through
+#      _journal_filter and compares the observed class with the target in the
+#      third field. While the blind spot is still open the run prints
+#      "WARN known prefilter blind spot active: <id>" every single time.
+#   2. When the blind spot is fixed, the observed class equals the target and
+#      the self test fails: delete the entry here and move that line into the
+#      regular assertions of journal_noise_selftest.sh.
+#   3. The fourth field is the expiry condition; grep for the id to find the
+#      pending work.
+#   4. Only constructible log lines are allowed: a line a fixture can replay.
+#      Vague notes such as "happens sometimes in some suite" are rejected by the
+#      self test, otherwise this file degrades into a bin of things nobody
+#      checks.
+#
+# Format: <id> | <constructed log line> | <target behaviour> | <expiry condition>
+
+# PREFLT-1: the level filter "grep -v -i 'DEBUG\|INFO\|WARNING'" is a substring
+# match over the whole line, not over the level field. "Failed to read
+# /var/log/info.log" is therefore dropped by the prefilter (because of the "info"
+# inside the path), even though it carries "Failed" and would otherwise be a
+# KEEP line. An allowlist entry for such a line can never take effect. Today the
+# line is PRE; the target is KEEP, which needs the prefilter to be narrowed to
+# "drop only lines whose body starts with a level word".
+PREFLT-1 | Failed to read /var/log/info.log | KEEP | 预筛收窄为"正文以级别词开头才丢"后移除
