@@ -17,12 +17,25 @@
 # verified: 2026-10-27, openEuler 24.03-LTS-SP2, systemd-udevd
 60-rfkill.rules:2 Failed to resolve group 'rfkill', ignoring: Unknown group
 
-# reason: polkitd probes these optional rules directories and logs an error for
-# each missing one, then continues with the remaining rules. The two entries are
-# message+path exact, so any other polkit ERROR still fails the case.
-# verified: 2026-12-16, openRuyi riscv64, polkitd
-Error opening rules directory: /run/polkit-1/rules.d
-Error opening rules directory: /usr/local/share/polkit-1/rules.d
+# 2026-12-19 修正：下面两条此前的条目（"Error opening rules directory:
+# /run/polkit-1/rules.d"）与新 glib 的措辞不符，从未匹配上，是死条目。
+#
+# reason: polkitd probes this optional rules directory at startup and logs an
+# error when it is missing, then continues with the remaining rules. The entry
+# is message+path exact, so any other polkit ERROR still fails the case. The
+# curled quotes are what glib prints, they must not be turned into "straight"
+# ones: that is exactly why the earlier entry never matched.
+# removal: drop it when polkit starts creating /run/polkit-1/rules.d, or when
+# polkitd stops probing that path.
+# verified: 2026-12-19 task189 polkitd[1699]: Error opening rules directory: Error opening directory “/run/polkit-1/rules.d”: No such file or directory (g-file-error-quark, 4)
+Error opening rules directory: Error opening directory “/run/polkit-1/rules.d”: No such file or directory (g-file-error-quark, 4)
+#
+# reason: same probe as above, for the /usr/local/share path; the entry pins
+# that path only, so the two directories stay independently removable.
+# removal: drop it when polkit starts creating /usr/local/share/polkit-1/rules.d,
+# or when polkitd stops probing that path.
+# verified: 2026-12-19 task189 polkitd[1699]: Error opening rules directory: Error opening directory “/usr/local/share/polkit-1/rules.d”: No such file or directory (g-file-error-quark, 4)
+Error opening rules directory: Error opening directory “/usr/local/share/polkit-1/rules.d”: No such file or directory (g-file-error-quark, 4)
 
 # reason: gpm re-opens its pid file during startup and logs this error when the
 # file is not referenceable yet; the daemon keeps running. The entry pins both
