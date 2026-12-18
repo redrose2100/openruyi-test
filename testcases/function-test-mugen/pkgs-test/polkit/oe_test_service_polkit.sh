@@ -24,6 +24,10 @@ source "$OET_PATH/testcases/function-test-mugen/pkgs-test/common/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL polkit
+    # 取证：用来一次判清 /run/polkit-1/rules.d 是 polkitd 探测的可选目录，
+    # 还是 tmpfiles 该建而没建（后者才是打包缺口）。不改任何判据方向。
+    LOG_INFO "polkit rules dirs: $(ls -ld /run/polkit-1 /run/polkit-1/rules.d /etc/polkit-1/rules.d 2>&1 | tr '\n' '|')"
+    LOG_INFO "polkit tmpfiles: $(cat /usr/lib/tmpfiles.d/polkit-tmpfiles.conf 2>&1 | tr '\n' '|')"
     LOG_INFO "End to prepare the test environment."
 }
 
