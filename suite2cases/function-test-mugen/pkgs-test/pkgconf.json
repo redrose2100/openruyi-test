@@ -1,9 +1,0 @@
-{
-    "path": "$OET_PATH/testcases/function-test-mugen/pkgs-test/pkgconf",
-    "cases": [
-        {
-            "name": "oe_test_pkgconf"
-        }
-
-    ]
-}

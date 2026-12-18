@@ -1,8 +1,0 @@
-{
-    "path": "$OET_PATH/testcases/function-test-mugen/pkgs-test/perl-Module-ScanDeps",
-    "cases": [
-        {
-            "name": "oe_test_scandeps_pl"
-        }
-    ]
-}
