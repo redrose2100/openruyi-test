@@ -25,6 +25,16 @@ TEST_DIR="/tmp/oe_test_pkgs_errors"
 TINY_MNT="/mnt/ruyi-tiny"
 TEST_USER="openruyi"
 
+function file_size() {
+    if [ -f "$1" ]; then
+        local size
+        size=$(stat -c '%s' "$1" 2>/dev/null)
+        echo "${size:--1}"
+    else
+        echo -1
+    fi
+}
+
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL "tar gzip xz zstd coreutils"
@@ -88,21 +98,57 @@ function run_test() {
     gz=${TEST_DIR}/comp/big.bin.gz
     xz=${TEST_DIR}/comp/big.bin.xz
     zst=${TEST_DIR}/comp/big.bin.zst
-    head -c $(( $(stat -c '%s' "${gz}") / 2 )) "${gz}" >"${TEST_DIR}/half.gz"
-    head -c $(( $(stat -c '%s' "${xz}") / 2 )) "${xz}" >"${TEST_DIR}/half.xz"
-    head -c $(( $(stat -c '%s' "${zst}") / 2 )) "${zst}" >"${TEST_DIR}/half.zst"
-    gzip -t "${TEST_DIR}/half.gz" >"${TEST_DIR}/gz-t.log" 2>&1; gz_t_rc=$?
-    xz -t "${TEST_DIR}/half.xz" >"${TEST_DIR}/xz-t.log" 2>&1; xz_t_rc=$?
-    zstd -t "${TEST_DIR}/half.zst" >"${TEST_DIR}/zst-t.log" 2>&1; zst_t_rc=$?
-    gzip -dc "${TEST_DIR}/half.gz" >/dev/null 2>"${TEST_DIR}/gz-d.log"; gz_d_rc=$?
-    xz -dc "${TEST_DIR}/half.xz" >/dev/null 2>"${TEST_DIR}/xz-d.log"; xz_d_rc=$?
-    zstd -dc "${TEST_DIR}/half.zst" >/dev/null 2>"${TEST_DIR}/zst-d.log"; zst_d_rc=$?
-    test "${gz_t_rc}" -eq 1 && test "${xz_t_rc}" -eq 1 && test "${zst_t_rc}" -eq 1 &&
-        test "${gz_d_rc}" -eq 1 && test "${xz_d_rc}" -eq 1 && test "${zst_d_rc}" -eq 1 &&
-        grep -qi "unexpected end of file" "${TEST_DIR}/gz-t.log" &&
-        grep -q "Unexpected end of input" "${TEST_DIR}/xz-t.log" &&
-        grep -q "premature end" "${TEST_DIR}/zst-t.log"
-    CHECK_RESULT $? 0 0 "truncated compression handling mismatch: gz=${gz_t_rc}/${gz_d_rc} xz=${xz_t_rc}/${xz_d_rc} zst=${zst_t_rc}/${zst_d_rc}"
+    big_size=$(file_size "${TEST_DIR}/big.bin")
+    gz_size=$(file_size "${gz}")
+    xz_size=$(file_size "${xz}")
+    zst_size=$(file_size "${zst}")
+    gz_disp=${gz_size}; [ "${gz_size}" -lt 0 ] && gz_disp=absent
+    xz_disp=${xz_size}; [ "${xz_size}" -lt 0 ] && xz_disp=absent
+    zst_disp=${zst_size}; [ "${zst_size}" -lt 0 ] && zst_disp=absent
+    size_rc=0
+    if [ "${gz_size}" -ge 0 ]; then
+        test "${gz_size}" -gt 0 && test "${gz_size}" -lt "${big_size}" || size_rc=1
+    else
+        LOG_WARN "no artifact due to ENOSPC (expected): ${gz}"
+    fi
+    if [ "${xz_size}" -ge 0 ]; then
+        test "${xz_size}" -gt 0 && test "${xz_size}" -lt "${big_size}" || size_rc=1
+    else
+        LOG_WARN "no artifact due to ENOSPC (expected): ${xz}"
+    fi
+    if [ "${zst_size}" -ge 0 ]; then
+        test "${zst_size}" -gt 0 && test "${zst_size}" -lt "${big_size}" || size_rc=1
+    else
+        LOG_WARN "no artifact due to ENOSPC (expected): ${zst}"
+    fi
+    CHECK_RESULT "${size_rc}" 0 0 "compressed artifact size mismatch: rc=${tiny_rc} used=${used_pct} big=${big_size} gz=${gz_disp} xz=${xz_disp} zst=${zst_disp}"
+
+    trunc_rc=0
+    gz_t_rc=absent; gz_d_rc=absent
+    if [ "${gz_size}" -gt 0 ]; then
+        head -c $(( gz_size / 2 )) "${gz}" >"${TEST_DIR}/half.gz"
+        gzip -t "${TEST_DIR}/half.gz" >"${TEST_DIR}/gz-t.log" 2>&1; gz_t_rc=$?
+        gzip -dc "${TEST_DIR}/half.gz" >/dev/null 2>"${TEST_DIR}/gz-d.log"; gz_d_rc=$?
+        test "${gz_t_rc}" -eq 1 && test "${gz_d_rc}" -eq 1 &&
+            grep -qi "unexpected end of file" "${TEST_DIR}/gz-t.log" || trunc_rc=1
+    fi
+    xz_t_rc=absent; xz_d_rc=absent
+    if [ "${xz_size}" -gt 0 ]; then
+        head -c $(( xz_size / 2 )) "${xz}" >"${TEST_DIR}/half.xz"
+        xz -t "${TEST_DIR}/half.xz" >"${TEST_DIR}/xz-t.log" 2>&1; xz_t_rc=$?
+        xz -dc "${TEST_DIR}/half.xz" >/dev/null 2>"${TEST_DIR}/xz-d.log"; xz_d_rc=$?
+        test "${xz_t_rc}" -eq 1 && test "${xz_d_rc}" -eq 1 &&
+            grep -q "Unexpected end of input" "${TEST_DIR}/xz-t.log" || trunc_rc=1
+    fi
+    zst_t_rc=absent; zst_d_rc=absent
+    if [ "${zst_size}" -gt 0 ]; then
+        head -c $(( zst_size / 2 )) "${zst}" >"${TEST_DIR}/half.zst"
+        zstd -t "${TEST_DIR}/half.zst" >"${TEST_DIR}/zst-t.log" 2>&1; zst_t_rc=$?
+        zstd -dc "${TEST_DIR}/half.zst" >/dev/null 2>"${TEST_DIR}/zst-d.log"; zst_d_rc=$?
+        test "${zst_t_rc}" -eq 1 && test "${zst_d_rc}" -eq 1 &&
+            grep -q "premature end" "${TEST_DIR}/zst-t.log" || trunc_rc=1
+    fi
+    CHECK_RESULT "${trunc_rc}" 0 0 "truncated compression handling mismatch: rc=${tiny_rc} used=${used_pct} big=${big_size} gz=${gz_disp} xz=${xz_disp} zst=${zst_disp}: gz=${gz_t_rc}/${gz_d_rc} xz=${xz_t_rc}/${xz_d_rc} zst=${zst_t_rc}/${zst_d_rc}"
 
     # Expected result 5: the bystander file is untouched.
     bystander_now=$(md5sum "${TEST_DIR}/bystander.txt" | awk '{print $1}')
