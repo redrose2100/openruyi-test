@@ -111,10 +111,10 @@ def _run_with_idle_probe(cmd, wait_time, idle_timeout):
     with open(pid_file, "w") as f:
         f.write(str(p.pid))
     try:
-        last_output = time.time()
-        start = time.time()
+        last_output = time.monotonic()
+        start = time.monotonic()
         while True:
-            remaining = wait_time - (time.time() - start)
+            remaining = wait_time - (time.monotonic() - start)
             if remaining <= 0:
                 raise subprocess.TimeoutExpired(cmd, wait_time)
             # 非阻塞读一行；无输出则 sleep 1s 后继续，兼顾 idle 判定与硬超时精度
@@ -122,13 +122,13 @@ def _run_with_idle_probe(cmd, wait_time, idle_timeout):
             if line:
                 sys.stdout.write(line)
                 sys.stdout.flush()
-                last_output = time.time()
+                last_output = time.monotonic()
                 continue
             if p.poll() is not None:
                 break
-            if time.time() - last_output >= idle_timeout:
+            if time.monotonic() - last_output >= idle_timeout:
                 _print_process_tree(p)
-                last_output = time.time()  # 重置，继续等硬超时，不杀进程
+                last_output = time.monotonic()  # 重置，继续等硬超时，不杀进程
             else:
                 time.sleep(1)
         exitcode = p.returncode
