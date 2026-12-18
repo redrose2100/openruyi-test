@@ -39,12 +39,13 @@ function run_test() {
     test_reload polkit.service
     systemctl is-active polkit | grep -q "^active"
     CHECK_RESULT $? 0 0 "polkit is not active"
-    # polkitd 装在 %{_prefix}/lib/polkit-1/ 下（polkit.spec:90），不在 PATH 里；
-    # 用绝对路径调用，并先断言该二进制存在且可执行。
+    # polkitd 装在 %{_prefix}/lib/polkit-1/ 下（polkit.spec:90），不在 PATH 里，
+    # 所以用绝对路径断言该二进制存在且可执行。
+    # 不对 polkitd --version 下断言：它不支持该选项（task 189 日志：
+    # "Error parsing options: Unknown option --version" / "Exiting with code 1"），
+    # 这条断言永远红。--help 的返回码本机无证据，也不换。
     [ -x /usr/lib/polkit-1/polkitd ]
     CHECK_RESULT $? 0 0 "polkitd binary missing or not executable at /usr/lib/polkit-1/polkitd"
-    /usr/lib/polkit-1/polkitd --version
-    CHECK_RESULT $? 0 0 "polkitd --version failed"
     LOG_INFO "Finish test!"
 }
 
