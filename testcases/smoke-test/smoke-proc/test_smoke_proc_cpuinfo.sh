@@ -32,6 +32,10 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
+    # 诊断：riscv64 上 uarch: 在本机不存在（model_lines=0），而字段清单未知，
+    # 先把实际出现的字段名与开头若干行记进日志，供下一轮写死断言用。
+    LOG_INFO "Diagnostics: cpuinfo head: $(head -40 /proc/cpuinfo 2>&1 | tr '\n' '|')"
+    LOG_INFO "Diagnostics: cpuinfo field names: $(grep -oE '^[a-zA-Z0-9_]+' /proc/cpuinfo 2>/dev/null | sort -u | tr '\n' ' ')"
 
     arch=$(uname -m)
     processors=$(grep -c '^processor[[:space:]]*:' /proc/cpuinfo)
