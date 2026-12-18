@@ -22,7 +22,7 @@ source "${OET_PATH}"/libs/locallibs/common_lib.sh
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL "pesign unzip"
-    mkdir pesigntest
+    rm -rf pesigntest && mkdir -p pesigntest
     cd pesigntest || exit
     cp ../common/baidu.zip ./
     cp ../common/grubx64.efi ./
