@@ -62,7 +62,7 @@ function clean_env() {
 # question that matters: was the node ever observed going down?
 function WAIT_NODE_DOWN() {
     local node=${1-2}
-    local timeout=${2-120}
+    local wait_budget=${2-120}
     local ip_var="NODE${node}_IPV4"
     local ip=${!ip_var}
     local waited=0
@@ -72,7 +72,7 @@ function WAIT_NODE_DOWN() {
         return 1
     fi
 
-    while [ "$waited" -lt "$timeout" ]; do
+    while [ "$waited" -lt "$wait_budget" ]; do
         if ! ping -c 1 -w 1 "$ip" >/dev/null 2>&1; then
             LOG_INFO "Node ${node} (${ip}) became unreachable after ${waited}s, reboot is in progress."
             return 0
@@ -81,7 +81,7 @@ function WAIT_NODE_DOWN() {
         waited=$((waited + 1))
     done
 
-    LOG_ERROR "Node ${node} (${ip}) is still reachable after ${timeout}s, shutdown command took no effect."
+    LOG_ERROR "Node ${node} (${ip}) is still reachable after ${waited}s (budget ${wait_budget}s), shutdown command took no effect."
     return 1
 }
 
@@ -100,7 +100,7 @@ function WAIT_NODE_DOWN() {
 # must be reported - never skip it to make the case look green.
 function WAIT_NODE_UP() {
     local node=${1-2}
-    local timeout=${2-300}
+    local wait_budget=${2-300}
     local reboot_issued=${3-0}
     local ip_var="NODE${node}_IPV4"
     local user_var="NODE${node}_USER"
@@ -116,14 +116,14 @@ function WAIT_NODE_UP() {
     fi
 
     if [ "$reboot_issued" = "1" ]; then
-        WAIT_NODE_DOWN "$node" "$timeout"
+        WAIT_NODE_DOWN "$node" "$wait_budget"
         if [ $? -ne 0 ]; then
             LOG_ERROR "down phase timed out (node still reachable): the reboot command did not take effect on node ${node} (${ip})."
             return 1
         fi
     fi
 
-    while [ "$waited" -lt "$timeout" ]; do
+    while [ "$waited" -lt "$wait_budget" ]; do
         SSH_CMD "true" "$ip" "$pass" "$user" 5 >/dev/null 2>&1
         if [ $? -eq 0 ]; then
             LOG_INFO "Node ${node} (${ip}) answers ssh again after ${waited}s."
@@ -138,7 +138,7 @@ function WAIT_NODE_UP() {
         waited=$((waited + 1))
     done
 
-    LOG_ERROR "up phase timed out (node not back after ${timeout}s): node ${node} (${ip}) never accepted ssh."
+    LOG_ERROR "up phase timed out (node not back after ${waited}s, budget ${wait_budget}s): node ${node} (${ip}) never accepted ssh."
     return 1
 }
 main "$@"
