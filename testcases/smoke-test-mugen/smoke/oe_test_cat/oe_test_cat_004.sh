@@ -30,8 +30,9 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start testing..."
     res1="$(cat -s spaced.txt)"
-    echo "$res1" | grep -c "^$" | grep 1
-    CHECK_RESULT $? "Test passed!" "Test failed!" "yes"
+    blank_lines=$(echo "$res1" | grep -c '^$')
+    echo "$blank_lines" | grep -qx 1
+    CHECK_RESULT $? 0 0 "cat -s: expected exactly 1 blank line after squeeze, got ${blank_lines}"
     LOG_INFO "Finish test!"
 }
 
