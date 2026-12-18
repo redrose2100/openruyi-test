@@ -1,0 +1,13 @@
+{
+    "path": "$OET_PATH/testcases/smoke-test/smoke-runtime",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_smoke_runtime_make"
+        },
+        {
+            "name": "test_smoke_runtime_ssh_client"
+        }
+    ]
+}

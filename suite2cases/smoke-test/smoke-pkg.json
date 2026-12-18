@@ -1,0 +1,16 @@
+{
+    "path": "$OET_PATH/testcases/smoke-test/smoke-pkg",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_smoke_pkg_dnf_version"
+        },
+        {
+            "name": "test_smoke_pkg_rpm_list_files"
+        },
+        {
+            "name": "test_smoke_pkg_rpm_query_core"
+        }
+    ]
+}

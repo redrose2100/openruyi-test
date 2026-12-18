@@ -4,6 +4,9 @@
     "machine num": 1,
     "cases": [
         {
+            "name": "test_smoke_proc_cpuinfo"
+        },
+        {
             "name": "test_smoke_proc_free_parse"
         },
         {
