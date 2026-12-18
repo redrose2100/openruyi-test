@@ -185,7 +185,7 @@ function exec_case() {
     exec 7>&2
     exec >>"$log_path"/"$(date +%Y-%m-%d_%H-%M-%S)".log 2>&1
 
-    SLEEP_WAIT "${TIMEOUT}" "$cmd" 1 "${IDLE_TIMEOUT}"
+    SLEEP_WAIT "$TIMEOUT" "$cmd" 1 "$IDLE_TIMEOUT"
     ret_code=$?
 
     exec 1>&6 6>&-
@@ -286,8 +286,13 @@ function run_test_case() {
     pushd "${case_path[*]}" >/dev/null || return 1
 
     local time_out
-    time_out=$(grep -w --fixed-strings EXECUTE_T "${test_case}".* 2>/dev/null | awk -F '=' '{print $NF}' | tr -d '"')
-    test -n "$time_out" && local TIMEOUT=$time_out
+    time_out=$(grep -m1 -h -E '^[[:space:]]*EXECUTE_T=' "${test_case}".* 2>/dev/null | head -n 1 | sed -E 's/^[[:space:]]*EXECUTE_T=//')
+    time_out=$(printf '%s' "$time_out" | tr -d "\"'")
+    if [ -z "$time_out" ] || ! printf '%s' "$time_out" | grep -qE '^[0-9]+[hms]?$'; then
+        [ -n "$time_out" ] && LOG_WARN "EXECUTE_T value not usable: [$time_out], falling back to 30m"
+        time_out="30m"
+    fi
+    local TIMEOUT=$time_out
 
     local script_type
     script_type=$(find . -name "${test_case}.*" | awk -F '.' '{print $NF}')
