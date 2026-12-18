@@ -73,19 +73,31 @@ EOF
     mkdir -p /run/sshd
     sshd -t -f "${TMPDIR}/sshd_config.sftp"
     CHECK_RESULT $? 0 0 "the dedicated sshd configuration is invalid"
-    sshd -f "${TMPDIR}/sshd_config.sftp" -o "PidFile=${TMPDIR}/sshd.pid"
+    sshd -f "${TMPDIR}/sshd_config.sftp" -o "PidFile=${TMPDIR}/sshd.pid" -E "${TMPDIR}/sshd.log"
     CHECK_RESULT $? 0 0 "failed to start the dedicated sshd on port ${PORT}"
 
     local i=0
+    local probe_out=""
+    : >"${TMPDIR}/ss_port_probe.log"
     while [ "${i}" -lt 40 ]; do
-        ss -ltn 2>/dev/null | grep -q ":${PORT}[[:space:]]" && break
+        probe_out=$(ss -lntp 2>/dev/null | grep ":${PORT}[[:space:]]")
+        printf '[%s] %s\n' "${i}" "${probe_out:-no listener on port ${PORT}}" >>"${TMPDIR}/ss_port_probe.log"
+        [ -n "${probe_out}" ] && break
         SLEEP_WAIT 0.5
         i=$((i + 1))
     done
-    if ! ss -ltn 2>/dev/null | grep -q ":${PORT}[[:space:]]"; then
-        LOG_ERROR "the dedicated sshd did not listen on port ${PORT}"
+    if [ -z "${probe_out}" ]; then
+        local sshd_pid
+        sshd_pid=$(cat "${TMPDIR}/sshd.pid" 2>/dev/null)
+        LOG_INFO "port probe history (${TMPDIR}/ss_port_probe.log):"
+        cat "${TMPDIR}/ss_port_probe.log"
+        LOG_INFO "ss -lntp on port ${PORT}: $(ss -lntp 2>/dev/null | grep ":${PORT}[[:space:]]")"
+        LOG_INFO "sshd pid file (${TMPDIR}/sshd.pid): ${sshd_pid:-missing}"
+        LOG_INFO "ps -o pid,cmd -p ${sshd_pid:-<missing>}: $(ps -o pid,cmd -p "${sshd_pid}" 2>/dev/null | tr '\n' ';')"
+        LOG_INFO "dedicated sshd log (tail -20 ${TMPDIR}/sshd.log):"
+        tail -20 "${TMPDIR}/sshd.log" 2>/dev/null || true
         LOG_INFO "ss -ltn: $(ss -ltn 2>/dev/null | head -20 | tr '\n' ';')"
-        LOG_INFO "sshd pid file: $(cat "${TMPDIR}/sshd.pid" 2>/dev/null)"
+        LOG_ERROR "the dedicated sshd did not listen on port ${PORT}"
         CHECK_RESULT 1 0 0 "the dedicated sshd did not listen on port ${PORT}"
         return 0
     fi
