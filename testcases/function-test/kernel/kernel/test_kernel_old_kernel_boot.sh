@@ -76,9 +76,23 @@ function pre_test() {
     vmlinuz_rc=$?
     installed_count=$(grep -c . "${TEST_DIR}/modules.log")
     vmlinuz_count=$(grep -c . "${TEST_DIR}/vmlinuz.log")
-    if [ "${modules_rc}" -ne 0 ] || [ "${vmlinuz_rc}" -ne 0 ] || [ "${installed_count}" -lt 2 ] || [ "${vmlinuz_count}" -lt 2 ]; then
-        LOG_ERROR "node2 未安装两个内核版本：modules_rc=${modules_rc} vmlinuz_rc=${vmlinuz_rc} installed=${installed_count} vmlinuz=${vmlinuz_count}；modules=[$(tr '\n' ' ' <"${TEST_DIR}/modules.log")] vmlinuz=[$(tr '\n' ' ' <"${TEST_DIR}/vmlinuz.log")] modules_err=$(tail -n 5 "${TEST_DIR}/modules.err") vmlinuz_err=$(tail -n 5 "${TEST_DIR}/vmlinuz.err")"
+    if [ "${modules_rc}" -ne 0 ] || [ "${vmlinuz_rc}" -ne 0 ]; then
+        LOG_ERROR "node2 无法列出已安装内核：modules_rc=${modules_rc} vmlinuz_rc=${vmlinuz_rc}；modules=[$(tr '\n' ' ' <"${TEST_DIR}/modules.log")] vmlinuz=[$(tr '\n' ' ' <"${TEST_DIR}/vmlinuz.log")] modules_err=$(tail -n 5 "${TEST_DIR}/modules.err") vmlinuz_err=$(tail -n 5 "${TEST_DIR}/vmlinuz.err")"
         exit 255
+    fi
+    # The environment having only one kernel is a missing precondition, not a defect: the
+    # two sibling cases of this suite skip on it in the same way. Booting an old kernel
+    # needs a second, older one to boot into, so there is nothing to test here.
+    if [ "${installed_count}" -lt 2 ]; then
+        LOG_WARN "skip: node2 has ${installed_count} kernel(s) (modules=[$(tr '\n' ' ' <"${TEST_DIR}/modules.log")]) and ${vmlinuz_count} image(s) (vmlinuz=[$(tr '\n' ' ' <"${TEST_DIR}/vmlinuz.log")]); booting an old kernel needs two"
+        exit 255
+    fi
+    # Two installed kernels but fewer than two /boot/vmlinuz-* images means the image
+    # ships a kernel without its boot image; expected result 1 depends on that image, so
+    # this stays a failure rather than a skip.
+    if [ "${vmlinuz_count}" -lt 2 ]; then
+        LOG_ERROR "node2 已安装 ${installed_count} 个内核，但 /boot/vmlinuz-* 只有 ${vmlinuz_count} 个：vmlinuz=[$(tr '\n' ' ' <"${TEST_DIR}/vmlinuz.log")] vmlinuz_err=$(tail -n 5 "${TEST_DIR}/vmlinuz.err")"
+        exit 1
     fi
 
     running=$(node_cmd "uname -r")
