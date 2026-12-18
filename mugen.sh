@@ -185,7 +185,7 @@ function exec_case() {
     exec 7>&2
     exec >>"$log_path"/"$(date +%Y-%m-%d_%H-%M-%S)".log 2>&1
 
-    SLEEP_WAIT $TIMEOUT "$cmd" 1 $IDLE_TIMEOUT
+    SLEEP_WAIT "${TIMEOUT}" "$cmd" 1 "${IDLE_TIMEOUT}"
     ret_code=$?
 
     exec 1>&6 6>&-
