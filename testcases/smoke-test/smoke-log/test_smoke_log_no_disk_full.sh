@@ -36,11 +36,12 @@ function run_test() {
     df -P >"${TEST_DIR}/df.log" 2>"${TEST_DIR}/df.err"
     df_rc=$?
     mount_count=$(awk 'NR > 1 && $5 ~ /^[0-9]+%$/ {count++} END {print count + 0}' "${TEST_DIR}/df.log")
-    full=$(awk 'NR > 1 && $5 ~ /^[0-9]+%$/ {usage = $5; sub("%", "", usage); if (usage >= 100) print}' "${TEST_DIR}/df.log" | wc -l)
+    # 计数与清单取自同一次 awk：$5 + 0 强制数值比较，"9%" 不会被当成 >= "100"。
+    { read -r full; IFS= read -r full_list; } < <(awk 'NR > 1 && $5 ~ /^[0-9]+%$/ {u = $5 + 0; if (u >= 100) {n++; list = list (list ? "|" : "") $6 "=" $5}} END {print n + 0; print (list ? list : "-")}' "${TEST_DIR}/df.log")
     no_avail=$(awk 'NR > 1 && $5 ~ /^[0-9]+%$/ && $4 == 0 {print}' "${TEST_DIR}/df.log" | wc -l)
 
     test "${df_rc}" -eq 0 && test "${mount_count}" -ge 1 && test "${full}" -eq 0 && test "${no_avail}" -eq 0
-    CHECK_RESULT $? 0 0 "不应有挂载点使用率达 100% 或可用块为 0, 实际: rc=${df_rc} mounts=${mount_count} full=${full} zero_available=${no_avail} full_list='$(awk 'NR > 1 && $5 ~ /^[0-9]+%$/ {usage = $5; sub("%", "", usage); if (usage >= 100) print $6 "=" $5}' "${TEST_DIR}/df.log" | tr '\n' '|')' stderr='$(cat "${TEST_DIR}/df.err")'"
+    CHECK_RESULT $? 0 0 "不应有挂载点使用率达 100% 或可用块为 0, 实际: rc=${df_rc} mounts=${mount_count} full=${full} zero_available=${no_avail} full_list='${full_list}' stderr='$(cat "${TEST_DIR}/df.err")'"
 
     LOG_INFO "End to run test."
 }
