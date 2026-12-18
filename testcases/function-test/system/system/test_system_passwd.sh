@@ -48,9 +48,24 @@ function pre_test() {
         LOG_WARN "skip: sshd is not running"
         exit 255
     fi
+    # The three ssh logins below need password authentication, and this image's stock
+    # sshd config does not allow it. That is a precondition this case can establish, so
+    # it is set here instead of skipping on it; the drop-in is idempotent and removed in
+    # post_test. sshd -T is the verdict on whether the drop-in actually took effect.
+    mkdir -p /etc/ssh/sshd_config.d
+    printf 'PasswordAuthentication yes\nUsePAM yes\n' >/etc/ssh/sshd_config.d/99-openruyi-test.conf
+    systemctl restart sshd
     if ! sshd -T 2>/dev/null | grep -qx "passwordauthentication yes"; then
-        LOG_WARN "skip: sshd does not allow password authentication"
-        exit 255
+        # The drop-in was written and sshd restarted, so a config that still refuses password
+        # authentication is a failure of this case's own precondition, not the environment's.
+        # The four lines below are the evidence needed to tell a wrong sshd verdict from the
+        # hash-method mismatch (yescrypt vs crypt(3) DES) this case exposes elsewhere.
+        LOG_INFO "passwd -S: $(passwd -S "${TEST_USER}" 2>&1)"
+        LOG_INFO "shadow hash prefix: $(getent shadow "${TEST_USER}" 2>/dev/null | cut -d: -f2 | cut -c1-3)"
+        LOG_INFO "login.defs encrypt: $(grep -i '^ENCRYPT_METHOD' /etc/login.defs 2>&1 | tr '\n' '|')"
+        LOG_INFO "su stderr: $(tail -n 20 "${TEST_DIR}"/*.log 2>/dev/null | tr '\n' '|')"
+        LOG_ERROR "sshd still does not allow password authentication after drop-in /etc/ssh/sshd_config.d/99-openruyi-test.conf: $(sshd -T 2>/dev/null | grep -i passwordauth)"
+        exit 1
     fi
     grep -E "^${TEST_USER}:" /etc/shadow >"${TEST_DIR}/openruyi.shadow.bak"
     echo "${TEST_USER}:${OLD_PASS}" | chpasswd
@@ -106,6 +121,7 @@ function post_test() {
     if [ -f "${TEST_DIR}/other_user_created" ]; then
         userdel -rf "${OTHER_USER}" >/dev/null 2>&1
     fi
+    [ -f /etc/ssh/sshd_config.d/99-openruyi-test.conf ] && rm -f /etc/ssh/sshd_config.d/99-openruyi-test.conf && systemctl restart sshd >/dev/null 2>&1
     rm -rf "${TEST_DIR}"
     DNF_REMOVE 1
     LOG_INFO "End to restore the test environment."
