@@ -125,6 +125,17 @@ function run_test() {
     reboot_rc=$?
     CHECK_RESULT "${reboot_rc}" 0 0 "node2 (${NODE2_IPV4}) failed to come back after the reboot that followed dnf upgrade (rc=${reboot_rc})"
 
+    # REMOTE_REBOOT alone cannot say whether node2 is down or this case ran out of time:
+    # its only trace is a pair of connection warnings. Record what the node answers right
+    # now and how much of the budget was left, so a cut-budget run is distinguishable from
+    # a node that did not boot. Runs only on the failure path and asserts nothing.
+    if [ "${reboot_rc}" -ne 0 ]; then
+        LOG_INFO "node2 did not come back: $(date '+%F %T')"
+        LOG_INFO "ping: $(ping -c 3 -W 2 "${NODE2_IPV4}" 2>&1 | tail -n 3 | tr '\n' '|')"
+        LOG_INFO "ssh: $(timeout 20 ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=no "root@${NODE2_IPV4}" uptime 2>&1 | tail -n 5 | tr '\n' '|')"
+        LOG_INFO "elapsed since the dnf upgrade started: $(( $(date +%s) - upgrade_start ))s (upgrade_start=${upgrade_start}, reboot wait budget 600s, EXECUTE_T=${EXECUTE_T}s)"
+    fi
+
     boot_id_after=$(wait_boot_id_change "${boot_id_before}" 120)
     boot_change_rc=$?
     CHECK_RESULT "${boot_change_rc}" 0 0 "node2 boot id did not change (still '${boot_id_before}'), the reboot command did not take effect"
