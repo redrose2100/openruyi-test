@@ -26,7 +26,10 @@ mode≠0 时「相等即失败」。因此只有 actual 与 expect 同时是字�
   FG004 error   actual 是 $?，且紧邻上文语句是 VAR=$? 赋值（返回值已被取走）
   FG005 error   CHECK_RESULT 语句含 `|| true` / `|| :`
   FG007 warning grep -v / ! grep / grep -c ... == 0 作通过判据，且同文件无正对照
-  FG008 error   断言静默失效：参数不足 4 个，或 mode（第 3 个位置）非整数
+  FG008 error   断言真失效：0 个参数（common_lib.sh 走 `Missing parameter error code`
+                分支），或第 3 个位置存在且不是整数字面量（典型形态
+                `CHECK_RESULT 127 0 "msg"`：message 顶掉 mode，`[ "$mode" -eq 0 ]`
+                报错走 else，预期比较不再执行）
   FG009 warning 「已消失」类断言（still attached/present/mounted/exists/active）在
                 同一函数内找不到先于它的释放/删除动作（losetup -d、umount、rm -f、
                 sed -i ... d、systemctl stop、userdel、从备份还原等）。这类断言
@@ -50,6 +53,10 @@ mode≠0 时「相等即失败」。因此只有 actual 与 expect 同时是字�
                   run_test       exit 0 只有"跳过"和"提前成功"两种用途；前者用
                                  exit 255 + LOG_WARN，后者写 `return 0` 更清楚。
                 post_test 不纳入：那里 exit 0 只提前结束清理，不改变判定。
+  FG012 warning 1/2 个参数，或 3 个参数且 mode 是整数字面量：common_lib.sh 对
+                expect/mode 有缺省值（`expect_result=${2-0}` / `mode=${3-0}`），
+                断言照常工作，只是失败时没有 message。只报 warning、不进
+                gating/baseline，避免用存量噪声废掉 FG008 这道门禁。
 
 退出码：error 级违规（扣除 baseline）> 0 时为 1；warning/info 不影响退出码。
 FG009 只打 WARN：new-findings=<n> 是本次不在基线的条数，baseline-hits=<n> 是已在
@@ -86,6 +93,7 @@ RULE_SEVERITY = {
     "FG009": WARNING,
     "FG010": ERROR,
     "FG011": ERROR,
+    "FG012": WARNING,
 }
 
 RULE_DESC = {
@@ -95,10 +103,11 @@ RULE_DESC = {
     "FG004": "actual is $? but the previous statement is VAR=$? (the return code was already consumed)",
     "FG005": "CHECK_RESULT is followed by `|| true` / `|| :`, so every failure is swallowed",
     "FG007": "negative grep (-v / ! grep / `grep -c ... == 0`) is the pass criterion and the file has no positive grep control",
-    "FG008": "CHECK_RESULT arguments are broken (missing message or non-integer mode); the assertion silently does nothing",
+    "FG008": "CHECK_RESULT cannot work: no arguments, or the mode slot holds a non-integer (usually the failure message)",
     "FG009": "a gone/released/deleted assertion runs before the action that makes it true, or in a function that has no such action",
     "FG010": "EXECUTE_T occurs more than once, or its only occurrence is not a leading `EXECUTE_T=` assignment; mugen.sh turns every hit into one more line of the timeout",
     "FG011": "`exit 0` in pre_test() makes mugen record the case as passed even though the environment check failed and nothing was tested",
+    "FG012": "CHECK_RESULT has no failure message (1/2 arguments or 3 with an integer mode); defaults make the assertion work but failures are undiagnosable",
 }
 
 # 这些命令的退出码恒为 0（或与断言无关），紧跟其后的 `CHECK_RESULT $?` 必然通过
@@ -832,7 +841,7 @@ def _check_rules(rel_path, line_no, code_lines, idx, code, tokens, args):
             )
             break
 
-    # FG008: 参数不足 4 个，或 mode 非整数 -> 断言静默失效
+    # FG008: 0 个参数，或第 3 个位置存在且非整数字面量 -> 断言真失效
     mode_literal = "0"
     mode_is_int = True
     if arg_count >= 3:
@@ -845,22 +854,22 @@ def _check_rules(rel_path, line_no, code_lines, idx, code, tokens, args):
         "mode %s is not an integer: `[ \"$mode\" -eq 0 ]` errors out (rc 2), the else branch is taken "
         "and `test actual == expect` decides failure, so the intended comparison never runs" % mode
     )
-    if arg_count < 4:
-        if arg_count == 3 and not mode_is_int:
+    if arg_count == 0:
+        fg008_reasons.append(
+            "no arguments: common_lib.sh takes the `[ -z \"$*\" ]` branch and records "
+            "`Missing parameter error code`"
+        )
+    elif arg_count >= 3 and not mode_is_int:
+        if arg_count == 3:
             fg008_reasons.append(
                 "only 3 arguments: the failure message landed in the mode slot (%s), so %s"
                 % (_quote_names(mode), non_integer_mode)
             )
-        elif arg_count == 3:
-            fg008_reasons.append(
-                "only 3 arguments: the failure message is missing, failures are recorded without a diagnostic"
-            )
         else:
             fg008_reasons.append(
-                "only %d argument(s): actual/expect/mode/message are incomplete" % arg_count
+                "the mode slot (%s) holds a non-integer, so %s"
+                % (_quote_names(mode), non_integer_mode)
             )
-    elif not mode_is_int and mode_literal is not None:
-        fg008_reasons.append(non_integer_mode)
 
     if fg008_reasons:
         findings.append(
@@ -868,8 +877,22 @@ def _check_rules(rel_path, line_no, code_lines, idx, code, tokens, args):
                 rel_path,
                 line_no,
                 "FG008",
-                "%s; the assertion silently does nothing: %s"
+                "%s; the assertion cannot run as intended: %s"
                 % ("; ".join(fg008_reasons), _quote_names(code)),
+            )
+        )
+
+    # FG012: 1/2 个参数或 3 个参数且 mode 是整数 -> common_lib.sh 用缺省值
+    # （expect_result=${2-0}, mode=${3-0}）照常比较，只是失败时没有文字。
+    # 只报 warning，不进 gating/baseline。
+    if 0 < arg_count <= 3 and mode_is_int:
+        findings.append(
+            Finding(
+                rel_path,
+                line_no,
+                "FG012",
+                "only %d argument(s): the failure message is missing, failures are "
+                "recorded without a diagnostic: %s" % (arg_count, _quote_names(code)),
             )
         )
 
@@ -1209,8 +1232,38 @@ SELF_TEST_CASES = {
             'CHECK_RESULT 127 0 "tool not visible to ${TEST_USER} (rc=127), this is not a ptrace denial"',
         ],
     ),
+    # FG008：0 个参数，common_lib.sh 走 `Missing parameter error code` 分支
+    "fg008_zero_args.sh": (
+        "FG008",
+        [
+            "CHECK_RESULT",
+        ],
+    ),
+    # FG012：1 个参数，expect/mode 走缺省值 0，断言正常但失败时没有 message（warning）
+    "fg012.sh": (
+        "FG012",
+        [
+            "grep -q needle haystack",
+            "CHECK_RESULT $?",
+        ],
+    ),
+    # FG012：2 个参数，mode 走缺省值 0，断言正常但失败时没有 message（warning）
+    "fg012_two_args.sh": (
+        "FG012",
+        [
+            "grep -q needle haystack",
+            "CHECK_RESULT $? 0",
+        ],
+    ),
+    # FG012：3 个参数、mode 是整数；这条同时命中 FG001（字面量恒真），自测按两条都命中校验
+    "fg012_literal.sh": (
+        "FG012",
+        [
+            "CHECK_RESULT 0 0 0",
+        ],
+    ),
     # 3dd60cdcb:testcases/function-test/debug/debug/test_debug_tool_errors.sh:98 的修复前原文。
-    # 固定回归样例：谁想降级或删掉 FG008，必须先让这条自测变红。
+    # 固定回归样例：谁想把它降级成 FG012，必须先让这条自测变红。
     "fg008_prefix_line.sh": (
         "FG008",
         [
@@ -1410,11 +1463,17 @@ def run_self_test():
             by_file.setdefault(os.path.basename(item.path), []).append(item)
 
         for name, (rule, _) in SELF_TEST_CASES.items():
+            expected = [rule]
+            if name == "fg012_literal.sh":
+                expected = ["FG001", "FG012"]
             found = sorted({item.rule for item in by_file.get(name, [])})
-            if found == [rule]:
+            if found == expected:
                 print("%s ok (%d hit(s) in %s)" % (rule, len(by_file[name]), name))
             else:
-                failures.append("%s expected rule %s, got %s" % (name, rule, found or "none"))
+                failures.append(
+                    "%s expected rule(s) %s, got %s"
+                    % (name, ", ".join(expected), found or "none")
+                )
 
         for name, _ in SELF_TEST_CLEAN.items():
             errors = [item for item in by_file.get(name, []) if item.severity == ERROR]
@@ -1444,6 +1503,30 @@ def run_self_test():
             print("FG008 ok (non-integer mode explained)")
         else:
             failures.append("FG008 sample: expected one hit that explains the non-integer mode")
+
+        fg008_zero = by_file.get("fg008_zero_args.sh", [])
+        if len(fg008_zero) == 1 and "no arguments" in fg008_zero[0].message:
+            print("FG008 ok (zero-argument call explained)")
+        else:
+            failures.append(
+                "FG008 zero-args sample: expected one hit for the empty argument list, got %s"
+                % "; ".join(item.format() for item in fg008_zero)
+            )
+
+        fg012_names = ("fg012.sh", "fg012_two_args.sh", "fg012_literal.sh")
+        for name in fg012_names:
+            hits = [item for item in by_file.get(name, []) if item.rule == "FG012"]
+            if (
+                len(hits) == 1
+                and hits[0].severity == WARNING
+                and "failure message is missing" in hits[0].message
+            ):
+                print("FG012 ok (missing message is warning-only in %s)" % name)
+            else:
+                failures.append(
+                    "FG012 sample %s: expected one warning about the missing message, got %s"
+                    % (name, "; ".join(item.format() for item in hits) or "none")
+                )
 
         fg010 = by_file.get("fg010.sh", [])
         if len(fg010) == 1 and "occurs 2 times" in fg010[0].message:
@@ -1506,6 +1589,21 @@ def run_self_test():
                 "FG008 must catch the pre-fix line at line 2 (got %d hit(s): %s)"
                 % (len(all_prefix_hits), "; ".join(item.format() for item in all_prefix_hits))
             )
+        fg008_samples = [
+            name for name, (rule, _) in SELF_TEST_CASES.items() if rule == "FG008"
+        ]
+        fg012_samples = [
+            name for name, (rule, _) in SELF_TEST_CASES.items() if rule == "FG012"
+        ]
+        print(
+            "sample counts: FG008=%d (%s), FG012=%d (%s)"
+            % (
+                len(fg008_samples),
+                ", ".join(sorted(fg008_samples)),
+                len(fg012_samples),
+                ", ".join(sorted(fg012_samples)),
+            )
+        )
     finally:
         shutil.rmtree(temp_root, ignore_errors=True)
 
