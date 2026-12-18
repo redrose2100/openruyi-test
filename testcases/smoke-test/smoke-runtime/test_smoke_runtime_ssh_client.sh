@@ -25,6 +25,8 @@ TEST_DIR="/tmp/smoke_runtime_ssh_client"
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
+    DNF_INSTALL "openssh-clients"
+    command -v ssh || { LOG_ERROR "openssh-clients 安装了但 /usr/bin/ssh 不存在"; exit 1; }
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}"
     LOG_INFO "End to prepare the test environment."
