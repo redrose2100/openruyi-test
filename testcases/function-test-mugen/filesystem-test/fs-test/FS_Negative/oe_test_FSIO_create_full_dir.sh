@@ -30,7 +30,8 @@ function run_test() {
     LOG_INFO "Start to run test."
     for i in $(seq 1 $((${#point_list[@]} - 1))); do
         mnt_point=${point_list[$i]}
-        cd "$mnt_point" || exit 1
+        cd "$mnt_point"
+        CHECK_RESULT $? 0 0 "cd ${mnt_point} failed"
         top -d 2 >"$mnt_point"/cpu.log &
         iostat -d 2 >"$mnt_point"/iostat.log &
         start_time=$(date +%s)
@@ -53,8 +54,8 @@ function run_test() {
             fi
             i=$(($i - 1))
         done
-        [ "$(pwd)" == "/mnt" ]
-        CHECK_RESULT $? 0 0 "Check pwd failed."
+        [ "$(pwd)" = "$mnt_point" ]
+        CHECK_RESULT $? 0 0 "pwd mismatch: pwd=$(pwd) mnt_point=${mnt_point:-<empty>}"
         SLEEP_WAIT 10
         end_time=$(date +%s)
         exec_time=$(expr $(("$end_time" - "$start_time")))

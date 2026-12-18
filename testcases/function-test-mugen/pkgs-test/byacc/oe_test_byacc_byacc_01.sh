@@ -49,12 +49,20 @@ function run_test() {
     cat ./tmp/test_p.tab.c | grep -m 1 "test_p"
     CHECK_RESULT $? 0 0 "Failed option: -p"
 
+    # 正对照：默认调用必须生成 #line
+    byacc ./common/test.y -o ./tmp/test_def.tab.c
+    grep -q '#line' ./tmp/test_def.tab.c
+    CHECK_RESULT $? 0 0 "default invocation must emit #line (positive control)"
+
+    # -l 必须抑制
     byacc -l ./common/test.y -o ./tmp/test_l.tab.c
-    cat ./tmp/test_l.tab.c | grep "#line"
-    CHECK_RESULT $? 0 0 "Failed option: -l"
+    grep -q '#line' ./tmp/test_l.tab.c
+    CHECK_RESULT $? 1 0 "-l must suppress #line directives (grep must find none)"
+
+    # --no-lines 同理，正对照可复用上面那个文件
     byacc --no-lines ./common/test.y -o ./tmp/test_ll.tab.c
-    cat ./tmp/test_ll.tab.c | grep "#line"
-    CHECK_RESULT $? 0 0 "Failed option: --no-lines"
+    grep -q '#line' ./tmp/test_ll.tab.c
+    CHECK_RESULT $? 1 0 "--no-lines must suppress #line directives (grep must find none)"
 
     LOG_INFO "Finish test!"
 
