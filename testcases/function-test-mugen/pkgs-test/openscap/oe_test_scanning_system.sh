@@ -33,7 +33,7 @@ function run_test() {
     LOG_INFO "Start executing testcase."
     # Report 174: "oscap oval eval" prints one "Definition oval:ssg-...: true/
     # false" line per definition, which filled the platform log (truncated at
-    # 10000 lines) for the whole 60m of EXECUTE_T. The evaluation itself is
+    # the runner's log cap) for the whole 60m budget. The evaluation itself is
     # unchanged - same profile, same ssg-ol7-oval.xml - only its stdout/stderr go
     # to a file and the log gets a summary.
     oscap_eval_out=/tmp/oscap_eval.out
