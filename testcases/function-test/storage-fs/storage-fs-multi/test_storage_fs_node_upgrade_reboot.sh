@@ -26,6 +26,14 @@ source "${OET_PATH}/libs/locallibs/common_lib.sh"
 TEST_DIR="/tmp/oe_test_storage_fs_node_upgrade"
 NODE=2
 
+# Measured on 2026-12-18 (task 182): the dnf upgrade on node 2 moved 121 packages
+# and took ~12.5 min, the reboot wait allows another 10 min, then the kernel and
+# boot-id checks need a couple of minutes. That does not fit mugen's default
+# 30 min budget - the run was cut at ~30 min right after REMOTE_REBOOT without a
+# CHECK_RESULT line. The budget below is the measured value with ~2x headroom,
+# not a relaxed assertion.
+EXECUTE_T=3600
+
 function node_cmd() {
     P_SSH_CMD --node "${NODE}" --cmd "$1"
 }
@@ -91,9 +99,11 @@ function run_test() {
     CHECK_RESULT $? 0 0 "node2 returned no usable kernel package/boot id before the upgrade: rpm_kernel='${kernel_pkgs_before}' uname_r='${running_before}' boot_id='${boot_id_before}'"
 
     LOG_INFO "node2 before upgrade: kernel packages [$(printf '%s' "${kernel_pkgs_before}" | tr '\n' ' ')] running '${running_before}'"
+    upgrade_start=$(date +%s)
+    LOG_INFO "node2 dnf upgrade starting: $(date '+%F %T'), budget EXECUTE_T=${EXECUTE_T}s, reboot wait 600s"
     node_cmd "dnf upgrade -y" >"${TEST_DIR}/dnf-upgrade.log" 2>&1
     upgrade_rc=$?
-    LOG_INFO "node2 dnf upgrade rc=${upgrade_rc}, tail: $(tail -n 5 "${TEST_DIR}/dnf-upgrade.log" | tr '\n' '|')"
+    LOG_INFO "node2 dnf upgrade finished: $(date '+%F %T'), elapsed $(( $(date +%s) - upgrade_start ))s, rc=${upgrade_rc}, tail: $(tail -n 5 "${TEST_DIR}/dnf-upgrade.log" | tr '\n' '|')"
     CHECK_RESULT "${upgrade_rc}" 0 0 "node2 dnf upgrade failed with rc=${upgrade_rc}: $(tail -n 10 "${TEST_DIR}/dnf-upgrade.log" | tr '\n' '|')"
 
     kernel_pkgs_after=$(node_cmd "rpm -q linux | sort -V")
