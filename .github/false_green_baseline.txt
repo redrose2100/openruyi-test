@@ -5,3 +5,11 @@
 # Before deleting any of them, make `--self-test` fail first: the line
 # "FG008 caught the pre-fix line" must go red, otherwise the entry would vanish
 # silently instead of the debt being paid.
+#
+# FG010 (EXECUTE_T appears more than once): the two cases below read ${EXECUTE_T}
+# back in LOG_INFO / branch lines. mugen.sh greps every occurrence, so these are
+# real debt and can be removed one by one after the cases stop re-reading the
+# variable; delete each line as its case is fixed.
+testcases/function-test/package-mgmt/package-mgmt/test_package_mgmt_upgrade_downgrade.sh:62:FG010
+testcases/function-test/storage-fs/storage-fs-multi/test_storage_fs_node_upgrade_reboot.sh:103:FG010
+testcases/function-test/storage-fs/storage-fs-multi/test_storage_fs_node_upgrade_reboot.sh:136:FG010

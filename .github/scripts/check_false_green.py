@@ -31,6 +31,15 @@ mode≠0 时「相等即失败」。因此只有 actual 与 expect 同时是字�
                 同一函数内找不到先于它的释放/删除动作（losetup -d、umount、rm -f、
                 sed -i ... d、systemctl stop、userdel、从备份还原等）。这类断言
                 结构上只能靠"别的地方已经做过"才成立，等于把假绿换个位置。
+  FG010 error   EXECUTE_T 出现多于 1 次，或唯一一次不是行首 `EXECUTE_T=` 赋值。
+                mugen.sh 用 `grep -w --fixed-strings EXECUTE_T | awk -F '=' '{print $NF}'`
+                取超时，注释与 `${EXECUTE_T}` 引用同样被 grep 命中；第二次出现后
+                time_out 变成多行，未加引号的 `SLEEP_WAIT $TIMEOUT` 把多出来的词当成
+                参数，实测 `--mode '10000'`、`--mode '['`、`只支持小时(h)` 三种症状
+                同一根因。所以整个用例只能有一处 EXECUTE_T，且必须是行首赋值。
+  FG011 error   pre_test() 函数体内出现 `exit 0`。mugen 把 exit 0 记成 passed，
+                于是"环境缺工具就跳过"的用例在缺工具的机器上假通过、什么都没测
+                （实测 5 个 *_optional 用例）。缺前置条件时用 exit 255 + LOG_WARN。
 
 退出码：error 级违规（扣除 baseline）> 0 时为 1；warning/info 不影响退出码。
 FG009 只打 WARN：new-findings=<n> 是本次不在基线的条数，baseline-hits=<n> 是已在
@@ -65,6 +74,8 @@ RULE_SEVERITY = {
     "FG007": WARNING,
     "FG008": ERROR,
     "FG009": WARNING,
+    "FG010": ERROR,
+    "FG011": ERROR,
 }
 
 RULE_DESC = {
@@ -76,6 +87,8 @@ RULE_DESC = {
     "FG007": "negative grep (-v / ! grep / `grep -c ... == 0`) is the pass criterion and the file has no positive grep control",
     "FG008": "CHECK_RESULT arguments are broken (missing message or non-integer mode); the assertion silently does nothing",
     "FG009": "a gone/released/deleted assertion runs before the action that makes it true, or in a function that has no such action",
+    "FG010": "EXECUTE_T occurs more than once, or its only occurrence is not a leading `EXECUTE_T=` assignment; mugen.sh turns every hit into one more line of the timeout",
+    "FG011": "`exit 0` in pre_test() makes mugen record the case as passed even though the environment check failed and nothing was tested",
 }
 
 # 这些命令的退出码恒为 0（或与断言无关），紧跟其后的 `CHECK_RESULT $?` 必然通过
@@ -147,6 +160,10 @@ FG009_MARKER_ACTIONS = (
         True,
     ),
 )
+
+# FG010：grep -w 的单词边界是 [A-Za-z0-9_]，`${EXECUTE_T}`、`"EXECUTE_T=$x"` 都算命中。
+EXECUTE_T_RE = re.compile(r"(?<![A-Za-z0-9_])EXECUTE_T(?![A-Za-z0-9_])")
+EXECUTE_T_ASSIGN_RE = re.compile(r"^[ \t]*EXECUTE_T=")
 
 
 class Finding(object):
@@ -514,6 +531,95 @@ def _fg009_fingerprint(rel_path, function, text):
     return "FG009:%s:%s:%s" % (rel_path, function, digest)
 
 
+def _fg010_findings(rel_path, raw_lines):
+    """EXECUTE_T 必须恰好出现一次，且这一行是行首赋值。
+
+    mugen.sh 用
+        grep -w --fixed-strings EXECUTE_T "${test_case}".* | awk -F '=' '{print $NF}'
+    取整个用例的超时。grep 按行输出，注释和 `${EXECUTE_T}` 引用同样命中：
+    第二次出现后 time_out 变成多行，`local TIMEOUT=$time_out` 没有加引号，
+    赋值时按空白做词分割，后面的 `SLEEP_WAIT $TIMEOUT` 就多收到几个参数。
+    实测 `--mode '10000'`、`--mode '['`、`只支持小时(h)` 三种报错都是这一根因：
+    超时值被拆成了参数，而不是数字。因此计数按出现次数（grep -o 语义），不是行数。
+    报告格式是 `文件:行:内容`，同一行上的多次出现合并为一条并注明次数。
+    """
+    hits = []
+    for idx, line in enumerate(raw_lines):
+        for _ in EXECUTE_T_RE.finditer(line):
+            hits.append(idx)
+    if not hits:
+        return []
+    total = len(hits)
+    first = hits[0]
+    # 第一次出现允许是行首赋值；多行出现时，剩下的每一行都是违规。
+    first_allowed = EXECUTE_T_ASSIGN_RE.match(raw_lines[first]) is not None
+    per_line = {}
+    for idx in hits:
+        per_line[idx] = per_line.get(idx, 0) + 1
+    findings = []
+    for idx in sorted(per_line):
+        count = per_line[idx]
+        if idx == first and first_allowed and (total == 1 or count == 1):
+            continue
+        if total == 1:
+            reason = (
+                "the only EXECUTE_T occurrence is not an `EXECUTE_T=` assignment at the "
+                "start of the line"
+            )
+        else:
+            reason = (
+                "EXECUTE_T occurs %d times in total (first at line %d); mugen.sh greps "
+                "every occurrence, so the timeout becomes multi-line" % (total, first + 1)
+            )
+            if count > 1:
+                reason += "; this line alone has %d occurrences" % count
+            if idx == first and not first_allowed:
+                reason += (
+                    "; the first occurrence is not an `EXECUTE_T=` assignment at the "
+                    "start of the line"
+                )
+        findings.append(
+            Finding(
+                rel_path,
+                idx + 1,
+                "FG010",
+                "%s: %s" % (reason, raw_lines[idx].strip()),
+            )
+        )
+    return findings
+
+
+def _exit_zero_in_code(code):
+    """代码行里是否有 `exit 0`（按要求按命令名 + 字面量参数判断，不误伤字符串）。"""
+    for stage in split_stages(tokenize(code)):
+        words = [unquote(raw) for kind, raw in stage if kind == "word"]
+        if len(words) >= 2 and words[0] == "exit" and words[1] == "0":
+            return True
+    return False
+
+
+def _fg011_findings(rel_path, code_lines, raw_lines):
+    """pre_test() 函数体内的 `exit 0`：mugen 记为 passed，用例什么也没测。"""
+    findings = []
+    for function, start, end in _function_spans(code_lines):
+        if function != "pre_test":
+            continue
+        for idx in range(start, end + 1):
+            if not _exit_zero_in_code(code_lines[idx]):
+                continue
+            findings.append(
+                Finding(
+                    rel_path,
+                    idx + 1,
+                    "FG011",
+                    "`exit 0` in pre_test() makes mugen record the case as passed even "
+                    "though nothing was tested; skip must fail loudly (exit 255 + LOG_WARN): %s"
+                    % raw_lines[idx].strip(),
+                )
+            )
+    return findings
+
+
 def _fg009_findings(rel_path, code_lines):
     """「已消失」断言与同一函数内先于它的释放/删除动作。"""
     findings = []
@@ -565,7 +671,8 @@ def _fg009_findings(rel_path, code_lines):
 
 def analyze_file(rel_path, content):
     """扫描一个脚本，返回 Finding 列表。"""
-    code_lines = [strip_comment(line) for line in content.splitlines()]
+    raw_lines = content.splitlines()
+    code_lines = [strip_comment(line) for line in raw_lines]
     findings = []
 
     # FG007 是文件级判定：先算出该文件是否存在 grep 正对照。
@@ -627,6 +734,9 @@ def analyze_file(rel_path, content):
 
     # FG009：「已消失」类断言（warning，走 baseline 棘轮）
     findings.extend(_fg009_findings(rel_path, code_lines))
+    # FG010 / FG011：超时变量与 pre_test 的跳过语义（error）
+    findings.extend(_fg010_findings(rel_path, raw_lines))
+    findings.extend(_fg011_findings(rel_path, code_lines, raw_lines))
     return findings
 
 
@@ -1077,6 +1187,34 @@ SELF_TEST_CASES = {
             '        CHECK_RESULT 127 0 "tool not visible to ${TEST_USER} (rc=127), this is not a ptrace denial: gdb=${gdb_attach_rc} strace=${strace_attach_rc}"',
         ],
     ),
+    # FG010：第二次出现（回读变量）就已经会让 mugen.sh 拼出多行超时
+    "fg010.sh": (
+        "FG010",
+        [
+            "EXECUTE_T=1200",
+            'LOG_INFO "the case budget is ${EXECUTE_T}s"',
+        ],
+    ),
+    # FG010：唯一一次出现不是行首赋值（`export` 前缀同样会被 grep 到，但不是行首赋值）
+    "fg010_prefix_line.sh": (
+        "FG010",
+        [
+            "export EXECUTE_T=60",
+        ],
+    ),
+    # FG011：缺工具就 exit 0，mugen 记 passed
+    "fg011.sh": (
+        "FG011",
+        [
+            "function pre_test() {",
+            "    command -v ethtool >/dev/null 2>&1",
+            "    if [ $? -ne 0 ]; then",
+            '        LOG_WARN "ethtool is missing, skipping the case"',
+            "        exit 0",
+            "    fi",
+            "}",
+        ],
+    ),
     # FG009：断言在 losetup -d 之前，同一函数内没有释放动作（179 ext4/xfs 的 7b）
     "fg009.sh": (
         "FG009",
@@ -1118,6 +1256,21 @@ SELF_TEST_CLEAN = {
         'CHECK_RESULT $? 0 0 "log must not contain the error marker"',
         'grep -q "ready" "${LOG}"',
         'CHECK_RESULT $? 0 0 "service must report ready"',
+    ],
+    # FG010：整个文件只有一次 EXECUTE_T，且是行首赋值
+    "clean_fg010.sh": [
+        "EXECUTE_T=600",
+        'LOG_INFO "the case budget is set above; do not read the variable back"',
+    ],
+    # FG011：pre_test 缺前置条件时 exit 255 + LOG_WARN，允许
+    "clean_fg011.sh": [
+        "function pre_test() {",
+        "    command -v ethtool >/dev/null 2>&1",
+        "    if [ $? -ne 0 ]; then",
+        '        LOG_WARN "ethtool is missing"',
+        "        exit 255",
+        "    fi",
+        "}",
     ],
     # FG009：释放动作先执行、断言在其后，不能报
     "clean_fg009.sh": [
@@ -1196,6 +1349,31 @@ def run_self_test():
             print("FG008 ok (non-integer mode explained)")
         else:
             failures.append("FG008 sample: expected one hit that explains the non-integer mode")
+
+        fg010 = by_file.get("fg010.sh", [])
+        if len(fg010) == 1 and "occurs 2 times" in fg010[0].message:
+            print("FG010 ok (second occurrence explained)")
+        else:
+            failures.append(
+                "FG010 sample: expected one hit that names the repeated occurrence, got %s"
+                % "; ".join(item.format() for item in fg010)
+            )
+        fg010_prefix = by_file.get("fg010_prefix_line.sh", [])
+        if len(fg010_prefix) == 1 and "not an `EXECUTE_T=` assignment" in fg010_prefix[0].message:
+            print("FG010 ok (leading-assignment rule explained)")
+        else:
+            failures.append(
+                "FG010 prefix sample: expected one hit explaining the missing leading assignment, got %s"
+                % "; ".join(item.format() for item in fg010_prefix)
+            )
+        fg011 = by_file.get("fg011.sh", [])
+        if len(fg011) == 1 and fg011[0].line == 6:
+            print("FG011 ok (exit 0 inside pre_test flagged)")
+        else:
+            failures.append(
+                "FG011 sample: expected one hit at line 6, got %s"
+                % "; ".join(item.format() for item in fg011)
+            )
 
         # 真实回归样例：命中的行号必须是 2（第 1 行是 shebang），且只有一条 FG008
         prefix_hits = [
