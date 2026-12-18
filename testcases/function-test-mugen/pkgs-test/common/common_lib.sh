@@ -119,6 +119,51 @@ function _check_unit_result() {
     CHECK_RESULT "${result}" "success" 0 "${service} execution result is ${result}, expected success"
 }
 
+# Classify the raw journal lines read from stdin, so the library and the fixture
+# self test share one implementation:
+#   PRE|<line>   dropped by the prefilter: the line carries neither "fail" nor
+#                "error", or it is a DEBUG/INFO/WARNING line. The allowlist
+#                never sees these lines, which is why an entry that only matches
+#                such a line can never take effect.
+#   SUP|<line>   survives the prefilter and matches an entry of
+#                JOURNAL_NOISE_FILE, therefore suppressed.
+#   KEEP|<line>  survives the prefilter and the allowlist, left to the caller,
+#                which decides with error_pattern whether it is a blocker.
+# The allowlist is read on every call; a missing file or a file without entries
+# suppresses nothing, so a wrongly emptied file cannot hide journal errors.
+# Declared without the "function" keyword on purpose: journal_noise_selftest.sh
+# extracts this block with "/^_journal_filter()/,/^}/p", so the declaration must
+# start in column 0 and the closing brace must be a bare "}" line.
+_journal_filter() {
+    local raw
+    local pattern_file
+    local matched
+
+    raw="$(mktemp)"
+    pattern_file="$(mktemp)"
+    matched="$(mktemp)"
+    cat > "${raw}"
+
+    : > "${pattern_file}"
+    if [ -f "${JOURNAL_NOISE_FILE}" ]; then
+        grep -vE '^[[:space:]]*(#|$)' "${JOURNAL_NOISE_FILE}" > "${pattern_file}"
+    fi
+
+    grep -i "fail\|error" "${raw}" | grep -v -i "DEBUG\|INFO\|WARNING" | grep "." > "${matched}"
+
+    # PRE is the exact line complement of the prefilter result; identical raw
+    # lines are classified identically, so the complement is safe.
+    grep -v -F -x -f "${matched}" "${raw}" | sed 's/^/PRE|/'
+    if [ -s "${pattern_file}" ] && [ -s "${matched}" ]; then
+        grep -F -f "${pattern_file}" "${matched}" | sed 's/^/SUP|/'
+    fi
+    if [ -s "${matched}" ]; then
+        grep -v -F -f "${pattern_file}" "${matched}" | grep "." | sed 's/^/KEEP|/'
+    fi
+
+    rm -f "${raw}" "${pattern_file}" "${matched}"
+}
+
 # Fail when the journal of the unit contains error level lines that are not
 # listed in JOURNAL_NOISE_FILE. Returns 0 when clean, 1 when something is left.
 function check_journal_errors() {
@@ -126,46 +171,37 @@ function check_journal_errors() {
     local since=$2
     # 第三个参数是“真正判失败”的行的正则；默认匹配全部可疑行，保持历史行为。
     local error_pattern=${3:-'.*'}
-    local logs
-    local matched
-    local suppressed
-    local kept
+    local kind
+    local line
     local blockers
     local others
-    local pattern_file
+    local -a suppressed=()
+    local -a kept=()
 
-    logs="$(journalctl --since "${since}" -u "${service}" --no-pager 2>&1)"
-    matched="$(printf '%s\n' "${logs}" | grep -i "fail\|error" | grep -v -i "DEBUG\|INFO\|WARNING" | grep ".")"
-    if [ -z "${matched}" ]; then
+    while IFS='|' read -r kind line; do
+        case "${kind}" in
+            SUP) suppressed+=("${line}") ;;
+            KEEP) kept+=("${line}") ;;
+        esac
+    done < <(journalctl --since "${since}" -u "${service}" --no-pager 2>&1 | _journal_filter)
+
+    if [ ${#suppressed[@]} -eq 0 ] && [ ${#kept[@]} -eq 0 ]; then
         return 0
     fi
 
     if [ ! -f "${JOURNAL_NOISE_FILE}" ]; then
         LOG_ERROR "journal noise allowlist ${JOURNAL_NOISE_FILE} is missing, nothing is filtered:"
-        printf '%s\n' "${matched}"
+        printf '%s\n' "${kept[@]+"${kept[@]}"}"
         return 1
     fi
 
-    pattern_file="$(mktemp)"
-    grep -vE '^[[:space:]]*(#|$)' "${JOURNAL_NOISE_FILE}" > "${pattern_file}"
-    if [ -s "${pattern_file}" ]; then
-        suppressed="$(printf '%s\n' "${matched}" | grep -F -f "${pattern_file}" | grep ".")"
-        kept="$(printf '%s\n' "${matched}" | grep -v -F -f "${pattern_file}" | grep ".")"
-    else
-        # An allowlist without any entry must not suppress anything, otherwise
-        # a wrongly emptied file would silently hide every journal error.
-        suppressed=""
-        kept="${matched}"
-    fi
-    rm -f "${pattern_file}"
+    for line in "${suppressed[@]+"${suppressed[@]}"}"; do
+        LOG_INFO "known benign journal line of ${service}: ${line}"
+    done
 
-    while IFS= read -r line; do
-        [ -n "${line}" ] && LOG_INFO "known benign journal line of ${service}: ${line}"
-    done <<< "${suppressed}"
-
-    if [ -n "${kept}" ]; then
-        blockers="$(printf '%s\n' "${kept}" | grep -E "${error_pattern}" | grep ".")"
-        others="$(printf '%s\n' "${kept}" | grep -vE "${error_pattern}" | grep ".")"
+    if [ ${#kept[@]} -gt 0 ]; then
+        blockers="$(printf '%s\n' "${kept[@]}" | grep -E "${error_pattern}" | grep ".")"
+        others="$(printf '%s\n' "${kept[@]}" | grep -vE "${error_pattern}" | grep ".")"
         # 窄过滤模式下不判失败的行也要留在日志里，避免整段被忽略。
         while IFS= read -r line; do
             [ -n "${line}" ] && LOG_INFO "journal line of ${service} (not treated as failure): ${line}"
