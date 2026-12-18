@@ -24,11 +24,10 @@ function pre_test() {
     LOG_INFO "Start to prepare the test environment!"
     OLD_LANG=$LANG
     export LANG=en_US.UTF-8
-    if dnf list | grep "java-17-openjdk"; then
-        DNF_INSTALL "java-17-openjdk java-17-openjdk-devel java-17-openjdk-headless"
-    else
-        LOG_WARN "The java-17-openjdk package does not exist in the system."
-        exit 0
+    DNF_INSTALL "java-17-openjdk"
+    if ! command -v keytool >/dev/null 2>&1; then
+        LOG_ERROR "keytool is not on PATH after installing java-17-openjdk"
+        exit 1
     fi
     LOG_INFO "End to prepare the test environment!"
 }
