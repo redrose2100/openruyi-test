@@ -33,6 +33,7 @@ NODE=2
 # CHECK_RESULT line. The budget below is the measured value with ~2x headroom,
 # not a relaxed assertion.
 EXECUTE_T=3600
+budget_s=3600
 
 function node_cmd() {
     P_SSH_CMD --node "${NODE}" --cmd "$1"
@@ -100,7 +101,7 @@ function run_test() {
 
     LOG_INFO "node2 before upgrade: kernel packages [$(printf '%s' "${kernel_pkgs_before}" | tr '\n' ' ')] running '${running_before}'"
     upgrade_start=$(date +%s)
-    LOG_INFO "node2 dnf upgrade starting: $(date '+%F %T'), budget EXECUTE_T=${EXECUTE_T}s, reboot wait 600s"
+    LOG_INFO "node2 dnf upgrade starting: $(date '+%F %T'), budget ${budget_s}s, reboot wait 600s"
     node_cmd "dnf upgrade -y" >"${TEST_DIR}/dnf-upgrade.log" 2>&1
     upgrade_rc=$?
     LOG_INFO "node2 dnf upgrade finished: $(date '+%F %T'), elapsed $(( $(date +%s) - upgrade_start ))s, rc=${upgrade_rc}, tail: $(tail -n 5 "${TEST_DIR}/dnf-upgrade.log" | tr '\n' '|')"
@@ -133,7 +134,7 @@ function run_test() {
         LOG_INFO "node2 did not come back: $(date '+%F %T')"
         LOG_INFO "ping: $(ping -c 3 -W 2 "${NODE2_IPV4}" 2>&1 | tail -n 3 | tr '\n' '|')"
         LOG_INFO "ssh: $(timeout 20 ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=no "root@${NODE2_IPV4}" uptime 2>&1 | tail -n 5 | tr '\n' '|')"
-        LOG_INFO "elapsed since the dnf upgrade started: $(( $(date +%s) - upgrade_start ))s (upgrade_start=${upgrade_start}, reboot wait budget 600s, EXECUTE_T=${EXECUTE_T}s)"
+        LOG_INFO "elapsed since the dnf upgrade started: $(( $(date +%s) - upgrade_start ))s (upgrade_start=${upgrade_start}, reboot wait budget 600s, budget ${budget_s}s)"
     fi
 
     boot_id_after=$(wait_boot_id_change "${boot_id_before}" 120)
