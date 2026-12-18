@@ -37,7 +37,8 @@ function run_test()
     # 这里只校验密码字段已写入且不是锁定标记。
     shadow_pwd=$(getent shadow test | awk -F: '{print $2}')
     CHECK_RESULT "$(echo "$shadow_pwd" | grep -cE '^\$[a-zA-Z0-9]+\$')" 1 0 "grep failed"
-    echo "$shadow_pwd" | grep -qE '^(!|\*|!!)$' && CHECK_RESULT 1 0 "password is locked"
+    lock_hits=$(echo "$shadow_pwd" | grep -cE '^(!|\*|!!)$')
+    CHECK_RESULT "${lock_hits}" 0 0 "password hash is a lock marker (got ${lock_hits} match), password was not set"
     
     LOG_INFO "End to run test."
 }
