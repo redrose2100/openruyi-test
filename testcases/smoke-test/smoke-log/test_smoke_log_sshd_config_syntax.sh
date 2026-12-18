@@ -1,0 +1,53 @@
+#!/usr/bin/bash
+
+# Copyright (c) 2026. openRuyi contributors. ALL rights reserved.
+# This program is licensed under Mulan PSL v2.
+# You can use it according to the terms and conditions of the Mulan PSL v2.
+#          http://license.coscl.org.cn/MulanPSL2
+# THIS PROGRAM IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+# EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+# MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+# See the Mulan PSL v2 for more details.
+
+# #############################################
+# @Author    :   openruyi-autotest
+# @Contact   :   openruyi@osssc.ac.cn
+# @Date      :   2026-12-18
+# @License   :   Mulan PSL v2
+# @Desc      :   Smoke test: the shipped sshd configuration passes a syntax check
+# @TC        :   TC-SMOKE-LOG-03
+# #############################################
+
+source "${OET_PATH}/libs/locallibs/common_lib.sh"
+
+EXECUTE_T=60
+TEST_DIR="/tmp/smoke_log_sshd_config_syntax"
+
+function pre_test() {
+    LOG_INFO "Start to prepare the test environment."
+    rm -rf "${TEST_DIR}"
+    mkdir -p "${TEST_DIR}"
+    LOG_INFO "End to prepare the test environment."
+}
+
+function run_test() {
+    LOG_INFO "Start to run test."
+
+    sshd -t >"${TEST_DIR}/sshd.out" 2>"${TEST_DIR}/sshd.err"
+    sshd_rc=$?
+    effective=$(sshd -T 2>>"${TEST_DIR}/sshd.err" | grep -cE '^(port|permitrootlogin|passwordauthentication) ')
+    effective_rc=$?
+
+    test "${sshd_rc}" -eq 0 && test "${effective}" -ge 2 && test -r /etc/ssh/sshd_config
+    CHECK_RESULT $? 0 0 "sshd -t 应无语法错误且 sshd -T 能导出配置项, 实际: config_rc=${sshd_rc} effective_items=${effective} effective_rc=${effective_rc} stderr='$(cat "${TEST_DIR}/sshd.err")'"
+
+    LOG_INFO "End to run test."
+}
+
+function post_test() {
+    LOG_INFO "Start to restore the test environment."
+    rm -rf "${TEST_DIR}"
+    LOG_INFO "End to restore the test environment."
+}
+
+main "$@"

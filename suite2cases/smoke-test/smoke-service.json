@@ -1,0 +1,37 @@
+{
+    "path": "$OET_PATH/testcases/smoke-test/smoke-service",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_smoke_service_dbus_active"
+        },
+        {
+            "name": "test_smoke_service_getty_active"
+        },
+        {
+            "name": "test_smoke_service_journald_active"
+        },
+        {
+            "name": "test_smoke_service_network_active"
+        },
+        {
+            "name": "test_smoke_service_sshd_active"
+        },
+        {
+            "name": "test_smoke_service_systemctl_list_timers"
+        },
+        {
+            "name": "test_smoke_service_systemctl_list_units"
+        },
+        {
+            "name": "test_smoke_service_systemd_is_running"
+        },
+        {
+            "name": "test_smoke_service_systemd_no_failed"
+        },
+        {
+            "name": "test_smoke_service_udev_active"
+        }
+    ]
+}

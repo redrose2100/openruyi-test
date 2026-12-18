@@ -1,0 +1,37 @@
+{
+    "path": "$OET_PATH/testcases/smoke-test/smoke-proc",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_smoke_proc_cpuinfo"
+        },
+        {
+            "name": "test_smoke_proc_free_parse"
+        },
+        {
+            "name": "test_smoke_proc_kill_self_check"
+        },
+        {
+            "name": "test_smoke_proc_meminfo"
+        },
+        {
+            "name": "test_smoke_proc_nice_run"
+        },
+        {
+            "name": "test_smoke_proc_ps"
+        },
+        {
+            "name": "test_smoke_proc_sysctl_read"
+        },
+        {
+            "name": "test_smoke_proc_top_batch"
+        },
+        {
+            "name": "test_smoke_proc_ulimit_read"
+        },
+        {
+            "name": "test_smoke_proc_uptime"
+        }
+    ]
+}

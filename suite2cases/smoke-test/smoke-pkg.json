@@ -1,0 +1,37 @@
+{
+    "path": "$OET_PATH/testcases/smoke-test/smoke-pkg",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_smoke_pkg_dnf_list_installed"
+        },
+        {
+            "name": "test_smoke_pkg_dnf_version"
+        },
+        {
+            "name": "test_smoke_pkg_local_install"
+        },
+        {
+            "name": "test_smoke_pkg_local_remove"
+        },
+        {
+            "name": "test_smoke_pkg_repolist"
+        },
+        {
+            "name": "test_smoke_pkg_rpm_checksig"
+        },
+        {
+            "name": "test_smoke_pkg_rpm_info"
+        },
+        {
+            "name": "test_smoke_pkg_rpm_list_files"
+        },
+        {
+            "name": "test_smoke_pkg_rpm_query_core"
+        },
+        {
+            "name": "test_smoke_pkg_rpm_verify_core"
+        }
+    ]
+}

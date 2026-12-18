@@ -1,0 +1,37 @@
+{
+    "path": "$OET_PATH/testcases/smoke-test/smoke-runtime",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_smoke_runtime_bash"
+        },
+        {
+            "name": "test_smoke_runtime_ldconfig"
+        },
+        {
+            "name": "test_smoke_runtime_ldd"
+        },
+        {
+            "name": "test_smoke_runtime_make_optional"
+        },
+        {
+            "name": "test_smoke_runtime_openssl"
+        },
+        {
+            "name": "test_smoke_runtime_perl"
+        },
+        {
+            "name": "test_smoke_runtime_pip_optional"
+        },
+        {
+            "name": "test_smoke_runtime_python3"
+        },
+        {
+            "name": "test_smoke_runtime_ssh_client"
+        },
+        {
+            "name": "test_smoke_runtime_tar_version"
+        }
+    ]
+}
