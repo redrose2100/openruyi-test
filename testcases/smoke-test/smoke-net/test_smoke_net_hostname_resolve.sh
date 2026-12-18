@@ -39,7 +39,9 @@ function run_test() {
     getent hosts localhost >"${TEST_DIR}/localhost.lookup" 2>>"${TEST_DIR}/hostname.err"
     localhost_rc=$?
     hostname_hits=$(grep -cE '^[0-9a-fA-F:.]+[[:space:]]+' "${TEST_DIR}/hostname.lookup")
-    localhost_hits=$(grep -c '127.0.0.1' "${TEST_DIR}/localhost.lookup")
+    # 回环名可以解析到 IPv4 127.0.0.0/8，也可以解析到 IPv6 ::1（压缩或展开写法），
+    # 本镜像先返回 ::1 属合法排序，不按 IPv4 单一族判红。
+    localhost_hits=$(awk '($1 == "::1" || $1 ~ /^127\.[0-9]+\.[0-9]+\.[0-9]+$/ || $1 ~ /^0*:0*:0*:0*:0*:0*:0*:0*1$/) && $0 ~ /localhost/ {n++} END {print n + 0}' "${TEST_DIR}/localhost.lookup")
 
     test -n "${name}" && test "${hostname_rc}" -eq 0 && test "${localhost_rc}" -eq 0 && test "${hostname_hits}" -ge 1 && test "${localhost_hits}" -ge 1
     CHECK_RESULT $? 0 0 "本机名 ${name} 与 localhost 都应通过 getent hosts 解析, 实际: hostname_rc=${hostname_rc} hostname_hits=${hostname_hits} localhost_rc=${localhost_rc} localhost_hits=${localhost_hits} lookup='$(tr '\n' '|' <"${TEST_DIR}/hostname.lookup")' stderr='$(cat "${TEST_DIR}/hostname.err")'"
