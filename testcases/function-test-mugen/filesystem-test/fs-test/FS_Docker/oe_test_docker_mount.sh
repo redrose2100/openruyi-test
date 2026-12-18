@@ -27,7 +27,9 @@ function config_params() {
 
 function pre_test() {
     LOG_INFO "Start to prepare the database config."
-    DNF_INSTALL "docker wget"
+    DNF_INSTALL "moby docker-cli wget"
+    command -v docker >/dev/null 2>&1 && command -v dockerd >/dev/null 2>&1
+    CHECK_RESULT $? 0 0 "docker client/daemon binaries are missing after installing moby and docker-cli"
     if [[ ${NODE1_FRAME} == "riscv64" ]]; then
         TEST_TAG=24.03
         TEST_IMAGE=jchzhou/oerv
