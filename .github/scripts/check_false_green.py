@@ -57,15 +57,16 @@ mode≠0 时「相等即失败」。因此只有 actual 与 expect 同时是字�
                 expect/mode 有缺省值（`expect_result=${2-0}` / `mode=${3-0}`），
                 断言照常工作，只是失败时没有 message。只报 warning、不进
                 gating/baseline，避免用存量噪声废掉 FG008 这道门禁。
-  FG013 warning CHECK_RESULT 第 2 个位置（expect）是带引号的字符串字面量，且
-                不是数字、不是 `$var`、不是 `$(...)`。common_lib.sh 用
-                `test "$actual_result"x != "$expect_result"x` 做字符串比较。
-                当 actual 是 rc 时，拿 rc 去比一句人话永远不可能相等：
-                mode=0 时恒失败（假红），mode≠0 时恒通过（假绿）。典型形态
-                `CHECK_RESULT $? "Test passed!" "Test failed!"`。
-                静态无法区分 rc 与普通字符串，所以 `CHECK_RESULT "$(cmd)" "running" 0`
-                这类合法字符串比较也会命中；当前只报 warning、不进 gating/baseline，
-                先只统计规模，不启用拦截。
+  FG013 warning FG008 命中（mode 位非整数）**且** expect 位是引号内的字符串
+                字面量（不是数字、不是 `$var`、不是 `$(...)`）。common_lib.sh
+                在 mode 非整数时走 else 分支，执行
+                `test "$actual_result"x == "$expect_result"x`。
+                expect 是常量字符串 + mode 非整数 ⇒ 该比较对数值型 actual
+                永不成立 ⇒ 恒真；若 actual 也是字符串，理论上仍可能相等，
+                这条规则覆盖不到——不需要覆盖，因为那种写法本身不是错误。
+                典型形态 `CHECK_RESULT $? "Test passed!" "Test failed!"`。
+                这是充分条件、不是充要条件：不命中 FG013 不代表断言没有问题。
+                只报 warning、不进 gating/baseline，避免用存量噪声废掉 FG008。
   CHECK_RESULT 的实参按 shell 词法切分：双引号内嵌套的 `$(...)`、其中的
   再一层双引号、`\"`/`\'` 转义、`awk -F '"'` 都算同一个实参，不按空格裸切。
   包装函数 `CHECK_RESULT "$1" "$2" "$3" "$4"`（实参全是与位置一一对应的
@@ -122,7 +123,7 @@ RULE_DESC = {
     "FG010": "EXECUTE_T occurs more than once, or its only occurrence is not a leading `EXECUTE_T=` assignment; mugen.sh turns every hit into one more line of the timeout",
     "FG011": "`exit 0` in pre_test() makes mugen record the case as passed even though the environment check failed and nothing was tested",
     "FG012": "CHECK_RESULT has no failure message (1/2 arguments or 3 with an integer mode); defaults make the assertion work but failures are undiagnosable",
-    "FG013": "the expect slot holds a quoted string literal instead of a status code; the string comparison can never behave like a status assertion",
+    "FG013": "FG008 (non-integer mode) plus a quoted string expect: the else-branch string comparison never holds for a numeric actual, so the assertion always passes (sufficient, not necessary)",
 }
 
 # 这些命令的退出码恒为 0（或与断言无关），紧跟其后的 `CHECK_RESULT $?` 必然通过
@@ -1102,20 +1103,21 @@ def _check_rules(rel_path, line_no, code_lines, idx, code, tokens, args):
             )
         )
 
-    # FG013: expect 槽是带引号的字符串字面量 -> rc 永远比不过一句人话。
-    # 只报 warning、不进 gating/baseline：静态分不清 rc 与普通字符串，
-    # `CHECK_RESULT "$(cmd)" "running" 0` 这类合法用法同样会命中。
+    # FG013: 收窄到 FG008 命中（mode 位非整数）且 expect 是引号内字符串字面量。
+    # 此时 else 分支的 `test "$actual"x == "$expect"x` 对数值型 actual 永不成立，
+    # 断言恒真。这是充分条件、不是充要条件；actual 也是字符串的合法比较不在
+    # 覆盖范围内，也不需要覆盖。只报 warning、不进 gating/baseline。
     expect_string = string_literal(expect)
-    if expect_string is not None:
+    if fg008_reasons and expect_string is not None:
         findings.append(
             Finding(
                 rel_path,
                 line_no,
                 "FG013",
-                "expect slot holds the quoted string literal %s; common_lib.sh compares "
-                "actual and expect as strings, so a status code can never equal it "
-                "(mode 0 always fails, mode != 0 never fails); verify the slot really "
-                "holds the expected string and not the failure message: %s"
+                "mode slot is not an integer (FG008) and expect holds the quoted string "
+                "literal %s; the else-branch comparison `test \"$actual\"x == "
+                "\"$expect\"x` never holds for a numeric actual, so the assertion always "
+                "passes (sufficient condition, not necessary): %s"
                 % (_quote_names(expect), _quote_names(code)),
             )
         )
@@ -1472,19 +1474,18 @@ SELF_TEST_CASES = {
             "CHECK_RESULT",
         ],
     ),
-    # FG013：expect 是带引号的字符串字面量（数字/变量/命令替换除外）
+    # FG013：FG008 命中（mode 位非整数）且 expect 是引号内字符串字面量。
     "fg013.sh": (
         "FG013",
         [
-            'CHECK_RESULT $? "Test passed!" 0 "Test failed!"',
+            'CHECK_RESULT $? "Test passed!" "Test failed!"',
         ],
     ),
-    # FG013 与 FG008 同时命中的真实形态：expect 和 mode 都被 message 顶掉，
-    # mode 非整数让断言走 else 分支，expect 又是人话，两个方向都通过。
+    # FG013 与 FG008 同时命中的 4 参数形态：mode 槽也被人话顶掉。
     "fg013_message_in_mode.sh": (
         "FG013",
         [
-            'CHECK_RESULT $? "Test passed!" "Test failed!"',
+            'CHECK_RESULT $? "Test passed!" "Test failed!" "yes"',
         ],
     ),
     # FG012：1 个参数，expect/mode 走缺省值 0，断言正常但失败时没有 message（warning）
@@ -1616,13 +1617,15 @@ SELF_TEST_CLEAN = {
         "grep -q needle haystack",
         'CHECK_RESULT $? 0 0 "expected to succeed"',
     ],
-    # FG013 反对照：数字（含带引号的数字）、变量、命令替换都不是字符串字面量
+    # FG013 反对照：mode 是整数（或走缺省值 0）时不报；数字/变量/命令替换也不算
     "clean_fg013.sh": [
         "grep -q needle haystack",
         'CHECK_RESULT $? 0 0 "plain numeric expect"',
         'CHECK_RESULT $? "0" 0 "quoted numeric expect"',
         'CHECK_RESULT $? "${expected_rc}" 0 "expected rc in a variable"',
         'CHECK_RESULT $? "$(printf 0)" 0 "expected rc from a command substitution"',
+        'CHECK_RESULT $? "Test passed!" 0 "integer mode, expect is a string"',
+        'CHECK_RESULT $? "Test passed!"',
     ],
     # 有正对照时不报 FG007
     "clean_fg007_control.sh": [
@@ -1738,7 +1741,11 @@ def run_self_test():
             expected = [rule]
             if name == "fg012_literal.sh":
                 expected = ["FG001", "FG012"]
-            elif name in ("fg008_message_in_mode.sh", "fg013_message_in_mode.sh"):
+            elif name in (
+                "fg008_message_in_mode.sh",
+                "fg013.sh",
+                "fg013_message_in_mode.sh",
+            ):
                 expected = ["FG008", "FG013"]
             found = sorted({item.rule for item in by_file.get(name, [])})
             if found == expected:
