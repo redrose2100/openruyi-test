@@ -46,7 +46,7 @@ function run_test() {
     archive_bytes=$(wc -c <"${TEST_DIR}/data.txt.gz")
 
     test "${compress_rc}" -eq 0 && test "${test_rc}" -eq 0 && test "${restore_rc}" -eq 0 &&
-        cmp -s "${TEST_DIR}/data.txt" "${TEST_DIR}/restored.txt" && test "${archive_bytes}" -lt "${original_bytes}"
+        [ "$(sha256sum <"${TEST_DIR}/data.txt")" = "$(sha256sum <"${TEST_DIR}/restored.txt")" ] && test "${archive_bytes}" -lt "${original_bytes}"
     CHECK_RESULT $? 0 0 "gzip 应校验通过并还原原始内容且体积更小, 实际: compress_rc=${compress_rc} test_rc=${test_rc} restore_rc=${restore_rc} original=${original_bytes}B archive=${archive_bytes}B stderr='$(cat "${TEST_DIR}/gzip.err")'"
 
     LOG_INFO "End to run test."

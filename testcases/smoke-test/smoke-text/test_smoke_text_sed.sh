@@ -38,7 +38,7 @@ function run_test() {
     sed_rc=$?
     printf 'name=new\nkeep=me\npath=/new/dir\n' >"${TEST_DIR}/expected.txt"
 
-    test "${sed_rc}" -eq 0 && cmp -s "${TEST_DIR}/data.txt" "${TEST_DIR}/expected.txt"
+    test "${sed_rc}" -eq 0 && [ "$(sha256sum <"${TEST_DIR}/data.txt")" = "$(sha256sum <"${TEST_DIR}/expected.txt")" ]
     CHECK_RESULT $? 0 0 "sed -i 应只替换两处并保留 keep 行, 实际: rc=${sed_rc} content='$(tr '\n' '|' <"${TEST_DIR}/data.txt")' log='$(cat "${TEST_DIR}/sed.log")'"
 
     LOG_INFO "End to run test."

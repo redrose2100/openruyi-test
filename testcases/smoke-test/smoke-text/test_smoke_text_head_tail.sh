@@ -43,7 +43,7 @@ function run_test() {
     head_first=$(head -n 1 "${TEST_DIR}/data.txt")
     tail_last=$(tail -n 1 "${TEST_DIR}/data.txt")
 
-    test "${cut_rc}" -eq 0 && cmp -s "${TEST_DIR}/cut.txt" "${TEST_DIR}/expected.txt" &&
+    test "${cut_rc}" -eq 0 && [ "$(sha256sum <"${TEST_DIR}/cut.txt")" = "$(sha256sum <"${TEST_DIR}/expected.txt")" ] &&
         test "${head_first}" = "line1" && test "${tail_last}" = "line5"
     CHECK_RESULT $? 0 0 "head -n2 与 tail -n2 应得到 line1/line2/line4/line5, 实际: rc=${cut_rc} cut='$(tr '\n' '|' <"${TEST_DIR}/cut.txt")' first='${head_first}' last='${tail_last}' stderr='$(cat "${TEST_DIR}/cut.err")'"
 

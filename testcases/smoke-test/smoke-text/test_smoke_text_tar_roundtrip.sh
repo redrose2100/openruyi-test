@@ -46,7 +46,7 @@ function run_test() {
     listing=$(tar -tf "${TEST_DIR}/tree.tar" | wc -l)
 
     test "${create_rc}" -eq 0 && test "${extract_rc}" -eq 0 && test "${src_entries}" -eq "${dst_entries}" &&
-        test "${listing}" -eq "${src_entries}" && cmp -s "${TEST_DIR}/src/sub/beta.txt" "${TEST_DIR}/dst/sub/beta.txt" &&
+        test "${listing}" -eq "${src_entries}" && [ "$(sha256sum <"${TEST_DIR}/src/sub/beta.txt")" = "$(sha256sum <"${TEST_DIR}/dst/sub/beta.txt")" ] &&
         test "$(readlink "${TEST_DIR}/dst/link.txt")" = "alpha.txt"
     CHECK_RESULT $? 0 0 "tar 打包解包后应保持条目数、内容与符号链接, 实际: create_rc=${create_rc} extract_rc=${extract_rc} src_entries=${src_entries} dst_entries=${dst_entries} listing=${listing} log='$(cat "${TEST_DIR}/tar.log")'"
 

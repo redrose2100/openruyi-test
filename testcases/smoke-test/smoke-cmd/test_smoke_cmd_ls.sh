@@ -39,9 +39,9 @@ function run_test() {
     ls_rc=$?
     printf '%s\n' alpha.txt beta.txt sub | LC_ALL=C sort >"${TEST_DIR}/expected.out"
     LC_ALL=C sort "${TEST_DIR}/ls.out" >"${TEST_DIR}/sorted.out"
-    cmp -s "${TEST_DIR}/sorted.out" "${TEST_DIR}/expected.out"
+    [ "$(sha256sum <"${TEST_DIR}/sorted.out")" = "$(sha256sum <"${TEST_DIR}/expected.out")" ]
 
-    test "${ls_rc}" -eq 0 && cmp -s "${TEST_DIR}/sorted.out" "${TEST_DIR}/expected.out"
+    test "${ls_rc}" -eq 0 && [ "$(sha256sum <"${TEST_DIR}/sorted.out")" = "$(sha256sum <"${TEST_DIR}/expected.out")" ]
     CHECK_RESULT $? 0 0 "ls 应列出 alpha.txt/beta.txt/sub 三项, 实际: rc=${ls_rc} entries='$(tr '\n' '|' <"${TEST_DIR}/ls.out")' stderr='$(cat "${TEST_DIR}/ls.err")'"
 
     LOG_INFO "End to run test."

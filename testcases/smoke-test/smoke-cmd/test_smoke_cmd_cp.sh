@@ -43,7 +43,7 @@ function run_test() {
     src_entries=$(find "${TEST_DIR}/src" | wc -l)
     dst_entries=$(find "${TEST_DIR}/dst" | wc -l)
 
-    test "${cp_rc}" -eq 0 && cmp -s "${TEST_DIR}/src/nested/file.txt" "${TEST_DIR}/dst/nested/file.txt" &&
+    test "${cp_rc}" -eq 0 && [ "$(sha256sum <"${TEST_DIR}/src/nested/file.txt")" = "$(sha256sum <"${TEST_DIR}/dst/nested/file.txt")" ] &&
         test "${src_mode}" = "${dst_mode}" && test "${src_entries}" -eq "${dst_entries}"
     CHECK_RESULT $? 0 0 "cp -a 应复制出内容、权限、条目数一致的目录树, 实际: rc=${cp_rc} src_mode='${src_mode}' dst_mode='${dst_mode}' src_entries=${src_entries} dst_entries=${dst_entries} log='$(cat "${TEST_DIR}/cp.log")'"
 

@@ -39,7 +39,7 @@ function run_test() {
     in_bytes=$(wc -c <"${TEST_DIR}/input.txt")
     out_bytes=$(wc -c <"${TEST_DIR}/output.txt")
 
-    test "${cat_rc}" -eq 0 && cmp -s "${TEST_DIR}/input.txt" "${TEST_DIR}/output.txt" && test "${in_bytes}" -eq "${out_bytes}"
+    test "${cat_rc}" -eq 0 && [ "$(sha256sum <"${TEST_DIR}/input.txt")" = "$(sha256sum <"${TEST_DIR}/output.txt")" ] && test "${in_bytes}" -eq "${out_bytes}"
     CHECK_RESULT $? 0 0 "cat 输出应与输入逐字节一致, 实际: rc=${cat_rc} in=${in_bytes}B out=${out_bytes}B stderr='$(cat "${TEST_DIR}/cat.err")'"
 
     LOG_INFO "End to run test."
