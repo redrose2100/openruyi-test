@@ -39,7 +39,9 @@ function run_test() {
     md5sum "${TEST_DIR}/data.txt" >"${TEST_DIR}/ok.md5" 2>"${TEST_DIR}/md5.err"
     md5sum -c "${TEST_DIR}/ok.md5" >"${TEST_DIR}/ok.log" 2>>"${TEST_DIR}/md5.err"
     ok_rc=$?
-    md5sum "${TEST_DIR}/tampered.txt" >"${TEST_DIR}/bad.md5" 2>>"${TEST_DIR}/md5.err"
+    # 校验清单必须来自原文件的摘要、只把路径指向篡改副本；拿篡改副本自己
+    # 生成摘要再 -c，摘要与内容天生自洽，无论内容怎么改都会 OK。
+    sed 's|data\.txt|tampered.txt|' "${TEST_DIR}/ok.md5" >"${TEST_DIR}/bad.md5"
     md5sum -c "${TEST_DIR}/bad.md5" >"${TEST_DIR}/bad.log" 2>>"${TEST_DIR}/md5.err"
     bad_rc=$?
 
