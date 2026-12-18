@@ -67,10 +67,13 @@ function run_test() {
     CHECK_RESULT $?
     timedatectl | grep "Local time" | grep -F "${target_time%:*}"
     CHECK_RESULT $?
-    timedatectl set-time 03:04:05
+    # 只给 HH:MM:SS，验证 set-time 的部分格式用法；用当前 +1 分钟，
+    # 避免硬编码时刻在凌晨运行时变成最多 ~11 小时的前跳（旧框架会立刻 killpg）。
+    target_hms=$(date -d '+1 minute' '+%H:%M:%S')
+    timedatectl set-time "${target_hms}"
     SLEEP_WAIT 5
     CHECK_RESULT $?
-    timedatectl | grep "Local time" | grep "03:04"
+    timedatectl | grep "Local time" | grep -F "${target_hms%:*}"
     CHECK_RESULT $?
     # Asia/Beijing 不是 tzdata 中的合法时区，从 list-timezones 里取一个真实存在的
     ret=$(timedatectl list-timezones | grep -c "^Asia/")
