@@ -37,12 +37,6 @@ Error opening rules directory: Error opening directory “/run/polkit-1/rules.d�
 # verified: 2026-12-19 task189 polkitd[1699]: Error opening rules directory: Error opening directory “/usr/local/share/polkit-1/rules.d”: No such file or directory (g-file-error-quark, 4)
 Error opening rules directory: Error opening directory “/usr/local/share/polkit-1/rules.d”: No such file or directory (g-file-error-quark, 4)
 
-# reason: gpm re-opens its pid file during startup and logs this error when the
-# file is not referenceable yet; the daemon keeps running. The entry pins both
-# the message and the /run/gpm.pid path, so other gpm ERRORs still fail.
-# verified: 2026-12-16, openRuyi riscv64, gpm
-Failed to create reference to PID from file /run/gpm.pid
-
 # reason: etcd warns on every start that /var/lib/etcd is 0750 while it
 # recommends 0700. The directory mode is intentional in the package
 # (etcd.spec:135 install -dpm0750, :182 %attr(0750,etcd,etcd)), so the warning
