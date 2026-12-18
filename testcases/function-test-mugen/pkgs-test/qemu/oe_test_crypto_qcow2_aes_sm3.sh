@@ -33,6 +33,7 @@ function pre_test() {
     # post_test restores the state recorded here.
     ORIG_FIREWALLD_ACTIVE=$(systemctl is-active firewalld 2>/dev/null)
     systemctl stop firewalld
+    assert_no_leftover_vm "${enc_volume}"
     LOG_INFO "End of environmental preparation!"
 }
 
