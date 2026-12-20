@@ -215,6 +215,67 @@ function TEST_DISK() {
     exit 1
 }
 
+# Refresh dnf metadata at most once per machine.
+#
+# The test images ship dnf metadata older than the repo itself, so when the
+# repo is rebuilt and its release is bumped, every package request made with
+# the stale metadata is answered with 404. One refresh per machine fixes that,
+# and the sentinel keeps DNF_INSTALL (called thousands of times per round)
+# from paying "dnf makecache --refresh" on every call. A failed refresh is
+# fatal on purpose: the stale metadata is exactly what produces the 404s, so
+# falling back to it would only turn the failure into a fake red test.
+function _dnf_makecache_once() {
+    local _node=${1-1}
+    local _location _sentinel _started _elapsed _out _ret _cmd
+    _sentinel="/tmp/.mugen_dnf_makecache.ok"
+    eval "_location=\${NODE${_node}_LOCALTION-}"
+
+    _started=$(date +%s)
+    if [[ ${_location} == "local" ]]; then
+        if [ -e "${_sentinel}" ]; then
+            LOG_INFO "dnf metadata on node ${_node} already refreshed, skip makecache."
+            return 0
+        fi
+        if ! dnf makecache --refresh; then
+            LOG_ERROR "dnf makecache --refresh failed, refusing to continue with stale metadata"
+            exit 1
+        fi
+        touch "${_sentinel}"
+        _elapsed=$(($(date +%s) - _started))
+        LOG_INFO "dnf makecache --refresh took ${_elapsed}s"
+        return 0
+    fi
+
+    local _remoteIp _password _ssh_port _remoteUser
+    eval "_remoteIp=\${NODE${_node}_IPV4-}"
+    eval "_password=\${NODE${_node}_PASSWORD-}"
+    eval "_ssh_port=\${NODE${_node}_SSH_PORT-22}"
+    eval "_remoteUser=\${NODE${_node}_USER-root}"
+    # One ssh round trip for both the sentinel test and the touch; the marker
+    # lines carry back whether the refresh ran and how long the node took.
+    _cmd="if [ -e ${_sentinel} ]; then echo MUGEN_DNF_CACHE_HIT; else"
+    _cmd="${_cmd} t0=\$(date +%s); dnf makecache --refresh || exit 1;"
+    _cmd="${_cmd} touch ${_sentinel};"
+    _cmd="${_cmd} echo MUGEN_DNF_CACHE_REFRESHED \$((\$(date +%s) - t0)); fi"
+
+    # 元数据全量下载可能要几分钟，给 makecache 比 install 更宽的超时。
+    _out=$(SSH_CMD "$_cmd" "$_remoteIp" "$_password" "$_remoteUser" 600 "$_ssh_port")
+    _ret=$?
+    [ -n "${_out}" ] && printf '%s\n' "${_out}" | sed '/^MUGEN_DNF_CACHE_HIT$/d; /^MUGEN_DNF_CACHE_REFRESHED [0-9][0-9]*$/d'
+    if [ "$_ret" -ne 0 ]; then
+        LOG_ERROR "dnf makecache --refresh failed, refusing to continue with stale metadata"
+        exit 1
+    fi
+    if printf '%s\n' "${_out}" | grep -q '^MUGEN_DNF_CACHE_HIT$'; then
+        LOG_INFO "dnf metadata on node ${_node} already refreshed, skip makecache."
+        return 0
+    fi
+    _elapsed=$(printf '%s\n' "${_out}" | sed -n 's/^MUGEN_DNF_CACHE_REFRESHED \([0-9][0-9]*\)$/\1/p' | tail -n 1)
+    [ -z "${_elapsed}" ] && _elapsed=$(($(date +%s) - _started))
+    LOG_INFO "dnf makecache --refresh took ${_elapsed}s"
+    return 0
+}
+
 function DNF_INSTALL() {
     dnf --version
     if [ $? -ne 0 ]; then
@@ -229,6 +290,7 @@ function DNF_INSTALL() {
     fi
 
     eval "location=\${NODE${node}_LOCALTION-}"
+    _dnf_makecache_once "$node"
     if [[ ${location} == "local" ]]; then
         reponames=$(grep '^\[.*\]' /etc/yum.repos.d/*.repo | tr -d [] | sed -e ':a;N;$!ba;s/\n/ /g')
         mapfile -t __install_pkgs < <(dnf --assumeno install ${__pkg_list[*]} 2>&1 | grep -wE "${reponames// /|}" | grep -wE "$(uname -m)|noarch" | awk '{print $1}')
