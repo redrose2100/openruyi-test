@@ -35,10 +35,15 @@ import ssh_cmd
 # 本地 dnf 命令超时（秒）：dnf 挂起时避免无限等待拖死整个用例会话
 DNF_TIMEOUT = 600
 
-# dnf makecache 要把全量元数据下下来，慢镜像上可能几分钟。与 install 的
-# DNF_TIMEOUT 同量级但独立可调；不要小于 DNF_TIMEOUT，否则慢镜像上会被
-# 误杀成"刷新失败 -> exit 1 -> 整批红"。
+# dnf makecache 的内层权威预算：由目标机上的 timeout 执行，到点由目标机
+# 自己返回 124。与 install 的 DNF_TIMEOUT 同量级但独立可调；不要小于
+# DNF_TIMEOUT，否则慢镜像上会被误杀成"刷新失败 -> exit 1 -> 整批红"。
 MAKECACHE_TIMEOUT = 600
+
+# 传输层只做 backstop：必须大于内层预算，先让目标机自己杀掉 makecache 并
+# 返回 124，再考虑杀通道；留 60s 余量，避免 143 抢在 124 前面导致
+# makecache 还在目标机上占着 rpm 锁。
+MAKECACHE_TRANSPORT_TIMEOUT = MAKECACHE_TIMEOUT + 60
 
 # 每台机只刷新一次 dnf 元数据的 sentinel。镜像里的元数据可能早于仓库重建后
 # 的 release，按旧 release 请求会 404；刷新成功后落这个文件，后续调用跳过。
@@ -330,25 +335,40 @@ def _dnf_makecache_once(func, conn=None, node=1):
     # 一次往返里完成 sentinel 检查、刷新和 touch；marker 行带回刷新耗时。
     cmd = (
         "if [ -e " + sentinel + " ]; then echo MUGEN_DNF_CACHE_HIT; else "
-        "t0=$(date +%s); dnf makecache --refresh; rc=$?; "
+        "t0=$(date +%s); timeout " + str(MAKECACHE_TIMEOUT) + " dnf makecache --refresh; rc=$?; "
         '[ "$rc" -eq 0 ] || exit "$rc"; '
         "touch " + sentinel + "; "
         'echo "MUGEN_DNF_CACHE_REFRESHED $(($(date +%s) - t0))"; fi'
     )
     started = time.monotonic()
-    exitcode, result = func(conn=conn, cmd=cmd, timeout=MAKECACHE_TIMEOUT)
+    exitcode, result = func(conn=conn, cmd=cmd, timeout=MAKECACHE_TRANSPORT_TIMEOUT)
     output = str(result or "")
     if exitcode != 0:
-        # 兜底/超时都返回 143；分开打是为了慢镜像上能一眼分辨"预算被撞掉"
-        # 还是 makecache 自己失败。过期元数据正是 404 的来源，两种情况都不能
-        # 回落到它继续安装。
+        # 三种非 0 分开打：124 = 目标机内层 timeout 到点；143 = 传输层
+        # backstop 先到点（余量给少了，目标机 dnf 可能还占着锁）；其余是
+        # makecache 自己失败。三种都不能回落到过期元数据继续安装。
         path = "local" if conn is None else "remote"
-        if exitcode == 143:
+        if exitcode == 124:
+            # 目标机内层 timeout 到点，makecache 已在目标机被收掉。
             mugen_log.logging(
                 "error",
                 "dnf makecache --refresh timed out after %ss (%s, node %s), metadata still stale"
                 % (MAKECACHE_TIMEOUT, path, node),
             )
+        elif exitcode == 143:
+            # 传输层 backstop 先到点：makecache 可能还在目标机占着 rpm 锁。
+            if path == "remote":
+                mugen_log.logging(
+                    "warn",
+                    "ssh layer killed makecache; remote dnf may still hold the lock (node %s)"
+                    % node,
+                )
+            else:
+                mugen_log.logging(
+                    "warn",
+                    "transport layer killed makecache; local dnf may still hold the lock (node %s)"
+                    % node,
+                )
         else:
             mugen_log.logging(
                 "error",

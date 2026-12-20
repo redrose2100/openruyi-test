@@ -236,13 +236,15 @@ function _dnf_makecache_once() {
             LOG_INFO "dnf metadata on node ${_node} already refreshed, skip makecache."
             return 0
         fi
-        # 本地没有 SSH 传输层预算，这里用同一 600s 包住（与 rpm_manage.py 的
-        # MAKECACHE_TIMEOUT 同值、独立可调）；124 = timeout 杀掉，143 = 外部信号。
+        # 内层权威预算：与 rpm_manage.py 的 MAKECACHE_TIMEOUT 同值（600），
+        # 由 timeout 执行，124 = 目标机到点；143 = 外部信号杀掉。
         timeout 600 dnf makecache --refresh
         _ret=$?
         if [ "$_ret" -ne 0 ]; then
-            if [ "$_ret" -eq 143 ] || [ "$_ret" -eq 124 ]; then
-                LOG_ERROR "dnf makecache --refresh timed out (local, node ${_node}), metadata still stale"
+            if [ "$_ret" -eq 124 ]; then
+                LOG_ERROR "dnf makecache --refresh timed out after 600s (local, node ${_node}), metadata still stale"
+            elif [ "$_ret" -eq 143 ]; then
+                LOG_WARN "transport layer killed makecache; local dnf may still hold the lock (node ${_node})"
             else
                 LOG_ERROR "dnf makecache --refresh failed (local, node ${_node}), refusing to continue with stale metadata"
             fi
@@ -262,20 +264,22 @@ function _dnf_makecache_once() {
     # One ssh round trip for both the sentinel test and the touch; the marker
     # lines carry back whether the refresh ran and how long the node took.
     _cmd="if [ -e ${_sentinel} ]; then echo MUGEN_DNF_CACHE_HIT; else"
-    _cmd="${_cmd} t0=\$(date +%s); dnf makecache --refresh; rc=\$?;"
+    _cmd="${_cmd} t0=\$(date +%s); timeout 600 dnf makecache --refresh; rc=\$?;"
     _cmd="${_cmd} [ \"\$rc\" -eq 0 ] || exit \$rc;"
     _cmd="${_cmd} touch ${_sentinel};"
     _cmd="${_cmd} echo MUGEN_DNF_CACHE_REFRESHED \$((\$(date +%s) - t0)); fi"
 
-    # 与 rpm_manage.py 的 MAKECACHE_TIMEOUT 同值（600），但保持独立字面值：
-    # 与 install 的 SSH 超时同量级、可分别调整，不要小于 install 超时。
-    _out=$(SSH_CMD "$_cmd" "$_remoteIp" "$_password" "$_remoteUser" 600 "$_ssh_port")
+    # 内层 timeout 600（目标机执行）是权威预算；外层 SSH 660 只做 backstop，
+    # 留 60s 让目标机先返回 124，而不是先杀通道留下占锁的 dnf。
+    _out=$(SSH_CMD "$_cmd" "$_remoteIp" "$_password" "$_remoteUser" 660 "$_ssh_port")
     _ret=$?
     [ -n "${_out}" ] && printf '%s\n' "${_out}" | sed '/^MUGEN_DNF_CACHE_HIT$/d; /^MUGEN_DNF_CACHE_REFRESHED [0-9][0-9]*$/d'
     if [ "$_ret" -ne 0 ]; then
-        # SSH_CMD 超时返回 143；部分通道只把 timeout 写进输出，两种都算超时。
-        if [ "$_ret" -eq 143 ] || printf '%s\n' "${_out}" | grep -qi 'timeout'; then
-            LOG_ERROR "dnf makecache --refresh timed out (remote, node ${_node}), metadata still stale"
+        if [ "$_ret" -eq 124 ]; then
+            LOG_ERROR "dnf makecache --refresh timed out after 600s (remote, node ${_node}), metadata still stale"
+        elif [ "$_ret" -eq 143 ] || printf '%s\n' "${_out}" | grep -qi 'timeout'; then
+            # SSH_CMD 超时返回 143；部分通道只把 timeout 写进输出。
+            LOG_WARN "ssh layer killed makecache; remote dnf may still hold the lock (node ${_node})"
         else
             LOG_ERROR "dnf makecache --refresh failed (remote, node ${_node}), refusing to continue with stale metadata"
         fi
