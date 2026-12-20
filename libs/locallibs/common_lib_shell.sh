@@ -236,8 +236,14 @@ function _dnf_makecache_once() {
             LOG_INFO "dnf metadata on node ${_node} already refreshed, skip makecache."
             return 0
         fi
-        if ! dnf makecache --refresh; then
-            LOG_ERROR "dnf makecache --refresh failed, refusing to continue with stale metadata"
+        dnf makecache --refresh
+        _ret=$?
+        if [ "$_ret" -ne 0 ]; then
+            if [ "$_ret" -eq 143 ] || [ "$_ret" -eq 124 ]; then
+                LOG_ERROR "dnf makecache --refresh timed out (local, node ${_node}), metadata still stale"
+            else
+                LOG_ERROR "dnf makecache --refresh failed (local, node ${_node}), refusing to continue with stale metadata"
+            fi
             exit 1
         fi
         touch "${_sentinel}"
@@ -254,16 +260,23 @@ function _dnf_makecache_once() {
     # One ssh round trip for both the sentinel test and the touch; the marker
     # lines carry back whether the refresh ran and how long the node took.
     _cmd="if [ -e ${_sentinel} ]; then echo MUGEN_DNF_CACHE_HIT; else"
-    _cmd="${_cmd} t0=\$(date +%s); dnf makecache --refresh || exit 1;"
+    _cmd="${_cmd} t0=\$(date +%s); dnf makecache --refresh; rc=\$?;"
+    _cmd="${_cmd} [ \"\$rc\" -eq 0 ] || exit \$rc;"
     _cmd="${_cmd} touch ${_sentinel};"
     _cmd="${_cmd} echo MUGEN_DNF_CACHE_REFRESHED \$((\$(date +%s) - t0)); fi"
 
-    # 元数据全量下载可能要几分钟，给 makecache 比 install 更宽的超时。
+    # 与 rpm_manage.py 的 MAKECACHE_TIMEOUT 同值（600），但保持独立字面值：
+    # 与 install 的 SSH 超时同量级、可分别调整，不要小于 install 超时。
     _out=$(SSH_CMD "$_cmd" "$_remoteIp" "$_password" "$_remoteUser" 600 "$_ssh_port")
     _ret=$?
     [ -n "${_out}" ] && printf '%s\n' "${_out}" | sed '/^MUGEN_DNF_CACHE_HIT$/d; /^MUGEN_DNF_CACHE_REFRESHED [0-9][0-9]*$/d'
     if [ "$_ret" -ne 0 ]; then
-        LOG_ERROR "dnf makecache --refresh failed, refusing to continue with stale metadata"
+        # SSH_CMD 超时返回 143；部分通道只把 timeout 写进输出，两种都算超时。
+        if [ "$_ret" -eq 143 ] || printf '%s\n' "${_out}" | grep -qi 'timeout'; then
+            LOG_ERROR "dnf makecache --refresh timed out (remote, node ${_node}), metadata still stale"
+        else
+            LOG_ERROR "dnf makecache --refresh failed (remote, node ${_node}), refusing to continue with stale metadata"
+        fi
         exit 1
     fi
     if printf '%s\n' "${_out}" | grep -q '^MUGEN_DNF_CACHE_HIT$'; then
