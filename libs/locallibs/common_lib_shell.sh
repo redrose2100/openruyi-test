@@ -236,7 +236,9 @@ function _dnf_makecache_once() {
             LOG_INFO "dnf metadata on node ${_node} already refreshed, skip makecache."
             return 0
         fi
-        dnf makecache --refresh
+        # 本地没有 SSH 传输层预算，这里用同一 600s 包住（与 rpm_manage.py 的
+        # MAKECACHE_TIMEOUT 同值、独立可调）；124 = timeout 杀掉，143 = 外部信号。
+        timeout 600 dnf makecache --refresh
         _ret=$?
         if [ "$_ret" -ne 0 ]; then
             if [ "$_ret" -eq 143 ] || [ "$_ret" -eq 124 ]; then
