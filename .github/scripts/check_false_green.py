@@ -67,6 +67,11 @@ mode≠0 时「相等即失败」。因此只有 actual 与 expect 同时是字�
                 典型形态 `CHECK_RESULT $? "Test passed!" "Test failed!"`。
                 这是充分条件、不是充要条件：不命中 FG013 不代表断言没有问题。
                 只报 warning、不进 gating/baseline，避免用存量噪声废掉 FG008。
+  FG015 error   pre_test() 体内、括号深度 0 的裸 `exit 0`。mugen 把它记成 passed，
+                环境检查失败却什么都没测。判定走 shell 词法：注释、单/双引号
+                字符串、here-doc 正文、反引号命令替换内部不算；`(...)`、`$(...)`、
+                `{...}` 深度 > 0 的位置不算；`if/elif/else` 分支内的 `exit 0`
+                是有条件跳过，不算。初始不进 baseline（存量应为 0）。
   CHECK_RESULT 的实参按 shell 词法切分：双引号内嵌套的 `$(...)`、其中的
   再一层双引号、`\"`/`\'` 转义、`awk -F '"'` 都算同一个实参，不按空格裸切。
   包装函数 `CHECK_RESULT "$1" "$2" "$3" "$4"`（实参全是与位置一一对应的
@@ -109,6 +114,7 @@ RULE_SEVERITY = {
     "FG011": ERROR,
     "FG012": WARNING,
     "FG013": WARNING,
+    "FG015": ERROR,
 }
 
 RULE_DESC = {
@@ -124,6 +130,7 @@ RULE_DESC = {
     "FG011": "`exit 0` in pre_test() makes mugen record the case as passed even though the environment check failed and nothing was tested",
     "FG012": "CHECK_RESULT has no failure message (1/2 arguments or 3 with an integer mode); defaults make the assertion work but failures are undiagnosable",
     "FG013": "FG008 (non-integer mode) plus a quoted string expect: the else-branch string comparison never holds for a numeric actual, so the assertion always passes (sufficient, not necessary)",
+    "FG015": "`exit 0` at bracket depth 0 in pre_test() makes mugen record the case as passed without testing anything",
 }
 
 # 这些命令的退出码恒为 0（或与断言无关），紧跟其后的 `CHECK_RESULT $?` 必然通过
@@ -867,6 +874,192 @@ def _fg011_findings(rel_path, code_lines, raw_lines):
     return findings
 
 
+FG015_DEF_RE = re.compile(
+    r"^[ \t]*(?:function[ \t]+)?pre_test[ \t]*\([ \t]*\)[ \t]*\{?[ \t]*$"
+)
+FG015_HEREDOC_RE = re.compile(
+    r"<<(?P<dash>-?)[ \t]*(?P<quote>['\"]?)(?P<delim>[A-Za-z_][A-Za-z0-9_]*)(?P=quote)"
+)
+FG015_MESSAGE = "pre_test exits 0 unconditionally"
+
+
+def _fg015_word_events(raw_lines, start):
+    """从 start 行起做最小 shell 词法，返回 [(kind, value, line_index)]。
+
+    kind 为 word / op / eof。注释、单/双引号字符串、here-doc 正文、反引号命令替换
+    内部的内容不会变成 word；`(` `)` `{` `}` 变成 op，供调用者算括号深度。
+    here-doc 正文整行丢弃，终止标记行也不产生事件。
+    """
+    events = []
+    word = []
+    word_line = [None]
+    pending_heredocs = []
+    active_heredocs = []
+    quote_char = None
+
+    def flush():
+        if word:
+            events.append(("word", "".join(word), word_line[0]))
+            del word[:]
+            word_line[0] = None
+
+    line_idx = start
+    while line_idx < len(raw_lines):
+        line = raw_lines[line_idx]
+        if active_heredocs:
+            delimiter, strip_tabs = active_heredocs[0]
+            probe = line.lstrip("\t") if strip_tabs else line
+            if probe.strip() == delimiter:
+                active_heredocs.pop(0)
+            line_idx += 1
+            continue
+        i = 0
+        length = len(line)
+        while i < length:
+            char = line[i]
+            if quote_char is not None:
+                if quote_char == '"' and char == "\\":
+                    i += 2
+                    continue
+                if char == quote_char:
+                    quote_char = None
+                i += 1
+                continue
+            if char == "\\" and i + 1 < length:
+                if word_line[0] is None:
+                    word_line[0] = line_idx
+                word.append(line[i + 1])
+                i += 2
+                continue
+            if char in "'\"":
+                quote_char = char
+                i += 1
+                continue
+            if char == "`":
+                close = line.find("`", i + 1)
+                i = length if close == -1 else close + 1
+                continue
+            if char == "#" and not word and (i == 0 or line[i - 1] in " \t;|&("):
+                break
+            if char in " \t\r":
+                flush()
+                i += 1
+                continue
+            if char == "<" and line[i:i + 2] == "<<" and line[i:i + 3] != "<<<":
+                match = FG015_HEREDOC_RE.match(line, i)
+                if match:
+                    pending_heredocs.append((match.group("delim"), bool(match.group("dash"))))
+                    i = match.end()
+                    continue
+            if char in "();|&{}<>":
+                flush()
+                if char == ";" and line[i:i + 2] == ";;":
+                    events.append(("op", ";;", line_idx))
+                    i += 2
+                    continue
+                if char in "&|" and line[i:i + 2] == char * 2:
+                    events.append(("op", char * 2, line_idx))
+                    i += 2
+                    continue
+                events.append(("op", char, line_idx))
+                i += 1
+                continue
+            if word_line[0] is None:
+                word_line[0] = line_idx
+            word.append(char)
+            i += 1
+        flush()
+        events.append(("op", "\n", line_idx))
+        line_idx += 1
+        if pending_heredocs:
+            active_heredocs.extend(pending_heredocs)
+            del pending_heredocs[:]
+    events.append(("eof", "", len(raw_lines) - 1))
+    return events
+
+
+def _fg015_body_hits(raw_lines, def_idx):
+    """返回 pre_test 体内顶层裸 `exit 0` 的行下标。"""
+    hits = []
+    brace = 0
+    paren = 0
+    if_depth = 0
+    in_body = False
+    command = []
+
+    def close_command():
+        nonlocal if_depth
+        if not command:
+            return
+        first = command[0][0]
+        if first == "if":
+            if_depth += 1
+        elif first == "fi":
+            if_depth = max(if_depth - 1, 0)
+        elif (
+            first == "exit"
+            and len(command) == 2
+            and command[1][0] == "0"
+            and in_body
+            and paren == 0
+            and brace == 1
+            and if_depth == 0
+        ):
+            hits.append(command[0][1])
+        del command[:]
+
+    for kind, value, line_idx in _fg015_word_events(raw_lines, def_idx):
+        if kind == "eof":
+            close_command()
+            break
+        if kind == "word":
+            if value in ("then", "else", "do"):
+                close_command()
+                continue
+            command.append((value, line_idx))
+            continue
+        if value in (";", ";;", "\n", "&", "&&", "|", "||"):
+            close_command()
+            continue
+        if value == "(":
+            close_command()
+            paren += 1
+            continue
+        if value == ")":
+            close_command()
+            paren = max(paren - 1, 0)
+            continue
+        if value == "{":
+            close_command()
+            brace += 1
+            in_body = in_body or brace == 1
+            continue
+        if value == "}":
+            close_command()
+            brace = max(brace - 1, 0)
+            if in_body and brace == 0:
+                break
+            continue
+        # `<` `>` 重定向只结束当前简单命令，不计深度
+        close_command()
+    return hits
+
+
+def _fg015_findings(rel_path, raw_lines):
+    """pre_test() 顶层的裸 `exit 0`：无条件把用例记成 passed。
+
+    与 FG011 的区别：FG011 不区分条件，只要 pre_test 里出现 `exit 0` 就报；
+    FG015 只报括号深度 0、不在 `if/elif/else` 分支里的裸命令。
+    """
+    findings = []
+    for def_idx, line in enumerate(raw_lines):
+        if not FG015_DEF_RE.match(line):
+            continue
+        for line_idx in _fg015_body_hits(raw_lines, def_idx):
+            findings.append(Finding(rel_path, line_idx + 1, "FG015", FG015_MESSAGE))
+    return findings
+
+
 def _fg009_findings(rel_path, code_lines):
     """「已消失」断言与同一函数内先于它的释放/删除动作。"""
     findings = []
@@ -978,6 +1171,7 @@ def analyze_file(rel_path, content):
     # FG010 / FG011：超时变量与 pre_test 的跳过语义（error）
     findings.extend(_fg010_findings(rel_path, raw_lines))
     findings.extend(_fg011_findings(rel_path, code_lines, raw_lines))
+    findings.extend(_fg015_findings(rel_path, raw_lines))
     return findings
 
 
@@ -1701,7 +1895,43 @@ SELF_TEST_CLEAN = {
         "    grep -q loop /proc/devices",
         '    losetup -d "${DEV}"',
         '    ! grep -q "${DEV}" "${TEST_DIR}/losetup.log"',
-        '    CHECK_RESULT $? 0 0 "loop device ${DEV} is still attached"',
+        'CHECK_RESULT $? 0 0 "loop device ${DEV} is still attached"',
+        "}",
+    ],
+}
+
+# FG015：pre_test 顶层裸 exit 0 判红；run_test/if 分支/注释/here-doc 内的不算。
+FG015_SELF_TEST = {
+    "fg015.sh": [
+        "function pre_test() {",
+        '    LOG_INFO "prepare the test environment"',
+        "    exit 0",
+        "}",
+    ],
+    "fg015_run_test.sh": [
+        "function run_test() {",
+        "    exit 0",
+        "}",
+    ],
+    "fg015_if.sh": [
+        "function pre_test() {",
+        "    if [ -x /usr/bin/ethtool ]; then",
+        "        exit 0",
+        "    fi",
+        "}",
+    ],
+    "fg015_inline_if.sh": [
+        "function pre_test() {",
+        "    if [ -x /usr/bin/ethtool ]; then exit 0; fi",
+        "}",
+    ],
+    "fg015_text.sh": [
+        "function pre_test() {",
+        "    # exit 0 would skip the environment check",
+        "    cat <<'EOF' >/tmp/fg015_fixture.sh",
+        "exit 0",
+        "EOF",
+        '    echo "exit 0"',
         "}",
     ],
 }
@@ -1713,6 +1943,8 @@ def _write_self_test_tree(root):
     for name, (_, body) in SELF_TEST_CASES.items():
         _write_sample(base, name, body)
     for name, body in SELF_TEST_CLEAN.items():
+        _write_sample(base, name, body)
+    for name, body in FG015_SELF_TEST.items():
         _write_sample(base, name, body)
 
 
@@ -1831,6 +2063,36 @@ def run_self_test():
                 % "; ".join(item.format() for item in clean_fg013)
             )
 
+        fg015_positive = [
+            item for item in by_file.get("fg015.sh", []) if item.rule == "FG015"
+        ]
+        if (
+            len(fg015_positive) == 1
+            and fg015_positive[0].line == 4
+            and fg015_positive[0].severity == ERROR
+            and fg015_positive[0].message == FG015_MESSAGE
+        ):
+            print("FG015 ok (bare exit 0 in pre_test() flagged)")
+        else:
+            failures.append(
+                "FG015 positive sample: expected one error at line 4, got %s"
+                % ("; ".join(item.format() for item in fg015_positive) or "none")
+            )
+        for name, label in (
+            ("fg015_run_test.sh", "exit 0 in run_test()"),
+            ("fg015_if.sh", "exit 0 in an if branch"),
+            ("fg015_inline_if.sh", "exit 0 in an inline if branch"),
+            ("fg015_text.sh", "exit 0 in comments, strings and here-doc"),
+        ):
+            hits = [item for item in by_file.get(name, []) if item.rule == "FG015"]
+            if hits:
+                failures.append(
+                    "FG015 negative sample (%s) false positive: %s"
+                    % (label, "; ".join(item.format() for item in hits))
+                )
+            else:
+                print("FG015 ok (no hit for %s)" % label)
+
         fg008_zero = by_file.get("fg008_zero_args.sh", [])
         if len(fg008_zero) == 1 and "no arguments" in fg008_zero[0].message:
             print("FG008 ok (zero-argument call explained)")
@@ -1937,6 +2199,10 @@ def run_self_test():
         print(
             "sample counts: FG013=%d (%s)"
             % (len(fg013_samples), ", ".join(sorted(fg013_samples)))
+        )
+        print(
+            "sample counts: FG015=%d (%s)"
+            % (len(FG015_SELF_TEST), ", ".join(sorted(FG015_SELF_TEST)))
         )
     finally:
         shutil.rmtree(temp_root, ignore_errors=True)
