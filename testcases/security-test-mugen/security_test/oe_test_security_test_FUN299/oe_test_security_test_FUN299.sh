@@ -59,7 +59,9 @@ EOF1
     send "Administrator12#$\\r"
     expect eof
 EOF2
-    grep -eE "passwd: all authentication tokens updated successfully|passwd: password changed" testlog
+    # -eE 不是 "-e 的扩展正则"：-e 把 E 本身当成一个模式，剩下的模式串被当成文件名，
+    # 于是 grep 报 "passwd: password changed: No such file or directory"。要写 -E。
+    grep -E "passwd: all authentication tokens updated successfully|passwd: password changed" testlog
     CHECK_RESULT $? 0 0 "grep failed"
     LOG_INFO "End to run test."
 }

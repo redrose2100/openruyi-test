@@ -34,7 +34,9 @@ function run_test() {
     LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
     trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
-    mpiexec_version=$(mpiexec --version | grep -Eo "[0-9]\.[0-9]\.[0-9]")
+    # 版本号不是恒为 x.y.z：openmpi 5.0.10 会被 "[0-9]\.[0-9]\.[0-9]" 截成 5.0.1，
+    # 于是与 rpm 版本 5.0.10 恒不相等。改用多段数字。
+    mpiexec_version=$(mpiexec --version | grep -Eo "[0-9]+(\.[0-9]+)+")
     rpm_version=$(rpm -q --qf '%{VERSION}\n' openmpi)
     if [ "${mpiexec_version}" != "${rpm_version}" ]; then
         LOG_INFO "openmpi version mismatch: mpiexec reports '${mpiexec_version}', rpm package version is '${rpm_version}'"
@@ -49,7 +51,7 @@ function run_test() {
     mpiexec --allow-run-as-root -np 1 ./hello 2>&1 | grep "Hello"
     CHECK_RESULT $?
     test "$(mpirun --version |
-        grep -Eo "[0-9]\.[0-9]\.[0-9]")" == "$(rpm -qa openmpi | awk -F "-" '{print$2}')"
+        grep -Eo "[0-9]+(\.[0-9]+)+")" == "$(rpm -qa openmpi | awk -F "-" '{print$2}')"
     CHECK_RESULT $?
     mpirun --allow-run-as-root -h | grep "Usage"
     CHECK_RESULT $?
@@ -69,11 +71,11 @@ function run_test() {
     fi
     ompi_info -h | grep "Syntax"
     CHECK_RESULT $?
-    test "$(ompi_info -V | grep -Eo "[0-9]\.[0-9]\.[0-9]")" == \
+    test "$(ompi_info -V | grep -Eo "[0-9]+(\.[0-9]+)+")" == \
         "$(rpm -qa openmpi | awk -F "-" '{print$2}')"
     CHECK_RESULT $?
     test "$(ompi_info 2>&1 | grep "Open MPI:" |
-        grep -Eo "[0-9]\.[0-9]\.[0-9]")" == "$(rpm -qa openmpi | awk -F "-" '{print$2}')"
+        grep -Eo "[0-9]+(\.[0-9]+)+")" == "$(rpm -qa openmpi | awk -F "-" '{print$2}')"
     CHECK_RESULT $?
     LOG_INFO "End of the test."
 }

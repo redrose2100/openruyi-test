@@ -62,7 +62,8 @@ function run_test() {
     logger -t lpr -p lpr.error "lprerror$time"
     logger -t mail -p mail.info "mailinfo$time"
     SLEEP_WAIT 3
-    grep -E "mail\[ | lpr\[" /var/log/test | grep -E "mailinfo$time | lprerror$time"
+    # 原模式把空格写进了正则（"mail\\[ " / " lpr\\["），只能匹配到带空格的片段
+    grep -E "(mail|lpr)\[" /var/log/test | grep -E "(mailinfo|lprerror)$time"
     CHECK_RESULT $?
     LOG_INFO "End to run test."
 }

@@ -50,8 +50,17 @@ function run_test() {
     CHECK_RESULT $? 0 0 "TestA.service is not running"
     systemctl restart TestB
     CHECK_RESULT $? 0 0 "TestB.service restart failed"
+    # systemctl restart 返回时 TestB 还没进入 failed，此刻 status 里没有 failed 行，
+    # $TestB_status 为空，后面的 grep 退化成无参数并返回 2（把"取不到值"伪装成断言红）。
+    # 先等 TestB 真的 failed，再取失败时间做比较。
+    for i in $(seq 1 20); do
+        systemctl is-failed TestB && break
+        sleep 0.5
+    done
     TestB_status=$(systemctl status TestB | grep failed | awk '{print $8}')
-    systemctl status TestA | grep running | grep $TestB_status
+    test -n "${TestB_status}"
+    CHECK_RESULT $? 0 0 "cannot read the failure time of TestB.service"
+    systemctl status TestA | grep running | grep -F -- "${TestB_status}"
     CHECK_RESULT $? 0 0 "TestA.service restart failed"
     LOG_INFO "End to run test."
 }

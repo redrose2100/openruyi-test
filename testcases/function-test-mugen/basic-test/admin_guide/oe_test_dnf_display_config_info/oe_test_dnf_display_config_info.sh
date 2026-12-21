@@ -35,7 +35,8 @@ function run_test() {
     repoid=$(dnf repolist | awk 'NR>1{print $1; exit}')
     test -n "${repoid}"
     CHECK_RESULT $?
-    dnf repoinfo "${repoid}" | grep -i "repo-id"
+    # dnf5 的 repoinfo 打的是 "Repo ID:"（没有连字符），原来 grep "repo-id" 恒不命中
+    dnf repoinfo "${repoid}" | grep -iE "repo[ _-]?id"
     CHECK_RESULT $?
     LOG_INFO "End of testcase execution."
 }

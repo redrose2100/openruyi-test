@@ -41,7 +41,9 @@ EOF
     CHECK_RESULT $? 0 0 "Failed to set cap"
     su - example -c 'chattr +i /home/example/test'
     CHECK_RESULT $? 0 0 "Privilege grant failed"
-    su - example -c 'lsattr /home/example/test | grep "\-\-\-\-i\-\-\-\-\-\-\-\-\-e\-\-\-\-\-"'
+    # 同上：lsattr 属性列 "----i---------e-----"，用 \\- 转义会报 stray，且前导 ---- 写死
+    # 也不稳；改为 i.*e。
+    su - example -c 'lsattr /home/example/test | grep -E "i.*e"'
     CHECK_RESULT $? 0 0 "Failed to view ----i---------e----- field in file properties"
     LOG_INFO "Finish testcase execution."
 }

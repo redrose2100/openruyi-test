@@ -31,8 +31,14 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
-    firewall-cmd --get-zones|grep -E "block dmz drop external home internal public trusted work|block dmz drop external home internal libvirt nm-shared public trusted work"
-    CHECK_RESULT $? 0 0 "check default exists zone fail"
+    # --get-zones 的实际输出随 firewalld 版本/插件变化（多出 libvirt、nm-shared 等），
+    # 整行匹配必然误判；改为逐 zone 判断存在性，缺哪个就报哪个。
+    missing_zone=""
+    for zone in block dmz drop external home internal public trusted work; do
+        firewall-cmd --get-zones | tr ' ' '\n' | grep -qx "${zone}" || missing_zone="${missing_zone} ${zone}"
+    done
+    test -z "${missing_zone}"
+    CHECK_RESULT $? 0 0 "check default exists zone fail:${missing_zone}"
     firewall-cmd --get-target --permanent|grep "default"
     CHECK_RESULT $? 0 0 "check default target fail"
     firewall-cmd --get-default-zone|grep "public"

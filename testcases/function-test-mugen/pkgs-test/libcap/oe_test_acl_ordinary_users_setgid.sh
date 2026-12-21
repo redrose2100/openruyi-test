@@ -47,7 +47,9 @@ EOF
     CHECK_RESULT $?
     su - example -c 'chattr +i /home/example/test'
     CHECK_RESULT $?
-    su - example -c 'lsattr /home/example/test' | grep "i\-\-\-\-\-\-\-\-\-e" | grep "/home/example/test"
+    # lsattr 的属性列是 "----i---------e-----"，模式写成 "i-------e" 既多了连字符又
+    # 少了前导 ----，grep 还报 "warning: stray \\ before -"。改为 i.*e 只断言两个标志都在。
+    su - example -c 'lsattr /home/example/test' | grep -E "i.*e" | grep "/home/example/test"
     CHECK_RESULT $?
     LOG_INFO "Finish testcase execution."
 }

@@ -59,8 +59,9 @@ function run_test() {
         expect eof
 EOF
     CHECK_RESULT $?
-    # 用远程命令的输出标记断言登录成功，不依赖登录横幅里是否带 IP
-    grep "CIPHER_128_OK" /tmp/log_128
+    # log_file 会把 expect 发出的命令（spawn ssh ... echo CIPHER_128_OK）也写进日志，
+    # 直接 grep 标记会命中命令行本身而不是远程输出；先滤掉 spawn 行。
+    grep -v "^spawn ssh" /tmp/log_128 | grep "CIPHER_128_OK"
     CHECK_RESULT $?
     expect <<EOF
         log_file /tmp/log_256
@@ -78,8 +79,9 @@ EOF
         expect eof
 EOF
     CHECK_RESULT $? 1 0
-    # 服务端已禁用 aes256-ctr，不应拿到远程 shell 的输出
-    grep "CIPHER_256_OK" /tmp/log_256
+    # 服务端已禁用 aes256-ctr，不应拿到远程 shell 的输出。同上去掉 spawn 行，
+    # 否则命令行里的 echo CIPHER_256_OK 会让"禁止成功"的断言恒不成立。
+    grep -v "^spawn ssh" /tmp/log_256 | grep "CIPHER_256_OK"
     CHECK_RESULT $? 1 0
     LOG_INFO "End to run test."
 }
