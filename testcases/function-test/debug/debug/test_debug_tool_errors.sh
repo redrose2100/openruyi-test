@@ -100,7 +100,7 @@ function run_test() {
         # Both rc values stay in the message so it is clear which tool was missing.
         worst_rc=${gdb_attach_rc}
         [ "${strace_attach_rc}" -eq 127 ] && worst_rc=127
-        CHECK_RESULT "${worst_rc}" 127 "tool not visible to ${TEST_USER} (rc=127), this is not a ptrace denial: gdb_attach_rc=${gdb_attach_rc} strace_attach_rc=${strace_attach_rc}" 1
+        CHECK_RESULT "${worst_rc}" 127 1 "tool not visible to ${TEST_USER} (rc=127), this is not a ptrace denial: gdb_attach_rc=${gdb_attach_rc} strace_attach_rc=${strace_attach_rc}" 1
     else
         test "${gdb_attach_rc}" -ne 0 && test "${strace_attach_rc}" -ne 0 &&
             grep -qiE "Operation not permitted|Permission denied" "${TEST_DIR}/gdb-attach.log" &&

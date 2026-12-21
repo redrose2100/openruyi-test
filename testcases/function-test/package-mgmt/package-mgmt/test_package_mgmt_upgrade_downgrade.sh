@@ -27,6 +27,8 @@ TEST_DIR="/tmp/oe_test_package_mgmt_upgrade"
 # both, a large repository list runs past the framework limit and is killed with no
 # statement about what was left unprocessed.
 EXECUTE_T=1200
+# Must stay equal to the framework timeout above: change both together.
+budget_s=1200
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
@@ -59,7 +61,7 @@ function pre_test() {
     while read -r pkg; do
         [ -z "${pkg}" ] && continue
         i=$(( i + 1 ))
-        if [ $(( $(date +%s) - start_ts )) -ge "${EXECUTE_T}" ]; then
+        if [ $(( $(date +%s) - start_ts )) -ge "${budget_s}" ]; then
             LOG_ERROR "time budget exceeded, remaining $(( sample_count - i + 1 )) packages unprocessed"
             exit 1
         fi
