@@ -44,8 +44,29 @@ function run_test() {
     pids=$(proc_pids_by_name chronyd | wc -l)
     tracked=$(chronyc tracking 2>/dev/null | head -n 1)
 
-    test "${state}" = "active" && test "${pids}" -ge 1
-    CHECK_RESULT $? 0 0 "chronyd 服务应为 active 且有守护进程, 实际: state='${state}' pids=${pids} tracking='${tracked}' stderr='$(cat "${TEST_DIR}/active.err")'"
+    cond=$(systemctl show chronyd -p ConditionResult -p LoadState -p ActiveState -p Result 2>&1 | tr '\n' ' ')
+    LOG_INFO "diag: chronyd $(echo "${cond}")"
+    cond_result=$(printf '%s\n' "${cond}" | tr ' ' '\n' | sed -n 's/^ConditionResult=//p')
+    unit_result=$(printf '%s\n' "${cond}" | tr ' ' '\n' | sed -n 's/^Result=//p')
+
+    # po 批准的二分支：ConditionResult=no 视为环境（systemd Condition 未满足），
+    # 记 skipped（exit 255）；ConditionResult=yes 而 Result 非 success 才是产品缺陷候选。
+    if [ "${cond_result}" = "no" ]; then
+        LOG_WARN "chronyd skipped: systemd Condition not met (${cond})"
+        exit 255
+    fi
+
+    verdict=''
+    if [ -z "${cond_result}" ]; then
+        verdict="判定=unknown(拿不到 ConditionResult 字段, 不猜成环境)"
+    elif [ "${unit_result}" != "success" ]; then
+        journal=$(journalctl -u chronyd -n 30 --no-pager 2>&1 | tr '\n' '|')
+        LOG_ERROR "diag: chronyd journal (tail 30): ${journal}"
+        verdict="判定=product-candidate(ConditionResult=yes 但 Result=${unit_result}) journal='${journal}'"
+    fi
+
+    test -z "${verdict}" && test "${state}" = "active" && test "${pids}" -ge 1
+    CHECK_RESULT $? 0 0 "chronyd 服务应为 active 且有守护进程, 实际: state='${state}' pids=${pids} tracking='${tracked}' cond='${cond}' ${verdict} stderr='$(cat "${TEST_DIR}/active.err")'"
 
     LOG_INFO "End to run test."
 }
