@@ -251,6 +251,27 @@ function TEST_DISK() {
         --device disk --node "$id"
 }
 
+# Emit captured dnf output without overstating its severity. The first argument
+# is the ceiling ("warn" on the package-not-found skip path, "error" otherwise);
+# lines dnf itself already tagged INFO/WARN are always downgraded to that level.
+function _dnf_log_captured() {
+    local ceiling=$1
+    local line
+    while IFS= read -r line; do
+        case "$line" in
+        *" - INFO  - "*) LOG_INFO "  $line" ;;
+        *" - WARN  - "*) LOG_WARN "  $line" ;;
+        *)
+            if [ "$ceiling" = "warn" ]; then
+                LOG_WARN "  $line"
+            else
+                LOG_ERROR "  $line"
+            fi
+            ;;
+        esac
+    done
+}
+
 function DNF_INSTALL() {
     pkgs=$1
     node=${2-1}
@@ -269,19 +290,17 @@ function DNF_INSTALL() {
         install --pkgs "$pkgs" --node "$node" --tempfile "$tmpfile" 2>"$dnf_err")
     __dnf_rc=$?
     if [ "$__dnf_rc" -ne 0 ]; then
+        __dnf_ceiling=error
         if [ "$__dnf_rc" -eq 255 ]; then
+            __dnf_ceiling=warn
             LOG_INFO "DNF_INSTALL: package not found, skip: $pkgs"
         else
             LOG_ERROR "DNF_INSTALL failed for '$pkgs' (node $node, rc=$__dnf_rc)."
         fi
         if [ -s "$dnf_err" ]; then
-            tail -n 80 "$dnf_err" | while IFS= read -r line; do
-                LOG_ERROR "  $line"
-            done
+            tail -n 80 "$dnf_err" | _dnf_log_captured "$__dnf_ceiling"
         elif [ -n "$tmpfile2" ]; then
-            printf '%s\n' "$tmpfile2" | tail -n 80 | while IFS= read -r line; do
-                LOG_ERROR "  $line"
-            done
+            printf '%s\n' "$tmpfile2" | tail -n 80 | _dnf_log_captured "$__dnf_ceiling"
         fi
         rm -f "$dnf_err"
         if [ "$__dnf_rc" -eq 255 ]; then
