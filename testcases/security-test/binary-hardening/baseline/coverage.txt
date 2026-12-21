@@ -1,0 +1,4 @@
+# sample_total=270 sampled=200 candidates=285 real_files=272 image="openRuyi 26.11 riscv64" date=2026-12-21 16:38 CST
+pie=100.0 relro=100.0 nx=100.0 canary=97.5 fortify=99.0 static=0
+canary_missing=/usr/bin/exch,/usr/bin/findfs,/usr/bin/pivot_root,/usr/bin/rev,/usr/bin/setpgid
+fortify_missing=/usr/bin/hostnamectl,/usr/bin/localectl

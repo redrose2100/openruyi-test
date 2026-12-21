@@ -6,7 +6,8 @@ BH-02 Full RELRO、BH-03 NX、BH-04 Canary、BH-05 FORTIFY、BH-06 静态链接�
 
 * 文件不存在：用例判红，日志给出「缺少基线文件」+ 路径，不放行。
 * 文件存在但缺某个键：该用例判红，日志给出缺的键和文件实际内容。
-* 基线值由调用方在目标实机上采数后写入，仓库里不放占位值。
+* 本目录已入库一份在 openRuyi 26.11 riscv64 上实测的 `coverage.txt`（见第 5
+  节），数值是回归下限，不是质量评分。
 * 用例用 `DNF_INSTALL "binutils"` 保证 `readelf` 存在（binutils 是测试依赖，
   不是镜像要求）；装不上就判红，不会带着缺失的 `readelf` 继续算覆盖率。
 
@@ -19,17 +20,24 @@ BH-02 Full RELRO、BH-03 NX、BH-04 Canary、BH-05 FORTIFY、BH-06 静态链接�
 `key=value`：
 
 ```
-# sample_total=272 sampled=200 image=openRuyi 26.11 riscv64 date=2026-12-21
-pie=100.0 relro=100.0 nx=100.0 canary=98.1 fortify=98.1 static=0
+# sample_total=270 sampled=200 candidates=285 real_files=272 image="openRuyi 26.11 riscv64" date=2026-12-21 16:38 CST
+pie=100.0 relro=100.0 nx=100.0 canary=97.5 fortify=99.0 static=0
 ```
 
-* 第 1 行必须给出 `sample_total`（候选普通文件数）、`sampled`（进基线计算
-  的 ELF 数，即 `elf.list` 行数，受 `SAMPLE_LIMIT=200` 截断）、`image` 与
-  `date`。读者要能判断这份数值是在多大的样本上算出来的。
+* 第 1 行必须给出 `sample_total`（ELF 总数，截断前）、`sampled`（进基线计算
+  的 ELF 数，即 `elf.list` 行数，受 `SAMPLE_LIMIT=200` 截断）、`candidates`
+  （`rpm -ql` 过滤后、`readlink -f` 之前的路径数）、`real_files`（解析软链接
+  后的普通文件数）、`image` 与 `date`。读者要能判断这份数值是在多大的样本
+  上算出来的，也能看出解析环节是否塌缩。
 * 用例的基线加载器会先丢掉所有 `^[[:space:]]*#` 注释行，再按
   `key=value` 取值，所以第 1 行里的 `sampled=`/`sample_total=` 不会被误当成
   阈值；多写几行 `#` 注释也不影响解析。
 * 第 2 行的键见下表，`static` 是计数、其余是百分数。
+* 第 3 行起可以放**仅供人工核对**的证据行，形如
+  `canary_missing=/usr/bin/exch,...`、`fortify_missing=/usr/bin/hostnamectl,...`，
+  用例**不读、不参与断言**；加载器按 `key=` 精确取值，未知键被忽略。
+  列表超过 20 条时先写计数再写前 20 条，形如
+  `canary_missing_count=N canary_missing=<前 20 个>`，避免单行过长。
 
 | 键 | 含义 | 取值 | 用例断言 |
 | --- | --- | --- | --- |
@@ -68,6 +76,12 @@ ELF 在 bin/sbin/libexec 里本来就少，用占比会放大个位数差异。
   二进制带 `setuid ` 前缀；用首词判定在真实镜像上会数出 0 个 SUID ELF。
 * 上限与顺序：按路径排序（`LC_ALL=C sort -u`）后取前 200 个（脚本常量
   `SAMPLE_LIMIT`）。同一镜像上多次运行得到同一清单。
+* 日志：样例清单、命中/跳过清单都**一次性**输出（一条 `LOG_INFO` 里带整份
+  清单），明细落 `TEST_DIR` 下的文件。**不要**在 per-file 循环里调
+  `LOG_INFO`/`LOG_WARN`/`LOG_ERROR`：mugen 的日志每次 fork 一次
+  `python3 mugen_log.py`，实测约 1s/次，200 个样本就会多花约 200s，
+  足以把 `EXECUTE_T` 撑爆。`grep -n 'LOG_' ` 不应出现在
+  `while read` 循环体内（错误路径改成跳出循环后在循环外打一次）。
 * 最小样本：命中数低于 `SAMPLE_MIN=100` 时用例前置判红，不允许在极小样本
   上算覆盖率——这是 `file` 解析回归最容易造成的假绿。失败消息分两种，便于
   区分"镜像里确实少"和"扫描本身坏了"：
@@ -75,8 +89,8 @@ ELF 在 bin/sbin/libexec 里本来就少，用占比会放大个位数差异。
     （消息里带命令与 stderr）。
   * `镜像里 ELF 太少: 期望 >=100, 实测 N 个 ...`：扫描成功但样本不足
     （消息里带候选数与采样清单）。
-* 清单落盘：用例把结果写到 `TEST_DIR/elf.list` 并逐条打日志，采数时直接
-  核对这份清单。
+* 清单落盘：用例把结果写到 `TEST_DIR/elf.list`，并以**一条** `LOG_INFO`
+  输出总数与整份清单；采数时直接核对这份清单。
 
 ## 3 在实机上采数
 
@@ -119,6 +133,8 @@ while IFS= read -r e; do
     fi
     echo "$l" | awk '$1=="GNU_STACK"{exit ($0 ~ /RWE|R E/)}' && nx=$((nx+1))
     readelf -sW "$e" 2>/dev/null | awk '$1 ~ /^[0-9]+:$/ && $8 ~ /^__stack_chk_fail(@|$)/{f=1} END{exit !f}' && canary=$((canary+1))
+    # FORTIFY 必须锚定整段符号名（结尾是 @ 或行尾）；不锚定的 __[A-Za-z0-9_]+_chk
+    # 会命中 __stack_chk_fail 的前缀 __stack_chk，把 canary 误算成 FORTIFY。
     readelf -sW "$e" 2>/dev/null | awk '$1 ~ /^[0-9]+:$/ && $8 ~ /^__[A-Za-z0-9_]+_chk(@|$)/{f=1} END{exit !f}' && fortify=$((fortify+1))
     readelf -dW "$e" 2>/dev/null | grep -q NEEDED || stat=$((stat+1))
 done <"${tmp}/elf.list"
@@ -141,18 +157,74 @@ printf 'pie=%s relro=%s nx=%s canary=%s fortify=%s static=%s\n' \
 采数脚本与用例脚本是同一套口径，改一侧必须改另一侧，否则基线数值与运行时
 测量不可比。
 
-## 4 采数时刻与复核
+## 4 已入库的基线（openRuyi 26.11 riscv64）
+
+`coverage.txt` 的实际内容：
+
+```
+# sample_total=270 sampled=200 candidates=285 real_files=272 image="openRuyi 26.11 riscv64" date=2026-12-21 16:38 CST
+pie=100.0 relro=100.0 nx=100.0 canary=97.5 fortify=99.0 static=0
+```
+
+采数环境（同一台实机、同一次安装）：
+
+* 宿主：x86_64 KVM 主机上的 `qemu-system-riscv64`（TCG），8 vCPU / 8G 客户机。
+* 工具：`binutils-2.47+git20261210.ff656a7c4936-16.14.or.riscv64`、
+  `file-5.47-6.12.or.riscv64`、`glibc-2.44+git20261107.c5c6fc6f449d-26.3.or.riscv64`。
+* 样本范围：`bash coreutils util-linux systemd openssh-server` 五个包在
+  `%{_bindir}`/`%{_sbindir}`/`%{_libexecdir}` 下的 ELF，按包求并集
+  （两个包共有的同一文件只计一次）。
+* 计数过程：`rpm -ql` 2166 行 → 目录过滤后 285 个候选 → `readlink -f` 后
+  272 个普通文件 → ELF 魔数过滤 270 个 → 截前 200 个参与计算。
+* `binutils` 由每个用例的 `pre_test` 用 `DNF_INSTALL` 安装，不假定镜像自带。
+
+逐项达标数：`pie=200 relro=200 nx=200 canary=195 fortify=198 static=0`。
+
+数值解读（都是实测，不是匹配器的产物）：
+
+* `fortify=99.0`（198/200）：抽样里有 2 个二进制没有 `__*_chk`，即
+  `/usr/bin/hostnamectl` 与 `/usr/bin/localectl`（BH-05 实测输出里就是这两个）。
+  这条的门槛是“每个抽样二进制至少引一个 `__*_chk`”，200 个里 198 个满足。
+  可核的正例：`/usr/bin/true` 引 `__fprintf_chk@GLIBC_2.27`、
+  `__printf_chk@GLIBC_2.27`，`/usr/bin/cat` 另引 `__memset_chk`，
+  `/usr/bin/id` 另引 `__memcpy_chk`、`__memset_chk`。
+* **匹配器不许把 canary 当 FORTIFY**：`__stack_chk_fail` / `__stack_chk_guard`
+  属于 stack canary，不是 FORTIFY 符号。若匹配器写成不锚定的
+  `__[A-Za-z0-9_]+_chk`（或对整份 `readelf -sW` 输出做前缀匹配），
+  `__stack_chk_fail` 的前缀 `__stack_chk` 会命中，于是“只带栈保护”的二进制
+  也被算成 FORTIFY，指标会静默测错——本目录的 `coverage.txt` 就因为这一点
+  一度写成 `fortify=100.0`，修正后是 `99.0`。用例与采数脚本的判据必须是
+  `__[A-Za-z0-9_]+_chk` 后接 `@` 或行尾（即 `/(@|$)/`），这样
+  `__stack_chk_fail` 不会命中。
+* `canary=97.5`（195/200）：5 个抽样二进制没有 `__stack_chk_fail`。
+  它与 FORTIFY 是两个独立指标，符号集不重叠（见上一条）。
+* `static=0`：抽样里没有静态链接 ELF。同机旁证：
+
+  ```
+  分母 927（-perm -u+x，file -b 逐个判定）  静态链接命中 0
+  BH-06 验证的是"抽样中不存在静态链接 ELF"，不是"静态二进制的安全属性"
+  若将来镜像带静态二进制，本用例转为验证其属性，期望值随之变化
+  ```
+
+  不要把这个 0 读成“已验证 200 个静态二进制”：`/usr/bin` 与 `/usr/sbin` 下
+  `-perm -u+x` 的 927 个文件里，`file -b` 逐个判定后 `statically linked`
+  命中 0 个，所以本用例目前核验的是“包抽样里没有静态链接 ELF”这一事实；一旦
+  镜像带上静态二进制，它就会开始逐个断言属性（并计入基线）。
+* `nx=100.0`、`pie=100.0`：整份样本都是 `Type: DYN` 且 `GNU_STACK` 不带
+  执行标志，这也是 BH-08（可执行栈 ELF 数为 0）在实机上成立的原因。
+
+这些数是**回归下限**：后续镜像低于它就判红，这是有意为之；镜像重建或大批量
+换包后需要重采，否则断言会拿旧镜像的数值衡量新镜像。
+
+## 5 采数时刻与复核
 
 `coverage.txt` 的前两行必须按第 1 节的格式写：第 1 行 `#` 注释给
-`sample_total`/`sampled`/`image`/`date`，第 2 行给六个键。示例：
+`sample_total`/`sampled`/`candidates`/`real_files`/`image`/`date`，第 2 行给
+六个键（实际内容见第 4 节）。
 
-```
-# sample_total=272 sampled=200 image=openRuyi 26.11 riscv64 date=2026-12-21
-pie=100.0 relro=100.0 nx=100.0 canary=98.1 fortify=98.1 static=0
-```
-
-* `sampled` 与 `sample_total` 直接抄第 3 节脚本输出的 `sampled=`/`total_cand=`
-  两个数；两者差距过大（例如 `sample_total=272` 而 `sampled=3`）本身就说明
+* 采数时把 `candidates`（`paths.txt` 行数）、`real_files`（解析后的普通文件
+  数）、`sample_total`（ELF 数）、`sampled`（截断后入算数）四个数都写进
+  第 1 行；任一环节塌缩（例如 `sample_total=270` 而 `sampled=3`）本身就说明
   抽样口径或 `file` 解析出了问题，不要拿这种数值当基线。
 * 用例解析时忽略 `#` 注释行；镜像重建或大批量换包后基线需要重采，否则
   覆盖率断言会拿旧镜像的数值衡量新镜像。
