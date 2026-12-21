@@ -26,11 +26,51 @@ mode≠0 时「相等即失败」。因此只有 actual 与 expect 同时是字�
   FG004 error   actual 是 $?，且紧邻上文语句是 VAR=$? 赋值（返回值已被取走）
   FG005 error   CHECK_RESULT 语句含 `|| true` / `|| :`
   FG007 warning grep -v / ! grep / grep -c ... == 0 作通过判据，且同文件无正对照
-  FG008 error   断言静默失效：参数不足 4 个，或 mode（第 3 个位置）非整数
+  FG008 error   断言真失效：0 个参数（common_lib.sh 走 `Missing parameter error code`
+                分支），或第 3 个位置存在且不是整数字面量（典型形态
+                `CHECK_RESULT 127 0 "msg"`：message 顶掉 mode，`[ "$mode" -eq 0 ]`
+                报错走 else，预期比较不再执行）
   FG009 warning 「已消失」类断言（still attached/present/mounted/exists/active）在
                 同一函数内找不到先于它的释放/删除动作（losetup -d、umount、rm -f、
                 sed -i ... d、systemctl stop、userdel、从备份还原等）。这类断言
                 结构上只能靠"别的地方已经做过"才成立，等于把假绿换个位置。
+  FG010 error   EXECUTE_T 出现多于 1 次，或唯一一次不是行首 `EXECUTE_T=` 赋值。
+                mugen.sh 用 `grep -w --fixed-strings EXECUTE_T | awk -F '=' '{print $NF}'`
+                取超时，注释与 `${EXECUTE_T}` 引用同样被 grep 命中；第二次出现后
+                time_out 变成多行，未加引号的 `SLEEP_WAIT $TIMEOUT` 把多出来的词当成
+                参数，实测 `--mode '10000'`、`--mode '['`、`只支持小时(h)` 三种症状
+                同一根因。所以整个用例只能有一处 EXECUTE_T，且必须是行首赋值。
+                误报面是有意保留的：注释里提到 EXECUTE_T 也算违规，因为 mugen.sh
+                的 grep 不区分注释（上游 openscap 的 scanning_system 就踩在注释里）。
+                不要为了让这类命中消失而把规则改成跳过注释。
+  FG011 error   下列函数体内出现 `exit 0`。判定走 shell 词法，不看文本，所以
+                注释、LOG_INFO 文案、echo 出来的 fixture、grep "exit 0" 都不算。
+                  pre_test       mugen 把 exit 0 记成 passed，环境缺工具的用例在
+                                 缺工具的机器上假通过、什么都没测（实测 5 个
+                                 *_optional 用例）。
+                  config_params  common_lib.sh 无条件先调它，比 pre_test 更隐蔽：
+                                 用例还没跑到 pre_test/run_test 就被记 passed。
+                  run_test       exit 0 只有"跳过"和"提前成功"两种用途；前者用
+                                 exit 255 + LOG_WARN，后者写 `return 0` 更清楚。
+                post_test 不纳入：那里 exit 0 只提前结束清理，不改变判定。
+  FG012 warning 1/2 个参数，或 3 个参数且 mode 是整数字面量：common_lib.sh 对
+                expect/mode 有缺省值（`expect_result=${2-0}` / `mode=${3-0}`），
+                断言照常工作，只是失败时没有 message。只报 warning、不进
+                gating/baseline，避免用存量噪声废掉 FG008 这道门禁。
+  FG013 warning FG008 命中（mode 位非整数）**且** expect 位是引号内的字符串
+                字面量（不是数字、不是 `$var`、不是 `$(...)`）。common_lib.sh
+                在 mode 非整数时走 else 分支，执行
+                `test "$actual_result"x == "$expect_result"x`。
+                expect 是常量字符串 + mode 非整数 ⇒ 该比较对数值型 actual
+                永不成立 ⇒ 恒真；若 actual 也是字符串，理论上仍可能相等，
+                这条规则覆盖不到——不需要覆盖，因为那种写法本身不是错误。
+                典型形态 `CHECK_RESULT $? "Test passed!" "Test failed!"`。
+                这是充分条件、不是充要条件：不命中 FG013 不代表断言没有问题。
+                只报 warning、不进 gating/baseline，避免用存量噪声废掉 FG008。
+  CHECK_RESULT 的实参按 shell 词法切分：双引号内嵌套的 `$(...)`、其中的
+  再一层双引号、`\"`/`\'` 转义、`awk -F '"'` 都算同一个实参，不按空格裸切。
+  包装函数 `CHECK_RESULT "$1" "$2" "$3" "$4"`（实参全是与位置一一对应的
+  裸位置变量）的判据取决于调用者，静态无法判定，整条跳过、不进 baseline。
 
 退出码：error 级违规（扣除 baseline）> 0 时为 1；warning/info 不影响退出码。
 FG009 只打 WARN：new-findings=<n> 是本次不在基线的条数，baseline-hits=<n> 是已在
@@ -65,6 +105,10 @@ RULE_SEVERITY = {
     "FG007": WARNING,
     "FG008": ERROR,
     "FG009": WARNING,
+    "FG010": ERROR,
+    "FG011": ERROR,
+    "FG012": WARNING,
+    "FG013": WARNING,
 }
 
 RULE_DESC = {
@@ -74,8 +118,12 @@ RULE_DESC = {
     "FG004": "actual is $? but the previous statement is VAR=$? (the return code was already consumed)",
     "FG005": "CHECK_RESULT is followed by `|| true` / `|| :`, so every failure is swallowed",
     "FG007": "negative grep (-v / ! grep / `grep -c ... == 0`) is the pass criterion and the file has no positive grep control",
-    "FG008": "CHECK_RESULT arguments are broken (missing message or non-integer mode); the assertion silently does nothing",
+    "FG008": "CHECK_RESULT cannot work: no arguments, or the mode slot holds a non-integer (usually the failure message)",
     "FG009": "a gone/released/deleted assertion runs before the action that makes it true, or in a function that has no such action",
+    "FG010": "EXECUTE_T occurs more than once, or its only occurrence is not a leading `EXECUTE_T=` assignment; mugen.sh turns every hit into one more line of the timeout",
+    "FG011": "`exit 0` in pre_test() makes mugen record the case as passed even though the environment check failed and nothing was tested",
+    "FG012": "CHECK_RESULT has no failure message (1/2 arguments or 3 with an integer mode); defaults make the assertion work but failures are undiagnosable",
+    "FG013": "FG008 (non-integer mode) plus a quoted string expect: the else-branch string comparison never holds for a numeric actual, so the assertion always passes (sufficient, not necessary)",
 }
 
 # 这些命令的退出码恒为 0（或与断言无关），紧跟其后的 `CHECK_RESULT $?` 必然通过
@@ -85,6 +133,7 @@ VACUOUS_COMMANDS = frozenset(
 
 ASSIGN_RC_RE = re.compile(r"^(?:local\s+|export\s+|declare\s+)?[A-Za-z_][A-Za-z0-9_]*=\$\?$")
 INT_RE = re.compile(r"^-?[0-9]+$")
+POSITIONAL_ARG_RE = re.compile(r"^\$(?:([1-9][0-9]*)|\{([1-9][0-9]*)\})$")
 GLOB_CHARS = "*?["
 
 SHELL_CONTINUATION_ENDINGS = ("\\", "|", "&&", "||")
@@ -147,6 +196,10 @@ FG009_MARKER_ACTIONS = (
         True,
     ),
 )
+
+# FG010：grep -w 的单词边界是 [A-Za-z0-9_]，`${EXECUTE_T}`、`"EXECUTE_T=$x"` 都算命中。
+EXECUTE_T_RE = re.compile(r"(?<![A-Za-z0-9_])EXECUTE_T(?![A-Za-z0-9_])")
+EXECUTE_T_ASSIGN_RE = re.compile(r"^[ \t]*EXECUTE_T=")
 
 
 class Finding(object):
@@ -346,6 +399,197 @@ def literal_of(raw):
     return inner
 
 
+def string_literal(raw):
+    """raw 是带引号、无展开的字符串字面量则返回其值，否则返回 None。
+
+    单/双引号都算，但 `$var`、`$(...)`、反引号、转义一律放弃：它们不是
+    "写死的人话"。数字（含带引号的 `"0"`）也不算，那是合法 expect。
+    """
+    if raw is None or len(raw) < 2 or raw[0] not in "'\"" or raw[-1] != raw[0]:
+        return None
+    value = literal_of(raw)
+    if value is None or not value.strip() or INT_RE.match(value):
+        return None
+    return value
+
+
+def _scan_single_quoted(code, i):
+    """code[i] 是单引号，返回配对单引号之后的下标（没有闭合则到行尾）。"""
+    end = code.find("'", i + 1)
+    return len(code) if end < 0 else end + 1
+
+
+def _scan_backtick(code, i):
+    """code[i] 是反引号，返回配对反引号之后的下标；`\\`` 转义不结束。"""
+    j = i + 1
+    length = len(code)
+    while j < length:
+        if code[j] == "\\":
+            j += 2
+            continue
+        if code[j] == "`":
+            return j + 1
+        j += 1
+    return length
+
+
+def _scan_command_substitution(code, i):
+    """code[i] 是 `$(` 的左括号，返回配对右括号之后的下标。
+
+    `$(...)` 内部重新按 shell 词法处理：单引号、双引号（可再嵌 `$(...)`）、
+    反引号、`\\` 转义、`${...}` 都不参与括号配对；只有未加引号的括号计数。
+    """
+    depth = 0
+    j = i
+    length = len(code)
+    while j < length:
+        char = code[j]
+        if char == "(":
+            depth += 1
+            j += 1
+        elif char == ")":
+            depth -= 1
+            j += 1
+            if depth == 0:
+                return j
+        elif char == "'":
+            j = _scan_single_quoted(code, j)
+        elif char == '"':
+            j = _scan_double_quoted(code, j)
+        elif char == "\\":
+            j += 2
+        elif char == "`":
+            j = _scan_backtick(code, j)
+        elif char == "$" and code[j:j + 2] == "$(":
+            j = _scan_command_substitution(code, j + 1)
+        elif char == "$" and code[j:j + 2] == "${":
+            j = _scan_braced(code, j + 1)
+        else:
+            j += 1
+    return length
+
+
+def _scan_braced(code, i):
+    """code[i] 是 `${` 的花括号，返回配对右花括号之后的下标（支持嵌套与引号）。"""
+    depth = 0
+    j = i
+    length = len(code)
+    while j < length:
+        char = code[j]
+        if char == "{":
+            depth += 1
+            j += 1
+        elif char == "}":
+            depth -= 1
+            j += 1
+            if depth == 0:
+                return j
+        elif char == "'":
+            j = _scan_single_quoted(code, j)
+        elif char == '"':
+            j = _scan_double_quoted(code, j)
+        elif char == "\\":
+            j += 2
+        elif char == "`":
+            j = _scan_backtick(code, j)
+        elif char == "$" and code[j:j + 2] == "$(":
+            j = _scan_command_substitution(code, j + 1)
+        elif char == "$" and code[j:j + 2] == "${":
+            j = _scan_braced(code, j + 1)
+        else:
+            j += 1
+    return length
+
+
+def _scan_double_quoted(code, i):
+    """code[i] 是双引号，返回配对双引号之后的下标。
+
+    `$()` / `${}` / 反引号内的内容不按外层引号处理，所以
+    `"$(cmd "inner arg")"` 里内层双引号不会提前结束外层实参。
+    """
+    j = i + 1
+    length = len(code)
+    while j < length:
+        char = code[j]
+        if char == "\\":
+            j += 2
+            continue
+        if char == '"':
+            return j + 1
+        if char == "$" and code[j:j + 2] == "$(":
+            j = _scan_command_substitution(code, j + 1)
+            continue
+        if char == "$" and code[j:j + 2] == "${":
+            j = _scan_braced(code, j + 1)
+            continue
+        if char == "`":
+            j = _scan_backtick(code, j)
+            continue
+        j += 1
+    return length
+
+
+CHECK_ARG_END = "\n;|&()"
+
+
+def split_check_args(code, start):
+    """从 START（CHECK_RESULT 之后）按 shell 词法切出实参原始文本。
+
+    引号、转义、`$(...)` / `${...}` / 反引号都保持在同一实参里；遇到未加引号
+    的控制操作符（`;` `|` `&` `(` `)` 或换行）即结束，所以
+    `[ -n "${x}" ] || CHECK_RESULT ...` 只取 `CHECK_RESULT` 之后的词。
+    """
+    args = []
+    i = start
+    length = len(code)
+    word_start = None
+    while i < length:
+        char = code[i]
+        if char in " \t\r":
+            if word_start is not None:
+                args.append(code[word_start:i])
+                word_start = None
+            i += 1
+            continue
+        if char in CHECK_ARG_END:
+            if word_start is not None:
+                args.append(code[word_start:i])
+            return args
+        if word_start is None:
+            word_start = i
+        if char == "'":
+            i = _scan_single_quoted(code, i)
+        elif char == '"':
+            i = _scan_double_quoted(code, i)
+        elif char == "\\":
+            i += 2
+        elif char == "`":
+            i = _scan_backtick(code, i)
+        elif char == "$" and code[i:i + 2] == "$(":
+            i = _scan_command_substitution(code, i + 1)
+        elif char == "$" and code[i:i + 2] == "${":
+            i = _scan_braced(code, i + 1)
+        else:
+            i += 1
+    if word_start is not None:
+        args.append(code[word_start:length])
+    return args
+
+
+def is_positional_forwarding(args):
+    """实参是否全是与位置一一对应的裸位置变量（包装函数形态）。"""
+    if not args:
+        return False
+    for index, raw in enumerate(args, 1):
+        match = POSITIONAL_ARG_RE.match(unquote(raw))
+        if not match:
+            return False
+        number = match.group(1) or match.group(2)
+        if int(number) != index:
+            return False
+    return True
+
+
 CHECK_RE = re.compile(r"(?<![\w.])CHECK_RESULT\b")
 STAGE_OP = (";", ";;", "&&", "||", "|", "(", ")")
 CHECK_PREFIX_OK = ("", ";", "|", "&", "(", "then", "do", "else", "if", "elif", "while", "!")
@@ -514,6 +758,115 @@ def _fg009_fingerprint(rel_path, function, text):
     return "FG009:%s:%s:%s" % (rel_path, function, digest)
 
 
+def _fg010_findings(rel_path, raw_lines):
+    """EXECUTE_T 必须恰好出现一次，且这一行是行首赋值。
+
+    mugen.sh 用
+        grep -w --fixed-strings EXECUTE_T "${test_case}".* | awk -F '=' '{print $NF}'
+    取整个用例的超时。grep 按行输出，注释和 `${EXECUTE_T}` 引用同样命中：
+    第二次出现后 time_out 变成多行，`local TIMEOUT=$time_out` 没有加引号，
+    赋值时按空白做词分割，后面的 `SLEEP_WAIT $TIMEOUT` 就多收到几个参数。
+    实测 `--mode '10000'`、`--mode '['`、`只支持小时(h)` 三种报错都是这一根因：
+    超时值被拆成了参数，而不是数字。因此计数按出现次数（grep -o 语义），不是行数。
+    报告格式是 `文件:行:内容`，同一行上的多次出现合并为一条并注明次数。
+    注释里的提及同样算违规（grep 不看注释），这是有意保留的误报面。
+    """
+    hits = []
+    for idx, line in enumerate(raw_lines):
+        for _ in EXECUTE_T_RE.finditer(line):
+            hits.append(idx)
+    if not hits:
+        return []
+    total = len(hits)
+    first = hits[0]
+    # 第一次出现允许是行首赋值；多行出现时，剩下的每一行都是违规。
+    first_allowed = EXECUTE_T_ASSIGN_RE.match(raw_lines[first]) is not None
+    per_line = {}
+    for idx in hits:
+        per_line[idx] = per_line.get(idx, 0) + 1
+    findings = []
+    for idx in sorted(per_line):
+        count = per_line[idx]
+        if idx == first and first_allowed and (total == 1 or count == 1):
+            continue
+        if total == 1:
+            reason = (
+                "the only EXECUTE_T occurrence is not an `EXECUTE_T=` assignment at the "
+                "start of the line"
+            )
+        else:
+            reason = (
+                "EXECUTE_T occurs %d times in total (first at line %d); mugen.sh greps "
+                "every occurrence, so the timeout becomes multi-line" % (total, first + 1)
+            )
+            if count > 1:
+                reason += "; this line alone has %d occurrences" % count
+            if idx == first and not first_allowed:
+                reason += (
+                    "; the first occurrence is not an `EXECUTE_T=` assignment at the "
+                    "start of the line"
+                )
+        findings.append(
+            Finding(
+                rel_path,
+                idx + 1,
+                "FG010",
+                "%s: %s" % (reason, raw_lines[idx].strip()),
+            )
+        )
+    return findings
+
+
+def _exit_zero_in_code(code):
+    """代码行里是否有 `exit 0`（按要求按命令名 + 字面量参数判断，不误伤字符串）。"""
+    for stage in split_stages(tokenize(code)):
+        words = [unquote(raw) for kind, raw in stage if kind == "word"]
+        if len(words) >= 2 and words[0] == "exit" and words[1] == "0":
+            return True
+    return False
+
+
+# FG011 覆盖的函数与各自的判定理由。post_test 只提前结束清理，不改变判定，不纳入。
+FG011_FUNCTIONS = ("pre_test", "config_params", "run_test")
+FG011_REASON = {
+    "pre_test": "mugen records the case as passed even though nothing was tested",
+    "config_params": (
+        "common_lib.sh calls config_params unconditionally before pre_test/run_test, "
+        "so the case is recorded as passed before either of them starts"
+    ),
+    "run_test": (
+        "it only means skip or early success; an early success must use `return 0`"
+    ),
+}
+
+
+def _fg011_findings(rel_path, code_lines, raw_lines):
+    """pre_test()/config_params()/run_test() 里的 `exit 0`。
+
+    判定只看 shell 词法（_exit_zero_in_code），所以注释、LOG_INFO 文案、echo 出来
+    的 fixture、`grep "exit 0"` 的参数都不会命中。post_test 不纳入。
+    """
+    findings = []
+    for function, start, end in _function_spans(code_lines):
+        reason = FG011_REASON.get(function)
+        if reason is None:
+            continue
+        for idx in range(start, end + 1):
+            if not _exit_zero_in_code(code_lines[idx]):
+                continue
+            findings.append(
+                Finding(
+                    rel_path,
+                    idx + 1,
+                    "FG011",
+                    "`exit 0` in %s(): %s; a skip must fail loudly "
+                    "(exit 255 + LOG_WARN): %s"
+                    % (function, reason, raw_lines[idx].strip()),
+                )
+            )
+    return findings
+
+
 def _fg009_findings(rel_path, code_lines):
     """「已消失」断言与同一函数内先于它的释放/删除动作。"""
     findings = []
@@ -565,7 +918,8 @@ def _fg009_findings(rel_path, code_lines):
 
 def analyze_file(rel_path, content):
     """扫描一个脚本，返回 Finding 列表。"""
-    code_lines = [strip_comment(line) for line in content.splitlines()]
+    raw_lines = content.splitlines()
+    code_lines = [strip_comment(line) for line in raw_lines]
     findings = []
 
     # FG007 是文件级判定：先算出该文件是否存在 grep 正对照。
@@ -583,17 +937,11 @@ def analyze_file(rel_path, content):
 
         segment_start = code.rfind(";", 0, match.start()) + 1
         segment = code[segment_start:]
+        # 实参必须从 CHECK_RESULT 这个词之后按 shell 词法单独切，不能复用
+        # tokenize 的结果：tokenize 的词扫描在“双引号里再嵌 $(... "...")”时
+        # 会被内层引号提前截断，也会把 `|| CHECK_RESULT` 前面的词算进来。
         tokens = tokenize(segment)
-        if tokens and tokens[0][0] == "word" and unquote(tokens[0][1]) == "CHECK_RESULT":
-            tokens = tokens[1:]
-        args = []
-        closed = False
-        for kind, raw in tokens:
-            if kind == "op":
-                closed = True
-                continue
-            if not closed:
-                args.append(raw)
+        args = split_check_args(segment, match.end() - segment_start)
 
         findings.extend(_check_rules(rel_path, line_no, code_lines, idx, code, tokens, args))
 
@@ -627,6 +975,9 @@ def analyze_file(rel_path, content):
 
     # FG009：「已消失」类断言（warning，走 baseline 棘轮）
     findings.extend(_fg009_findings(rel_path, code_lines))
+    # FG010 / FG011：超时变量与 pre_test 的跳过语义（error）
+    findings.extend(_fg010_findings(rel_path, raw_lines))
+    findings.extend(_fg011_findings(rel_path, code_lines, raw_lines))
     return findings
 
 
@@ -692,7 +1043,12 @@ def _check_rules(rel_path, line_no, code_lines, idx, code, tokens, args):
             )
             break
 
-    # FG008: 参数不足 4 个，或 mode 非整数 -> 断言静默失效
+    # 包装函数 `CHECK_RESULT "$1" "$2" "$3" "$4"`：判据由调用者决定，
+    # 静态无法判定，整条跳过（FG008/FG012/FG001/FG002 都不适用）。
+    if is_positional_forwarding(args):
+        return findings
+
+    # FG008: 0 个参数，或第 3 个位置存在且非整数字面量 -> 断言真失效
     mode_literal = "0"
     mode_is_int = True
     if arg_count >= 3:
@@ -705,22 +1061,22 @@ def _check_rules(rel_path, line_no, code_lines, idx, code, tokens, args):
         "mode %s is not an integer: `[ \"$mode\" -eq 0 ]` errors out (rc 2), the else branch is taken "
         "and `test actual == expect` decides failure, so the intended comparison never runs" % mode
     )
-    if arg_count < 4:
-        if arg_count == 3 and not mode_is_int:
+    if arg_count == 0:
+        fg008_reasons.append(
+            "no arguments: common_lib.sh takes the `[ -z \"$*\" ]` branch and records "
+            "`Missing parameter error code`"
+        )
+    elif arg_count >= 3 and not mode_is_int:
+        if arg_count == 3:
             fg008_reasons.append(
                 "only 3 arguments: the failure message landed in the mode slot (%s), so %s"
                 % (_quote_names(mode), non_integer_mode)
             )
-        elif arg_count == 3:
-            fg008_reasons.append(
-                "only 3 arguments: the failure message is missing, failures are recorded without a diagnostic"
-            )
         else:
             fg008_reasons.append(
-                "only %d argument(s): actual/expect/mode/message are incomplete" % arg_count
+                "the mode slot (%s) holds a non-integer, so %s"
+                % (_quote_names(mode), non_integer_mode)
             )
-    elif not mode_is_int and mode_literal is not None:
-        fg008_reasons.append(non_integer_mode)
 
     if fg008_reasons:
         findings.append(
@@ -728,8 +1084,41 @@ def _check_rules(rel_path, line_no, code_lines, idx, code, tokens, args):
                 rel_path,
                 line_no,
                 "FG008",
-                "%s; the assertion silently does nothing: %s"
+                "%s; the assertion cannot run as intended: %s"
                 % ("; ".join(fg008_reasons), _quote_names(code)),
+            )
+        )
+
+    # FG012: 1/2 个参数或 3 个参数且 mode 是整数 -> common_lib.sh 用缺省值
+    # （expect_result=${2-0}, mode=${3-0}）照常比较，只是失败时没有文字。
+    # 只报 warning，不进 gating/baseline。
+    if 0 < arg_count <= 3 and mode_is_int:
+        findings.append(
+            Finding(
+                rel_path,
+                line_no,
+                "FG012",
+                "only %d argument(s): the failure message is missing, failures are "
+                "recorded without a diagnostic: %s" % (arg_count, _quote_names(code)),
+            )
+        )
+
+    # FG013: 收窄到 FG008 命中（mode 位非整数）且 expect 是引号内字符串字面量。
+    # 此时 else 分支的 `test "$actual"x == "$expect"x` 对数值型 actual 永不成立，
+    # 断言恒真。这是充分条件、不是充要条件；actual 也是字符串的合法比较不在
+    # 覆盖范围内，也不需要覆盖。只报 warning、不进 gating/baseline。
+    expect_string = string_literal(expect)
+    if fg008_reasons and expect_string is not None:
+        findings.append(
+            Finding(
+                rel_path,
+                line_no,
+                "FG013",
+                "mode slot is not an integer (FG008) and expect holds the quoted string "
+                "literal %s; the else-branch comparison `test \"$actual\"x == "
+                "\"$expect\"x` never holds for a numeric actual, so the assertion always "
+                "passes (sufficient condition, not necessary): %s"
+                % (_quote_names(expect), _quote_names(code)),
             )
         )
 
@@ -1069,12 +1458,128 @@ SELF_TEST_CASES = {
             'CHECK_RESULT 127 0 "tool not visible to ${TEST_USER} (rc=127), this is not a ptrace denial"',
         ],
     ),
+    # FG008 真问题：message 顶掉 mode 槽，断言无法按预期运行
+    "fg008_message_in_mode.sh": (
+        "FG008",
+        [
+            'CHECK_RESULT $? 0 "Check pwd failed."',
+            'CHECK_RESULT $? 0 "Failed option: -l" 0',
+            'CHECK_RESULT $? "Test passed!" "Test failed!" "yes"',
+        ],
+    ),
+    # FG008：0 个参数，common_lib.sh 走 `Missing parameter error code` 分支
+    "fg008_zero_args.sh": (
+        "FG008",
+        [
+            "CHECK_RESULT",
+        ],
+    ),
+    # FG013：FG008 命中（mode 位非整数）且 expect 是引号内字符串字面量。
+    "fg013.sh": (
+        "FG013",
+        [
+            'CHECK_RESULT $? "Test passed!" "Test failed!"',
+        ],
+    ),
+    # FG013 与 FG008 同时命中的 4 参数形态：mode 槽也被人话顶掉。
+    "fg013_message_in_mode.sh": (
+        "FG013",
+        [
+            'CHECK_RESULT $? "Test passed!" "Test failed!" "yes"',
+        ],
+    ),
+    # FG012：1 个参数，expect/mode 走缺省值 0，断言正常但失败时没有 message（warning）
+    "fg012.sh": (
+        "FG012",
+        [
+            "grep -q needle haystack",
+            "CHECK_RESULT $?",
+        ],
+    ),
+    # FG012：2 个参数，mode 走缺省值 0，断言正常但失败时没有 message（warning）
+    "fg012_two_args.sh": (
+        "FG012",
+        [
+            "grep -q needle haystack",
+            "CHECK_RESULT $? 0",
+        ],
+    ),
+    # FG012：3 个参数、mode 是整数；这条同时命中 FG001（字面量恒真），自测按两条都命中校验
+    "fg012_literal.sh": (
+        "FG012",
+        [
+            "CHECK_RESULT 0 0 0",
+        ],
+    ),
     # 3dd60cdcb:testcases/function-test/debug/debug/test_debug_tool_errors.sh:98 的修复前原文。
-    # 固定回归样例：谁想降级或删掉 FG008，必须先让这条自测变红。
+    # 固定回归样例：谁想把它降级成 FG012，必须先让这条自测变红。
     "fg008_prefix_line.sh": (
         "FG008",
         [
             '        CHECK_RESULT 127 0 "tool not visible to ${TEST_USER} (rc=127), this is not a ptrace denial: gdb=${gdb_attach_rc} strace=${strace_attach_rc}"',
+        ],
+    ),
+    # FG010：第二次出现（回读变量）就已经会让 mugen.sh 拼出多行超时
+    "fg010.sh": (
+        "FG010",
+        [
+            "EXECUTE_T=1200",
+            'LOG_INFO "the case budget is ${EXECUTE_T}s"',
+        ],
+    ),
+    # FG010：唯一一次出现不是行首赋值（`export` 前缀同样会被 grep 到，但不是行首赋值）
+    "fg010_prefix_line.sh": (
+        "FG010",
+        [
+            "export EXECUTE_T=60",
+        ],
+    ),
+    # FG010 正对照：注释里的第二次提及同样被 mugen.sh 的 grep 命中
+    # （上游 openscap/oe_test_scanning_system.sh 的形态）
+    "fg010_comment.sh": (
+        "FG010",
+        [
+            'EXECUTE_T="60m"',
+            "# the whole 60m of EXECUTE_T is spent in this scan",
+        ],
+    ),
+    # FG011：缺工具就 exit 0，mugen 记 passed
+    "fg011.sh": (
+        "FG011",
+        [
+            "function pre_test() {",
+            "    command -v ethtool >/dev/null 2>&1",
+            "    if [ $? -ne 0 ]; then",
+            '        LOG_WARN "ethtool is missing, skipping the case"',
+            "        exit 0",
+            "    fi",
+            "}",
+        ],
+    ),
+    # FG011：config_params 无条件先跑，exit 0 比 pre_test 更早把用例记 passed
+    "fg011_config_params.sh": (
+        "FG011",
+        [
+            "function config_params() {",
+            "    command -v ethtool >/dev/null 2>&1",
+            "    if [ $? -ne 0 ]; then",
+            '        LOG_WARN "ethtool is missing, skipping the case"',
+            "        exit 0",
+            "    fi",
+            "}",
+        ],
+    ),
+    # FG011：run_test 的 exit 0 只能表示跳过或提前成功，两者都不该这么写
+    "fg011_run_test.sh": (
+        "FG011",
+        [
+            "function run_test() {",
+            "    command -v ethtool >/dev/null 2>&1",
+            "    if [ $? -ne 0 ]; then",
+            '        LOG_WARN "ethtool is missing, skipping the case"',
+            "        exit 0",
+            "    fi",
+            "}",
         ],
     ),
     # FG009：断言在 losetup -d 之前，同一函数内没有释放动作（179 ext4/xfs 的 7b）
@@ -1112,12 +1617,83 @@ SELF_TEST_CLEAN = {
         "grep -q needle haystack",
         'CHECK_RESULT $? 0 0 "expected to succeed"',
     ],
+    # FG013 反对照：mode 是整数（或走缺省值 0）时不报；数字/变量/命令替换也不算
+    "clean_fg013.sh": [
+        "grep -q needle haystack",
+        'CHECK_RESULT $? 0 0 "plain numeric expect"',
+        'CHECK_RESULT $? "0" 0 "quoted numeric expect"',
+        'CHECK_RESULT $? "${expected_rc}" 0 "expected rc in a variable"',
+        'CHECK_RESULT $? "$(printf 0)" 0 "expected rc from a command substitution"',
+        'CHECK_RESULT $? "Test passed!" 0 "integer mode, expect is a string"',
+        'CHECK_RESULT $? "Test passed!"',
+    ],
     # 有正对照时不报 FG007
     "clean_fg007_control.sh": [
         '! grep -q "error marker" "${LOG}"',
         'CHECK_RESULT $? 0 0 "log must not contain the error marker"',
         'grep -q "ready" "${LOG}"',
         'CHECK_RESULT $? 0 0 "service must report ready"',
+    ],
+    # FG010：整个文件只有一次 EXECUTE_T，且是行首赋值
+    "clean_fg010.sh": [
+        "EXECUTE_T=600",
+        'LOG_INFO "the case budget is set above; do not read the variable back"',
+    ],
+    # FG010 反对照：上游 mugen 的缩进 + 引号赋值，只有一个 EXECUTE_T，不能报
+    "clean_fg010_mugen.sh": [
+        "function pre_test() {",
+        '    EXECUTE_T="600m"',
+        "}",
+    ],
+    # FG011：pre_test 缺前置条件时 exit 255 + LOG_WARN，允许
+    "clean_fg011.sh": [
+        "function pre_test() {",
+        "    command -v ethtool >/dev/null 2>&1",
+        "    if [ $? -ne 0 ]; then",
+        '        LOG_WARN "ethtool is missing"',
+        "        exit 255",
+        "    fi",
+        "}",
+    ],
+    # FG011：run_test 的正常结束用 return 0，不是 exit 0
+    "clean_fg011_run_test.sh": [
+        "function run_test() {",
+        "    command -v ethtool >/dev/null 2>&1",
+        '    test "$?" -ne 0 && return 1',
+        "    return 0",
+        "}",
+    ],
+    # FG011：post_test 里的 exit 0 只提前结束清理，不改变判定，不能报
+    "clean_fg011_post_test.sh": [
+        "function post_test() {",
+        "    rm -rf /tmp/oe_test_fg011",
+        "    exit 0",
+        "}",
+    ],
+    # FG011：文本里的 "exit 0" 一律不是违规（注释、日志文案、fixture、grep 参数）
+    "clean_fg011_text.sh": [
+        "function pre_test() {",
+        "    # exit 0 would make mugen record this case as passed",
+        '    LOG_INFO "the helper reports exit 0 when everything is fine"',
+        '    grep "exit 0" "${LOG}" || true',
+        "    printf '%s\\n' 'if [ -z \"${x}\" ]; then exit 0; fi' >/tmp/fg011_fixture.sh",
+        "}",
+    ],
+    # 实参按 shell 词法切分：双引号里嵌 $(...)，其内再嵌双引号，外层实参不被截断
+    "clean_quote_nested.sh": [
+        'CHECK_RESULT "$(P_SSH_CMD --node 2 --cmd "firewall-cmd --state")" "running" 0 "firewalld.service not running"',
+    ],
+    # $() 内的 \" 转义不能提前结束外层双引号
+    "clean_quote_escaped.sh": [
+        r'''CHECK_RESULT "$(su postgres -c "psql -d postgres -Atqc \"SELECT count(*) FROM pg_roles WHERE rolname='${role_name}';\"" )" 1 0 "role ${role_name} should exist exactly once"''',
+    ],
+    # awk -F '"'：单引号里的双引号只是普通字符
+    "clean_quote_awk.sh": [
+        r'''CHECK_RESULT "$(grep -r -i "checksum type=" DIR-algorithm |awk -F '"' '{print $2}' |uniq)" "sha256" 0 "default algorithm fail"''',
+    ],
+    # 包装函数：实参全是裸位置变量，判据由调用者决定，整条跳过（不能报 FG008）
+    "clean_fg008_wrapper.sh": [
+        'CHECK_RESULT "$1" "$2" "$3" "$4"',
     ],
     # FG009：释放动作先执行、断言在其后，不能报
     "clean_fg009.sh": [
@@ -1162,11 +1738,23 @@ def run_self_test():
             by_file.setdefault(os.path.basename(item.path), []).append(item)
 
         for name, (rule, _) in SELF_TEST_CASES.items():
+            expected = [rule]
+            if name == "fg012_literal.sh":
+                expected = ["FG001", "FG012"]
+            elif name in (
+                "fg008_message_in_mode.sh",
+                "fg013.sh",
+                "fg013_message_in_mode.sh",
+            ):
+                expected = ["FG008", "FG013"]
             found = sorted({item.rule for item in by_file.get(name, [])})
-            if found == [rule]:
+            if found == expected:
                 print("%s ok (%d hit(s) in %s)" % (rule, len(by_file[name]), name))
             else:
-                failures.append("%s expected rule %s, got %s" % (name, rule, found or "none"))
+                failures.append(
+                    "%s expected rule(s) %s, got %s"
+                    % (name, ", ".join(expected), found or "none")
+                )
 
         for name, _ in SELF_TEST_CLEAN.items():
             errors = [item for item in by_file.get(name, []) if item.severity == ERROR]
@@ -1197,6 +1785,123 @@ def run_self_test():
         else:
             failures.append("FG008 sample: expected one hit that explains the non-integer mode")
 
+        wrapper_hits = by_file.get("clean_fg008_wrapper.sh", [])
+        if wrapper_hits:
+            failures.append(
+                "FG008 wrapper sample: a bare positional forwarding call must be skipped, got %s"
+                % "; ".join(item.format() for item in wrapper_hits)
+            )
+        else:
+            print("FG008 ok (positional forwarding wrapper skipped)")
+
+        mode_hits = [
+            item for item in by_file.get("fg008_message_in_mode.sh", [])
+            if item.rule == "FG008"
+        ]
+        if len(mode_hits) == 3 and all(item.rule == "FG008" for item in mode_hits):
+            print("FG008 caught the three real message-in-mode lines")
+        else:
+            failures.append(
+                "FG008 real samples: expected 3 FG008 hits for the message-in-mode forms, got %s"
+                % ("; ".join(item.format() for item in mode_hits) or "none")
+            )
+
+        fg013_samples = ("fg013.sh", "fg013_message_in_mode.sh")
+        for name in fg013_samples:
+            hits = [item for item in by_file.get(name, []) if item.rule == "FG013"]
+            if (
+                len(hits) == 1
+                and hits[0].severity == WARNING
+                and "quoted string literal" in hits[0].message
+            ):
+                print("FG013 ok (string expect is warning-only in %s)" % name)
+            else:
+                failures.append(
+                    "FG013 sample %s: expected one warning about the string expect, got %s"
+                    % (name, "; ".join(item.format() for item in hits) or "none")
+                )
+        clean_fg013 = [
+            item for item in by_file.get("clean_fg013.sh", []) if item.rule == "FG013"
+        ]
+        if not clean_fg013:
+            print("FG013 ok (numeric/variable/command-substitution expects skipped)")
+        else:
+            failures.append(
+                "FG013 clean sample false positive: %s"
+                % "; ".join(item.format() for item in clean_fg013)
+            )
+
+        fg008_zero = by_file.get("fg008_zero_args.sh", [])
+        if len(fg008_zero) == 1 and "no arguments" in fg008_zero[0].message:
+            print("FG008 ok (zero-argument call explained)")
+        else:
+            failures.append(
+                "FG008 zero-args sample: expected one hit for the empty argument list, got %s"
+                % "; ".join(item.format() for item in fg008_zero)
+            )
+
+        fg012_names = ("fg012.sh", "fg012_two_args.sh", "fg012_literal.sh")
+        for name in fg012_names:
+            hits = [item for item in by_file.get(name, []) if item.rule == "FG012"]
+            if (
+                len(hits) == 1
+                and hits[0].severity == WARNING
+                and "failure message is missing" in hits[0].message
+            ):
+                print("FG012 ok (missing message is warning-only in %s)" % name)
+            else:
+                failures.append(
+                    "FG012 sample %s: expected one warning about the missing message, got %s"
+                    % (name, "; ".join(item.format() for item in hits) or "none")
+                )
+
+        fg010 = by_file.get("fg010.sh", [])
+        if len(fg010) == 1 and "occurs 2 times" in fg010[0].message:
+            print("FG010 ok (second occurrence explained)")
+        else:
+            failures.append(
+                "FG010 sample: expected one hit that names the repeated occurrence, got %s"
+                % "; ".join(item.format() for item in fg010)
+            )
+        fg010_prefix = by_file.get("fg010_prefix_line.sh", [])
+        if len(fg010_prefix) == 1 and "not an `EXECUTE_T=` assignment" in fg010_prefix[0].message:
+            print("FG010 ok (leading-assignment rule explained)")
+        else:
+            failures.append(
+                "FG010 prefix sample: expected one hit explaining the missing leading assignment, got %s"
+                % "; ".join(item.format() for item in fg010_prefix)
+            )
+        fg010_comment = by_file.get("fg010_comment.sh", [])
+        if (
+            len(fg010_comment) == 1
+            and fg010_comment[0].line == 3
+            and "occurs 2 times" in fg010_comment[0].message
+        ):
+            print("FG010 ok (comment mention is in scope)")
+        else:
+            failures.append(
+                "FG010 comment sample: expected the comment-only second mention at line 3, got %s"
+                % "; ".join(item.format() for item in fg010_comment)
+            )
+        fg011_samples = {
+            "fg011.sh": "pre_test",
+            "fg011_config_params.sh": "config_params",
+            "fg011_run_test.sh": "run_test",
+        }
+        for name, function in fg011_samples.items():
+            hits = by_file.get(name, [])
+            if (
+                len(hits) == 1
+                and hits[0].line == 6
+                and ("in %s()" % function) in hits[0].message
+            ):
+                print("FG011 ok (exit 0 inside %s() flagged)" % function)
+            else:
+                failures.append(
+                    "FG011 sample %s: expected one hit at line 6 naming %s(), got %s"
+                    % (name, function, "; ".join(item.format() for item in hits))
+                )
+
         # 真实回归样例：命中的行号必须是 2（第 1 行是 shebang），且只有一条 FG008
         prefix_hits = [
             item
@@ -1211,6 +1916,28 @@ def run_self_test():
                 "FG008 must catch the pre-fix line at line 2 (got %d hit(s): %s)"
                 % (len(all_prefix_hits), "; ".join(item.format() for item in all_prefix_hits))
             )
+        fg008_samples = [
+            name for name, (rule, _) in SELF_TEST_CASES.items() if rule == "FG008"
+        ]
+        fg012_samples = [
+            name for name, (rule, _) in SELF_TEST_CASES.items() if rule == "FG012"
+        ]
+        fg013_samples = [
+            name for name, (rule, _) in SELF_TEST_CASES.items() if rule == "FG013"
+        ]
+        print(
+            "sample counts: FG008=%d (%s), FG012=%d (%s)"
+            % (
+                len(fg008_samples),
+                ", ".join(sorted(fg008_samples)),
+                len(fg012_samples),
+                ", ".join(sorted(fg012_samples)),
+            )
+        )
+        print(
+            "sample counts: FG013=%d (%s)"
+            % (len(fg013_samples), ", ".join(sorted(fg013_samples)))
+        )
     finally:
         shutil.rmtree(temp_root, ignore_errors=True)
 
