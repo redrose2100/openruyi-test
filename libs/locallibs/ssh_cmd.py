@@ -22,6 +22,7 @@ import re
 import sys
 import base64
 import argparse
+import socket
 import paramiko
 
 SCRIPT_PATH = os.path.dirname(os.path.abspath(__file__))
@@ -35,6 +36,12 @@ REMOTE_CMD_TIMEOUT = 660
 
 # 提权判定/探测类命令自身较短，独立设超时，避免把用例会话拖死
 RAW_CMD_TIMEOUT = 60
+
+# 建连超时（秒）。paramiko 的 timeout=None 等于把"等多久"交给内核：节点不可达
+# （丢包黑洞、防火墙 DROP）时 TCP 握手会一直重传。202 实测 `ssh_cmd.py --node 4`
+# 对不通的节点挂 12 分钟以上，上限只有用例外层的 timeout，日志里没有一行说明是
+# 建连卡住。默认给 30s，显式传 timeout 仍可覆盖。
+CONNECT_TIMEOUT = 30
 
 # 非 root 登录时给远端命令追加的 PATH 前缀（与改造前逐字节一致，不可改动）
 PATH_PREFIX = (
@@ -330,13 +337,15 @@ def pssh_conn(
         password ([str]): 远端用户密码
         port (int, optional): 远端ssh的端口号. Defaults to 22.
         user (str, optional): 远端用户名. Defaults to "root".
-        timeout ([int], optional): ssh的超时时长. Defaults to None.
+        timeout ([int], optional): 建连超时（秒），同时用于 TCP 握手、banner 与认证.
+            Defaults to None（取 CONNECT_TIMEOUT=30，不允许无限阻塞）.
         sudo_mode (str, optional): auto/none，非 root 用户是否尝试提权. Defaults to None.
         sudo_tty ([str|bool], optional): 显式指定 sudo 是否需要 tty. Defaults to None.
 
     Returns:
         [class]: 建立起来的连接
     """
+    timeout = CONNECT_TIMEOUT if timeout is None else timeout
     conn = paramiko.SSHClient()
     conn.set_missing_host_key_policy(paramiko.AutoAddPolicy)
     conn._ip = ip
@@ -346,10 +355,20 @@ def pssh_conn(
     conn._timeout = timeout
     conn._log_level = log_level
     try:
+        # 三段都取同一个生效超时：TCP 握手（timeout）、等 SSH 横幅（banner_timeout）、
+        # 认证（auth_timeout）。任何一段不设上限都会挂到外层被杀。
         conn.connect(ip, port, user, password, timeout=timeout,
+                     banner_timeout=timeout, auth_timeout=timeout,
                      allow_agent=False, look_for_keys=False)
     except paramiko.ssh_exception.BadAuthenticationType:
-        transport = paramiko.Transport((ip, port))
+        # 这条重试路径绕开 SSHClient.connect：paramiko.Transport((ip, port)) 自己
+        # 建 socket 且不带超时，所以先把带超时的连接建好再交给 Transport；
+        # 握手超时由 banner_timeout / auth_timeout 兜住。
+        transport = paramiko.Transport(
+            socket.create_connection((ip, port), timeout=timeout)
+        )
+        transport.banner_timeout = timeout
+        transport.auth_timeout = timeout
         transport.connect(username=user)
         def handler(title, instructions, prompts):
             return [password] * len(prompts)
@@ -359,6 +378,7 @@ def pssh_conn(
         paramiko.ssh_exception.NoValidConnectionsError,
         paramiko.ssh_exception.AuthenticationException,
         paramiko.ssh_exception.SSHException,
+        socket.timeout,
         TypeError,
         AttributeError,
     ) as e:

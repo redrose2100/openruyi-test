@@ -133,6 +133,34 @@ function modify_conf() {
     test $? -ne 0 && exit 1 || exit 0
 }
 
+# 多机判定需要"给了几台机器"。平台声明的 machineNum 不在本仓（生成 mugen.env 的
+# 代码在 runner 镜像里，不可版本追踪），只能由注入的 NODE<N>_IPV4 / NODE<N>_IPV6
+# 反推，所以这个值是观测值、不是声明值，用 MULTINODE_SOURCE 标出来源。
+#
+# 结果只导出 _MUGEN_ALLOCATED，不导出任何机器数变量给用例进程读：obmm 那族用例在
+# 用例进程里裸赋值一个同名变量（NUMA 节点数），框架一旦导出，之后所有 lib 读到的就是
+# 猜出来的机器数（1 台 NUMA=4 ⇒ 以为给了 4 台）。外部输入只认 MUGEN_MACHINE_NUM：只有
+# runner 会设这个名字，见到数字即按 source=runner 采用，它与用例里的同名变量刻意不同名。
+# 一行一个格式：MULTINODE derive allocated=<M> nodes_present=<列表> source=runner|derived
+function derive_multinode_source() {
+    local _n _addr _present="" _allocated=0 _source=derived
+    for _n in 1 2 3 4 5 6 7 8 9; do
+        eval "_addr=\${NODE${_n}_IPV4-}"
+        [ -n "${_addr}" ] || eval "_addr=\${NODE${_n}_IPV6-}"
+        [ -n "${_addr}" ] || continue
+        _allocated=$((_allocated + 1))
+        _present="${_present}${_present:+,}${_n}"
+    done
+    # 外部输入第一顺位：runner 设了 MUGEN_MACHINE_NUM 就用它，节点列表仍按实注入打
+    if printf '%s' "${MUGEN_MACHINE_NUM-}" | grep -qE '^[0-9]+$'; then
+        _allocated="${MUGEN_MACHINE_NUM}"
+        _source=runner
+    fi
+    export _MUGEN_ALLOCATED="${_allocated}"
+    export MULTINODE_SOURCE="${_source}"
+    LOG_INFO "MULTINODE derive allocated=${_MUGEN_ALLOCATED} nodes_present=${_present} source=${_source}"
+}
+
 function load_conf() {
     rm -rf "${OET_PATH}"/results
 
@@ -140,6 +168,9 @@ function load_conf() {
     test $? -ne 0 && exit 1
 
     $export_var
+
+    # 源完 conf/mugen.env 之后先算一次多机机器数，跑的每个用例都继承这组值
+    derive_multinode_source
 
     env_conf="$(echo -e "$conf_file" | sed -e 's/json/env/')"
     printf "%s\n" "$export_var" >"$env_conf"
@@ -149,6 +180,48 @@ function load_conf() {
         resolve_remote_base
         SFTP put --node 1 --remotedir "${REMOTE_BASE}/conf/" --localdir "$env_path" --localfile "mugen.env"
     fi
+}
+
+# 用例声明的 EXECUTE_T（"30m" 之类）；缺失或不可解析时回落 30m。
+# 只读用例脚本文本，不碰同名环境变量（那是用例自己的变量，框架导出会撞名）。
+function case_execute_t() {
+    local _case=$1 _value
+    _value=$(grep -m1 -h -E '^[[:space:]]*EXECUTE_T=' "${_case}".* 2>/dev/null | head -n 1 | sed -E 's/^[[:space:]]*EXECUTE_T=//')
+    _value=$(printf '%s' "$_value" | tr -d "\"'")
+    if [ -z "$_value" ] || ! printf '%s' "$_value" | grep -qE '^[0-9]+[hms]?$'; then
+        [ -n "$_value" ] && LOG_WARN "EXECUTE_T value not usable: [$_value], falling back to 30m" >&2
+        _value="30m"
+    fi
+    printf '%s' "${_value}"
+}
+
+# 把 "30m" / "1800" / "2h" 归一成秒；不可解析返回 1。
+function duration_seconds() {
+    local _value=$1 _num _unit
+    case "${_value}" in
+    *h)
+        _num=${_value%h}
+        _unit=h
+        ;;
+    *m)
+        _num=${_value%m}
+        _unit=m
+        ;;
+    *s)
+        _num=${_value%s}
+        _unit=s
+        ;;
+    *)
+        _num=${_value}
+        _unit=s
+        ;;
+    esac
+    printf '%s' "${_num}" | grep -qE '^[0-9]+$' || return 1
+    case "${_unit}" in
+    h) printf '%s' $((_num * 3600)) ;;
+    m) printf '%s' $((_num * 60)) ;;
+    *) printf '%s' $((_num)) ;;
+    esac
 }
 
 function generate_result_file() {
@@ -175,21 +248,34 @@ function generate_result_file() {
     touch "$result_path"/"$case"
 }
 
+# MULTINODE_SKIP 以 mugen stdout 为准、用例日志为副本：把用例日志里的跳过原因原样
+# （同一行、同一格式）打到 stdout，避免统计只能依赖 CHECK_ENV 的日志重定向。
+function _mugen_echo_skip_marker() {
+    local _log=$1 _line
+    [ -f "${_log}" ] || return 0
+    while IFS= read -r _line; do
+        printf '%s\n' "${_line}"
+    done < <(grep -E '^MULTINODE_SKIP node=[0-9]+ allocated=[0-9]+ case=' "${_log}" 2>/dev/null)
+}
+
 function exec_case() {
     local cmd=$1
     local log_path=$2
     local case_name=$3
     local test_suite=$4
+    local log_file="$log_path/$(date +%Y-%m-%d_%H-%M-%S).log"
 
     exec 6>&1
     exec 7>&2
-    exec >>"$log_path"/"$(date +%Y-%m-%d_%H-%M-%S)".log 2>&1
+    exec >>"$log_file" 2>&1
 
     SLEEP_WAIT "$TIMEOUT" "$cmd" 1 "$IDLE_TIMEOUT"
     ret_code=$?
 
     exec 1>&6 6>&-
     exec 2>&7 7>&-
+
+    _mugen_echo_skip_marker "$log_file"
 
     test "$ret_code"x == "143"x && {
         # sleep_wait 已对已知会话首进程执行过 killpg；这里优先复用该会话，
@@ -292,6 +378,7 @@ function run_test_case() {
         CHECK_ENV "$suite_json" "${test_case}" >>"${env_log}" 2>&1
         if [ $? -ne 0 ]; then
             echo -e "The test environment don't meet the requirements, please check your environment." >>"${env_log}" 2>&1
+            _mugen_echo_skip_marker "${env_log}"
             exec_case "exit 255" "$log_path" "$test_case" "$test_suite"
             return 1
         fi
@@ -323,13 +410,20 @@ function run_test_case() {
     pushd "${case_path[*]}" >/dev/null || return 1
 
     local time_out
-    time_out=$(grep -m1 -h -E '^[[:space:]]*EXECUTE_T=' "${test_case}".* 2>/dev/null | head -n 1 | sed -E 's/^[[:space:]]*EXECUTE_T=//')
-    time_out=$(printf '%s' "$time_out" | tr -d "\"'")
-    if [ -z "$time_out" ] || ! printf '%s' "$time_out" | grep -qE '^[0-9]+[hms]?$'; then
-        [ -n "$time_out" ] && LOG_WARN "EXECUTE_T value not usable: [$time_out], falling back to 30m"
-        time_out="30m"
-    fi
+    time_out=$(case_execute_t "${test_case}")
     local TIMEOUT=$time_out
+    # 同一个额度归一成秒后导出：remote_reboot.py 的缺省 600s 回退预算也受它约束，
+    # 默认路径（用例没写 EXECUTE_T ⇒ 30m）同样武装。
+    # 变量名刻意不用 EXECUTE_T：461 个用例自己在写这个名字，框架导出同名会让它们的
+    # 子进程读到框架那份（用例内赋值不改变父进程，但会改变它自己的子进程）。
+    local case_budget_s case_deadline_epoch
+    case_budget_s=$(duration_seconds "$time_out") || case_budget_s=1800
+    # 绝对时刻而不是"剩余秒数"：跨进程各自读时钟会算出两个不同的剩余值，
+    # deadline 是同一个数，R4 里 waited= 与 remaining= 一减就能对账。
+    case_deadline_epoch=$(($(date +%s) + case_budget_s))
+    export _MUGEN_CASE_BUDGET_S="$case_budget_s"
+    export _MUGEN_CASE_DEADLINE_EPOCH="$case_deadline_epoch"
+    LOG_INFO "_MUGEN_CASE_BUDGET_S=${case_budget_s} (from EXECUTE_T=${time_out}) _MUGEN_CASE_DEADLINE_EPOCH=${case_deadline_epoch}"
 
     local script_type
     script_type=$(find . -name "${test_case}.*" | awk -F '.' '{print $NF}')
