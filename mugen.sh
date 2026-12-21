@@ -185,7 +185,7 @@ function exec_case() {
     exec 7>&2
     exec >>"$log_path"/"$(date +%Y-%m-%d_%H-%M-%S)".log 2>&1
 
-    SLEEP_WAIT "${TIMEOUT}" "$cmd" 1 "${IDLE_TIMEOUT}"
+    SLEEP_WAIT "$TIMEOUT" "$cmd" 1 "$IDLE_TIMEOUT"
     ret_code=$?
 
     exec 1>&6 6>&-
@@ -217,10 +217,21 @@ function run_test_case() {
 
     suite_json=$(find_suite_json "$test_suite") || return $?
 
-    result_files=$(find "${OET_PATH}"/results/"${test_suite}" -name "$test_case" >/dev/null 2>&1)
+    find_err_file=$(mktemp)
+    result_files=$(find "${OET_PATH}"/results/"${test_suite}" -name "${test_case}" 2>"${find_err_file}")
+    cleaned_results=0
     for result_file in $result_files; do
-        test -f "$result_file" && rm -rf "$result_file"
+        if [ -f "$result_file" ]; then
+            rm -rf "$result_file" && cleaned_results=$((cleaned_results + 1))
+        fi
     done
+    if [ "${cleaned_results}" -gt 0 ]; then
+        LOG_INFO "clean stale results: ${cleaned_results} file(s) for ${test_case}"
+    fi
+    if [ -s "${find_err_file}" ]; then
+        LOG_WARN "clean stale results: find reported: $(tr '\n' ' ' <"${find_err_file}")"
+    fi
+    rm -f "${find_err_file}"
 
     suite_path=$(python3 "${OET_PATH}"/libs/locallibs/suite_case.py --suite "$test_suite" --key path)
     test $? -ne 0 && return 1
@@ -286,8 +297,13 @@ function run_test_case() {
     pushd "${case_path[*]}" >/dev/null || return 1
 
     local time_out
-    time_out=$(grep -w --fixed-strings EXECUTE_T "${test_case}".* 2>/dev/null | awk -F '=' '{print $NF}' | tr -d '"')
-    test -n "$time_out" && local TIMEOUT=$time_out
+    time_out=$(grep -m1 -h -E '^[[:space:]]*EXECUTE_T=' "${test_case}".* 2>/dev/null | head -n 1 | sed -E 's/^[[:space:]]*EXECUTE_T=//')
+    time_out=$(printf '%s' "$time_out" | tr -d "\"'")
+    if [ -z "$time_out" ] || ! printf '%s' "$time_out" | grep -qE '^[0-9]+[hms]?$'; then
+        [ -n "$time_out" ] && LOG_WARN "EXECUTE_T value not usable: [$time_out], falling back to 30m"
+        time_out="30m"
+    fi
+    local TIMEOUT=$time_out
 
     local script_type
     script_type=$(find . -name "${test_case}.*" | awk -F '.' '{print $NF}')
