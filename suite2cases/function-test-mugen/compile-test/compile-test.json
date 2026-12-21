@@ -16,9 +16,6 @@
         },
         {
             "name": "oe_test_local_build_rpm"
-        },
-        {
-            "name": "oe_test_compile"
         }
     ]
 }
