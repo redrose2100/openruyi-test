@@ -257,7 +257,8 @@ function _dnf_makecache_once() {
     fi
 
     local _remoteIp _password _ssh_port _remoteUser
-    eval "_remoteIp=\${NODE${_node}_IPV4-}"
+    _mugen_node_ip "$_node"
+    _remoteIp=${_MUGEN_NODE_IP}
     eval "_password=\${NODE${_node}_PASSWORD-}"
     eval "_ssh_port=\${NODE${_node}_SSH_PORT-22}"
     eval "_remoteUser=\${NODE${_node}_USER-root}"
@@ -320,7 +321,8 @@ function DNF_INSTALL() {
             exit 1
         fi
     else
-        eval "remoteIp=\${NODE${node}_IPV4-}"
+        _mugen_node_ip "$node"
+        remoteIp=${_MUGEN_NODE_IP}
         eval "password=\${NODE${node}_PASSWORD-}"
         eval "ssh_port=\${NODE${node}_SSH_PORT-22}"
         eval "remoteUser=\${NODE${node}_USER-root}"
@@ -372,7 +374,8 @@ function DNF_REMOVE() {
                     exit 1
                 fi
             else
-                eval "remoteIp=\${NODE${node_id}_IPV4-}"
+                _mugen_node_ip "${node_id}"
+                remoteIp=${_MUGEN_NODE_IP}
                 eval "password=\${NODE${node_id}_PASSWORD-}"
                 eval "ssh_port=\${NODE${node_id}_SSH_PORT-22}"
                 eval "remoteUser=\${NODE${node_id}_USER-root}"
@@ -395,7 +398,8 @@ function DNF_REMOVE() {
                 exit 1
             fi
         else
-            eval "remoteIp=\${NODE${node}_IPV4-}"
+            _mugen_node_ip "$node"
+            remoteIp=${_MUGEN_NODE_IP}
             eval "password=\${NODE${node}_PASSWORD-}"
             eval "ssh_port=\${NODE${node}_SSH_PORT-22}"
             eval "remoteUser=\${NODE${node}_USER-root}"
@@ -495,14 +499,35 @@ function SLEEP_WAIT() {
     done
 }
 
+# 取 NODE<N>_<字段>：变量间接取值。
+# 原来的 $[ "NODE"$node"_IPV4" ] 是算术展开，不是间接取值：点分十进制 IP 必然报
+# "arithmetic syntax error" ⇒ remoteip 恒空 ⇒ ping "" 必败，函数却当成"节点没回来"。
+function _mugen_node_field() {
+    local _node=$1 _field=$2 _var
+    _var="NODE${_node}_${_field}"
+    printf '%s' "${!_var-}"
+}
+
+# 一行、机器可统计的真实等待（与 remote_reboot.py 的 REMOTE_REBOOT_WAIT 行同格式）
+function _mugen_log_wait_result() {
+    local _node=$1 _started=$2 _rounds=$3 _budget=$4 _result=$5
+    local _waited=$(($(date +%s) - _started))
+    LOG_INFO "REMOTE_REBOOT_WAIT node=${_node} waited=${_waited} rounds=${_rounds} budget=${_budget} result=${_result}"
+}
+
 function REMOTE_REBOOT_WAIT() {
     node=${1-2}
     waittime=${2-""}
 
-    remoteip=$[ "NODE"$node"_IPV4" ]
-    remotepasswd=$[ "NODE"$node"_PASSWORD" ]
-    ssh_port=$[ "NODE"$node"_SSH_PORT" ]
-    remoteuser=$[ "NODE"$node"_USER" ]
+    # 空值判据只在循环外判一次：900s 额度下每轮重试都打一行会把日志淹掉
+    remoteip=$(_mugen_node_field "${node}" IPV4)
+    if [ -z "${remoteip}" ]; then
+        LOG_ERROR "NODE${node}_IPV4 is empty"
+        return 1
+    fi
+    remotepasswd=$(_mugen_node_field "${node}" PASSWORD)
+    ssh_port=$(_mugen_node_field "${node}" SSH_PORT)
+    remoteuser=$(_mugen_node_field "${node}" USER)
 
     count=0
 
@@ -514,20 +539,24 @@ function REMOTE_REBOOT_WAIT() {
         fi
     fi
 
-    while [ $count -lt $waittime ]; do
+    # 额度按**墙钟秒**解释，与 remote_reboot.py 同名同义；
+    # 旧实现是 while [ count -lt waittime ]（轮数，每轮 ≥1s），同参数下会等更久。
+    local _started _deadline
+    _started=$(date +%s)
+    _deadline=$((_started + waittime))
+
+    while [ "$(date +%s)" -lt "${_deadline}" ]; do
         if ping -c 1 $remoteip; then
             if SSH_CMD "echo '' > /dev/null 2>&1" $remoteip $remotepasswd $remoteuser; then
+                _mugen_log_wait_result "${node}" "${_started}" "${count}" "${waittime}" ok
                 return 0
-            else
-                SLEEP_WAIT 1
-                ((count++))
             fi
-        else
-            SLEEP_WAIT 1
-            ((count++))
         fi
+        SLEEP_WAIT 1
+        count=$((count + 1))
     done
 
+    _mugen_log_wait_result "${node}" "${_started}" "${count}" "${waittime}" timeout
     return 1
 }
 
@@ -535,15 +564,22 @@ function REMOTE_REBOOT() {
     node=${1-2}
     waittime=${2-""}
 
-    remoteip=$[ "NODE"$node"_IPV4" ]
-    remotepasswd=$[ "NODE"$node"_PASSWORD" ]
-    ssh_port=$[ "NODE"$node"_SSH_PORT" ]
-    remoteuser=$[ "NODE"$node"_USER" ]
-
-    if SSH_CMD "reboot" $remoteip $remotepasswd $remoteuser; then
-        LOG_ERROR "do reboot fail"
-        exit 1
-    else
-        REMOTE_REBOOT_WAIT $node $waitetime
+    remoteip=$(_mugen_node_field "${node}" IPV4)
+    if [ -z "${remoteip}" ]; then
+        LOG_ERROR "NODE${node}_IPV4 is empty"
+        return 1
     fi
+    remotepasswd=$(_mugen_node_field "${node}" PASSWORD)
+    ssh_port=$(_mugen_node_field "${node}" SSH_PORT)
+    remoteuser=$(_mugen_node_field "${node}" USER)
+
+    # ssh reboot 成功时连接通常被断开、返回非 0；返回 0 也可能已下发。
+    # 两条路都继续等待，差别只在日志语义（原来成功被当失败并 exit 1，日志与事实相反）。
+    if SSH_CMD "reboot" $remoteip $remotepasswd $remoteuser; then
+        LOG_INFO "reboot command returned 0; connection closed cleanly, still waiting for the node"
+    else
+        LOG_INFO "reboot command returned non-zero (connection dropped), treating as issued"
+    fi
+    # 额度用调用方传的 waittime（原来引用的是一个拼错的未定义变量 ⇒ 额度被静默丢弃）
+    REMOTE_REBOOT_WAIT "$node" "$waittime"
 }
