@@ -29,8 +29,49 @@ SSH_OPTS="-tt -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o Con
 
 function ssh_passwd() {
     local user=$1 cur=$2 new=$3
-    printf '%s\n%s\n%s\n' "${cur}" "${new}" "${new}" |
-        sshpass -p "${cur}" ssh ${SSH_OPTS} "${user}@127.0.0.1" passwd
+    # ssh authentication consumes one line, passwd asks for the current
+    # password, the new one and the confirmation; -tt keeps passwd on a tty,
+    # and the auth options stop ssh from prompting again after a rejection.
+    # timeout bounds the hang: passwd wait on /dev/tty never returns on its own.
+    local passwd_cmd=(timeout 20 sshpass -p "${cur}" ssh ${SSH_OPTS}
+        -o NumberOfPasswordPrompts=1 -o PreferredAuthentications=password
+        -o PubkeyAuthentication=no "${user}@127.0.0.1" passwd)
+    printf '%s\n%s\n%s\n%s\n' "${cur}" "${cur}" "${new}" "${new}" |
+        "${passwd_cmd[@]}"
+    local rc=$?
+    if [ "${rc}" -eq 124 ]; then
+        LOG_ERROR "ssh_passwd hung 20s: ${passwd_cmd[*]}"
+    fi
+    return "${rc}"
+}
+
+# Probe one password over ssh: 0 when PAM accepts it, non-zero otherwise.
+# The probe is bounded as well, otherwise a re-prompt would hang the case.
+function ssh_auth_check() {
+    local user=$1 pass=$2
+    timeout 20 sshpass -p "${pass}" ssh -o StrictHostKeyChecking=no \
+        -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10 \
+        -o NumberOfPasswordPrompts=1 -o PreferredAuthentications=password \
+        -o PubkeyAuthentication=no "${user}@127.0.0.1" true >/dev/null 2>&1
+    return $?
+}
+
+# A returned ssh_passwd is not proof that PAM accepted the change, so both
+# passwords are probed. changed=0 expects the old one rejected and the new one
+# accepted; changed=1 expects the change refused and the old one still accepted.
+function check_passwd_result() {
+    local user=$1 old=$2 new=$3 changed=$4
+    ssh_auth_check "${user}" "${old}"
+    local old_rc=$?
+    ssh_auth_check "${user}" "${new}"
+    local new_rc=$?
+    if [ "${changed}" -eq 0 ]; then
+        test "${old_rc}" -ne 0 && test "${new_rc}" -eq 0
+        CHECK_RESULT $? 0 0 "${user}: old password still valid or new one rejected (old=${old_rc} want non-zero, new=${new_rc} want 0)"
+    else
+        test "${old_rc}" -eq 0 && test "${new_rc}" -ne 0
+        CHECK_RESULT $? 0 0 "${user}: refused change altered the logins (old=${old_rc} want 0, new=${new_rc} want non-zero)"
+    fi
 }
 
 function ssh_run() {
@@ -107,6 +148,8 @@ function run_test() {
     test "${wrong_rc}" -ne 0 && test "${fail_log_rc}" -eq 0
     CHECK_RESULT $? 0 0 "wrong password handling failed: rc=${wrong_rc} log=${fail_log_rc}: $(tail -n 3 "${TEST_DIR}/wrong.log")"
 
+    check_passwd_result openruyi "${USER_PASS}" "WrongPass@2" 1
+
     # Expected result 5.1: a 6-digit weak password is rejected, an 8-15 char one is accepted.
     ssh_passwd "${PAM_USER}" "${PAM_PASS}" "123456" >"${TEST_DIR}/weak.log" 2>&1
     weak_rc=$?
@@ -114,6 +157,9 @@ function run_test() {
     compliant_rc=$?
     test "${weak_rc}" -ne 0 && grep -qiE "too short|BAD PASSWORD|not changed" "${TEST_DIR}/weak.log" && test "${compliant_rc}" -eq 0
     CHECK_RESULT $? 0 0 "password quality mismatch: weak=${weak_rc} compliant=${compliant_rc}: $(tail -n 3 "${TEST_DIR}/weak.log")"
+
+    check_passwd_result "${PAM_USER}" "${PAM_PASS}" "123456" 1
+    check_passwd_result "${PAM_USER}" "${PAM_PASS}" "Compliant@1" 0
 
     # Expected result 5.2: the backup equals the real PAM file content.
     cmp -s "${TEST_DIR}/system-auth.bak" "${SYSTEM_AUTH}"
@@ -129,11 +175,15 @@ function run_test() {
         grep -qiE "length|too short|BAD PASSWORD" "${TEST_DIR}/minlen.log"
     CHECK_RESULT $? 0 0 "minlen policy mismatch: added=${minlen_added} rc=${minlen_rc}: $(tail -n 3 "${TEST_DIR}/minlen.log")"
 
+    check_passwd_result "${PAM_USER}" "Compliant@1" "Compliant@2" 1
+
     # Expected result 5.4: after restoring the file the same password can be set.
     cp -f "${TEST_DIR}/system-auth.bak" "${SYSTEM_AUTH}"
     ssh_passwd "${PAM_USER}" "Compliant@1" "Compliant@2" >"${TEST_DIR}/restored.log" 2>&1
     test $? -eq 0
     CHECK_RESULT $? 0 0 "password cannot be set after restoring system-auth: $(tail -n 3 "${TEST_DIR}/restored.log")"
+
+    check_passwd_result "${PAM_USER}" "Compliant@1" "Compliant@2" 0
 
     # Expected result 6.1: without faillock, five failures do not block a correct login.
     for i in 1 2 3 4 5; do
