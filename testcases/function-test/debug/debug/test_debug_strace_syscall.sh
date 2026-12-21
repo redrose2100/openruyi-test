@@ -75,6 +75,9 @@ function run_test() {
     # Expected result 6/7: the signal trace records SIGTERM for a child that is not
     # exec'd; a shell that execs its own killer leaves no separate SIGTERM line.
     sh -c 'strace -f -e trace=signal -o "${1}/strace-signal.log" sh -c "sleep 30 & kill -TERM \$!"' _ "${TEST_DIR}" >/dev/null 2>&1
+    LOG_INFO "strace-signal.log bytes=$(stat -c '%s' "${TEST_DIR}/strace-signal.log" 2>/dev/null || echo absent)"
+    LOG_INFO "SIGTERM hits=$(grep -c 'SIGTERM' "${TEST_DIR}/strace-signal.log" 2>/dev/null || echo 0)"
+    LOG_INFO "kill-ish lines: $(grep -nE 'kill|tgkill|tkill' "${TEST_DIR}/strace-signal.log" 2>/dev/null | head -20 | tr '\n' '|')"
     grep -qE 'kill\([0-9]+, SIGTERM\)[[:space:]]+=[[:space:]]+0' "${TEST_DIR}/strace-signal.log" &&
         grep -qE 'si_signo=SIGTERM, si_code=SI_USER' "${TEST_DIR}/strace-signal.log" &&
         grep -qF '+++ killed by SIGTERM +++' "${TEST_DIR}/strace-signal.log"
