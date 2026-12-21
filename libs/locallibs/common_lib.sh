@@ -23,6 +23,97 @@ else
     source "$OET_PATH/libs/locallibs/common_lib_shell.sh"
 fi
 
+# ---------------------------------------------------------------------------
+# 多机（NODE<N>）用例的可用性判定。
+#
+# 多机用例在只给了一台机器的任务上运行时，NODE<N>_* 环境变量没有注入，用例会把
+# 空地址拼进 ssh 命令，报错千奇百怪（实测 "extra characters after close-quote"），
+# 看起来像用例自己写错。判据收在这一处：只看该节点的地址变量是否为空，**不做
+# 可达性判断**（不可达是 ssh_cmd.py 建连超时那件事）。为空且不是本地回环节点，
+# 就按通道语义 exit 255（= skipped），并打一行机器可读的 MULTINODE_SKIP。
+# ---------------------------------------------------------------------------
+
+# 实际给了几台机器。取值顺序：_MUGEN_ALLOCATED（mugen.sh 算好后导出，用例只读）
+# → MUGEN_MACHINE_NUM（runner 注入时才算外部输入）→ 数 NODE1..NODE9 里注入了 _IPV4/_IPV6 的节点数。
+# 外部输入只读 MUGEN_MACHINE_NUM：obmm 那族用例会裸赋值一个同名机器数变量（NUMA 节点数），
+# 与框架读的变量不同名才不会串。平台声明的 machineNum 不在本仓，所以这个值
+# 只用来把"当时给了几台"打进日志，不改变判断结果。
+function _mugen_allocated_nodes() {
+    local _n _addr _count=0
+    if printf '%s' "${_MUGEN_ALLOCATED-}" | grep -qE '^[0-9]+$'; then
+        printf '%s' "${_MUGEN_ALLOCATED}"
+        return 0
+    fi
+    if printf '%s' "${MUGEN_MACHINE_NUM-}" | grep -qE '^[0-9]+$'; then
+        printf '%s' "${MUGEN_MACHINE_NUM}"
+        return 0
+    fi
+    for _n in 1 2 3 4 5 6 7 8 9; do
+        eval "_addr=\${NODE${_n}_IPV4-}"
+        [ -n "${_addr}" ] && {
+            _count=$((_count + 1))
+            continue
+        }
+        eval "_addr=\${NODE${_n}_IPV6-}"
+        [ -n "${_addr}" ] && _count=$((_count + 1))
+    done
+    printf '%s' "${_count}"
+}
+
+# allocated 的来源：runner（外部注入 MUGEN_MACHINE_NUM）/ derived（由地址变量反推）。
+# mugen.sh 会导出 MULTINODE_SOURCE；直接调用（没有 mugen.sh）时按实际取值推断。
+function _mugen_multinode_source() {
+    case "${MULTINODE_SOURCE-}" in
+    runner | derived)
+        printf '%s' "${MULTINODE_SOURCE}"
+        return 0
+        ;;
+    esac
+    if ! printf '%s' "${_MUGEN_ALLOCATED-}" | grep -qE '^[0-9]+$' &&
+        printf '%s' "${MUGEN_MACHINE_NUM-}" | grep -qE '^[0-9]+$'; then
+        printf '%s' "runner"
+        return 0
+    fi
+    printf '%s' "derived"
+}
+
+# 当前用例名：脚本 basename 去掉扩展名（MULTINODE_SKIP 行的 case= 用它）
+function _mugen_case_name() {
+    local _name=${0##*/}
+    printf '%s' "${_name%.*}"
+}
+
+# 解析 NODE<N> 的地址（IPv4 优先）到 _MUGEN_NODE_IP。地址变量为空 ⇒
+# MULTINODE_SKIP + exit 255。
+#
+# 结果放变量不放 stdout：调用点若写成 `ip=$(_mugen_node_ip "$n")`，
+# 空节点时 LOG_WARN 会被命令替换吞进变量、marker 从日志里消失，
+# 且 exit 只退出子 shell、用例会带着空地址继续跑。
+# node 1 是执行机本身，单机用例从不依赖它自己的地址：空值维持旧行为返回空，
+# 不能把单机用例判成跳过。
+function _mugen_node_ip() {
+    local _node=${1-1} _addr _loc
+    _MUGEN_NODE_IP=""
+    eval "_addr=\${NODE${_node}_IPV4-}"
+    if [ -z "${_addr}" ]; then
+        eval "_addr=\${NODE${_node}_IPV6-}"
+    fi
+    if [ -n "${_addr}" ]; then
+        _MUGEN_NODE_IP=${_addr}
+        return 0
+    fi
+    [ "${_node}"x = "1"x ] && return 0
+    # LOCALTION=local 的节点就在本机，没有独立地址是正常的
+    eval "_loc=\${NODE${_node}_LOCALTION-}"
+    [ "${_loc}"x = "local"x ] && {
+        _MUGEN_NODE_IP="127.0.0.1"
+        return 0
+    }
+    # 单行、固定格式，stdout 为准（用例日志是副本）；不要在行内插换行
+    printf '%s\n' "MULTINODE_SKIP node=${_node} allocated=$(_mugen_allocated_nodes) case=$(_mugen_case_name) source=$(_mugen_multinode_source)"
+    exit 255
+}
+
 # 递归查找套件 json（支持 suite2cases 下任意层级分类目录），返回唯一路径。
 # 找到 0 个返回 1；找到多个（重名）返回 2 并打印冲突候选，绝不静默任选。
 function find_suite_json() {
