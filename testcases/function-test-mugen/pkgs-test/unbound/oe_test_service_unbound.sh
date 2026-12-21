@@ -26,7 +26,8 @@ function pre_test() {
     echo "nameserver 127.0.0.1" > /etc/resolv.conf
     service=unbound.service
     log_time=$(date '+%Y-%m-%d %T')
-    symlink_file=$(systemctl enable "${service}" 2>&1 | awk '{print $3}')
+    # systemctl 会给路径加单引号，先剥掉，find 才能按空格拆成独立参数
+    symlink_file=$(systemctl enable "${service}" 2>&1 | awk '{print $3}' | tr -d "'")
     LOG_INFO "End of environmental preparation!"
 }
 
@@ -42,10 +43,11 @@ function run_test() {
     CHECK_RESULT $? 0 0 "${service} start failed"
     systemctl status "${service}" | grep "Active" | grep "active (running)"
     CHECK_RESULT $? 0 0 "${service} start failed"
-    find "${symlink_file}"
+    # symlink_file 可能是空格分隔的多个路径，不能加引号，否则 find 只看到一个参数
+    find ${symlink_file}
     CHECK_RESULT $? 0 0 "${service} enable failed"
     systemctl disable "${service}"
-    find "${symlink_file}"
+    find ${symlink_file}
     CHECK_RESULT $? 0 1 "${service} disable failed"
     journalctl --since "${log_time}" -u "${service}" | grep -i "fail\|error" | grep -v "no errors"
     CHECK_RESULT $? 0 1 "There is an error message for the log of ${service}"
