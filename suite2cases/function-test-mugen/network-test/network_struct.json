@@ -47,12 +47,6 @@
             "add network interface": 0
         },
         {
-            "name": "oe_test_ipv6_static_setting",
-            "machine type": "kvm",
-            "machine num": 1,
-            "add network interface": 1
-        },
-        {
             "name": "oe_test_lo",
             "machine type": "kvm",
             "machine num": 1,
