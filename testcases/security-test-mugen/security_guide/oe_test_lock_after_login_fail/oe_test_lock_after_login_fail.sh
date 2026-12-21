@@ -32,6 +32,16 @@ function sshd_log_count() {
     printf '%s\n' "${count:-0}"
 }
 
+# Total volume of NODE2's sshd log. It answers a different question than
+# sshd_log_count: did the client issue a login attempt at all? An expect script
+# that aborts before it connects (tcl parse error, missing ssh binary) leaves the
+# log untouched, and "no entry" must not be reported as "sshd failed to record it".
+function sshd_log_lines() {
+    local count=""
+    count=$(SSH_CMD "if journalctl -u sshd --no-pager -n 1 >/dev/null 2>&1; then journalctl -u sshd --no-pager 2>/dev/null | wc -l; else wc -l < /var/log/secure 2>/dev/null; fi" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}" 2>/dev/null | sed -n 's/^[[:space:]]*\([0-9][0-9]*\)[[:space:]]*$/\1/p' | tail -1)
+    printf '%s\n' "${count:-0}"
+}
+
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     grep "^test:" /etc/passwd && userdel -rf test
@@ -107,9 +117,15 @@ EOF
     # A wrong password must be recorded by sshd. The localized prompt text is
     # not evidence: it depends on LANG and on the client wording.
     failed_before=$(sshd_log_count 'Failed password')
-    expect <<EOF
+    log_lines_before=$(sshd_log_lines)
+    LOG_INFO "sshd log lines before the wrong-password attempt=${log_lines_before}"
+    # The expect transcript is kept so the attempt itself can be verified: tcl
+    # only accepts a quote at the start of a word, so `"user"@"ip"` aborts with
+    # "extra characters after close-quote" and ssh is never spawned.
+    wrong_login_log=wrong_password_login.log
+    expect >"${wrong_login_log}" 2>&1 <<EOF
         set timeout 15
-        spawn ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${NODE2_USER}"@"${NODE2_IPV4}"
+        spawn ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${NODE2_USER}@${NODE2_IPV4}"
         expect {
             "*yes/no*" {
                 send "yes\\r"
@@ -125,6 +141,18 @@ EOF
         exit [lindex \$result 3]
 EOF
     CHECK_RESULT $? 0 1 "login with a wrong password succeeded"
+    log_lines_after=$(sshd_log_lines)
+    LOG_INFO "sshd log lines before=${log_lines_before} after=${log_lines_after}"
+    if [ "${log_lines_after}" -gt "${log_lines_before}" ] ||
+        grep -qE 'Password:|Permission denied' "${wrong_login_log}"; then
+        LOG_INFO "the wrong-password attempt reached sshd (log lines ${log_lines_before} -> ${log_lines_after})"
+    else
+        # Measured before any count assertion: without this, an attempt that never
+        # happened is read as "sshd did not record a 'Failed password' entry".
+        LOG_ERROR "expect did not issue a login attempt (log lines unchanged)"
+        LOG_ERROR "expect output: $(tail -n 3 "${wrong_login_log}" 2>/dev/null | tr '\n' ' ')"
+        exit 1
+    fi
     failed_after=$(sshd_log_count 'Failed password')
     LOG_INFO "sshd 'Failed password' before=${failed_before} after=${failed_after}"
     test "${failed_after}" -gt "${failed_before}"
@@ -135,7 +163,7 @@ EOF
     expect <<EOF
         set timeout 15
         log_file testlog
-        spawn ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${NODE2_USER}"@"${NODE2_IPV4}"
+        spawn ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${NODE2_USER}@${NODE2_IPV4}"
         expect {
             "*yes/no*" {
                 send "yes\\r"
@@ -163,7 +191,7 @@ function post_test() {
     mv /etc/ssh/sshd_config-bak /etc/ssh/sshd_config -f
     systemctl restart sshd
     SSH_CMD "rm -f \$(eval echo ~${NODE2_USER})/.ssh/authorized_keys" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
-    rm -rf /root/.ssh/id_rsa /root/.ssh/id_rsa.pub testlog
+    rm -rf /root/.ssh/id_rsa /root/.ssh/id_rsa.pub testlog wrong_password_login.log
     LOG_INFO "Finish environment cleanup!"
 }
 
