@@ -41,12 +41,12 @@ EOF
     CHECK_RESULT $? 0 0 "File creation failed"
     gcc -o test test.c -Wl,-rpath=/usr/lib64
     CHECK_RESULT $? 0 0 "File compilation failed"
-    chrpath -l test | grep 'RPATH=/usr/lib64'
+    chrpath -l test | grep -Eq '^(R|RUN)PATH=/usr/lib64'
     CHECK_RESULT $? 0 0 "Incorrect runpath"
     chrpath -r "/usr/lib" test
-    chrpath -l test | grep 'RPATH=/usr/lib'
+    chrpath -l test | grep -Eq '^(R|RUN)PATH=/usr/lib'
     CHECK_RESULT $? 0 0 "Failed to change search path"
-    chrpath -c test | grep "RUNPATH=/usr/lib"
+    chrpath -c test | grep -Eq '^RUNPATH=/usr/lib'
     CHECK_RESULT $? 0 0 "path conversion failed"
     ldd test | grep 'lib64'
     CHECK_RESULT $? 0 0 "Dependency path conversion failed"
