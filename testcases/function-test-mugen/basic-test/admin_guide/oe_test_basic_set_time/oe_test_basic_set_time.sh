@@ -19,12 +19,15 @@
 source "${OET_PATH}"/libs/locallibs/common_lib.sh
 function pre_test() {
     LOG_INFO "Start environment preparation."
+    # 改时钟的用例第一件事就是把原值和 chronyd 原状态记下来，post_test 才有东西可恢复。
+    current_time=$(date '+%Y-%m-%d %H:%M:%S')
+    chronyd_was_active=$(systemctl is-active chronyd 2>/dev/null || true)
+    LOG_INFO "original clock='${current_time}', chronyd='${chronyd_was_active}'"
     timedatectl set-ntp no
     SLEEP_WAIT 5
     # 用 timedatectl show / date 取值，避免依赖固定的输出行号和字段位置
     localzone=$(timedatectl show -p Timezone --value 2>/dev/null)
     [ -n "${localzone}" ] || localzone=$(timedatectl | awk -F': *' '/Time zone/{print $2}' | awk '{print $1}')
-    current_time=$(date '+%Y-%m-%d %H:%M:%S')
     LOG_INFO "Environmental preparation is over."
 }
 
@@ -74,11 +77,17 @@ function run_test() {
 
 function post_test() {
     LOG_INFO "start environment cleanup."
-    timedatectl set-ntp no || true
-    # 用 date -s 恢复：set-time 子命令会撞 systemd 的编译时间下限（见 run_test 注释），
-    # 同套件的 oe_test_basic_Hwclcok_setting、oe_test_basic_date_common 都用 date -s 恢复成功。
-    date -s "${current_time}"
+    # 恢复顺序：① 先压制 NTP——chronyd 在一两秒内就会把 set-time 的结果拉回去
+    # ② timedatectl set-time 设回原值，失败回落 date -s
+    # ③ 把 chronyd 恢复到 pre_test 里的原状态 ④ 打印恢复后的时间，便于核对
+    timedatectl set-ntp no >/dev/null 2>&1 || true
+    [ "${chronyd_was_active}" = "active" ] && systemctl stop chronyd >/dev/null 2>&1 || true
+    # set-time 子命令会撞 systemd 的编译时间下限（见 run_test 注释），
+    # 所以失败时回落同套件惯用的 date -s。
+    timedatectl set-time "${current_time}" >/dev/null 2>&1 || date -s "${current_time}" >/dev/null
     clock_restore_rc=$?
+    [ "${chronyd_was_active}" = "active" ] && systemctl start chronyd >/dev/null 2>&1 || true
+    LOG_INFO "clock after restore: $(date '+%Y-%m-%d %H:%M:%S') (original '${current_time}')"
     [ "${clock_restore_rc}" -eq 0 ] || LOG_ERROR "restore system clock failed, current=$(date '+%F %T')"
     CHECK_RESULT "${clock_restore_rc}" 0 0 "restore system clock failed"
     # 立刻恢复 NTP：时钟已复位，让 chronyd 尽快把时间校准到真实时刻；
