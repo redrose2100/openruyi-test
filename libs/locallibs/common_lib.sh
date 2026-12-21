@@ -28,6 +28,8 @@ fi
 function find_suite_json() {
     local test_suite=$1
     local suite2cases_dir="${OET_PATH}/suite2cases"
+    # matches 只在本函数里读，声明成 local，避免把候选列表泄漏成全局变量。
+    local -a matches
     mapfile -t matches < <(find "${suite2cases_dir}" -type f -name "${test_suite}.json" 2>/dev/null)
     case ${#matches[@]} in
         0)
@@ -47,9 +49,13 @@ function find_suite_json() {
 }
 
 function CHECK_RESULT() {
+    # mode 只在下面两处分支判断里读，必须 local：bash 是动态作用域，
+    # 调用者（例如 pkgs-test/ruby/common/common_ruby.sh 的 rdoc_assert）
+    # 若有同名局部变量，这里不写 local 就会把它覆盖成 ${3-0}=0，
+    # 使后置检查恒定走错分支（task189: "invalid post-check mode 0"）。
+    local mode=${3-0}
     actual_result=$1
     expect_result=${2-0}
-    mode=${3-0}
     error_log=$4
     exit_mode=${5-0}
 
@@ -166,11 +172,11 @@ function main() {
                         LOG_WARN "test disk selection aborted before touching any disk, skip post_test."
                     elif [ -n "$(type -t post_test)" ]; then
                         post_test
-                        __pt_rc=$?
+                        local __pt_rc=$?
                         LOG_INFO "post_test done rc=${__pt_rc}"
                     else
                         POST_TEST_DEFAULT
-                        __pt_rc=$?
+                        local __pt_rc=$?
                         LOG_INFO "post_test done rc=${__pt_rc}"
                     fi
                     ;;
@@ -202,7 +208,8 @@ function main() {
     if ! rpm -qa | grep expect >/dev/null 2>&1; then
         # 带超时与重试的 expect 安装：dnf 挂起时不拖死整个用例会话，
         # 失败仅告警（非致命），保持既有"静默继续"语义。
-        _install_expect=0
+        local _install_expect=0
+        local _try
         for _try in 1 2 3; do
             if timeout 120 dnf -y install expect; then
                 _install_expect=1
