@@ -36,17 +36,15 @@ function run_test() {
         echo "$file"
     done
     CHECK_RESULT $?
-    oscap info /usr/share/xml/scap/ssg/content/ssg-ol7-ds.xml | grep Ref-Id
-    CHECK_RESULT $?
-    latest_sl_file=$(find /usr/share/xml/scap/ssg/content -name 'ssg-sl[0-9]*-xccdf.xml' -print0 | sort -z -V | tail -z -n 1 | tr -d '\0')
-    # 镜像没有 ssg-sl* 时回退到 datastream，避免把空文件名传给 oscap
-    if [ -z "$latest_sl_file" ]; then
-        latest_sl_file=$(find /usr/share/xml/scap/ssg/content -name 'ssg-*-ds.xml' -print0 | sort -z -V | tail -z -n 1 | tr -d '\0')
-    fi
-    test -n "$latest_sl_file"
-    CHECK_RESULT $? 0 0 "No SCAP datastream or XCCDF file found"
-    oscap info --profile pci-dss "$latest_sl_file" | grep pci-dss
-    CHECK_RESULT $?
+    # openRuyi 产品由 scap-security-guide 的 2000-add-support-for-openRuyi.patch 提供，
+    # 只有 standard 一个 profile（profiles/standard.profile），datastream 为 ssg-openruyi-ds.xml。
+    oscap info /usr/share/xml/scap/ssg/content/ssg-openruyi-ds.xml | grep -q 'Ref-Id'
+    CHECK_RESULT $? 0 0 "oscap info did not list Ref-Id for the openRuyi standard profile"
+    LOG_INFO "diag: openruyi content count=$(ls /usr/share/xml/scap/ssg/content/ 2>/dev/null | grep -c openruyi)"
+    oscap info --profile standard /usr/share/xml/scap/ssg/content/ssg-openruyi-ds.xml | grep -i 'Profile.*standard'
+    oscap_rc=$?
+    LOG_INFO "diag: oscap_rc=$oscap_rc"
+    CHECK_RESULT $oscap_rc 0 0 "openruyi standard profile is not available"
     LOG_INFO "Finish testcase execution."
 }
 
