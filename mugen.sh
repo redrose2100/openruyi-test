@@ -280,6 +280,7 @@ function run_test_case() {
 
     log_path="${OET_PATH}/logs/${test_suite}/${test_case}"
     mkdir -p "${log_path}"
+    local env_log="${log_path}/$(date +%Y-%m-%d_%H-%M-%S).log"
 
     LOG_INFO "start to run testcase:$test_case."
 
@@ -288,9 +289,9 @@ function run_test_case() {
         exec_case "exit 255" "$log_path" "$test_case" "$test_suite"
         return 1
     else
-        CHECK_ENV "$suite_json" "${test_case}"
+        CHECK_ENV "$suite_json" "${test_case}" >>"${env_log}" 2>&1
         if [ $? -ne 0 ]; then
-            echo -e "The test environment don't meet the requirements, please check your environment." >>"$log_path"/"$(date +%Y-%m-%d_%H-%M-%S)".log 2>&1
+            echo -e "The test environment don't meet the requirements, please check your environment." >>"${env_log}" 2>&1
             exec_case "exit 255" "$log_path" "$test_case" "$test_suite"
             return 1
         fi
