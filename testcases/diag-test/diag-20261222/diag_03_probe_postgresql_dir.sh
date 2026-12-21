@@ -45,6 +45,9 @@ function run_test() {
     LOG_INFO "PGPROBE files $(rpm -ql postgresql-server 2>&1 | grep -E 'tmpfiles\.d/|postgresql\.conf$' | tr '\n' ' ')" || true
     probe_done=$((probe_done + 1))
 
+    # L1：安装态证据（不计入 probe_done，实际层级由下面的 path 行给出）
+    LOG_INFO "PGPROBE installed $(rpm -q postgresql-server 2>&1 | tr '\n' ' ')" || true
+
     if rpm -q postgresql-server >/dev/null 2>&1; then
         pg_installed=1
     fi
