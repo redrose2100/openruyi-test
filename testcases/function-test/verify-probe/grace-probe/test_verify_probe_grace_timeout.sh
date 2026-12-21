@@ -46,8 +46,12 @@ function run_test() {
 }
 
 function post_test() {
-    LOG_INFO "[grace-probe] post_test entered at $(date '+%F %T'), rc=$?"
-    LOG_INFO "CLEANUP_MARK_$?"
+    # $? 必须在函数体第一条就取走：任何命令（含 LOG_INFO）都会覆盖它。
+    # local 是内建命令，先求值 $? 再执行 local，所以一行写完才拿得到真实值；
+    # 拆成 local x / x=$? 两行时第二行拿到的是 local 的返回值 0。
+    local case_rc=$?
+    LOG_INFO "[grace-probe] CLEANUP_MARK_${case_rc}"
+    LOG_INFO "[grace-probe] post_test entered at $(date '+%F %T') rc=${case_rc}"
     LOG_INFO "[grace-probe] post_test done at $(date '+%F %T')"
 }
 
