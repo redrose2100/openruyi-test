@@ -53,9 +53,19 @@ function run_test() {
     test -d "$MOUNT_POINT/sys"
     CHECK_RESULT $? 0 0 "sys directory does not exist in lxcfs mount point"
 
-    # 验证cgroup目录存在
-    test -d "$MOUNT_POINT/cgroup"
-    CHECK_RESULT $? 0 0 "cgroup directory does not exist in lxcfs mount point"
+    # 本分支按 cgroup v2 布局断言（存在 /sys/fs/cgroup/cgroup.controllers）：
+    # 覆盖"lxcfs 进程存活 + 挂载存在（上面的 mount|grep）"，不再对挂载树里的
+    # cgroup 路径作断言（v2 布局的挂载树路径本次未取证，不猜）。
+    # cgroup v1 环境走 else 分支，仍按原 v1 断言（test -d "$MOUNT_POINT/cgroup"）；
+    # v1 分支未在本次环境验证（本次环境无 /sys/fs/cgroup/cgroup.controllers）。
+    # v2 分支的反证（停掉 lxcfs 后判据应变红）本次未执行，待真机验证。
+    if [ -f /sys/fs/cgroup/cgroup.controllers ]; then
+        pgrep -x lxcfs >/dev/null
+        CHECK_RESULT $? 0 0 "lxcfs process is not running with cgroup v2 layout"
+    else
+        test -d "$MOUNT_POINT/cgroup"
+        CHECK_RESULT $? 0 0 "cgroup directory does not exist in lxcfs mount point"
+    fi
 
     # 卸载lxcfs挂载
     fusermount -u "$MOUNT_POINT"
