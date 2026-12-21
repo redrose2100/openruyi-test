@@ -33,8 +33,14 @@ function run_test() {
     # test pstops
     pstops -q '2:0L@.7(21cm,0)+1L@.7(21cm,14.85cm)' ./common/a4-11.ps >/dev/null 2>&1
     CHECK_RESULT $? 0 0 "pstops '2:0L@.7(21cm,0)+1L@.7(21cm,14.85cm)' ./common/a4-11.ps execution failed."
-    pstops -pA4 '2:-0' ./common/a4-11.ps 2>&1 | grep -a -i "A4"
-    CHECK_RESULT $? 0 0 "pstops '2:-0' ./common/a4-11.ps execution failed."
+    pstops_out=$(mktemp)
+    pstops_diag=$(mktemp)
+    pstops -pA4 '2:-0' ./common/a4-11.ps >"${pstops_out}" 2>"${pstops_diag}"; pstops_rc=$?
+    grep -a -i "A4" "${pstops_out}"; pstops_grep_rc=$?
+    LOG_INFO "diag: pstops rc=${pstops_rc} grep rc=${pstops_grep_rc} stderr=$(head -c 1000 "${pstops_diag}")"
+    ls -l ./common/a4-11.ps >/dev/null 2>&1 || LOG_WARN "diag: ./common/a4-11.ps missing"
+    rm -f "${pstops_out}" "${pstops_diag}"
+    CHECK_RESULT ${pstops_grep_rc} 0 0 "pstops '2:-0' ./common/a4-11.ps execution failed."
     pstops -b -h11in -w8.5in -d2pt '4:-3L@.7(21cm,0)+0L@.7(21cm,14.85cm)' ./common/a4-11.ps >/dev/null 2>&1
     CHECK_RESULT $? 0 0 "pstops '4:-3L@.7(21cm,0)+0L@.7(21cm,14.85cm)' ./common/a4-11.ps execution failed."
 
@@ -48,6 +54,8 @@ function run_test() {
 function post_test() {
     LOG_INFO "start environment cleanup."
     DNF_REMOVE "$@"
+    [ -n "${pstops_out:-}" ] && rm -f "${pstops_out}"
+    [ -n "${pstops_diag:-}" ] && rm -f "${pstops_diag}"
     LOG_INFO "Finish environment cleanup!"
 }
 

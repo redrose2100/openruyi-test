@@ -34,8 +34,14 @@ function run_test() {
     # test psnup
     test "$(psnup --version 2>&1 | grep -oE '[0-9]+\.[0-9]+' | head -n 1)" == "$version"
     CHECK_RESULT $? 0 0 "psnup -v execution failed."
-    psnup -2 ./common/a4-1.ps >/dev/null 2>&1 # -nup 2 page per sheet
-    CHECK_RESULT $? 0 0 "psnup -2 ./common/a4-1.ps  execution failed."
+    # -nup 2 page per sheet
+    psnup_diag=$(mktemp)
+    psnup -2 ./common/a4-1.ps >/dev/null 2>"${psnup_diag}"
+    psnup_rc=$?
+    LOG_INFO "diag: rc=${psnup_rc} stderr=$(head -c 1000 "${psnup_diag}")"
+    ls -l ./common/a4-1.ps >/dev/null 2>&1 || LOG_WARN "diag: ./common/a4-1.ps missing"
+    rm -f "${psnup_diag}"
+    CHECK_RESULT ${psnup_rc} 0 0 "psnup -2 ./common/a4-1.ps  execution failed."
     psnup -4 ./common/a4-1.ps >/dev/null 2>&1
     CHECK_RESULT $? 0 0 "psnup -4 ./common/a4-1.ps execution failed."
     psnup -q ./common/a4-1.ps >/dev/null 2>&1
@@ -59,6 +65,7 @@ function run_test() {
 function post_test() {
     LOG_INFO "start environment cleanup."
     DNF_REMOVE "$@"
+    [ -n "${psnup_diag:-}" ] && rm -f "${psnup_diag}"
     LOG_INFO "Finish environment cleanup!"
 }
 

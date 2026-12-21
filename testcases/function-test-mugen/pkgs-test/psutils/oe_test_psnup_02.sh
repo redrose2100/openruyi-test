@@ -31,8 +31,12 @@ function run_test() {
     LOG_INFO "Start to run test."
 
     # test psnup
-    psnup -d2 ./common/a4-1.ps >/dev/null 2>&1
-    CHECK_RESULT $? 0 0 "psnup -d ./common/a4-1.ps execution failed."
+    psnup_diag=$(mktemp)
+    psnup -d2 ./common/a4-1.ps >/dev/null 2>"${psnup_diag}"; psnup_rc=$?
+    LOG_INFO "diag: rc=${psnup_rc} stderr=$(head -c 1000 "${psnup_diag}")"
+    ls -l ./common/a4-1.ps >/dev/null 2>&1 || LOG_WARN "diag: ./common/a4-1.ps missing"
+    rm -f "${psnup_diag}"
+    CHECK_RESULT ${psnup_rc} 0 0 "psnup -d ./common/a4-1.ps execution failed."
     psnup -pA4 -Pletter ./common/a4-1.ps >/dev/null 2>&1
     CHECK_RESULT $? 0 0 "psnup -pA4 -Pletter ./common/a4-1.ps execution failed."
     psnup -w100 -h200 -W50 -H100 ./common/a4-1.ps >/dev/null 2>&1
@@ -46,6 +50,7 @@ function run_test() {
 function post_test() {
     LOG_INFO "start environment cleanup."
     DNF_REMOVE "$@"
+    [ -n "${psnup_diag:-}" ] && rm -f "${psnup_diag}"
     LOG_INFO "Finish environment cleanup!"
 }
 
