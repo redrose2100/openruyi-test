@@ -166,8 +166,12 @@ function main() {
                         LOG_WARN "test disk selection aborted before touching any disk, skip post_test."
                     elif [ -n "$(type -t post_test)" ]; then
                         post_test
+                        __pt_rc=$?
+                        LOG_INFO "post_test done rc=${__pt_rc}"
                     else
                         POST_TEST_DEFAULT
+                        __pt_rc=$?
+                        LOG_INFO "post_test done rc=${__pt_rc}"
                     fi
                     ;;
                 *)
@@ -184,10 +188,14 @@ function main() {
                 exit 255
             elif [ "$1" == "PKGCONFLICT" ]; then
                 exit 247
+            elif [ "$1" == "SIGTERM_ABORT" ]; then
+                LOG_WARN "aborted by signal, result will be recorded as 143"
+                exit 143
             fi
         fi
     }
-    trap handle_signal EXIT INT HUP TERM || exit 1
+    trap 'handle_signal SIGTERM_ABORT; exit 143' TERM INT HUP || exit 1
+    trap handle_signal EXIT || exit 1
     trap "handle_signal NOPKG" SIGRTMIN || exit 255
     trap "handle_signal PKGCONFLICT" SIGRTMIN+1 || exit 247
 

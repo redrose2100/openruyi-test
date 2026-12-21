@@ -21,9 +21,15 @@ import mugen_log
 
 MUGEN_PID_FILE = "/tmp/mugen_timeout_pid"
 MUGEN_REMOTE_CASE_FILE = "/tmp/mugen_remote_case_name"
+# 超时后把已知会话首进程留给 mugen.sh 做残留兜底
+MUGEN_SESSION_FILE = "/tmp/mugen_timeout_session"
 
 # idle 探测默认阈值（秒）：超过该时长无任何输出，打印当前进程树便于定位卡住的命令
 DEFAULT_IDLE_TIMEOUT = 120
+
+# 超时后先 SIGTERM 给用例脚本一个善终窗口，让 EXIT/TERM trap 跑 post_test；
+# 超过该时长仍未退出才 SIGKILL。独立常量，可用环境变量覆盖（测试用）。
+KILL_GRACE_SECONDS = int(os.environ.get("SLEEP_WAIT_KILL_GRACE", "30"))
 
 
 def _kill_remote_processes():
@@ -62,6 +68,29 @@ def _kill_remote_processes():
     except Exception:
         pass
     os.remove(case_file)
+
+
+def _drain_timeout_output(p, deadline):
+    """非阻塞转发 PIPE 剩余输出；用例脚本退出（EOF）返回 True，窗口耗尽返回 False。"""
+    try:
+        fd = p.stdout.fileno()
+        os.set_blocking(fd, False)
+    except (OSError, ValueError):
+        return False
+    while True:
+        try:
+            chunk = os.read(fd, 65536)
+        except BlockingIOError:
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(0.05)
+            continue
+        except OSError:
+            return True
+        if not chunk:
+            return True
+        sys.stdout.write(chunk.decode("utf-8", "replace"))
+        sys.stdout.flush()
 
 
 def _print_process_tree(p):
@@ -137,10 +166,43 @@ def _run_with_idle_probe(cmd, wait_time, idle_timeout):
         return exitcode
     except subprocess.TimeoutExpired as e:
         mugen_log.logging("error", "Timeout : " + str(e))
+        # 先给用例脚本一个善终窗口，让 EXIT/TERM trap 跑 post_test
         try:
-            os.killpg(os.getpgid(p.pid), signal.SIGKILL)
-        except Exception:
-            p.kill()
+            os.killpg(p.pid, signal.SIGTERM)
+        except (OSError, ProcessLookupError):
+            pass
+        deadline = time.monotonic() + KILL_GRACE_SECONDS
+        try:
+            p.wait(timeout=KILL_GRACE_SECONDS)
+        except subprocess.TimeoutExpired:
+            pass
+        # shell=True 的 sh 包装器可能先于用例脚本退出；以 PIPE EOF（用例脚本退出）
+        # 作为清理完成的判据，同时把善终窗口内 trap 的输出补发到日志。
+        if _drain_timeout_output(p, deadline):
+            mugen_log.logging(
+                "info",
+                "case exited within %ss after SIGTERM, cleanup ran" % KILL_GRACE_SECONDS,
+            )
+        else:
+            mugen_log.logging(
+                "error",
+                "case still alive %ss after SIGTERM, forcing SIGKILL" % KILL_GRACE_SECONDS,
+            )
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except (OSError, ProcessLookupError):
+                p.kill()
+            try:
+                p.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                pass
+            _drain_timeout_output(p, time.monotonic() + 1)
+        # 把已知会话首进程留给 mugen.sh 做最后的残留确认（pgrep 只作兜底）
+        try:
+            with open(MUGEN_SESSION_FILE, "w") as f:
+                f.write(str(p.pid))
+        except OSError:
+            pass
         if os.path.exists(pid_file):
             os.remove(pid_file)
         _kill_remote_processes()
