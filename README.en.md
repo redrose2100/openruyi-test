@@ -321,6 +321,25 @@ import xxx
 #### About timeout
 - Default timeout is 30 min
 - If a test case costs more than 30 min，set `TIMEOUT` in the test case script
+- `EXECUTE_T` is the **ssh exec window**, not the case run time. The runner charges ssh
+  connect, remote deploy and mugen startup inside that window, measured at 14 s on
+  testTask/200 and 29 s on testTask/188; the overhead drifts with machine and load, so a
+  case whose own work approaches `EXECUTE_T` is killed even though its script never
+  overran.
+- There are two clocks. The inner one is `mugen.sh`'s deadline: the effective case
+  runtime is `EXECUTE_T + 15`, where `EXECUTE_T_GRACE` defaults to 15 s, can be overridden
+  with the environment variable of the same name, and `EXECUTE_T_GRACE=0` disables it. The
+  outer one is the runner's ssh exec window: `EXECUTE_T + 90`
+  (`DEFAULT_EXECUTE_T_GRACE`), which must cover the worst startup overhead, the inner
+  grace, the SIGTERM window and a margin: `29 + 15 + 30 + 15 = 89 <= 90`. The inner grace
+  only feeds the timeout decision: the case's `EXECUTE_T` is never rewritten and a case
+  that finishes on its own keeps its own duration.
+- After the inner SIGTERM the case gets `SLEEP_WAIT_KILL_GRACE=30` (pinned by an `export`
+  in `mugen.sh`) to run `post_test` before SIGKILL. When the deadline fires, the log line
+  prints `EXECUTE_T=`, `grace_used=`, `deadline=` and, when mugen can measure it,
+  `startup_overhead_mugen=` (mugen start to case command issued — a lower bound of the
+  runner's figure, since ssh connect happens before `mugen.sh` starts), so a reader can
+  tell "case over budget" from "startup overhead ate the budget".
 
 #### FAQ
 - Timeout in remote execution
