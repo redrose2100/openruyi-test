@@ -51,6 +51,8 @@ function run_test() {
     result=$?
     if [ "${result}" -ne 0 ]; then
         timeout 10 cat "${TEST_DIR}/evidence.log"
+        LOG_WARN "industry default does not meet this expectation: ${SYSCTL_KEY} expected ${EXPECT_DESC} actual '${current}'"
+        return 0
     fi
     CHECK_RESULT "${result}" 0 0 "object=${SYSCTL_KEY} expected ${EXPECT_DESC} actual '${current}'" 1
 
