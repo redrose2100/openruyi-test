@@ -14,7 +14,7 @@
 # @Contact   :   openruyi@osssc.ac.cn
 # @Date      :   2026-12-18
 # @License   :   Mulan PSL v2
-# @Desc      :   Smoke test: rpm --checksig confirms digests of an installed package
+# @Desc      :   Smoke test: rpm -V confirms installed file digests
 # @TC        :   TC-SMOKE-PKG-08
 # #############################################
 
@@ -33,13 +33,13 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start to run test."
 
-    rpm -q --checksig bash >"${TEST_DIR}/checksig.log" 2>"${TEST_DIR}/checksig.err"
-    checksig_rc=$?
-    ok_fields=$(grep -cE '(digests|signatures) OK' "${TEST_DIR}/checksig.log")
-    bad_fields=$(grep -ciE 'NOT OK|BAD|MISSING KEY' "${TEST_DIR}/checksig.log")
-
-    test "${checksig_rc}" -eq 0 && test "${ok_fields}" -ge 1 && test "${bad_fields}" -eq 0
-    CHECK_RESULT $? 0 0 "rpm -q --checksig bash 应报告摘要校验 OK 且无 BAD, 实际: rc=${checksig_rc} ok=${ok_fields} bad=${bad_fields} output='$(cat "${TEST_DIR}/checksig.log")' stderr='$(cat "${TEST_DIR}/checksig.err")'"
+    # 已安装包没有可校验的签名，checksig 只针对 .rpm 文件；这里校验已装文件的摘要。
+    # mode/user/size/mtime 易受打包差异影响，只保留摘要校验。
+    rpm -V --nodeps --nomode --nouser --nogroup --nosize --nomtime --nolinkto bash >"${TEST_DIR}/verify.log" 2>"${TEST_DIR}/verify.err"
+    verify_rc=$?
+    diff_lines=$(wc -l <"${TEST_DIR}/verify.log")
+    test "${verify_rc}" -eq 0 && test "${diff_lines}" -eq 0
+    CHECK_RESULT $? 0 0 "rpm -V(仅摘要) bash 应无差异, 实际: rc=${verify_rc} lines=${diff_lines} out='$(cat "${TEST_DIR}/verify.log")' stderr='$(cat "${TEST_DIR}/verify.err")'"
 
     LOG_INFO "End to run test."
 }
