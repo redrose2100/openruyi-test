@@ -217,10 +217,21 @@ function run_test_case() {
 
     suite_json=$(find_suite_json "$test_suite") || return $?
 
-    result_files=$(find "${OET_PATH}"/results/"${test_suite}" -name "$test_case" >/dev/null 2>&1)
+    find_err_file=$(mktemp)
+    result_files=$(find "${OET_PATH}"/results/"${test_suite}" -name "${test_case}" 2>"${find_err_file}")
+    cleaned_results=0
     for result_file in $result_files; do
-        test -f "$result_file" && rm -rf "$result_file"
+        if [ -f "$result_file" ]; then
+            rm -rf "$result_file" && cleaned_results=$((cleaned_results + 1))
+        fi
     done
+    if [ "${cleaned_results}" -gt 0 ]; then
+        LOG_INFO "clean stale results: ${cleaned_results} file(s) for ${test_case}"
+    fi
+    if [ -s "${find_err_file}" ]; then
+        LOG_WARN "clean stale results: find reported: $(tr '\n' ' ' <"${find_err_file}")"
+    fi
+    rm -f "${find_err_file}"
 
     suite_path=$(python3 "${OET_PATH}"/libs/locallibs/suite_case.py --suite "$test_suite" --key path)
     test $? -ne 0 && return 1
