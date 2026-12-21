@@ -29,8 +29,6 @@ function pre_test() {
 }
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start testing..."
     # the whitelist holds two keywords but paral only reads the first one
     em_write_paral_config "[--executor-id, spark]"

@@ -26,8 +26,6 @@ function pre_test() {
 }
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     rst2latex --table-style=booktabs testfile.rst test1.tex &&
         grep 'toprule' test1.tex

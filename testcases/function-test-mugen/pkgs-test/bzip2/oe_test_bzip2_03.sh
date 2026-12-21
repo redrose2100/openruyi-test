@@ -31,8 +31,6 @@ function pre_test() {
 }
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start testing..."
     # Report 174: this case filled the log with the bzip2 help/version text.
     # Every bzip2 invocation below now writes its stdout/stderr to

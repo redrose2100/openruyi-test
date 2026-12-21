@@ -26,8 +26,6 @@ function pre_test() {
 }
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     python3 common/test_python3-sortedcontainers.py |grep "Test Passed" 
     CHECK_RESULT $? 0 0 "python3-sortedcontainers test fail"
 }

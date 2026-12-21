@@ -26,8 +26,6 @@ function pre_test() {
 }
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start testing."
     ltrace -a 15 -F ./common/ltrace.conf ./tst 2>&1 | grep "func_f_lib()  ="
     CHECK_RESULT $? 0 0 "Failed to run command: ltrace -a"

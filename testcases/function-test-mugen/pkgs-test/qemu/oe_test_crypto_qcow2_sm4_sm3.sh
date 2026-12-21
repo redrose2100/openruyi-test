@@ -37,8 +37,6 @@ function pre_test() {
 }
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start testing..."
     uuid=$(uuidgen)
     test_crypto_qcow2_sm4_sm3 "${uuid}" "${enc_volume}"

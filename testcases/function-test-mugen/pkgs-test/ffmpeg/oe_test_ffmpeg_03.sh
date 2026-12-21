@@ -26,8 +26,6 @@ function pre_test() {
 }
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
   LOG_INFO "Start to run test."
   ffmpeg -i common/1.mp4 -s 1280x720 output_01.mp4
   CHECK_RESULT $? 0 0 "convert with -s option failed"

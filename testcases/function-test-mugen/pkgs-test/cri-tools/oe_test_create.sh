@@ -51,8 +51,6 @@ EOF
 
 # 测试函数
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     # 测试 crictl create 命令的基本用法
     crictl create "$POD_ID" ./container-config.json ./pod-config.json

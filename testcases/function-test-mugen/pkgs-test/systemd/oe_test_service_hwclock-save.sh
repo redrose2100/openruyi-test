@@ -20,8 +20,6 @@
 source "../common/common_lib.sh"
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start testing..."
     test_execution hwclock-save.service
     test_reload hwclock-save.service

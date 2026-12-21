@@ -26,8 +26,6 @@ function pre_test() {
 }
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start testing..."
     test_execution etcd.service
     # etcd.service 没有定义 ExecReload，reload 必然失败；按 restart 判活跃状态。

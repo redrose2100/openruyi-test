@@ -41,8 +41,6 @@ EOF
 }
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
   LOG_INFO "Start to run test."
   CHECK_RESULT "$(yum --repo=local list --available |grep -E "$(uname -m)|noarch" |awk '{print $1}' |awk -F '.' '{print $1}' |sort |xargs)"  \
   "httpd httpd-help tcpdump" 0 "createrepo all rpm fail"

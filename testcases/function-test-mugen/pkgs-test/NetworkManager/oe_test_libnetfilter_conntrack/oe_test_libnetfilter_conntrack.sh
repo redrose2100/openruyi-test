@@ -27,8 +27,6 @@ function pre_test() {
 }
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     gcc  -o test_api  test_api.c  -I../include /usr/lib64/libnetfilter_conntrack.so.3
     test -f ./test_api

@@ -21,8 +21,6 @@
 source "./common_reboot.sh"
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     WAIT_NODE_UP 2 120
     CHECK_RESULT $? 0 0 "Node 2 was not reachable before the reboot was issued."

@@ -28,8 +28,6 @@ function pre_test() {
 }
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start testing..."
     rm -rf /etc/unbound/{unbound_control.key,unbound_control.pem,unbound_server.key,unbound_server.pem}
     systemctl restart "${service}"

@@ -27,8 +27,6 @@ function pre_test() {
 }
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     osinfo-db-import --local osinfo-db-20230308.tar.xz
     CHECK_RESULT $? 0 0 "Failed to import data"

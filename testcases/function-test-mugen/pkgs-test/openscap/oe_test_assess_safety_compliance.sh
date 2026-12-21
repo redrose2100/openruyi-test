@@ -30,8 +30,6 @@ function pre_test() {
 }
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start executing testcase."
     LOG_INFO "Diagnostics: rpm -ql scap-security-guide | grep ssg/content: $(rpm -ql scap-security-guide 2>&1 | grep ssg/content 2>&1)"
     oscap info $xccdf_path | grep -rn "Document type: XCCDF Checklist"

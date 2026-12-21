@@ -31,8 +31,6 @@ function pre_test() {
 }
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     # 版本号不是恒为 x.y.z：openmpi 5.0.10 会被 "[0-9]\.[0-9]\.[0-9]" 截成 5.0.1，
     # 于是与 rpm 版本 5.0.10 恒不相等。改用多段数字。

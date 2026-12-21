@@ -26,8 +26,6 @@ function pre_test() {
 }
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Diagnostics: rv64 cpu flags: $(grep -o 'rv64[a-z0-9_]*' /proc/cpuinfo 2>&1 | sort -u 2>&1)"
     LOG_INFO "Diagnostics: machine isa: $(grep -m1 '^isa' /proc/cpuinfo 2>&1)"
     LOG_INFO "Diagnostics: valgrind Tag_RISCV_arch: $(readelf -A "$(command -v valgrind)" 2>&1 | grep -i 'Tag_RISCV_arch' || echo none)"

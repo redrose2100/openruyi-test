@@ -29,8 +29,6 @@ function pre_test() {
 }
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start executing testcase."
     nft list ruleset >file.nft
     grep -nr "type filter hook input priority filter; policy accept;" file.nft

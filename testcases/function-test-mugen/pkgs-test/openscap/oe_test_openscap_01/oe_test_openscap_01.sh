@@ -24,8 +24,6 @@ function pre_test() {
     LOG_INFO "End to prepare the test environment."
 }
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     LOG_INFO "diag: $(ls -l /usr/lib64 2>/dev/null | grep lp64d | head -2)"
     LOG_INFO "diag: readlink -f /usr/lib64/lp64d = $(readlink -f /usr/lib64/lp64d 2>&1)"

@@ -37,8 +37,6 @@ function pre_test() {
 }
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     modinfo xfs |grep xfs
     CHECK_RESULT $? 0 0 "Description Module information failed to be displayed"
     lsmod | grep  xfs

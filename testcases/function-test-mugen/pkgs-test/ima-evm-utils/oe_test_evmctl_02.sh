@@ -29,8 +29,6 @@ function pre_test() {
 }
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     LOG_INFO "Diagnostics: id: $(id 2>&1)"
     LOG_INFO "Diagnostics: evmctl --version: $(evmctl --version 2>&1)"

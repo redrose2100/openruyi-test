@@ -19,8 +19,6 @@
 source "${OET_PATH}"/libs/locallibs/common_lib.sh
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     if [[ $(wc -l < /proc/swaps) -le 1 ]]; then
         LOG_WARN "No swap configured, skip test."

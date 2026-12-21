@@ -24,8 +24,6 @@ function pre_test() {
 }
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
 	LOG_INFO "Start executing testcase."
 	# chrony 提供的 systemd 单元是 chronyd.service，openRuyi 没有 ntpd 单元
 	systemctl enable chronyd

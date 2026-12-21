@@ -28,8 +28,6 @@ function pre_test() {
 }
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     # 窄过滤：journal 里只有真正的 ERROR 行判失败，其它可疑行仍会打印到日志。
     test_execution ${service} "ERROR"

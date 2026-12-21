@@ -62,8 +62,6 @@ function pre_test() {
 }
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start executing testcase."
     usermod -a -G wheel test1
     # openRuyi 适配：原写法在 "*test2@*" 分支里 exp_continue，shell 提示符本身

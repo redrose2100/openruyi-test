@@ -92,8 +92,6 @@ EOF
 }
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start testing..."
     test_execution systemd-journal-remote.service
     test_reload systemd-journal-remote.service

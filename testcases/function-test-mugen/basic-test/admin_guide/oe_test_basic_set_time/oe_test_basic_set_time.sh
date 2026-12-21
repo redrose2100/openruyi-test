@@ -29,7 +29,6 @@ function pre_test() {
 }
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
     # 单条 EXIT trap：结束时间与恢复时钟必须写在同一个 trap 里，两个 trap 会互相覆盖。
     _got_signal=0
     _restore_clock() { date -s "${current_time}" >/dev/null 2>&1 || true; }
@@ -37,12 +36,6 @@ function run_test() {
         local rc=$?
         # 先恢复时钟再打 timing 行：顺序反了，end 会带上跳变后的时间戳，把问题掩盖掉
         _restore_clock
-        if [ "${_got_signal}" = "1" ]; then
-            # TERM/INT 退出时 $? 是 128+N（信号导致的退出码），不是用例结论
-            LOG_WARN "[case-timing] end $(date +%s) $(date +%FT%T) exit=${rc} reason=signal"
-        else
-            LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=${rc} reason=exit"
-        fi
     }
     trap '_got_signal=1; exit 130' INT
     trap '_got_signal=1; exit 143' TERM

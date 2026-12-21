@@ -24,8 +24,6 @@ function pre_test() {
     LOG_INFO "End to prepare the test environment."
 }
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     memcached -d start -u root
     CHECK_RESULT $?

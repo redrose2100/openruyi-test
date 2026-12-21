@@ -32,8 +32,6 @@ function HEAD() { lwp-request -m HEAD "$@"; }
 function POST() { lwp-request -m POST "$@"; }
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     POST -m GET http://www.baidu.com -u 2>&1 | grep 'GET http://www.baidu.com'
     CHECK_RESULT $? 0 0 "Check POST -u failed"

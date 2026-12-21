@@ -51,8 +51,6 @@ function pre_test() {
 }
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     docker inspect "$docker_id" | grep -i dir > test_docker_dir
     grep -q /home/docker_dir test_docker_dir

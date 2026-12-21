@@ -30,8 +30,6 @@ function pre_test() {
 }
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start testing..."
     # Report 174: the log tail of this case was a raw bzip2 stream fragment
     # ("BZh9rE8P...") instead of text. Every bzip2 invocation below now writes

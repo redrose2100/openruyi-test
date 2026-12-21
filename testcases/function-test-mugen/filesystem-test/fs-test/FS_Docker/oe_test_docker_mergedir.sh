@@ -54,8 +54,6 @@ function pre_test() {
 }
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     ls -l "$merge_dir" 2>&1
     CHECK_RESULT $? 2 0 "MergedDir exists unexpectly when docker doesn't start."

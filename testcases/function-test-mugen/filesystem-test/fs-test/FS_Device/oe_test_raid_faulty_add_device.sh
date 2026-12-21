@@ -41,8 +41,6 @@ function pre_test() {
 }
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     mdadm -D /dev/md1 | tail -n 1 | grep faulty
     CHECK_RESULT $? 0 0 "Check md status failed."

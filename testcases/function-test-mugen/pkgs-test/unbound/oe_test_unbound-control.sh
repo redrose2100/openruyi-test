@@ -26,8 +26,6 @@ function pre_test() {
 }
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
   LOG_INFO "Start to run test."
   systemctl start  unbound.service
   CHECK_RESULT "$(systemctl is-active unbound.service)" "active" 0 "unbound.service status failed"

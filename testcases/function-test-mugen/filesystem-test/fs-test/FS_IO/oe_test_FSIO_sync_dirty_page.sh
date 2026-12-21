@@ -20,8 +20,6 @@
 source "${OET_PATH}"/libs/locallibs/common_lib.sh
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     dd if=/dev/zero of=/tmp/test_dirty_page_file bs=10M count=100
     dirty1=$(grep Dirty /proc/meminfo | awk '{print $2}')

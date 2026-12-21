@@ -22,8 +22,6 @@ function pre_test() {
 
 # 测试函数
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
 
     # --crashes 不存在：各种取值都必须被拒绝（解析阶段即失败，与取值无关）

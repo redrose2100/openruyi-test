@@ -20,8 +20,6 @@
 source "${OET_PATH}/testcases/function-test-mugen/pkgs-test/common/common_lib.sh"
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start testing..."
     # 对selinux是否被禁用进行判断
     setenforce 1  #如果在内核层禁用了selinux,那么这里是无法打开的

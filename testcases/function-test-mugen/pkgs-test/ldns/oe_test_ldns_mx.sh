@@ -31,8 +31,6 @@ function pre_test() {
 }
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
     LOG_INFO "Diagnostics: getent hosts openeuler.org: $(getent hosts openeuler.org 2>&1)"
     LOG_INFO "Diagnostics: getent hosts gmail.com: $(getent hosts gmail.com 2>&1)"

@@ -39,8 +39,6 @@ function pre_test() {
 }
 
 function run_test() {
-    LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
-    trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start testing..."
     LOG_INFO "Diagnostics: rpm -qf $(systemctl show -p FragmentPath --value dnf-automatic.service 2>/dev/null): $(rpm -qf "$(systemctl show -p FragmentPath --value dnf-automatic.service 2>/dev/null)" 2>&1)"
     LOG_INFO "Diagnostics: rpm -q dnf5-plugins: $(rpm -q dnf5-plugins 2>&1)"
