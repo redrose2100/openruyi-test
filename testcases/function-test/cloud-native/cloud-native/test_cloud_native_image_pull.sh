@@ -42,7 +42,6 @@ function pre_test() {
         LOG_ERROR "podman 不可用：$(cat "${TEST_DIR}/version.log")"
         exit 1
     fi
-    trap cleanup_containers EXIT
     LOG_INFO "End to prepare the test environment."
 }
 

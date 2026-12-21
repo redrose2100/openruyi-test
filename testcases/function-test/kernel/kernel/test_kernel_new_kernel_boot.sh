@@ -60,7 +60,6 @@ function pre_test() {
         exit 255
     fi
 
-    trap restore_node2_boot EXIT
 
     node_cmd "test -f /boot/grub/grub.cfg && command -v grub-reboot >/dev/null && command -v grub-editenv >/dev/null" \
         >"${TEST_DIR}/grub-check.log" 2>&1

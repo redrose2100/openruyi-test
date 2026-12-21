@@ -58,7 +58,6 @@ function pre_test() {
         LOG_ERROR "podman 不可用：$(cat "${TEST_DIR}/version.log")"
         exit 1
     fi
-    trap cleanup_containers EXIT
     timeout 300 podman pull "${IMAGE}" >"${TEST_DIR}/pull.log" 2>&1
     pull_pre_rc=$?
     LOG_INFO "podman pull ${IMAGE} rc=${pull_pre_rc}; output tail: $(tail -n 5 "${TEST_DIR}/pull.log" | tr '\n' ' | ')"
