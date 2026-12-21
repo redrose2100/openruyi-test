@@ -42,6 +42,12 @@ function run_test() {
     effective_rc=$?
     effective=$(grep -cE '^(port|permitrootlogin|passwordauthentication) ' "${TEST_DIR}/effective.txt")
 
+    LOG_INFO "diag: effective.txt bytes=$(wc -c <"${TEST_DIR}/effective.txt" 2>/dev/null || echo NA)"
+    LOG_INFO "diag: effective.txt head3=$(head -3 "${TEST_DIR}/effective.txt" 2>/dev/null | tr '\n' '|')"
+    LOG_INFO "diag: sshd -V: $(sshd -V 2>&1 | head -2 | tr '\n' '|')"
+    LOG_INFO "diag: sshd path=$(readlink -f "$(command -v sshd)" 2>/dev/null || echo NA)"
+    LOG_INFO "diag: pkgs=$(rpm -q openssh openssh-server 2>&1 | tr '\n' ' ')"
+
     test "${sshd_rc}" -eq 0 && test "${effective_rc}" -eq 0 && test "${effective}" -ge 2 && test -r /etc/ssh/sshd_config
     CHECK_RESULT $? 0 0 "sshd -t 应无语法错误且 sshd -T 能导出配置项, 实际: config_rc=${sshd_rc} effective_items=${effective} effective_rc=${effective_rc} stderr='$(cat "${TEST_DIR}/sshd.err")'"
 
@@ -50,6 +56,9 @@ function run_test() {
 
 function post_test() {
     LOG_INFO "Start to restore the test environment."
+    # 本机无法复现，删除 TEST_DIR 前把关键证据打进本轮日志（取 LOG_INFO 而非另建目录）。
+    LOG_INFO "diag: effective.txt head20: $(head -20 "${TEST_DIR}/effective.txt" 2>&1 | tr '\n' '|')"
+    LOG_INFO "diag: sshd.err head20: $(head -20 "${TEST_DIR}/sshd.err" 2>&1 | tr '\n' '|')"
     rm -rf "${TEST_DIR}"
     LOG_INFO "End to restore the test environment."
 }
