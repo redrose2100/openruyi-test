@@ -44,13 +44,18 @@ function run_test() {
     pids=$(proc_pids_by_name chronyd | wc -l)
     tracked=$(chronyc tracking 2>/dev/null | head -n 1)
 
-    cond=$(systemctl show chronyd -p ConditionResult -p LoadState -p ActiveState -p Result 2>&1 | tr '\n' ' ')
-    LOG_INFO "diag: chronyd $(echo "${cond}")"
+    # 原文按行保留边界（Result=| 这种空值形态可见），另给 key 计数，用来区分
+    # “字段真的不存在”和“-p 名字写错”。
+    show_raw=$(systemctl show chronyd -p ConditionResult -p LoadState -p ActiveState -p Result 2>&1 | sed -n '1,8p' | tr '\n' '|')
+    LOG_INFO "diag: chronyd show raw: ${show_raw}"
+    LOG_INFO "diag: chronyd show keys: $(systemctl show chronyd 2>/dev/null | grep -cE '^(ConditionResult|Result)=') (2=两个 key 都存在, 1/0=缺)"
+    cond=$(printf '%s\n' "${show_raw}" | tr '|' ' ')
     cond_result=$(printf '%s\n' "${cond}" | tr ' ' '\n' | sed -n 's/^ConditionResult=//p')
     unit_result=$(printf '%s\n' "${cond}" | tr ' ' '\n' | sed -n 's/^Result=//p')
 
     # po 批准的二分支：ConditionResult=no 视为环境（systemd Condition 未满足），
-    # 记 skipped（exit 255）；ConditionResult=yes 而 Result 非 success 才是产品缺陷候选。
+    # 记 skipped（exit 255）；ConditionResult=yes 且有非空 Result 且非 success 才是缺陷候选，
+    # Result 为空（老 systemd 无该字段）只记 unknown。
     if [ "${cond_result}" = "no" ]; then
         LOG_WARN "chronyd skipped: systemd Condition not met (${cond})"
         exit 255
@@ -59,6 +64,8 @@ function run_test() {
     verdict=''
     if [ -z "${cond_result}" ]; then
         verdict="判定=unknown(拿不到 ConditionResult 字段, 不猜成环境)"
+    elif [ -z "${unit_result}" ]; then
+        verdict="判定=unknown(Result 字段缺失, 不猜成产品缺陷)"
     elif [ "${unit_result}" != "success" ]; then
         journal=$(journalctl -u chronyd -n 30 --no-pager 2>&1 | tr '\n' '|')
         LOG_ERROR "diag: chronyd journal (tail 30): ${journal}"
@@ -66,7 +73,7 @@ function run_test() {
     fi
 
     test -z "${verdict}" && test "${state}" = "active" && test "${pids}" -ge 1
-    CHECK_RESULT $? 0 0 "chronyd 服务应为 active 且有守护进程, 实际: state='${state}' pids=${pids} tracking='${tracked}' cond='${cond}' ${verdict} stderr='$(cat "${TEST_DIR}/active.err")'"
+    CHECK_RESULT $? 0 0 "chronyd 服务应为 active 且有守护进程, 实际: state='${state}' pids=${pids} tracking='${tracked}' cond='${cond}' raw='${show_raw}' ${verdict} stderr='$(cat "${TEST_DIR}/active.err")'"
 
     LOG_INFO "End to run test."
 }
