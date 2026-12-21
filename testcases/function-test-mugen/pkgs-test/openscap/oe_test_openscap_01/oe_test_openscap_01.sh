@@ -27,6 +27,9 @@ function run_test() {
     LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
     trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
+    LOG_INFO "diag: $(ls -l /usr/lib64 2>/dev/null | grep lp64d | head -2)"
+    LOG_INFO "diag: readlink -f /usr/lib64/lp64d = $(readlink -f /usr/lib64/lp64d 2>&1)"
+    LOG_INFO "diag: find /usr/lib64 -maxdepth 2 count = $(timeout 10 find /usr/lib64 -maxdepth 2 2>/dev/null | wc -l)"
     oscap -V | grep "Version"
     CHECK_RESULT $?
     oscap --help | grep "Usage:"
