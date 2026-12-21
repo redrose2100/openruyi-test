@@ -20,7 +20,12 @@
 source ${OET_PATH}/libs/locallibs/common_lib.sh
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    DNF_INSTALL ""
+    # man(1) 由 man-db 提供（man-db.spec:130 %{_bindir}/man.%{name}，:92 用
+    # update-alternatives 挂到 /usr/bin/man）。空字符串会被 rpm_manage.py 当成缺参数
+    # 直接报 "the following arguments are required:pkgs"。
+    DNF_INSTALL "man-db"
+    rpm -q man-db
+    CHECK_RESULT $? 0 0 "man-db is not installed, man(1) is missing"
     LOG_INFO "End to prepare the test environment."
 }
 

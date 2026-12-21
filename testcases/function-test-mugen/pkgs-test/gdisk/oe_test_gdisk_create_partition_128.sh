@@ -21,7 +21,10 @@ source "${OET_PATH}"/libs/locallibs/common_lib.sh
 source "${OET_PATH}"/testcases/function-test-mugen/pkgs-test/gdisk/common_lib.sh
 
 function pre_test() {
-    DNF_INSTALL "gdisk parted"
+    # 包名是 gptfdisk（gptfdisk.spec:53 %{_sbindir}/gdisk），仓库里没有 gdisk 包
+    DNF_INSTALL "gptfdisk parted"
+    rpm -q gptfdisk
+    CHECK_RESULT $? 0 0 "gptfdisk is not installed, gdisk(8) is missing"
     get_unused_disk
     [ -z "$unused_disk" ] && echo "no unused disk" && exit 1
 }

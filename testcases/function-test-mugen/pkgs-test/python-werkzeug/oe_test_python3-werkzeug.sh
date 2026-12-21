@@ -21,7 +21,11 @@ source "${OET_PATH}/libs/locallibs/common_lib.sh"
 
 function pre_test() {
     LOG_INFO "Start environmental preparation."
-    DNF_INSTALL "python3-werkzeug procps"
+    # 仓库里的包名是 python-werkzeug（python-werkzeug.spec:9 Name: python-%{srcname}），
+    # python3-werkzeug 只是它的一条 Provides（:25），按 Provides 名当包名装会装不上。
+    DNF_INSTALL "python-werkzeug procps"
+    rpm -q python-werkzeug
+    CHECK_RESULT $? 0 0 "python-werkzeug is not installed, the werkzeug module is missing"
     LOG_INFO "End of environmental preparation!"
 }
 

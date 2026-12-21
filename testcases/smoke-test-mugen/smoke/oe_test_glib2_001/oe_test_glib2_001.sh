@@ -28,8 +28,10 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start testing..."
-    rpm -qa | grep glib2
-    CHECK_RESULT $? 0 0 "The system does not install glib2"
+    # 本仓库的包名是 glib（glib.spec:25 Name: glib），没有 glib2 这个包；
+    # 用 rpm -q 直接问包名，缺包时返 1，断言才会真的红。
+    rpm -q glib
+    CHECK_RESULT $? 0 0 "The glib package (not glib2) is not installed"
     cat<<EOF>test.c
 #include <glib.h>
 int main(void)

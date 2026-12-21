@@ -21,7 +21,11 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 
 function pre_test() {
   LOG_INFO "Start environmental preparation."
-  DNF_INSTALL "rapidjson gcc-c++"
+  # rapidjson 只有 -devel 子包（rapidjson.spec:36 %package devel，头文件与 pkgconfig
+  # 都在 devel 里），主包名在仓库里匹配不到任何二进制包。
+  DNF_INSTALL "rapidjson-devel gcc-c++"
+  rpm -q rapidjson-devel
+  CHECK_RESULT $? 0 0 "rapidjson-devel is not installed, rapidjson headers are missing"
   LOG_INFO "End of environmental preparation!"
 }
 

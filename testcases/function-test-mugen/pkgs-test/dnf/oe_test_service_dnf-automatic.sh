@@ -25,7 +25,12 @@ function pre_test() {
         flag=true
         DNF_REMOVE 1 "cyrus-sasl"
     fi
-    DNF_INSTALL "dnf-automatic dnf5"
+    # dnf-automatic 不是包名：它由 dnf5 交付（dnf5.spec:156 %{_bindir}/dnf-automatic、
+    # :157 %{_unitdir}/dnf-automatic.service）。按不存在的包名安装会静默装不上，
+    # 后续 systemctl start dnf-automatic.service 才报错，看不出是包名问题。
+    DNF_INSTALL "dnf5"
+    rpm -q dnf5
+    CHECK_RESULT $? 0 0 "dnf5 is not installed, dnf-automatic.service is missing"
     service=dnf-automatic.service
     log_time=$(date '+%Y-%m-%d %T')
     status='inactive (dead)'
