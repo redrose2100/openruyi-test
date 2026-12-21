@@ -198,6 +198,33 @@ def check_blob_equality(branches):
     return "mugen.sh blob %s 在 %s 上全等" % (values[0][:8], "/".join(branches))
 
 
+def check_outside_repo():
+    """把脚本自身拷到临时非 git 目录执行，要求退出码非 0（2 = 用法/仓库解析失败）。
+
+    断言的是退出码而不是输出文案：文案会变，静默通过则一定让门禁失效。
+    同时核对它确实报出了 attempted path 与 git 错误原文，避免"随便非零退出"也算过。
+    """
+    import shutil
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = os.path.join(tmp, "check_exect_grace.py")
+        shutil.copyfile(os.path.abspath(__file__), copy)
+        proc = subprocess.run(
+            [sys.executable, copy, "--branches", "mugen", "os", "openruyi"],
+            cwd=tmp,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            timeout=120,
+        )
+        output = proc.stdout.decode("utf-8", "replace")
+    if proc.returncode == 0:
+        raise Fail("在非 git 目录执行时退出码为 0（输出尾部 %r）：门禁会静默失效" % output[-160:])
+    if "not a git repository" not in output:
+        raise Fail("非 git 目录执行虽非零退出，但没有报出 git 错误原文：%r" % output[-160:])
+    return "非 git 目录执行被拒（rc=%d，报出 git 错误原文）" % proc.returncode
+
+
 def run(branches):
     canonical = branches[0]
     text = mugen_sh(canonical)
@@ -264,6 +291,10 @@ def run_self_test():
         "sleep_wait 默认 20 vs 导出 30",
         lambda: check_sleep_wait_default(sleep_wait.replace('get("SLEEP_WAIT_KILL_GRACE", "30")', 'get("SLEEP_WAIT_KILL_GRACE", "20")'), 30),
     )
+
+    # 取不到仓库/文件必须是非零退出：门禁在非 git 目录里静默通过等于失效。
+    # 这是正例（要求"被拒"这一行为成立），不是反例。
+    expect_pass("非 git 目录执行 rc!=0", check_outside_repo)
 
     if failures:
         for failure in failures:
