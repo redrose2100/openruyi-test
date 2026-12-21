@@ -17,6 +17,11 @@ mode≠0 时「相等即失败」。因此只有 actual 与 expect 同时是字�
 比较结果才与运行期无关（恒真或恒假）。
 
 规则：
+  FG000 error   扫描范围内的文件数为 0（`--root` 指错，或在 Windows 上误传
+                `/tmp/...` 这类 MSYS 路径时最常见）。没有文件就没有规则可跑，
+                结果恒为空，等于静默放行。扫描 0 个文件即判红并 rc=1；确需空扫描
+                时必须显式传 `--allow-empty`（rc 仍为 0，并打印
+                `FG000 ok (empty scan allowed)`）。这条在跑任何其它规则之前判定。
   FG001 error   actual/expect 均为字面量且按 mode 计算恒真（永不失败）
                 例：0 0 0（mode 0，相等即通过）、1 0 1（mode 1，不等即通过）、x x 0
   FG002 info    actual/expect 均为字面量且按 mode 计算恒假（永远失败）
@@ -72,6 +77,26 @@ mode≠0 时「相等即失败」。因此只有 actual 与 expect 同时是字�
                 字符串、here-doc 正文、反引号命令替换内部不算；`(...)`、`$(...)`、
                 `{...}` 深度 > 0 的位置不算；`if/elif/else` 分支内的 `exit 0`
                 是有条件跳过，不算。初始不进 baseline（存量应为 0）。
+  FG014 error   **恒通过**形态：actual 与 expect 都是字面整数且相等，且 mode 为 0
+                或缺省（即 `CHECK_RESULT 0 0 0`，也包括 `CHECK_RESULT 0 0`）。
+                common_lib.sh 在 mode=0 时做 `test "$actual"x != "$expect"x`：
+                两边写死且相等 ⇒ 比较恒不成立 ⇒ 断言永远不会失败，与运行期无关。
+                不判（同一个"写死"家族里属于设计意图的形态）：
+                  `1 0 0`、`124 0 0`  —— 期望失败/超时分支，恒红是有意的；
+                  `0 0 1`              —— mode=1 时相等才失败，恒红同样有意
+                                          （xz 压缩级别两处，另有站点豁免兜底）；
+                  首参或次参含 `$?`/`${...}`/`$(...)`/`$var` —— 值运行期才知道。
+                为什么只扫源码、不看日志：`bash -x` 的 trace 会把
+                `CHECK_RESULT $? 0 1` 展开成 `CHECK_RESULT 1 0 1`（$? 那时已经是
+                数字），用日志反推会把全部合法写法判红，必然假阳性；判定必须在
+                源码层做。
+                豁免是**站点级**，锚是「文件 + 该行 strip 后原文」逐字相等，不是行号：
+                行号锚在"前面加一行注释/改缩进"时制造假红，进而诱导人按文件整体豁免；
+                内容锚只在语义/文案真的变了时才红——所以**这两行的文案被改动
+                （例如 level 9 -> level 6）会重新判红，属预期行为**，改文案要同步改
+                FG014_EXEMPTIONS，不允许整文件豁免。当前豁免只有 xz 压缩级别用例的
+                两处"故意恒红"分支（level 9/6 必须大于 level 1，用 mode=1 + actual=0
+                表达）。豁免表里每条都必须写理由。
   CHECK_RESULT 的实参按 shell 词法切分：双引号内嵌套的 `$(...)`、其中的
   再一层双引号、`\"`/`\'` 转义、`awk -F '"'` 都算同一个实参，不按空格裸切。
   包装函数 `CHECK_RESULT "$1" "$2" "$3" "$4"`（实参全是与位置一一对应的
@@ -83,6 +108,7 @@ FG009 只打 WARN：new-findings=<n> 是本次不在基线的条数，baseline-h
 """
 
 import argparse
+import contextlib
 import hashlib
 import io
 import os
@@ -102,6 +128,7 @@ WARNING = "warning"
 INFO = "info"
 
 RULE_SEVERITY = {
+    "FG000": ERROR,
     "FG001": ERROR,
     "FG002": INFO,
     "FG003": ERROR,
@@ -114,10 +141,12 @@ RULE_SEVERITY = {
     "FG011": ERROR,
     "FG012": WARNING,
     "FG013": WARNING,
+    "FG014": ERROR,
     "FG015": ERROR,
 }
 
 RULE_DESC = {
+    "FG000": "no script files were scanned (wrong --root, or a MSYS /tmp/... path on Windows); an empty scan silently passes every rule",
     "FG001": "literal actual/expect with mode makes the comparison always true; the assertion can never fail",
     "FG002": "literal actual/expect with mode makes the comparison always false; the assertion always records a failure",
     "FG003": "actual is $? but the previous statement is echo/true/printf/LOG_*/: which cannot fail meaningfully",
@@ -130,8 +159,33 @@ RULE_DESC = {
     "FG011": "`exit 0` in pre_test() makes mugen record the case as passed even though the environment check failed and nothing was tested",
     "FG012": "CHECK_RESULT has no failure message (1/2 arguments or 3 with an integer mode); defaults make the assertion work but failures are undiagnosable",
     "FG013": "FG008 (non-integer mode) plus a quoted string expect: the else-branch string comparison never holds for a numeric actual, so the assertion always passes (sufficient, not necessary)",
+    "FG014": "always-pass shape: actual and expect are the same literal integer and mode is 0 (or omitted), so `test actual != expect` is constantly false and the assertion can never fail",
     "FG015": "`exit 0` at bracket depth 0 in pre_test() makes mugen record the case as passed without testing anything",
 }
+
+# FG014 的站点级豁免：(文件, 该行 strip 后原文, 理由)。
+# 锚必须是行原文而不是行号：行号锚随"加一行注释/改缩进"失效，会制造假红。
+# 文案改动 = 语义/文案真的变了 ⇒ 重新判红，属预期行为，改文案时同步改这张表。
+# 不允许按文件整体豁免：一个文件里只要有一处真正的恒通过断言，就必须被抓住。
+# 注意：FG014 已收窄为"恒通过"形态，下面两条 `0 0 1`（mode=1，属"故意恒红"）
+# 本来就不会被规则命中；保留它们是站点级白纸黑字 + 将来放宽规则时的兜底，
+# 同时死条目检查（行原文找不到即 FAIL）保证它们不会腐烂成"看起来在豁免"。
+FG014_EXEMPTIONS = (
+    (
+        "testcases/function-test-mugen/pkgs-test/xz/oe_test_xz_compression_level.sh",
+        'CHECK_RESULT 0 0 1 "level 9 output is larger than level 1"',
+        "level 9 输出须大于 level 1；mode=1 + actual=0 ⇒ 故意恒红",
+    ),
+    (
+        "testcases/function-test-mugen/pkgs-test/xz/oe_test_xz_compression_level.sh",
+        'CHECK_RESULT 0 0 1 "level 6 output is larger than level 1"',
+        "level 6 输出须大于 level 1；同上",
+    ),
+)
+
+# FG014 扫描范围：用例 + 共享 lib（libs/ 下的 CHECK_RESULT 包装与公共断言同样适用）
+FG014_TARGET_DIRS = ("testcases", "libs")
+
 
 # 这些命令的退出码恒为 0（或与断言无关），紧跟其后的 `CHECK_RESULT $?` 必然通过
 VACUOUS_COMMANDS = frozenset(
@@ -1175,6 +1229,65 @@ def analyze_file(rel_path, content):
     return findings
 
 
+def fg014_findings(pairs, exemptions=FG014_EXEMPTIONS):
+    """FG014：恒通过形态 —— actual/expect 都是字面整数且相等，mode 为 0 或缺省。
+
+    这个形态在 common_lib.sh 里是 `test "$actual"x != "$expect"x`：
+    actual 与 expect 写死且相等 ⇒ 比较恒不成立 ⇒ 断言永远不会失败，
+    与运行期彻底无关（没说 mode=1 时相反：那时相等才失败，`0 0 1` 是"故意恒红"，
+    属设计意图，不判；`1 0 0` / `124 0 0` 同理是"期望失败"，也不判）。
+
+    只看源码，不看 `bash -x` 日志：日志里 `CHECK_RESULT $? 0 1` 展开后长得跟
+    `CHECK_RESULT 1 0 1` 一模一样，用它反推必然误伤合法写法。
+    exemptions 是站点级豁免：(rel_path, 该行 strip 后原文)；逐字相等才放过，
+    行号变化（前面加注释、改缩进）不影响豁免，文案变化则重新判红。
+    """
+    exempt = set((path, text) for path, text, _reason in exemptions)
+    findings = []
+    for rel_path, content in pairs:
+        for idx, raw in enumerate(content.splitlines()):
+            line = raw.rstrip("\r")
+            code = strip_comment(line)
+            match = CHECK_RE.search(code)
+            if not match:
+                continue
+            if not _invocation_prefix_ok(code[:match.start()]):
+                continue
+            args = split_check_args(code, match.end())
+            if len(args) < 2:
+                continue
+            actual = literal_of(args[0])
+            expect = literal_of(args[1])
+            if actual is None or expect is None:
+                continue
+            if not (INT_RE.match(actual.strip()) and INT_RE.match(expect.strip())):
+                continue
+            if actual.strip() != expect.strip():
+                continue
+            # 第三参（mode）：缺省即 ${3-0}=0；显式写别的值就不属于恒通过形态
+            if len(args) > 2:
+                mode_literal = literal_of(args[2])
+                if mode_literal is None or mode_literal.strip() != "0":
+                    continue
+            text = line.strip()
+            if (rel_path, text) in exempt:
+                continue
+            findings.append(
+                Finding(
+                    rel_path,
+                    idx + 1,
+                    "FG014",
+                    "actual and expect are both the literal %s and mode is 0, so "
+                    "`test \"$actual\"x != \"$expect\"x` is constantly false and the "
+                    "assertion can never fail: %s"
+                    % (actual.strip(), _quote_names(code)),
+                    # 内容指纹：行号漂移不移动记账位置，文案变了才变
+                    fingerprint="FG014:%s:%s" % (rel_path, text),
+                )
+            )
+    return findings
+
+
 def _line_grep_usage(code):
     """逐条 grep 调用返回 (negated, invert, count)，能下探到 $(...) 内部。"""
     for match in re.finditer(r"(?<![A-Za-z0-9_])!?\s*grep\b([^|;)]*)", code):
@@ -1419,26 +1532,29 @@ def run_git(root, git_args):
     return result.stdout.decode("utf-8", "replace")
 
 
-def list_worktree_files(root):
-    base = os.path.join(root, TARGET_DIR)
+def list_worktree_files(root, targets=(TARGET_DIR,)):
     paths = []
-    for dirpath, dirnames, filenames in os.walk(base):
-        dirnames.sort()
-        for name in filenames:
-            if name.endswith(SCRIPT_SUFFIX):
-                full = os.path.join(dirpath, name)
-                paths.append(os.path.relpath(full, root).replace(os.sep, "/"))
+    for target in targets:
+        base = os.path.join(root, target)
+        if not os.path.isdir(base):
+            continue
+        for dirpath, dirnames, filenames in os.walk(base):
+            dirnames.sort()
+            for name in filenames:
+                if name.endswith(SCRIPT_SUFFIX):
+                    full = os.path.join(dirpath, name)
+                    paths.append(os.path.relpath(full, root).replace(os.sep, "/"))
     return sorted(paths)
 
 
-def read_rev_tree(root, rev):
+def read_rev_tree(root, rev, targets=(TARGET_DIR,)):
     """一次性取出某个 revision 的 testcases 树，返回 [(rel_path, content)]。
 
     逐文件 `git show rev:path` 在 3000+ 文件的旧树上要几千次进程，
     这里改成单次 `git archive` + tarfile 解包，只读不落盘。
     """
     result = subprocess.run(
-        ["git", "-C", root, "archive", "--format=tar", rev, "--", TARGET_DIR],
+        ["git", "-C", root, "archive", "--format=tar", rev, "--"] + list(targets),
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         check=False,
@@ -1510,8 +1626,9 @@ def collect_diff_added(root, diff_base):
     )
     parse_diff_added(run_git(root, ["diff", "-U0", "--no-color", "HEAD"]), added)
     untracked = run_git(root, ["ls-files", "--others", "--exclude-standard"]).splitlines()
+    scan_prefixes = tuple(one + "/" for one in FG014_TARGET_DIRS)
     for rel_path in untracked:
-        if not rel_path.startswith(TARGET_DIR + "/") or not rel_path.endswith(SCRIPT_SUFFIX):
+        if not rel_path.startswith(scan_prefixes) or not rel_path.endswith(SCRIPT_SUFFIX):
             continue
         with open(os.path.join(root, rel_path), "r", encoding="utf-8", errors="replace") as handle:
             for line_no, _ in enumerate(handle, 1):
@@ -1530,14 +1647,7 @@ def load_baseline(path):
     return entries
 
 
-def regen_baseline(root, target, rev):
-    if rev:
-        pairs = read_rev_tree(root, rev)
-        commit = run_git(root, ["rev-parse", rev]).strip()
-    else:
-        paths = list_worktree_files(root)
-        pairs = [(path, read_worktree_file(root, path)) for path in paths]
-        commit = run_git(root, ["rev-parse", "HEAD"]).strip()
+def regen_baseline(target, commit, pairs):
     findings, _ = scan_files(pairs)
     # error 级进 baseline（棘轮只减不增），FG009 的存量也一并记账：
     # 它按指纹而不是行号记账，所以挪动注释、增加行都不会让存量变成"新引入"。
@@ -2204,6 +2314,10 @@ def run_self_test():
             "sample counts: FG015=%d (%s)"
             % (len(FG015_SELF_TEST), ", ".join(sorted(FG015_SELF_TEST)))
         )
+
+        # FG014 的自测放在最后写：它要另造 fixtures，早写会污染上面按文件名的断言
+        _self_test_fg014(temp_root, failures)
+        _self_test_fg000(failures)
     finally:
         shutil.rmtree(temp_root, ignore_errors=True)
 
@@ -2216,6 +2330,276 @@ def run_self_test():
     return 0
 
 
+# FG014 自测用的站点级豁免：只豁免这一行原文，用来证明"豁免按内容、不按行号"。
+FG014_SELFTEST_EXEMPTIONS = (
+    (
+        "testcases/selftest/fg014_exempt.sh",
+        'CHECK_RESULT 0 0 0 "level 9 output is larger than level 1"',
+        "self-test: 与 xz 豁免同形态（恒通过，但被站点豁免）",
+    ),
+)
+
+
+def _self_test_fg014(temp_root, failures):
+    """FG014：恒通过形态判红；`$?`/`1 0 0`/`124 0 0` 判绿；豁免按内容不按行号。"""
+    base = os.path.join(temp_root, TARGET_DIR, "selftest")
+    exempt_name = "fg014_exempt.sh"
+    other_name = "fg014_other.sh"
+    dollar_name = "fg014_dollar.sh"
+    expect_fail_name = "fg014_expect_fail.sh"
+    libs_base = os.path.join(temp_root, "libs")
+    os.makedirs(libs_base, exist_ok=True)
+
+    _write_sample(
+        base,
+        other_name,
+        [
+            "function run_test() {",
+            '    CHECK_RESULT 0 0 0 "same shape, other file, no exemption"',
+            "}",
+        ],
+    )
+    _write_sample(
+        base,
+        exempt_name,
+        [
+            "# 豁免锚是行原文：这一行是注释，改了行号也不影响",
+            "function run_test() {",
+            '    CHECK_RESULT 0 0 0 "level 9 output is larger than level 1"',
+            "}",
+        ],
+    )
+    _write_sample(
+        base,
+        dollar_name,
+        [
+            "function run_test() {",
+            '    CHECK_RESULT $? 0 1 "legit"',
+            '    CHECK_RESULT "$rc" 0 1 "legit too"',
+            "}",
+        ],
+    )
+    # po 指定的两类"期望失败"形态：写死但是恒红，属设计意图，必须绿
+    _write_sample(
+        base,
+        expect_fail_name,
+        [
+            "function run_test() {",
+            '    CHECK_RESULT 1 0 0 "expected failure branch"',
+            '    CHECK_RESULT 124 0 0 "timeout branch"',
+            '    CHECK_RESULT 0 0 1 "mode=1 means equal fails"',
+            "}",
+        ],
+    )
+    _write_sample(
+        libs_base,
+        "fg014_lib.sh",
+        [
+            "function helper() {",
+            "    CHECK_RESULT 0 0 0",
+            "}",
+        ],
+    )
+
+    def scan():
+        pairs = [
+            (path, read_worktree_file(temp_root, path))
+            for path in list_worktree_files(temp_root, FG014_TARGET_DIRS)
+        ]
+        return fg014_findings(pairs, FG014_SELFTEST_EXEMPTIONS)
+
+    def hits_for(name):
+        return [item for item in scan() if os.path.basename(item.path) == name]
+
+    # 1) 正例：其它文件里的恒通过形态必须红（证明豁免是站点级，不是模式级）
+    other_hits = hits_for(other_name)
+    if len(other_hits) == 1 and other_hits[0].severity == ERROR:
+        print(
+            "FG014 ok (always-pass shape flagged)"
+        )
+    else:
+        failures.append(
+            "FG014 positive sample: expected one error in %s, got %s"
+            % (other_name, "; ".join(item.format() for item in other_hits) or "none")
+        )
+
+    # 2) 例外：被豁免的原文（此处行号是 4，说明豁免与行号无关）
+    exempt_hits = hits_for(exempt_name)
+    if not exempt_hits:
+        print("FG014 ok (exempted line is green, anchored on the source text, not the line number)")
+    else:
+        failures.append(
+            "FG014 exemption sample: expected no hit in %s, got %s"
+            % (exempt_name, "; ".join(item.format() for item in exempt_hits))
+        )
+
+    # 3) 反例：`$?` / `"$rc"` 不是字面量，不扫
+    dollar_hits = hits_for(dollar_name)
+    if not dollar_hits:
+        print("FG014 ok (`CHECK_RESULT $? 0 1` and `\"$rc\" 0 1` are not scanned)")
+    else:
+        failures.append(
+            "FG014 negative sample: runtime values must not be scanned, got %s"
+            % "; ".join(item.format() for item in dollar_hits)
+        )
+
+    # 4) po 指定的两类"故意恒红"必须绿：`1 0 0`、`124 0 0`（外加 `0 0 1`）
+    expect_fail_hits = hits_for(expect_fail_name)
+    if not expect_fail_hits:
+        print("FG014 ok (`1 0 0`, `124 0 0`, `0 0 1` are green: intentional always-fail)")
+    else:
+        failures.append(
+            "FG014 intentional-always-fail sample: expected no hit in %s, got %s"
+            % (expect_fail_name, "; ".join(item.format() for item in expect_fail_hits))
+        )
+
+    # 5) 行号漂移：在豁免行前面再插一行注释，行号变了仍必须绿
+    _write_sample(
+        base,
+        exempt_name,
+        [
+            "# 再插一行：行号从 4 变成 5",
+            "# 豁免锚是行原文：改了行号也不影响",
+            "function run_test() {",
+            '    CHECK_RESULT 0 0 0 "level 9 output is larger than level 1"',
+            "}",
+        ],
+    )
+    shifted = hits_for(exempt_name)
+    if not shifted:
+        print("FG014 ok (inserting a comment line above the exemption keeps it green)")
+    else:
+        failures.append(
+            "FG014 line-shift sample: expected no hit after the line number changed, got %s"
+            % "; ".join(item.format() for item in shifted)
+        )
+
+    # 6) 文案改动 ⇒ 重新判红（预期行为：改文案必须同步改豁免）
+    _write_sample(
+        base,
+        exempt_name,
+        [
+            "# 再插一行：行号从 4 变成 5",
+            "# 豁免锚是行原文：改了行号也不影响",
+            "function run_test() {",
+            '    CHECK_RESULT 0 0 0 "level 6 output is larger than level 1"',
+            "}",
+        ],
+    )
+    changed = hits_for(exempt_name)
+    if len(changed) == 1:
+        print("FG014 ok (changing the exemption text turns it red again, as documented)")
+    else:
+        failures.append(
+            "FG014 changed-text sample: expected the edited line to be flagged again, got %s"
+            % ("; ".join(item.format() for item in changed) or "none")
+        )
+
+    # 7) mode 省略（`CHECK_RESULT 0 0`）同样属于恒通过，必须红
+    _write_sample(
+        base,
+        "fg014_no_mode.sh",
+        [
+            "function run_test() {",
+            "    CHECK_RESULT 0 0",
+            "}",
+        ],
+    )
+    no_mode = hits_for("fg014_no_mode.sh")
+    if len(no_mode) == 1:
+        print("FG014 ok (`CHECK_RESULT 0 0` with the omitted mode is red too)")
+    else:
+        failures.append(
+            "FG014 omitted-mode sample: expected one hit, got %s"
+            % ("; ".join(item.format() for item in no_mode) or "none")
+        )
+
+    # 8) libs/ 也在扫描范围
+    lib_hits = [
+        item for item in scan() if item.path.startswith("libs/")
+    ]
+    if len(lib_hits) == 1 and lib_hits[0].line == 3:
+        print("FG014 ok (%s:%d flagged, libs/ is in scope)" % (lib_hits[0].path, lib_hits[0].line))
+    else:
+        failures.append(
+            "FG014 libs sample: expected one hit under libs/, got %s"
+            % ("; ".join(item.format() for item in lib_hits) or "none")
+        )
+
+    # 9) 真实豁免必须活的、且真的绿：读仓库里的 xz 用例
+    repo_root = _find_repo_root(os.path.dirname(os.path.abspath(__file__)))
+    by_path = {}
+    missing = []
+    for path, text, _reason in FG014_EXEMPTIONS:
+        full = os.path.join(repo_root, path)
+        if not os.path.isfile(full):
+            # openruyi/os 这类分支没有 mugen 用例树：脚本三支共用，缺文件时只跳过
+            # 真实树校验，不能因此判 self-test 失败。文件存在时死条目检查照旧。
+            missing.append(path)
+            continue
+        content = read_worktree_file(repo_root, path)
+        by_path[path] = content
+        source_lines = [one.strip() for one in content.splitlines()]
+        if text not in source_lines:
+            failures.append(
+                "FG014 dead exemption (the source line is gone or was reworded): %s: %s"
+                % (path, text)
+            )
+    real_hits = fg014_findings(list(by_path.items()), FG014_EXEMPTIONS)
+    exempt_texts = set(text for _p, text, _r in FG014_EXEMPTIONS)
+    leaked = [
+        item
+        for item in real_hits
+        if item.fingerprint.split(":", 2)[2].strip() in exempt_texts
+    ]
+    if leaked:
+        failures.append(
+            "FG014 real exemptions must be green, got %s"
+            % "; ".join(item.format() for item in leaked)
+        )
+    elif missing:
+        print(
+            "FG014 ok (exemption files absent in this tree, real-tree check skipped: %s)"
+            % ", ".join(sorted(set(missing)))
+        )
+    else:
+        print(
+            "FG014 ok (the two xz exemption lines are green on the real tree; "
+            "%d always-pass site(s) in the same file are judged by the rule)" % len(real_hits)
+        )
+
+
+def _self_test_fg000(failures):
+    """FG000：空树默认 rc=1 并报 FG000；显式 --allow-empty 时 rc=0。"""
+    empty_root = tempfile.mkdtemp(prefix="false-green-empty-")
+    try:
+        captured = io.StringIO()
+        with contextlib.redirect_stdout(captured), contextlib.redirect_stderr(captured):
+            rc = main(["--root", empty_root])
+        output = captured.getvalue()
+        if rc == 1 and "FG000" in output and "no files scanned" in output:
+            print("FG000 ok (empty tree fails with rc=1)")
+        else:
+            failures.append(
+                "FG000 empty tree: expected rc=1 with a FG000 message, got rc=%d output=%r"
+                % (rc, output.strip())
+            )
+
+        captured = io.StringIO()
+        with contextlib.redirect_stdout(captured), contextlib.redirect_stderr(captured):
+            rc = main(["--root", empty_root, "--allow-empty"])
+        output = captured.getvalue()
+        if rc == 0 and "FG000 ok (empty scan allowed)" in output:
+            print("FG000 ok (empty tree passes with --allow-empty)")
+        else:
+            failures.append(
+                "FG000 --allow-empty: expected rc=0 with the FG000 ok line, got rc=%d output=%r"
+                % (rc, output.strip())
+            )
+    finally:
+        shutil.rmtree(empty_root, ignore_errors=True)
+
+
 def build_parser():
     parser = argparse.ArgumentParser(
         description="scan mugen scripts for false-green CHECK_RESULT patterns"
@@ -2223,6 +2607,11 @@ def build_parser():
     parser.add_argument("--root", help="repository root (defaults to the script's repository)")
     parser.add_argument("--rev", help="scan the tree of a git revision instead of the worktree")
     parser.add_argument("--self-test", action="store_true", help="run built-in rule self tests")
+    parser.add_argument(
+        "--allow-empty",
+        action="store_true",
+        help="treat a scan of zero files as OK (prints `FG000 ok (empty scan allowed)`)",
+    )
     parser.add_argument("--regen-baseline", metavar="FILE", help="write a path:line:RULE_ID baseline")
     parser.add_argument("--baseline", metavar="FILE", help="baseline file; hits are skipped")
     parser.add_argument(
@@ -2255,17 +2644,9 @@ def main(argv=None):
     root = os.path.abspath(
         args.root or _find_repo_root(os.path.dirname(os.path.abspath(__file__)))
     )
-    if not os.path.isdir(os.path.join(root, TARGET_DIR)):
-        sys.stderr.write("ERROR %s has no %s directory\n" % (root, TARGET_DIR))
-        return 2
     if args.rev and args.diff_base:
         sys.stderr.write("ERROR --rev and --diff-base cannot be combined\n")
         return 2
-
-    if args.regen_baseline:
-        count = regen_baseline(root, args.regen_baseline, args.rev)
-        print("wrote baseline %s: %d error-level entr(y/ies)" % (args.regen_baseline, count))
-        return 0
 
     if args.rev:
         pairs = read_rev_tree(root, args.rev)
@@ -2274,10 +2655,43 @@ def main(argv=None):
         paths = list_worktree_files(root)
         pairs = [(path, read_worktree_file(root, path)) for path in paths]
         scope = "full scan"
+
+    # FG000：空扫描必须在跑任何规则之前失败。没有文件时所有规则都"通过"，
+    # 这恰恰是最危险的假绿（--root 指错、Windows 上误传 MSYS 路径都会走到这里）。
+    if not pairs:
+        if not args.allow_empty:
+            sys.stdout.write(
+                "ERROR FG000 no files scanned under %s (check --root path; "
+                "on Windows pass E:\\..., not /tmp/...)\n" % root
+            )
+            return 1
+        print("FG000 ok (empty scan allowed)")
+
+    if args.regen_baseline:
+        if args.rev:
+            commit = run_git(root, ["rev-parse", args.rev]).strip()
+        else:
+            commit = run_git(root, ["rev-parse", "HEAD"]).strip()
+        count = regen_baseline(args.regen_baseline, commit, pairs)
+        print("wrote baseline %s: %d error-level entr(y/ies)" % (args.regen_baseline, count))
+        return 0
+
     if args.diff_base:
         scope = "diff-base %s (error verdict limited to added lines)" % args.diff_base
 
     findings, calls = scan_files(pairs)
+
+    # FG014 的扫描范围比其它规则宽（还要看 libs/）：它自己取树，单独归并，
+    # 不改变 FG001~FG013 只扫 testcases 的既有口径。
+    if args.rev:
+        fg014_pairs = read_rev_tree(root, args.rev, FG014_TARGET_DIRS)
+    else:
+        fg014_pairs = [
+            (path, read_worktree_file(root, path))
+            for path in list_worktree_files(root, FG014_TARGET_DIRS)
+        ]
+    findings.extend(fg014_findings(fg014_pairs))
+    findings.sort(key=lambda item: (item.path, item.line, item.rule))
 
     if args.diff_base:
         added = collect_diff_added(root, args.diff_base)
