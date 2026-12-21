@@ -49,11 +49,11 @@ function run_test() {
     local header_path
     header_path=$(pkg-config --cflags-only-I libpcap 2>/dev/null | sed 's/-I//')
     if [ -n "$header_path" ] && [ -f "${header_path}/pcap.h" ]; then
-        CHECK_RESULT 0 0 0 "libpcap header file found via pkg-config"
+        LOG_INFO "libpcap header file found via pkg-config"
     elif [ -f /usr/include/pcap/pcap.h ]; then
-        CHECK_RESULT 0 0 0 "libpcap header file found at /usr/include/pcap/pcap.h"
+        LOG_INFO "libpcap header file found at /usr/include/pcap/pcap.h"
     elif [ -f /usr/include/pcap.h ]; then
-        CHECK_RESULT 0 0 0 "libpcap header file found at /usr/include/pcap.h"
+        LOG_INFO "libpcap header file found at /usr/include/pcap.h"
     else
         CHECK_RESULT 1 0 0 "libpcap header file not found"
     fi

@@ -59,7 +59,7 @@ function run_test() {
     # 空 profile 会输出 "No requirements are specified"，基于底座 profile 时则会
     # 复制其 REQUIREMENTS 内容，两种输出都算正常。
     if authselect requirements custom/test 2>&1 | grep -q "No requirements are specified"; then
-        CHECK_RESULT 0 0 0
+        LOG_INFO "authselect requirements reports no custom requirements (empty profile)"
     elif authselect requirements custom/test >/dev/null 2>&1; then
         LOG_WARN "skip: the base profile ships REQUIREMENTS, empty-requirements assertion not executed."
     else

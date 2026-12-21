@@ -91,7 +91,7 @@ function run_test() {
 	CHECK_RESULT $?
 	num_user=$(cat rebootlog1 | grep -iE "test1|test2|${NODE2_USER}" | awk '{print$1}' | sort -u | wc -l)
 	if [ "${num_user}" -eq 3 ]; then
-		CHECK_RESULT 0 0 0
+		LOG_INFO "num_user -eq 3 holds: all three login records found in rebootlog1"
 	elif [ "${num_user}" -ge 1 ]; then
 		# 部分登录可能未被记录（pam_wtmpdb 未启用等），记录现状但不判失败。
 		LOG_WARN "skip: only ${num_user} of 3 login records found in rebootlog1, full-login assertion not executed."

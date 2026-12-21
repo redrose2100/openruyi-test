@@ -36,7 +36,7 @@ function run_test() {
     # 记录，last -x 只会打印登录会话。这里只校验 last -x 可正常执行且有输出，
     # 特殊记录是否存在按其内容决定是否校验。
     if last -x >/dev/null 2>&1; then
-        CHECK_RESULT 0 0 0
+        LOG_INFO "last -x ran successfully (exit 0)"
         if last -x 2>/dev/null | grep -qE "runlevel|lvl|crash|shutdown"; then
             last -x | grep -E "runlevel|lvl|crash|shutdown"
             CHECK_RESULT $? 0 0 "last -x option result fail"

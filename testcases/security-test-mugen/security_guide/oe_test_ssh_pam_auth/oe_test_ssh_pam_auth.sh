@@ -116,12 +116,12 @@ EOF1
     # logins only reach the journal (identifier "sshd-session") and btmp.
     # Accept a record from any of the three sources.
     if grep -qiE "Failed password|authentication failure" /var/log/secure 2>/dev/null; then
-        CHECK_RESULT 0 0 0 "the failed login was recorded in /var/log/secure"
+        LOG_INFO "the failed login was recorded in /var/log/secure"
     elif journalctl --since "-2min" --no-pager 2>/dev/null |
         grep -qiE "Failed password|Invalid user|authentication failure"; then
-        CHECK_RESULT 0 0 0 "the failed login was recorded in the journal"
+        LOG_INFO "the failed login was recorded in the journal"
     elif lastb 2>/dev/null | grep -qi testuser; then
-        CHECK_RESULT 0 0 0 "the failed login was recorded in the btmp accounting file"
+        LOG_INFO "the failed login was recorded in the btmp accounting file"
     else
         CHECK_RESULT 1 0 0 "the failed login was not recorded by PAM"
     fi

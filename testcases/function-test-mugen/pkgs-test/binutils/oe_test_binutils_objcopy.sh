@@ -47,7 +47,7 @@ function run_test() {
     LOG_INFO "Start to run test."
     g++ -Wl,-Map=${path}/test.map -g ${path}/test.cpp -o ${path}/testfile
     if [ -f "${path}/testfile" ] && [ -f "${path}/test.map" ]; then
-        CHECK_RESULT 0 0 0 "compile output present: testfile and test.map"
+        LOG_INFO "compile output present: testfile and test.map"
     else
         CHECK_RESULT 1 0 0 "Compilation failure"
     fi

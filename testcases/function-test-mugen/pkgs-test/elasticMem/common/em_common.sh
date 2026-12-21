@@ -251,7 +251,7 @@ em_assert_not_log_contains() {
     if em_log_window | grep -q -- "$pattern" 2>/dev/null; then
         CHECK_RESULT 1 0 0 "$msg"
     else
-        CHECK_RESULT 0 0 0 "$msg"
+        LOG_INFO "$msg"
     fi
 }
 
