@@ -274,6 +274,15 @@ def is_missing_package(text):
 
 
 DNF_RETRY_ATTEMPTS = 3
+
+# 元数据过期（仓库重建后旧 release 的 repomd/primary 已 404）的失败特征。
+# 命中后必须无视 sentinel 强制刷新一次元数据，再重试安装一次。
+DNF_STALE_METADATA_MARKERS = (
+    "Status code: 404",
+    "All mirrors were tried",
+    "Cannot download",
+)
+
 DNF_TRANSIENT_MARKERS = (
     "failed to download",
     "cannot download",
@@ -301,6 +310,21 @@ def is_dnf_conflict(text):
     ) or ("冲突" in text and "无法为该任务安装最佳候选" in text)
 
 
+def is_stale_metadata_failure(text):
+    """判断 dnf 失败是否由过期元数据（旧 release 已 404）导致。"""
+    if not text:
+        return False
+    return any(marker in text for marker in DNF_STALE_METADATA_MARKERS)
+
+
+def stale_metadata_failed_url(text):
+    """从 dnf 输出提取 `Status code: 404 for <URL>` 中的 URL，原样返回。"""
+    matched = re.search(r"Status code: 404 for (\S+)", str(text or ""))
+    if matched:
+        return matched.group(1)
+    return ""
+
+
 def is_transient_dnf_failure(text):
     """判断 dnf 失败是否值得重试；缺包、冲突等确定性错误不重试。"""
     if not text or is_missing_package(text) or is_dnf_conflict(text):
@@ -320,26 +344,33 @@ def log_dnf_failure(pkgs, exitcode, result):
     )
 
 
-def _dnf_makecache_once(func, conn=None, node=1):
+def _dnf_makecache_once(func, conn=None, node=1, force=False):
     """在目标机刷新 dnf 元数据，sentinel 命中则跳过.
 
     Args:
         func: 命令执行函数，签名等价于 func(conn=..., cmd=..., timeout=...)
         conn: 远端连接；本地为 None
         node: 节点号，仅用于日志
+        force: True 时无视 sentinel 强制刷新（安装遇 404 后使用）
 
     Returns:
         [int]: 0 表示元数据可用；非 0 表示刷新失败，调用方必须放弃安装
     """
     sentinel = DNF_METADATA_SENTINEL
     # 一次往返里完成 sentinel 检查、刷新和 touch；marker 行带回刷新耗时。
-    cmd = (
-        "if [ -e " + sentinel + " ]; then echo MUGEN_DNF_CACHE_HIT; else "
+    refresh_cmd = (
         "t0=$(date +%s); timeout " + str(MAKECACHE_TIMEOUT) + " dnf makecache --refresh; rc=$?; "
         '[ "$rc" -eq 0 ] || exit "$rc"; '
         "touch " + sentinel + "; "
-        'echo "MUGEN_DNF_CACHE_REFRESHED $(($(date +%s) - t0))"; fi'
+        'echo "MUGEN_DNF_CACHE_REFRESHED $(($(date +%s) - t0))"'
     )
+    if force:
+        cmd = refresh_cmd
+    else:
+        cmd = (
+            "if [ -e " + sentinel + " ]; then echo MUGEN_DNF_CACHE_HIT; else "
+            + refresh_cmd + "; fi"
+        )
     started = time.monotonic()
     exitcode, result = func(conn=conn, cmd=cmd, timeout=MAKECACHE_TRANSPORT_TIMEOUT)
     output = str(result or "")
@@ -477,12 +508,36 @@ def rpm_install(pkgs, node=1, tmpfile=""):
         depList = ""
 
     attempts = DNF_RETRY_ATTEMPTS
+    install_cmd = "dnf --setopt=retries=3 --setopt=timeout=60 -y install " + pkgs
     for attempt in range(1, attempts + 1):
-        exitcode, result = func(
-            conn=conn,
-            cmd="dnf --setopt=retries=3 --setopt=timeout=60 -y install " + pkgs,
-        )
+        exitcode, result = func(conn=conn, cmd=install_cmd)
         if exitcode == 0:
+            if attempt == 1:
+                mugen_log.logging("info", "dnf install ok on first attempt")
+            break
+        if attempt == 1 and is_stale_metadata_failure(result):
+            failed_url = stale_metadata_failed_url(result)
+            if failed_url:
+                mugen_log.logging("info", "failed_url=%s" % failed_url)
+            # sentinel 只保证本机刷新过，不能保证刷新后的元数据没过期
+            # （仓库重建后旧 release 仍会 404），这里强制再刷新一次。
+            if _dnf_makecache_once(func, conn=conn, node=node, force=True) != 0:
+                mugen_log.logging(
+                    "error", "dnf metadata refresh failed, not retrying install"
+                )
+                break
+            exitcode, result = func(conn=conn, cmd=install_cmd)
+            if exitcode == 0:
+                mugen_log.logging(
+                    "info",
+                    "dnf install succeeded after metadata refresh and retry",
+                )
+            else:
+                mugen_log.logging("error", "refreshed and retried, still failing")
+                mugen_log.logging(
+                    "warn",
+                    "metadata still stale after refresh: repo repodata lags behind files; classified as environment, not a script bug",
+                )
             break
         if is_missing_package(result) or is_dnf_conflict(result):
             break
