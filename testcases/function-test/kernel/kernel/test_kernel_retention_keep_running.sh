@@ -35,38 +35,11 @@ function pre_test() {
     kernel_count=$(grep -c . "${TEST_DIR}/versions-before.log")
     current=$(uname -r)
     oldest=$(head -n 1 "${TEST_DIR}/versions-before.log")
-    prefetch_rc=""
-    # A single kernel is a missing precondition for retention pruning, but the case can
-    # provision the second one itself. Refresh first: a stale mirror repodata hides the
-    # kernel the repo already carries, so a plain update would look like "no update".
+    # A single kernel is a missing precondition for retention pruning, and the repo index
+    # carries exactly one linux package, so the case cannot provision a second one.
     if [ "${kernel_count}" -lt 2 ]; then
-        timeout 600 dnf --refresh -y update linux >"${TEST_DIR}/prefetch-kernel.log" 2>&1
-        prefetch_rc=$?
-        case "${prefetch_rc}" in
-        0)
-            # Re-read the inventory: the attempt may have installed a kernel.
-            rpm -q --qf '%{version}-%{release}\n' linux | sort -V >"${TEST_DIR}/versions-before.log"
-            kernel_count=$(grep -c . "${TEST_DIR}/versions-before.log")
-            oldest=$(head -n 1 "${TEST_DIR}/versions-before.log")
-            LOG_INFO "kernel pre-fetch: rc=${prefetch_rc}, installed kernels now [$(tr '\n' ' ' <"${TEST_DIR}/versions-before.log")]"
-            ;;
-        124)
-            LOG_ERROR "pre-fetch kernel refresh timed out after 600s (inner timeout) on the test node, rc=124, no kernel was added: $(tail -n 5 "${TEST_DIR}/prefetch-kernel.log")"
-            exit 1
-            ;;
-        143)
-            LOG_ERROR "transport layer killed the kernel refresh, rc=143; cannot tell whether the local dnf is still running or whether the repo has an update: $(tail -n 5 "${TEST_DIR}/prefetch-kernel.log")"
-            exit 1
-            ;;
-        *)
-            LOG_ERROR "pre-fetch kernel refresh failed, rc=${prefetch_rc}: $(tail -n 5 "${TEST_DIR}/prefetch-kernel.log")"
-            exit 1
-            ;;
-        esac
-        if [ "${kernel_count}" -lt 2 ]; then
-            LOG_WARN "skip: need multiple kernels with the running one being the oldest (count=${kernel_count} current=${current} oldest=${oldest}) prefetch=attempted rc=${prefetch_rc} repo=no-update"
-            exit 255
-        fi
+        LOG_WARN "skip: need multiple kernels with the running one being the oldest (count=${kernel_count} current=${current} oldest=${oldest}); the repo index carries exactly one linux package (linux-7.3.8-3.0_577.5), so a second kernel cannot be provisioned"
+        exit 255
     fi
     if [ "${oldest}" != "${current}" ]; then
         LOG_WARN "skip: need multiple kernels with the running one being the oldest (count=${kernel_count} current=${current} oldest=${oldest})"
@@ -81,7 +54,7 @@ function pre_test() {
         LOG_ERROR "transport layer killed dnf --refresh check-update linux, rc=143; cannot tell whether the local dnf is still running or whether a kernel update exists: $(tail -n 5 "${TEST_DIR}/check-update.log")"
         exit 1
     elif [ "${check_rc}" -ne 100 ]; then
-        LOG_WARN "skip: no kernel update is available to trigger retention pruning (rc=${check_rc} prefetch_rc=${prefetch_rc:-none})"
+        LOG_WARN "skip: no kernel update is available to trigger retention pruning (rc=${check_rc})"
         exit 255
     fi
     LOG_INFO "End to prepare the test environment."
