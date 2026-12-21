@@ -50,6 +50,18 @@ function run_test() {
     LOG_INFO "diag: chronyd show raw: ${show_raw}"
     LOG_INFO "diag: chronyd show keys: $(systemctl show chronyd 2>/dev/null | grep -cE '^(ConditionResult|Result)=') (2=两个 key 都存在, 1/0=缺)"
     cond=$(printf '%s\n' "${show_raw}" | tr '|' ' ')
+    # 三态显式标出：keys 回答“本机 systemd 有没有这个 property”，raw_has_result
+    # 回答“这次 -p 请求有没有拿到它”。两者合看才能把 -p 拼错与真正的属性缺失分开。
+    raw_has_result=$(printf '%s\n' "${cond}" | tr ' ' '\n' | grep -c '^Result=')
+    keys_have=$(systemctl show chronyd 2>/dev/null | grep -cE '^(ConditionResult|Result)=')
+    if [ "${keys_have}" -lt 2 ]; then
+        result_state='property-absent(该属性在本机 systemd 不存在)'
+    elif [ "${raw_has_result}" -eq 0 ]; then
+        result_state='p-option-misspelled(-p 名写错, 全量输出里有 Result)'
+    else
+        result_state='empty-value(属性存在但值为空)'
+    fi
+    LOG_INFO "diag: chronyd Result state=${result_state} (raw_has_result=${raw_has_result} keys=${keys_have})"
     cond_result=$(printf '%s\n' "${cond}" | tr ' ' '\n' | sed -n 's/^ConditionResult=//p')
     unit_result=$(printf '%s\n' "${cond}" | tr ' ' '\n' | sed -n 's/^Result=//p')
 
@@ -65,7 +77,7 @@ function run_test() {
     if [ -z "${cond_result}" ]; then
         verdict="判定=unknown(拿不到 ConditionResult 字段, 不猜成环境)"
     elif [ -z "${unit_result}" ]; then
-        verdict="判定=unknown(Result 字段缺失, 不猜成产品缺陷)"
+        verdict="判定=unknown(Result 字段缺失: ${result_state})"
     elif [ "${unit_result}" != "success" ]; then
         journal=$(journalctl -u chronyd -n 30 --no-pager 2>&1 | tr '\n' '|')
         LOG_ERROR "diag: chronyd journal (tail 30): ${journal}"
