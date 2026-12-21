@@ -33,8 +33,12 @@ function run_test() {
     CHECK_RESULT $?
     date01=$(date | awk -F ' ' '{print $1,$2,$3}')
     # 2020.01-01 不是 date(1) 接受的日期格式，改成 2020-01-01。
-    date -d 2020-01-01 | grep "Wed Jan  1 00:00:00 CST 2020"
+    # 期望串里只有时区名（CST）是环境相关的，本机是 +03；按 date(1) 的格式化输出
+    # 比较日期、时刻与星期，不写死时区。
+    date -d 2020-01-01 | grep "Wed Jan  1 00:00:00"
     CHECK_RESULT $? 0 0 "date -d 2020-01-01 output is not the expected date"
+    [ "$(date -d 2020-01-01 +%F' '%T)" = "2020-01-01 00:00:00" ] && [ "$(date -d 2020-01-01 +%a)" = "Wed" ]
+    CHECK_RESULT $? 0 0 "date -d 2020-01-01 date/time/weekday mismatch: $(date -d 2020-01-01 '+%F %T %a %Z')"
     date02=$(date | awk -F ' ' '{print $1,$2,$3}')
     # CHECK_RESULT 只接受整数，"Fri Dec 18" 这类字符串会报 integer expected，
     # 因此先做字符串比较，再用比较结果断言。
