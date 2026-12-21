@@ -260,3 +260,28 @@ jobs:
         run: |
           set -eu
           python3 .github/scripts/check_suite_cases.py --all
+
+  framework-sync:
+    name: framework sync (mugen / os / openruyi)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # 守卫要读三条分支的树，不需要历史；另外两条分支在下一步显式取
+          fetch-depth: 1
+
+      - name: Fetch the three branches
+        run: |
+          set -eu
+          # checkout 只取当前触发的 ref，另外两条分支必须显式取成远程跟踪分支，
+          # 脚本按 origin/<branch> 解析（本地开发仓库则是 gitlab/<branch>）
+          git fetch --no-tags origin \
+            +refs/heads/mugen:refs/remotes/origin/mugen \
+            +refs/heads/os:refs/remotes/origin/os \
+            +refs/heads/openruyi:refs/remotes/origin/openruyi
+
+      - name: Check framework sync
+        run: |
+          set -eu
+          python3 .github/scripts/check_framework_sync.py --branches mugen os openruyi
