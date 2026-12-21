@@ -26,6 +26,18 @@ import mugen_log
 import sys
 
 
+def _fail(name, actual, required, message):
+    """打一行固定格式的判据，再按既有语义退出。
+
+    格式固定为 `check_environment: <判据名>=<实际值> required=<要求值>`，
+    判据名只用 machine_num / machine_type / network_interface_num / disk_num。
+    mugen.sh 把本脚本的 stdout+stderr 一并写进用例日志，这行就是跳过原因。
+    """
+    mugen_log.logging("error", message)
+    print("check_environment: {0}={1} required={2}".format(name, actual, required))
+    sys.exit(1)
+
+
 def get_suitejson_info_and_check(suite_file, case):
     """获取并检查执行测试用例所需要的环境信息
 
@@ -62,22 +74,23 @@ def get_suitejson_info_and_check(suite_file, case):
 
     # 校验当前环境是否满足执行测试用例的条件
     if int(machine_num) < machine_num_required:
-        mugen_log.logging(
-            "error", "The number of machines don't meet the requirements for executing the testcase.")
-        sys.exit(1)
+        _fail(
+            "machine_num", machine_num, machine_num_required,
+            "The number of machines don't meet the requirements for executing the testcase.")
     elif machine_type == "kvm" and machine_type_required == "physical":
-        mugen_log.logging(
-            "error", "The type of machines don't meet the requirements for executing the testcase.")
-        sys.exit(1)
+        _fail(
+            "machine_type", machine_type, machine_type_required,
+            "The type of machines don't meet the requirements for executing the testcase.")
     elif int(network_interface_num) < network_interface_num_required_add:
-        mugen_log.logging(
-            "error", "The number of network interface don't meet the requirements for executing the testcase.")
-        sys.exit(1)
+        _fail(
+            "network_interface_num", network_interface_num, network_interface_num_required_add,
+            "The number of network interface don't meet the requirements for executing the testcase.")
     elif int(disk_num) < disk_num_required_add:
-        mugen_log.logging(
-            "error", "The number of disk don't meet the requirements for executing the testcase.")
-        sys.exit(1)
+        _fail(
+            "disk_num", disk_num, disk_num_required_add,
+            "The number of disk don't meet the requirements for executing the testcase.")
 
+    print("check_environment: ok")
     sys.exit(0)
 
 
