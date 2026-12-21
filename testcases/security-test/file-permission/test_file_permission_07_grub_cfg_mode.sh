@@ -1,0 +1,103 @@
+#!/usr/bin/bash
+
+# Copyright (c) 2026. openRuyi contributors. ALL rights reserved.
+# This program is licensed under Mulan PSL v2.
+# You can use it according to the terms and conditions of the Mulan PSL v2.
+#          http://license.coscl.org.cn/MulanPSL2
+# THIS PROGRAM IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+# EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+# MERCHANTABILITY, OR FIT FOR A PARTICULAR PURPOSE.
+# See the Mulan PSL v2 for more details.
+
+# #############################################
+# @Author    :   openruyi-autotest
+# @Contact   :   openruyi@osssc.ac.cn
+# @Date      :   2026-12-21
+# @License   :   Mulan PSL v2
+# @Desc      :   File permission: the grub.cfg owned by grub2-common is mode 0600
+# @TC        :   TC-SEC-FP-07
+# #############################################
+
+source "${OET_PATH}/libs/locallibs/common_lib.sh"
+
+EXECUTE_T=60
+
+TEST_DIR="/tmp/sec_file_permission_07_grub_cfg_mode"
+GRUB_PACKAGES="grub2-common grub2-pc grub2-tools"
+EXPECTED_MODE="0600"
+EXPECTED_MODE_NUM=$((8#0600))
+
+function pre_test() {
+    LOG_INFO "Start to prepare the test environment."
+    timeout 10 rm -rf "${TEST_DIR}"
+    timeout 10 mkdir -p "${TEST_DIR}"
+    LOG_INFO "End to prepare the test environment."
+}
+
+function run_test() {
+    LOG_INFO "Start to run test."
+
+    TARGET_PATH=""
+    : >"${TEST_DIR}/resolution.log"
+    for one_pkg in ${GRUB_PACKAGES}; do
+        timeout 20 rpm -ql "${one_pkg}" >"${TEST_DIR}/${one_pkg}.list" 2>"${TEST_DIR}/${one_pkg}.err"
+        list_rc=$?
+        if [ "${list_rc}" -ne 0 ]; then
+            printf 'rpm -ql %s: rc=%s (package not installed)\n' "${one_pkg}" "${list_rc}" >>"${TEST_DIR}/resolution.log"
+            continue
+        fi
+        timeout 10 grep -E 'grub\.cfg$' "${TEST_DIR}/${one_pkg}.list" >"${TEST_DIR}/${one_pkg}.cfg"
+        grep_rc=$?
+        if [ "${grep_rc}" -eq 0 ] && [ -s "${TEST_DIR}/${one_pkg}.cfg" ]; then
+            TARGET_PATH=$(timeout 10 head -n 1 "${TEST_DIR}/${one_pkg}.cfg")
+            printf 'resolved from rpm -ql %s: %s\n' "${one_pkg}" "${TARGET_PATH}" >>"${TEST_DIR}/resolution.log"
+            break
+        fi
+        printf 'rpm -ql %s: no grub.cfg entry (grep rc=%s)\n' "${one_pkg}" "${grep_rc}" >>"${TEST_DIR}/resolution.log"
+    done
+
+    if [ -z "${TARGET_PATH}" ] && [ -f /boot/grub2/grub.cfg ]; then
+        # Fallback for images where no package owns the generated file:
+        # on openEuler 24.03 SP2 `rpm -qf /boot/grub2/grub.cfg` returns
+        # grub2-pc-2.12-41.oe2403sp2.x86_64 while `rpm -ql grub2-pc` does not
+        # list it; the file exists as -rw-r--r-- root root.
+        TARGET_PATH="/boot/grub2/grub.cfg"
+        printf 'resolved from fallback: %s\n' "${TARGET_PATH}" >>"${TEST_DIR}/resolution.log"
+    fi
+
+    if [ -z "${TARGET_PATH}" ]; then
+        LOG_ERROR "Precondition failed: no grub.cfg in rpm -ql grub2-common/grub2-pc/grub2-tools and /boot/grub2/grub.cfg is absent"
+        exit 1
+    fi
+    if [ ! -e "${TARGET_PATH}" ]; then
+        LOG_ERROR "Precondition failed: ${TARGET_PATH} resolved from rpm or fallback does not exist on disk"
+        exit 1
+    fi
+
+    mode=$(timeout 10 stat -c '%a' "${TARGET_PATH}" 2>"${TEST_DIR}/stat.err")
+    stat_rc=$?
+    if [ "${stat_rc}" -ne 0 ]; then
+        LOG_ERROR "Precondition failed: cannot stat ${TARGET_PATH} (rc=${stat_rc}): $(timeout 10 cat "${TEST_DIR}/stat.err")"
+        exit 1
+    fi
+
+    mode_num=$((8#${mode}))
+    printf 'object=%s expected=%s actual=%s\n' "${TARGET_PATH}" "${EXPECTED_MODE}" "${mode}" >"${TEST_DIR}/evidence.log"
+    timeout 10 cat "${TEST_DIR}/resolution.log" >>"${TEST_DIR}/evidence.log"
+    [ "${mode_num}" -eq "${EXPECTED_MODE_NUM}" ]
+    result=$?
+    if [ "${result}" -ne 0 ]; then
+        timeout 10 cat "${TEST_DIR}/evidence.log"
+    fi
+    CHECK_RESULT "${result}" 0 0 "object=${TARGET_PATH} expected mode ${EXPECTED_MODE} actual mode ${mode}" 1
+
+    LOG_INFO "End to run test."
+}
+
+function post_test() {
+    LOG_INFO "Start to restore the test environment."
+    timeout 10 rm -rf "${TEST_DIR}"
+    LOG_INFO "End to restore the test environment."
+}
+
+main "$@"
