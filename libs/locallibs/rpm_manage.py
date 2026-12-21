@@ -390,13 +390,13 @@ def _dnf_makecache_once(func, conn=None, node=1, force=False):
             # 传输层 backstop 先到点：makecache 可能还在目标机占着 rpm 锁。
             if path == "remote":
                 mugen_log.logging(
-                    "warn",
+                    "error",
                     "ssh layer killed makecache; remote dnf may still hold the lock (node %s)"
                     % node,
                 )
             else:
                 mugen_log.logging(
-                    "warn",
+                    "error",
                     "transport layer killed makecache; local dnf may still hold the lock (node %s)"
                     % node,
                 )
