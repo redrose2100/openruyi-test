@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | `master` | [master/README.md](master/README.md) | 文档主干怎么组织、怎么加文档 |
 | `mugen` | [mugen/README.md](mugen/README.md) | 继承上游的用例集、446 套 / 3571 例、`-mugen` 后缀 |
-| `os` | [os/README.md](os/README.md) | 自有自动化用例、10 套 / 100 例、`test_*` 命名 |
+| `os` | [os/README.md](os/README.md) | 自有自动化用例、10 套 / 100 例 smoke + 11 套 / 106 例安全（实现中）、`test_*` 命名 |
 | `openruyi` | [openruyi/README.md](openruyi/README.md) | 测试人员新增用例、13 套 / 53 例、两个 2 机套件 |
 
 `os` 分支另有一篇设计文档：[os/smoke-test设计.md](os/smoke-test设计.md)。

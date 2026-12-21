@@ -14,7 +14,7 @@ openRuyi 发行版的黑盒测试仓库：测试团队用可重复执行的脚�
 | --- | --- | --- | --- |
 | **`master`** | 文档主干，只有 `README.md` + `doc/` | — | **[→ master 文档](doc/master/README.md)** |
 | **`mugen`** | 继承上游 mugen 社区的用例集，目录带 `-mugen` 后缀 | 446 套 / 3571 例 | **[→ mugen 文档](doc/mugen/README.md)** |
-| **`os`** | 自有自动化用例，从零写，`test_<模块>_<短名>.sh` | 10 套 / 100 例 | **[→ os 文档](doc/os/README.md)**<br>[→ smoke 设计](doc/os/smoke-test设计.md) |
+| **`os`** | 自有自动化用例，从零写，`test_<模块>_<短名>.sh` | 10 套 / 100 例（smoke）<br>+ 11 套 / 106 例（安全，实现中） | **[→ os 文档](doc/os/README.md)**<br>[→ smoke 设计](doc/os/smoke-test设计.md)<br>[→ 安全测试设计](doc/os/安全测试设计.md) |
 | **`openruyi`** | 按上游 testcases 清单逐条实现的用例 | 13 套 / 53 例 | **[→ openruyi 文档](doc/openruyi/README.md)** |
 
 规模取数时刻 **2026-12-21**（`git ls-tree -r --name-only origin/<分支>` 计数）。仓库内容变化后请重新取数，不要沿用旧快照当现状。
@@ -31,7 +31,7 @@ openRuyi 发行版的黑盒测试仓库：测试团队用可重复执行的脚�
 
 ### `os` —— 自有自动化用例
 
-10 个 smoke 套件、每套 10 例、一条用例一个检查点，文件名 `test_<模块>_<短名>.sh`（不带 `oe_` 前缀）。布局与写法见 **[doc/os/README.md](doc/os/README.md)**，设计理由见 **[doc/os/smoke-test设计.md](doc/os/smoke-test设计.md)**。
+两类用例：**smoke**（10 个套件、每套 10 例，已验证）与**安全**（12 个测试域、W1 11 套 / 106 例，实现中）。一条用例一个检查点，文件名 `test_<模块>_<短名>.sh`（不带 `oe_` 前缀）。布局与写法见 **[doc/os/README.md](doc/os/README.md)**，smoke 的设计理由见 **[doc/os/smoke-test设计.md](doc/os/smoke-test设计.md)**，安全的域划分、判据与覆盖状态见 **[doc/os/安全测试设计.md](doc/os/安全测试设计.md)**。
 
 ### `openruyi` —— 测试人员新增用例
 
