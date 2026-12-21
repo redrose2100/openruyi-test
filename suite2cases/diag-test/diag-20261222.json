@@ -8,6 +8,9 @@
         },
         {
             "name": "diag_02_probe_firewalld_reset"
+        },
+        {
+            "name": "diag_03_probe_postgresql_dir"
         }
     ]
 }
