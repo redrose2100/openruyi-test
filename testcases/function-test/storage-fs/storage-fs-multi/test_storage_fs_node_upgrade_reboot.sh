@@ -111,10 +111,55 @@ function wait_node_return() {
     exit 1
 }
 
-# rpm -q linux prints linux-<version>-<release>; uname -r prints <version>-<release>.
-# The kernel ships as Name: linux with no kernel or linux-core package.
+# Picks the newest build out of `rpm -q --qf '%{VERSION}-%{RELEASE}' linux`, which prints
+# one 7.3.6-1.0_575.1.or per installed linux package: exactly what uname -r prints.
+# `rpm -q linux` prints linux-7.3.6-1.0_575.1.or.riscv64 instead - the name prefix and the
+# architecture suffix make it impossible to equal uname -r, so this case was red on every
+# reboot that actually worked (task 201: uname_r=7.3.6-1.0_575.1.or vs 7.3.6-1.0_575.1.or.riscv64).
 function newest_kernel() {
-    printf '%s\n' "$1" | sed 's/^linux-//' | sort -V | tail -n 1
+    printf '%s\n' "$1" | sort -V | tail -n 1
+}
+
+# Both sides of the newest-kernel assertion must name the same build. Kept as a function so
+# the self test can drive the real comparison with the strings from the 201 log.
+function same_kernel_build() {
+    test "$1" = "$2"
+}
+
+# Second place where a name built from rpm can diverge from uname -r: the modules directory
+# of the running kernel. The three outcomes need different handling and must not collapse
+# into one condition:
+#   missing  the path does not exist -> our own bug (wrong suffix or wrong release), fail
+#   owned    rpm names the owner (linux-core on this image) -> pass, record the package
+#   unowned  locally built kernel -> environment, skip this sub-check, never red
+# An empty answer from rpm -qf is treated as unowned: rpm named nothing to attribute, which
+# is the same "cannot attribute" case and must not turn into a red on the environment.
+function check_modules_dir_owner() {
+    local release=$1
+    local dir_rc
+
+    MODULES_DIR_PATH="/usr/lib/modules/${release}"
+    MODULES_DIR_OWNER=""
+    node_cmd "test -d '${MODULES_DIR_PATH}'"
+    dir_rc=$?
+    if [ "${dir_rc}" -ne 0 ]; then
+        LOG_ERROR "kernel module dir missing: ${MODULES_DIR_PATH}"
+        LOG_INFO "MODULES_DIR state=missing path=${MODULES_DIR_PATH}"
+        # The red comes from the probe itself, not from a constant: this is the branch where
+        # the path built out of uname -r does not exist, which is this case's own bug.
+        CHECK_RESULT "${dir_rc}" 0 0 "kernel module dir missing: ${MODULES_DIR_PATH} (release taken from uname -r, so a suffix in the path is this case's own bug)"
+        return 0
+    fi
+    MODULES_DIR_OWNER=$(node_cmd "rpm -qf --qf '%{NAME}-%{VERSION}-%{RELEASE}' '${MODULES_DIR_PATH}'" 2>&1)
+    case "${MODULES_DIR_OWNER}" in
+        *"not owned by any package"* | "")
+            LOG_WARN "kernel module dir not owned by any package (locally built kernel?)"
+            LOG_INFO "MODULES_DIR state=unowned path=${MODULES_DIR_PATH}"
+            ;;
+        *)
+            LOG_INFO "MODULES_DIR state=owned path=${MODULES_DIR_PATH} owner=${MODULES_DIR_OWNER}"
+            ;;
+    esac
 }
 
 function pre_test() {
@@ -136,13 +181,16 @@ function run_test() {
     CHECK_RESULT $? 0 0 "node2 (${NODE2_IPV4}) does not answer ssh before the upgrade starts"
 
     kern_pkg=$(node_cmd "rpm -q --qf '%{NAME}-%{VERSION}-%{RELEASE}\n' linux" 2>&1)
-    kern_owner=$(node_cmd "rpm -qf --qf '%{NAME}-%{VERSION}-%{RELEASE}\n' /usr/lib/modules/\$(uname -r)" 2>&1)
-    LOG_INFO "kernel package: rpm -q linux='${kern_pkg}' whatprovides-modules='${kern_owner}' uname_r=$(node_cmd 'uname -r')"
-    printf '%s' "${kern_pkg}" | grep -qE '^linux-[0-9]'
-    CHECK_RESULT $? 0 0 "no linux kernel package on node2: rpm -q linux='${kern_pkg}' owner='${kern_owner}'"
-
-    kernel_pkgs_before=$(node_cmd "rpm -q linux | sort -V")
     running_before=$(node_cmd "uname -r")
+    LOG_INFO "kernel package: rpm -q linux='${kern_pkg}' uname_r='${running_before}' modules dir '/usr/lib/modules/${running_before}'"
+    printf '%s' "${kern_pkg}" | grep -qE '^linux-[0-9]'
+    CHECK_RESULT $? 0 0 "no linux kernel package on node2: rpm -q linux='${kern_pkg}'"
+
+    # The path is built from the uname -r value itself, never from an rpm name that carries
+    # the architecture: that suffix is what made the owner lookup unusable before.
+    check_modules_dir_owner "${running_before}"
+
+    kernel_pkgs_before=$(node_cmd "rpm -q --qf '%{VERSION}-%{RELEASE}\n' linux | sort -V")
     kernel_newest_before=$(newest_kernel "${kernel_pkgs_before}")
     boot_id_before=$(node_boot_id)
     test -n "${running_before}" && test -n "${boot_id_before}" && printf '%s' "${kernel_newest_before}" | grep -qE '^[0-9]'
@@ -173,7 +221,7 @@ function run_test() {
     fi
     CHECK_RESULT "${upgrade_rc}" 0 0 "node2 dnf upgrade failed with rc=${upgrade_rc}: $(tail -n 10 "${TEST_DIR}/dnf-upgrade.log" | tr '\n' '|')"
 
-    kernel_pkgs_after=$(node_cmd "rpm -q linux | sort -V")
+    kernel_pkgs_after=$(node_cmd "rpm -q --qf '%{VERSION}-%{RELEASE}\n' linux | sort -V")
     kernel_newest_after=$(newest_kernel "${kernel_pkgs_after}")
     LOG_INFO "node2 after upgrade: kernel packages [$(printf '%s' "${kernel_pkgs_after}" | tr '\n' ' ')]"
     if [ "${kernel_newest_after}" != "${kernel_newest_before}" ]; then
@@ -206,10 +254,10 @@ function run_test() {
     CHECK_RESULT "${boot_change_rc}" 0 0 "node2 boot id did not change (still '${boot_id_before}'), the reboot command did not take effect"
 
     running_after=$(node_cmd "uname -r")
-    kernel_pkgs_final=$(node_cmd "rpm -q linux | sort -V")
+    kernel_pkgs_final=$(node_cmd "rpm -q --qf '%{VERSION}-%{RELEASE}\n' linux | sort -V")
     kernel_newest_final=$(newest_kernel "${kernel_pkgs_final}")
     LOG_INFO "node2 after reboot: running '${running_after}', boot_id '${boot_id_before}' -> '${boot_id_after}', kernel packages [$(printf '%s' "${kernel_pkgs_final}" | tr '\n' ' ')]"
-    test "${running_after}" = "${kernel_newest_final}"
+    same_kernel_build "${running_after}" "${kernel_newest_final}"
     CHECK_RESULT $? 0 0 "node2 is not running the newest installed kernel after reboot: uname_r='${running_after}' newest='${kernel_newest_final}'"
 
     if [ "${kernel_upgraded}" -eq 1 ]; then
