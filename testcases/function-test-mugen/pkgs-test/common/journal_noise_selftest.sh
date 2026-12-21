@@ -78,7 +78,8 @@ declare -F _journal_filter > /dev/null || {
 noise_lf="$(mktemp)"
 tr -d '\r' < "${NOISE_FILE}" > "${noise_lf}"
 JOURNAL_NOISE_FILE="${noise_lf}"
-trap 'rm -f "${noise_lf}"' EXIT
+# 不注册 EXIT trap：testcases/** 里任何 trap EXIT 都会覆盖 common_lib.sh 的
+# handle_signal，post_test 不再执行；临时文件在 main 的各出口显式删除。
 
 # Classify one raw journal line through the shipped _journal_filter:
 # PRE (dropped by the prefilter), SUP (suppressed by an entry) or KEEP.
@@ -323,6 +324,7 @@ function check_meta() {
 function main() {
     if [ ! -f "${NOISE_FILE}" ]; then
         echo "FAIL: allowlist not found: ${NOISE_FILE}"
+        rm -f "${noise_lf}"
         exit 1
     fi
     read_file_entries
@@ -334,11 +336,13 @@ function main() {
     if [ "${1:-}" != "--no-meta" ]; then
         check_meta
     fi
+    rm -f "${noise_lf}"
     if [ "${failures}" -ne 0 ]; then
         echo "journal_noise fixtures: ${failures} failure(s), ${#case_entries[@]} case(s) declared"
         exit 1
     fi
     echo "journal_noise fixtures: ${#case_entries[@]} case(s), ${#file_entries[@]} entr(y|ies) all pass"
+
 }
 
 # ---------------------------------------------------------------------------

@@ -34,9 +34,10 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
-    # 本用例会把 /boot 灌到 100%；一旦被超时或平台 kill 打断，post_test 不保证
-    # 执行，机器会带着满 /boot 进入后续用例（173 里本用例就是被上一轮残留判红的）。
-    trap 'rm -f /boot/test_fullfile /boot/test_fullfile2' EXIT
+    # 本用例会把 /boot 灌到 100%；清理由框架的 EXIT trap 调 post_test 完成。
+    # 用例内再写 trap EXIT 会覆盖 handle_signal，post_test 反而不执行
+    # （173 里本用例就是被上一轮残留判红的）。
+
     LOG_INFO "Start to run before inject."
     echo "test" > /boot/testFile1 && grep -q "test" /boot/testFile1 >/dev/null
     CHECK_RESULT $? 0 0 "Read or write file failed befor injection."

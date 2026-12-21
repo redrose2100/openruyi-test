@@ -29,17 +29,11 @@ function pre_test() {
 }
 
 function run_test() {
-    # 单条 EXIT trap：结束时间与恢复时钟必须写在同一个 trap 里，两个 trap 会互相覆盖。
+    # EXIT trap 归框架所有：用例内再写 trap EXIT 会覆盖 handle_signal，post_test 不执行。
+    # 时钟恢复在 post_test 里做（成功与失败路径都经过框架的 EXIT trap）。
     _got_signal=0
-    _restore_clock() { date -s "${current_time}" >/dev/null 2>&1 || true; }
-    _on_exit() {
-        local rc=$?
-        # 先恢复时钟再打 timing 行：顺序反了，end 会带上跳变后的时间戳，把问题掩盖掉
-        _restore_clock
-    }
     trap '_got_signal=1; exit 130' INT
     trap '_got_signal=1; exit 143' TERM
-    trap '_on_exit' EXIT
     LOG_INFO "Start executing testcase!"
     timedatectl | grep "Local time"
     CHECK_RESULT $?
