@@ -21,9 +21,13 @@ source ${OET_PATH}/libs/locallibs/common_lib.sh
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    DNF_INSTALL "libarchive"
+    # bsdcat ships in the bsdtar subpackage (openRuyi SPECS/libarchive.spec,
+    # %files -n bsdtar), not in the libarchive runtime package.
+    DNF_INSTALL "libarchive bsdtar"
+    rpm -q bsdtar
+    CHECK_RESULT $? 0 0 "bsdtar package not installed"
     if ! command -v bsdcat >/dev/null 2>&1; then
-        LOG_ERROR "bsdcat not found after installing libarchive"
+        LOG_ERROR "bsdcat not found after installing libarchive bsdtar"
         exit 1
     fi
     OLD_LANG=$LANG
