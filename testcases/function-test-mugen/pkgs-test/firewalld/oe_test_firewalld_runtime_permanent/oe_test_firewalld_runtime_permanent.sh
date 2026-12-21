@@ -18,11 +18,13 @@
 # #############################################
 
 source "$OET_PATH/libs/locallibs/common_lib.sh"
+source "$OET_PATH/testcases/function-test-mugen/pkgs-test/firewalld/common/firewalld_reset.sh"
 
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL firewalld
     FIREWALLD_START
+    firewalld_reset
     LOG_INFO "End of environmental preparation!"
 }
 
@@ -36,6 +38,7 @@ function run_test() {
 }
 
 function post_test() {
+    firewalld_reset
     LOG_INFO "start environment cleanup."
     sudo firewall-cmd --runtime-to-permanent
     sudo firewall-cmd --reload

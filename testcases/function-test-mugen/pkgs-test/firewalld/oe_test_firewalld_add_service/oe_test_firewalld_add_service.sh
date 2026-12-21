@@ -18,6 +18,7 @@
 # #############################################
 
 source "$OET_PATH/libs/locallibs/common_lib.sh"
+source "$OET_PATH/testcases/function-test-mugen/pkgs-test/firewalld/common/firewalld_reset.sh"
 
 function pre_test() {
     LOG_INFO "Start environmental preparation."
@@ -25,6 +26,7 @@ function pre_test() {
     ensure_ssh_client
     sudo systemctl start httpd
     FIREWALLD_START
+    firewalld_reset
     local services
     services=$(sudo firewall-cmd --get-services)
     CHECK_RESULT $? 0 0 "firewall-cmd --get-services failed"
@@ -69,6 +71,7 @@ function run_test() {
 }
 
 function post_test() {
+    firewalld_reset
     LOG_INFO "start environment cleanup."
     sudo systemctl stop httpd
     sudo firewall-cmd --reload
