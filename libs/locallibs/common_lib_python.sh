@@ -310,7 +310,12 @@ function DNF_INSTALL() {
         LOG_WARN "DNF_INSTALL: rpm not available, skip post-install check for '$pkgs'."
     else
         for __dnf_pkg in $pkgs; do
-            if ! rpm -q "$__dnf_pkg" >/dev/null 2>&1; then
+            if rpm -q "$__dnf_pkg" >/dev/null 2>&1; then
+                :
+            elif rpm -q --whatprovides "$__dnf_pkg" >/dev/null 2>&1; then
+                __dnf_provider=$(rpm -q --whatprovides "$__dnf_pkg" | head -n1 | sed 's/-[0-9].*$//')
+                LOG_INFO "$__dnf_pkg is provided by $__dnf_provider"
+            else
                 LOG_ERROR "[DNF_INSTALL] $pkgs NOT installed after attempt (dnf rc=$__dnf_rc, package missing)"
                 break
             fi
