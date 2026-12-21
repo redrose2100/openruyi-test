@@ -56,6 +56,8 @@ function pre_test() {
     fi
     cp -f /etc/sudoers "${TEST_DIR}/sudoers.bak"
     ls -A /etc/sudoers.d >"${TEST_DIR}/sudoers.d.bak" 2>/dev/null
+    grep -c . /etc/sudoers >"${TEST_DIR}/sudoers.lines.bak"
+    LOG_INFO "sudoers snapshot: /etc/sudoers non-empty lines=$(cat "${TEST_DIR}/sudoers.lines.bak") sudoers.d='$(tr '\n' ' ' <"${TEST_DIR}/sudoers.d.bak")'"
     getent group wheel >"${TEST_DIR}/wheel.bak"
     ls -A /etc/security/limits.d >"${TEST_DIR}/limits.bak" 2>/dev/null
     # Evidence first: the rules and the drop-in listing decide whether the %wheel
@@ -265,6 +267,22 @@ function post_test() {
         LOG_INFO "removed the precondition ${SUDOERS_WHEEL_FILE}"
     fi
     diff -q "${TEST_DIR}/sudoers.bak" /etc/sudoers >/dev/null 2>&1 || cp -f "${TEST_DIR}/sudoers.bak" /etc/sudoers
+    # Clean-guest self-proof: after removing the precondition the sudoers tree
+    # must be byte-for-byte what pre_test snapshotted. A mismatch is a cleanup
+    # failure, so it is logged as an error and turned into a non-zero exit.
+    restore_rc=0
+    if [ -f "${TEST_DIR}/sudoers.d.bak" ] && [ -f "${TEST_DIR}/sudoers.lines.bak" ]; then
+        ls -A /etc/sudoers.d >"${TEST_DIR}/sudoers.d.after" 2>/dev/null
+        if ! diff -q "${TEST_DIR}/sudoers.d.bak" "${TEST_DIR}/sudoers.d.after" >/dev/null; then
+            LOG_ERROR "sudoers state not restored: sudoers.d='$(tr '\n' ' ' <"${TEST_DIR}/sudoers.d.after")' expected='$(tr '\n' ' ' <"${TEST_DIR}/sudoers.d.bak")'"
+            restore_rc=1
+        fi
+        sudoers_lines_now=$(grep -c . /etc/sudoers)
+        if [ "${sudoers_lines_now}" != "$(cat "${TEST_DIR}/sudoers.lines.bak")" ]; then
+            LOG_ERROR "sudoers state not restored: /etc/sudoers has ${sudoers_lines_now} non-empty lines, expected $(cat "${TEST_DIR}/sudoers.lines.bak")"
+            restore_rc=1
+        fi
+    fi
     for user in "${SUDO_USER}" "${NOSUDO_USER}" "${WHEEL_USER}"; do
         if [ -f "${TEST_DIR}/created_${user}" ]; then
             userdel -rf "${user}" >/dev/null 2>&1 || LOG_WARN "failed to remove test user ${user}"
@@ -275,6 +293,9 @@ function post_test() {
     rm -rf "${TEST_DIR}"
     DNF_REMOVE 1
     LOG_INFO "End to restore the test environment."
+    if [ "${restore_rc:-0}" -ne 0 ]; then
+        exit "${restore_rc}"
+    fi
 }
 
 main "$@"

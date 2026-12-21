@@ -27,18 +27,24 @@ PAM_PASS="PamTest@123"
 USER_PASS="PamUser@123"
 
 # PAM password change face: passwd runs locally and expect answers each prompt
-# exactly once. root is never asked for the current password of another account,
-# so root answers only the New/Retype prompts while a non-root caller answers
-# all three. Every answer is logged with the elapsed time measured by expect, so
-# the next run shows which prompts were answered instead of inferring it from a
-# missing hang line. A password-quality rejection is recognised from passwd's own
-# message, so the reason is logged instead of being inferred from the exit code.
+# exactly once. root starts it as the target account (`su - <user> -c passwd`),
+# so pam_pwquality applies instead of root's upstream exemption; a non-root
+# caller drives `passwd` directly. Every answer is logged with the elapsed time
+# measured by expect, so the next run shows which prompts were answered instead
+# of inferring it from a missing hang line. A password-quality rejection is
+# recognised from passwd's own message, so the reason is logged instead of being
+# inferred from the exit code.
 function pam_passwd() {
     local user=$1 cur=$2 new=$3
     local exp="${TEST_DIR}/pam_passwd.exp"
     local log="${TEST_DIR}/pam_passwd.log"
-    local as_root=1 line
+    local as_root=1 mode line answers rc reason
     [ "$(id -un)" = root ] || as_root=0
+    if [ "${as_root}" -eq 1 ]; then
+        mode="su - ${user} -c passwd"
+    else
+        mode="passwd ${user}"
+    fi
     {
         cat <<'EOF'
 set timeout 10
@@ -48,20 +54,24 @@ proc answered {what} {
     global t0
     send_user "\nPAM_ANSWERED: $what at t=[expr {[clock seconds] - $t0}]\n"
 }
-spawn passwd $env(PAM_USER)
-expect {
-    -re {[Rr]etype.*[Pp]assword} { answered "Retype password"; send -- "$env(PAM_NEW)\r"; exp_continue }
 EOF
-        if [ "${as_root}" -eq 0 ]; then
+        if [ "${as_root}" -eq 1 ]; then
             cat <<'EOF'
-    -re {[Cc]urrent.*[Pp]assword} { answered "Current password"; send -- "$env(PAM_CUR)\r"; exp_continue }
+spawn su - $env(PAM_USER) -c passwd
+EOF
+        else
+            cat <<'EOF'
+spawn passwd $env(PAM_USER)
 EOF
         fi
         cat <<'EOF'
+expect {
+    -re {[Rr]etype.*[Pp]assword} { answered "Retype password"; send -- "$env(PAM_NEW)\r"; exp_continue }
+    -re {[Cc]urrent.*[Pp]assword} { answered "Current password"; send -- "$env(PAM_CUR)\r"; exp_continue }
     -re {[Nn]ew.*[Pp]assword} { answered "New password"; send -- "$env(PAM_NEW)\r"; exp_continue }
     -re {BAD PASSWORD|too short|not changed|authentication token manipulation error} {
         send_user "\nPAM_REJECT: $expect_out(0,string)\n"
-        exp_continue
+        exit 1
     }
     timeout { send_user "\nPAM_TIMEOUT\n"; exit 124 }
     eof {}
@@ -70,20 +80,27 @@ catch wait result
 exit [lindex $result 3]
 EOF
     } >"${exp}"
-    LOG_INFO "passwd runs as $(id -un) for ${user}: answering current=$((1 - as_root)) new=1 retype=1"
+    LOG_INFO "PAM password change of ${user} is driven by: ${mode}"
     PAM_USER="${user}" PAM_CUR="${cur}" PAM_NEW="${new}" \
         timeout 20 expect -f "${exp}" 2>&1 | tee "${log}"
-    local rc=${PIPESTATUS[0]}
-    local reason
+    rc=${PIPESTATUS[0]}
     reason=$(grep -m1 '^PAM_REJECT: ' "${log}")
     if [ -n "${reason}" ]; then
         LOG_INFO "PAM rejected the new password of ${user}: ${reason#PAM_REJECT: }"
     fi
+    answers=$(grep -c '^PAM_ANSWERED: ' "${log}")
     while IFS= read -r line; do
         LOG_INFO "answered ${line#PAM_ANSWERED: }"
     done < <(grep '^PAM_ANSWERED: ' "${log}")
+    if [ "${answers}" -eq 0 ]; then
+        # No prompt was ever answered: the interaction itself failed (no tty,
+        # su refused the login, expect could not spawn). This is a hard red with
+        # its own message, never a hang.
+        LOG_ERROR "${mode} failed: rc=${rc} $(tail -n 2 "${log}" | tr '\n' ' ')"
+        return 1
+    fi
     if [ "${rc}" -eq 124 ]; then
-        LOG_ERROR "expect passwd hung 20s: timeout 20 expect -f ${exp} (passwd ${user})"
+        LOG_ERROR "expect passwd hung 20s: timeout 20 expect -f ${exp} (${mode})"
     fi
     return "${rc}"
 }
@@ -234,6 +251,10 @@ function run_test() {
 
     # Expected result 5.1: a 6-digit weak password is rejected through PAM, an
     # 8-15 char one is accepted; both directions are verified by logging in.
+    # Boundary (documented, not a failure): a root-initiated password change is
+    # exempt from pam_pwquality upstream, so this face drives passwd inside the
+    # target account via `su - <user> -c passwd` instead of as root.
+    LOG_INFO "[boundary] root password change bypasses pwquality (enforce_for_root=off, upstream default)"
     pam_passwd "${PAM_USER}" "${PAM_PASS}" "123456" >"${TEST_DIR}/weak.log"
     weak_rc=$?
     check_passwd_result "${PAM_USER}" "${PAM_PASS}" "123456" 1
