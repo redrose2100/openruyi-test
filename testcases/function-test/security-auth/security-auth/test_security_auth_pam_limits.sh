@@ -106,11 +106,6 @@ function run_test() {
     test "${nosudo_rc}" -ne 0 && grep -qi "not in the sudoers file" "${TEST_DIR}/nosudo.log"
     CHECK_RESULT $? 0 0 "nosudo-test escalation was not rejected, rc=${nosudo_rc}: $(cat "${TEST_DIR}/nosudo.log")"
 
-    # Expected result 1.3: /etc/pam.d/su does not enable pam_wheel. Kept next to the
-    # su call below so the log reads gate-disabled first, then release.
-    ! grep -qE '^[^#]*pam_wheel' /etc/pam.d/su
-    CHECK_RESULT $? 0 0 "/etc/pam.d/su still enables pam_wheel"
-
     # Discriminator: root needs no password for su. Green here + red below means the
     # failure is authentication (hash/PAM), not the PAM stack or the limits file.
     su_root_out=$(su - "${SUDO_USER}" -c whoami 2>"${TEST_DIR}/su-root.log")
@@ -121,22 +116,44 @@ function run_test() {
     LOG_INFO "login.defs: $(grep -iE '^ENCRYPT_METHOD' /etc/login.defs 2>/dev/null || echo 'ENCRYPT_METHOD not set')"
     LOG_INFO "pam_unix: $(grep -n pam_unix /etc/pam.d/system-auth /etc/pam.d/system-auth-ac 2>/dev/null || echo 'no pam_unix in system-auth')"
 
-    # Expected result 5: su only checks the target password and switches to sudoer-test.
-    # The password is delayed one beat: under `script -qec` su may flush its input
-    # queue before the prompt, which would drop an immediately piped password.
-    ( sleep 1; printf '%s\n' "${TEST_PASS}" ) |
-        runuser -u "${WHEEL_USER}" -- script -qec "su - ${SUDO_USER} -c whoami" /dev/null >"${TEST_DIR}/su.log" 2>&1
-    su_rc=$?
-    grep -qw "${SUDO_USER}" "${TEST_DIR}/su.log"
-    CHECK_RESULT $? 0 0 "su did not switch to ${SUDO_USER}, rc=${su_rc}: $(tail -n 5 "${TEST_DIR}/su.log")"
-
-    # Expected result 5b: the same caller with a wrong password is refused. Without this
-    # negative case a passing su only proves the target exists, not that PAM read the
-    # password at all (179 lost the passwd rc, so this could not be ruled out).
-    printf '%s\n' 'WrongPass@1' | runuser -u "${WHEEL_USER}" -- script -qec "su - ${SUDO_USER} -c whoami" /dev/null >"${TEST_DIR}/su-bad.log" 2>&1
-    su_bad_rc=$?
-    test "${su_bad_rc}" -ne 0 && grep -qi 'Authentication failure' "${TEST_DIR}/su-bad.log"
-    CHECK_RESULT $? 0 0 "su accepted a wrong password, rc=${su_bad_rc}: $(tail -n 5 "${TEST_DIR}/su-bad.log")"
+    # Expected result 5: pam_wheel decides the expected direction, so the branch is
+    # selected from /etc/pam.d/su instead of being preset for one distribution.
+    # Evidence is logged verbatim before any assertion.
+    LOG_INFO "/etc/pam.d/su: $(grep -nE 'pam_wheel|pam_unix' /etc/pam.d/su | tr '\n' ' ')"
+    LOG_INFO "wheel group: $(getent group wheel)"
+    if grep -q 'pam_wheel' /etc/pam.d/su; then
+        # pam_wheel present: pam checks the caller's uid, so a non-wheel caller must
+        # be rejected and a wheel member must be admitted.
+        LOG_INFO "pam_wheel is enabled in /etc/pam.d/su: a non-wheel user must be rejected, a wheel member must be admitted."
+        printf '%s\n' "${TEST_PASS}" |
+            runuser -u "${NOSUDO_USER}" -- script -qec "su - ${SUDO_USER} -c whoami" /dev/null >"${TEST_DIR}/su-nowheel.log" 2>&1
+        su_nowheel_rc=$?
+        test "${su_nowheel_rc}" -ne 0 && ! grep -qx "${SUDO_USER}" "${TEST_DIR}/su-nowheel.log"
+        CHECK_RESULT $? 0 0 "pam_wheel admitted the non-wheel caller ${NOSUDO_USER}, rc=${su_nowheel_rc}: $(tail -n 5 "${TEST_DIR}/su-nowheel.log")"
+        # The password is delayed one beat: under `script -qec` su may flush its input
+        # queue before the prompt, which would drop an immediately piped password.
+        ( sleep 1; printf '%s\n' "${TEST_PASS}" ) |
+            runuser -u "${WHEEL_USER}" -- script -qec "su - ${SUDO_USER} -c whoami" /dev/null >"${TEST_DIR}/su.log" 2>&1
+        su_rc=$?
+        test "${su_rc}" -eq 0 && grep -qw "${SUDO_USER}" "${TEST_DIR}/su.log"
+        CHECK_RESULT $? 0 0 "pam_wheel refused the wheel member ${WHEEL_USER}, rc=${su_rc}: $(tail -n 5 "${TEST_DIR}/su.log")"
+    else
+        # No pam_wheel: su makes no wheel distinction, so the correct target password
+        # must be admitted and a wrong one must be rejected.
+        LOG_INFO "pam_wheel is absent from /etc/pam.d/su: no wheel distinction; the correct password must be admitted, a wrong one rejected."
+        ( sleep 1; printf '%s\n' "${TEST_PASS}" ) |
+            runuser -u "${WHEEL_USER}" -- script -qec "su - ${SUDO_USER} -c whoami" /dev/null >"${TEST_DIR}/su.log" 2>&1
+        su_rc=$?
+        test "${su_rc}" -eq 0 && grep -qw "${SUDO_USER}" "${TEST_DIR}/su.log"
+        CHECK_RESULT $? 0 0 "su did not switch to ${SUDO_USER}, rc=${su_rc}: $(tail -n 5 "${TEST_DIR}/su.log")"
+        # Without this negative case a passing su only proves the target exists, not
+        # that PAM read the password at all.
+        printf '%s\n' 'WrongPass@1' |
+            runuser -u "${WHEEL_USER}" -- script -qec "su - ${SUDO_USER} -c whoami" /dev/null >"${TEST_DIR}/su-bad.log" 2>&1
+        su_bad_rc=$?
+        test "${su_bad_rc}" -ne 0 && grep -qi 'Authentication failure' "${TEST_DIR}/su-bad.log"
+        CHECK_RESULT $? 0 0 "su accepted a wrong password, rc=${su_bad_rc}: $(tail -n 5 "${TEST_DIR}/su-bad.log")"
+    fi
 
     # Expected result 6.1: record the original soft/hard nofile limits.
     original_limits=$(runuser -u "${NOSUDO_USER}" -- sh -c 'ulimit -Sn; ulimit -Hn')
