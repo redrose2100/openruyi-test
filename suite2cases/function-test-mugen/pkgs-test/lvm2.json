@@ -45,27 +45,11 @@
             "add disk": []
         },
         {
-            "name": "oe_test_service_lvm2-lvmpolld",
-            "add disk": []
-        },
-        {
             "name": "oe_test_service_lvm2-monitor",
             "add disk": []
         },
         {
-            "name": "oe_test_service_lvmlockd",
-            "add disk": []
-        },
-        {
-            "name": "oe_test_service_lvmlocks",
-            "add disk": []
-        },
-        {
             "name": "oe_test_socket_dm-event",
-            "add disk": []
-        },
-        {
-            "name": "oe_test_socket_lvm2-lvmpolld",
             "add disk": []
         },
         {
