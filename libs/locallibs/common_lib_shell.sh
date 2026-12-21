@@ -215,6 +215,7 @@ function TEST_DISK() {
     exit 1
 }
 
+# dnf makecache 刷新逻辑仅在 python 变体实现（rpm_manage.py 的 _dnf_makecache_once）；本分支的 shell 变体在 common_lib.sh:20 的 `if python3 --version` 下不可达，故此处不实现。
 function DNF_INSTALL() {
     dnf --version
     if [ $? -ne 0 ]; then

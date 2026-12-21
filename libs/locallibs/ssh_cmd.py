@@ -377,12 +377,13 @@ def pssh_conn(
     return conn
 
 
-def pssh_cmd(conn, cmd):
+def pssh_cmd(conn, cmd, timeout=REMOTE_CMD_TIMEOUT):
     """远端命令执行
 
     Args:
         conn ([class]): 和远端建立连接
         cmd ([str]): 需要执行的命令
+        timeout ([int], optional): 命令超时（秒）. Defaults to REMOTE_CMD_TIMEOUT.
 
     Returns:
         [list]: 错误码，命令执行结果
@@ -402,7 +403,7 @@ def pssh_cmd(conn, cmd):
 
     full_cmd = PATH_PREFIX + wrap_cmd(cmd, sudo)
     try:
-        stdin, stdout, stderr = conn.exec_command(full_cmd, timeout=REMOTE_CMD_TIMEOUT)
+        stdin, stdout, stderr = conn.exec_command(full_cmd, timeout=timeout)
         _feed_sudo_password(stdin, sudo_pwd)
         exitcode = stdout.channel.recv_exit_status()
         out = stdout.read().decode("utf-8", errors="ignore")
@@ -415,7 +416,7 @@ def pssh_cmd(conn, cmd):
     except paramiko.ssh_exception.SSHException:
         # 超时（exec_command 超时会抛 SSHException）：清理远端 dnf 锁/残留进程后快速失败，
         # 不再进入 360x10s 重连循环，避免挂起的 dnf 拖死整个用例会话。
-        mugen_log.logging("error", "remote cmd timeout(>%ss): %s" % (REMOTE_CMD_TIMEOUT, cmd))
+        mugen_log.logging("error", "remote cmd timeout(>%ss): %s" % (timeout, cmd))
         try:
             # openRuyi riscv64 无 pkill(procps)：清理命令用 /proc 遍历等价写法
             # （/proc 是内核接口，远端 shell 里同样可用）。
