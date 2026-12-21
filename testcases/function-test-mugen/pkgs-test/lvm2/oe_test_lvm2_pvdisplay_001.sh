@@ -46,8 +46,13 @@ function run_test() {
     CHECK_RESULT $?
     pvdisplay -C --binary | grep "/dev/${local_disk}"
     CHECK_RESULT $?
+    LOG_INFO "diag: pvdisplay --help | grep -c configreport = $(pvdisplay --help 2>&1 | grep -c configreport)"
+    lvm pvdisplay --configreport log >/dev/null 2>&1; LOG_INFO "diag: lvm pvdisplay --configreport rc=$?"
+    LOG_INFO "diag: $(lvm version 2>&1 | head -1)"
     pvdisplay --configreport log | grep "PV Name" | grep "${local_disk}"
-    CHECK_RESULT $?
+    pvdisplay_rc=$?
+    LOG_INFO "diag: rc=$pvdisplay_rc"
+    CHECK_RESULT $pvdisplay_rc 0 0 "pvdisplay --configreport log did not list ${local_disk}"
     pvdisplay --foreign 2>&1 | grep "\"/dev/${local_disk}\" is a new physical volume"
     CHECK_RESULT $?
     pvdisplay --ignorelockingfailure 2>&1 | grep "\"/dev/${local_disk}\" is a new physical volume"
