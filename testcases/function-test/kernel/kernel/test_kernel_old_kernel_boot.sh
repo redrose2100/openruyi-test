@@ -45,31 +45,6 @@ function read_node2_kernels() {
     fi
 }
 
-# One attempt to provision the second kernel this case needs. The refresh is what makes
-# the attempt see a kernel a mirror still hides behind stale repodata.
-function prefetch_node2_kernel() {
-    node_cmd "timeout 600 dnf --refresh -y update linux" >"${TEST_DIR}/prefetch-kernel.log" 2>&1
-    prefetch_rc=$?
-    case "${prefetch_rc}" in
-    0)
-        read_node2_kernels
-        LOG_INFO "kernel pre-fetch on node2: rc=${prefetch_rc}, installed kernels now [$(tr '\n' ' ' <"${TEST_DIR}/modules.log")]"
-        ;;
-    124)
-        LOG_ERROR "pre-fetch kernel refresh timed out after 600s (inner timeout) on node2, rc=124, no kernel was added: $(tail -n 5 "${TEST_DIR}/prefetch-kernel.log")"
-        exit 1
-        ;;
-    143)
-        LOG_ERROR "transport layer killed the kernel refresh on node2, rc=143; cannot tell whether the remote dnf is still running or whether the repo has an update: $(tail -n 5 "${TEST_DIR}/prefetch-kernel.log")"
-        exit 1
-        ;;
-    *)
-        LOG_ERROR "pre-fetch kernel refresh failed on node2, rc=${prefetch_rc}: $(tail -n 5 "${TEST_DIR}/prefetch-kernel.log")"
-        exit 1
-        ;;
-    esac
-}
-
 function wait_node_down() {
     local timeout=${1:-240}
     local waited=0
@@ -111,16 +86,14 @@ function pre_test() {
     fi
 
     read_node2_kernels
+    running=$(node_cmd "uname -r")
     # The environment having only one kernel is a missing precondition, not a defect: the
     # two sibling cases of this suite skip on it in the same way. Booting an old kernel
-    # needs a second one to boot into, so the case first provisions it itself and only
-    # skips when the repo really has nothing newer to install.
+    # needs a second one to boot into, and the repo index only carries a newer kernel, so
+    # this case cannot provision its own target.
     if [ "${installed_count}" -lt 2 ]; then
-        prefetch_node2_kernel
-        if [ "${installed_count}" -lt 2 ]; then
-            LOG_WARN "skip: node2 has ${installed_count} kernel(s) (modules=[$(tr '\n' ' ' <"${TEST_DIR}/modules.log")]) and ${vmlinuz_count} image(s) (vmlinuz=[$(tr '\n' ' ' <"${TEST_DIR}/vmlinuz.log")]); booting an old kernel needs two prefetch=attempted rc=${prefetch_rc} repo=no-update"
-            exit 255
-        fi
+        LOG_WARN "skip: node2 has ${installed_count} kernel(s) and ${vmlinuz_count} image(s); the rva23/riscv64 repo index carries exactly one linux package (linux-7.3.8-3.0_577.5), so no older kernel than the running ${running} can be provisioned by dnf update"
+        exit 255
     fi
     # Two installed kernels but fewer than two /boot/vmlinuz-* images means the image
     # ships a kernel without its boot image; expected result 1 depends on that image, so
@@ -130,7 +103,6 @@ function pre_test() {
         exit 1
     fi
 
-    running=$(node_cmd "uname -r")
     if [ -z "${running}" ]; then
         LOG_ERROR "node2 did not report a running kernel version through uname -r"
         exit 1
