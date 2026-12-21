@@ -148,18 +148,22 @@ function check_modules_dir_owner() {
         # The red comes from the probe itself, not from a constant: this is the branch where
         # the path built out of uname -r does not exist, which is this case's own bug.
         CHECK_RESULT "${dir_rc}" 0 0 "kernel module dir missing: ${MODULES_DIR_PATH} (release taken from uname -r, so a suffix in the path is this case's own bug)"
-        return 0
+    else
+        MODULES_DIR_OWNER=$(node_cmd "rpm -qf --qf '%{NAME}-%{VERSION}-%{RELEASE}' '${MODULES_DIR_PATH}'" 2>&1)
+        case "${MODULES_DIR_OWNER}" in
+            *"not owned by any package"* | "")
+                LOG_WARN "kernel module dir not owned by any package (locally built kernel?)"
+                LOG_INFO "MODULES_DIR state=unowned path=${MODULES_DIR_PATH}"
+                ;;
+            *)
+                LOG_INFO "MODULES_DIR state=owned path=${MODULES_DIR_PATH} owner=${MODULES_DIR_OWNER}"
+                ;;
+        esac
     fi
-    MODULES_DIR_OWNER=$(node_cmd "rpm -qf --qf '%{NAME}-%{VERSION}-%{RELEASE}' '${MODULES_DIR_PATH}'" 2>&1)
-    case "${MODULES_DIR_OWNER}" in
-        *"not owned by any package"* | "")
-            LOG_WARN "kernel module dir not owned by any package (locally built kernel?)"
-            LOG_INFO "MODULES_DIR state=unowned path=${MODULES_DIR_PATH}"
-            ;;
-        *)
-            LOG_INFO "MODULES_DIR state=owned path=${MODULES_DIR_PATH} owner=${MODULES_DIR_OWNER}"
-            ;;
-    esac
+    # The release goes on a line of its own, after the state line: reading the two out of one
+    # aggregated LOG_INFO is how this got misread once already - its value had picked up
+    # bash -x trace lines and looked empty. One value per line, in all three states.
+    LOG_INFO "MODULES_DIR uname_r=${release}"
 }
 
 function pre_test() {
