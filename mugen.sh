@@ -192,12 +192,37 @@ function exec_case() {
     exec 2>&7 7>&-
 
     test "$ret_code"x == "143"x && {
-        cmd_pid=$(pgrep -f "$cmd")
-        if [ -n "$cmd_pid" ]; then
-            for pid in ${cmd_pid}; do
-                pstree -p "$pid" | grep -o '([0-9]*)' | tr -d '()' | xargs kill -9
-            done
+        # sleep_wait 已对已知会话首进程执行过 killpg；这里优先复用该会话，
+        # pgrep 只兜底不在会话里的残留。跳过 $$/$PPID，命令文本含 mugen.sh
+        # 时也不会把自己的 shell 杀掉。
+        session_pid=""
+        if [ -s /tmp/mugen_timeout_session ]; then
+            session_pid=$(cat /tmp/mugen_timeout_session 2>/dev/null)
+            rm -f /tmp/mugen_timeout_session
         fi
+        pids="$session_pid"
+        skipped=0
+        for pid in $(pgrep -f -- "$cmd" 2>/dev/null); do
+            case " $pids " in
+                *" $pid "*) continue ;;
+            esac
+            if [ "$pid" = "$$" ] || [ "$pid" = "$PPID" ]; then
+                skipped=$((skipped + 1))
+            else
+                pids="$pids $pid"
+            fi
+        done
+        killed=0
+        for pid in ${pids}; do
+            pid_tree=$(pstree -p "$pid" 2>/dev/null | grep -o '([0-9]*)' | tr -d '()')
+            if [ -n "$pid_tree" ]; then
+                kill -9 ${pid_tree} 2>/dev/null
+                killed=$((killed + $(echo "${pid_tree}" | wc -w)))
+            elif kill -0 "$pid" 2>/dev/null; then
+                kill -9 "$pid" 2>/dev/null && killed=$((killed + 1))
+            fi
+        done
+        LOG_WARN "killed ${killed} leftover pid(s), ${skipped} skipped as self/parent"
         LOG_WARN "The case execution timeout."
     }
 
