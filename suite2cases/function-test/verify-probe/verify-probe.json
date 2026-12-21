@@ -1,0 +1,10 @@
+{
+    "path": "$OET_PATH/testcases/function-test/verify-probe/grace-probe",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_verify_probe_grace_timeout"
+        }
+    ]
+}
