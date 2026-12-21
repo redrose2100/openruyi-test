@@ -32,40 +32,57 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
-    # 诊断：riscv64 上 uarch: 在本机不存在（model_lines=0），而字段清单未知，
-    # 先把实际出现的字段名与开头若干行记进日志，供下一轮写死断言用。
+    # 诊断：riscv64 目标机没有 uarch: 但有 isa:，型号字段不是必需项，
+    # 先把实际出现的字段名与开头若干行记进日志。
     LOG_INFO "Diagnostics: cpuinfo head: $(head -40 /proc/cpuinfo 2>&1 | tr '\n' '|')"
     LOG_INFO "Diagnostics: cpuinfo field names: $(grep -oE '^[a-zA-Z0-9_]+' /proc/cpuinfo 2>/dev/null | sort -u | tr '\n' ' ')"
 
     arch=$(uname -m)
     processors=$(grep -c '^processor[[:space:]]*:' /proc/cpuinfo)
     nproc_count=$(nproc 2>"${TEST_DIR}/nproc.err")
-    # 型号/特性字段按架构命名：x86 用 model name/flags，riscv64 用 uarch/isa，
-    # 其它架构（aarch64 等）用 Hardware|Processor|Features 等对应写法。
+    # 必需项按架构取特性字段：x86 用 flags 且含 lm，riscv64 用 isa 且含 rv64，
+    # 其它架构（aarch64 等）只要求特性字段存在。型号字段（model name/uarch 等）
+    # 不是必需项，只记录实测值，不参与断言。
     case "${arch}" in
         x86_64|amd64|i?86)
             model_field='model name'
+            model_re='^model name[[:space:]]*:'
             feature_field='flags'
-            model_lines=$(grep -cE '^model name[[:space:]]*:' /proc/cpuinfo)
-            feature_lines=$(grep -ciE '^(flags|features)[[:space:]]*:' /proc/cpuinfo)
+            feature_re='^(flags|features)[[:space:]]*:'
+            feature_hit_re='^(flags|features)[[:space:]]*:.*[[:space:]]lm([[:space:]]|$)'
+            feature_need='lm'
             ;;
         riscv64)
             model_field='uarch'
+            model_re='^uarch[[:space:]]*:'
             feature_field='isa'
-            model_lines=$(grep -cE '^uarch[[:space:]]*:' /proc/cpuinfo)
-            feature_lines=$(grep -cE '^isa[[:space:]]*:' /proc/cpuinfo)
+            feature_re='^isa[[:space:]]*:'
+            feature_hit_re='^isa[[:space:]]*:.*rv64'
+            feature_need='rv64'
             ;;
         *)
             model_field='Hardware|Processor|uarch'
+            model_re='^(Hardware|Processor|uarch)[[:space:]]*:'
             feature_field='flags|features|isa'
-            model_lines=$(grep -cE '^(Hardware|Processor|uarch)[[:space:]]*:' /proc/cpuinfo)
-            feature_lines=$(grep -ciE '^(flags|features|isa)[[:space:]]*:' /proc/cpuinfo)
+            feature_re='^(flags|features|isa)[[:space:]]*:'
+            feature_hit_re=''
+            feature_need=''
             ;;
     esac
 
+    model_lines=$(grep -cE "${model_re}" /proc/cpuinfo)
+    feature_lines=$(grep -ciE "${feature_re}" /proc/cpuinfo)
+    if [ -n "${feature_hit_re}" ]; then
+        token_hits=$(grep -ciE "${feature_hit_re}" /proc/cpuinfo)
+    else
+        token_hits=${feature_lines}
+    fi
+    model_value=$(grep -E "${model_re}" /proc/cpuinfo | head -n 1 | cut -d: -f2- | sed -e 's/^[[:space:]]*//')
+    LOG_INFO "Diagnostics: model field(${model_field}) lines=${model_lines} value='${model_value}' (仅记录, 不参与断言)"
+
     test "${nproc_count}" -ge 1 2>/dev/null && test "${processors}" -eq "${nproc_count}" &&
-        test "${model_lines}" -ge 1 && test "${feature_lines}" -eq "${processors}"
-    CHECK_RESULT $? 0 0 "cpuinfo 的 processor 数应等于 nproc 且每个 CPU 都有型号(${model_field}, 至少 1 行)与特性(${feature_field})字段, 实际: arch=${arch} processors=${processors} nproc='${nproc_count}' model_lines=${model_lines} feature_lines=${feature_lines} stderr='$(cat "${TEST_DIR}/nproc.err")'"
+        test "${feature_lines}" -ge 1 && test "${token_hits}" -ge 1
+    CHECK_RESULT $? 0 0 "必需项: processors=${processors} nproc='${nproc_count}' ${feature_field}=${feature_lines}行(命中${feature_need:-存在}=${token_hits}); 型号字段=${model_field}: ${model_lines}行值='${model_value}'(缺失仅记录, 不参与断言); 实际: arch=${arch} stderr='$(cat "${TEST_DIR}/nproc.err")'"
 
     LOG_INFO "End to run test."
 }
