@@ -1,0 +1,13 @@
+{
+    "path": "$OET_PATH/testcases/diag-test/diag-20261222",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "diag_01_probe_pkg_names"
+        },
+        {
+            "name": "diag_02_probe_firewalld_reset"
+        }
+    ]
+}
