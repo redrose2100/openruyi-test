@@ -18,6 +18,11 @@
 # #############################################
 # shellcheck disable=SC2119
 source "${OET_PATH}/libs/locallibs/common_lib.sh"
+
+# powertop measures for 5s plus startup; mugen.sh reads this upper bound.
+# shellcheck disable=SC2034
+EXECUTE_T=180
+
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL powertop
@@ -26,18 +31,24 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
-    nohup powertop --time=5 in seconds >nohup.out 2>&1 &
-    SLEEP_WAIT 10
-    nopid=$(pgrep -f "powertop --time")
-    kill -9 "$nopid"
-    grep "wakeups/second" nohup.out
-    CHECK_RESULT $?
+    # powertop 2.16 needs a terminal for the interactive UI ("Error opening
+    # terminal: unknown." under nohup) and its text output says "wakeup/s" /
+    # "Wakeups/s", not "wakeups/second". --csv is the non-tty mode.
+    powertop --csv=powertop.csv --time=5 >powertop.out 2>&1
+    CHECK_RESULT $? 0 0 "powertop --csv --time=5 failed"
+    cat powertop.out powertop.csv
+    test -s powertop.csv
+    CHECK_RESULT $? 0 0 "powertop csv is empty"
+    grep -q "Wakeups/s" powertop.csv
+    CHECK_RESULT $? 0 0 "no Wakeups/s column in powertop csv"
+    grep -Eq "^System: ,[0-9.]+  wakeup/s" powertop.csv
+    CHECK_RESULT $? 0 0 "no numeric system wakeup rate in powertop csv"
     LOG_INFO "End to run test."
 }
 
 function post_test() {
     LOG_INFO "Start to restore the test environment."
-    rm -rf nohup.out
+    rm -rf nohup.out powertop.csv powertop.out
     DNF_REMOVE
     LOG_INFO "End to restore the test environment."
 }
