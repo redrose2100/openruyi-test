@@ -38,6 +38,7 @@ function run_test() {
     LOG_INFO "Start to run test."
 
     TARGET_PATH=""
+    RESOLVED_FROM=""
     : >"${TEST_DIR}/resolution.log"
     for one_pkg in ${GRUB_PACKAGES}; do
         timeout 20 rpm -ql "${one_pkg}" >"${TEST_DIR}/${one_pkg}.list" 2>"${TEST_DIR}/${one_pkg}.err"
@@ -50,6 +51,7 @@ function run_test() {
         grep_rc=$?
         if [ "${grep_rc}" -eq 0 ] && [ -s "${TEST_DIR}/${one_pkg}.cfg" ]; then
             TARGET_PATH=$(timeout 10 head -n 1 "${TEST_DIR}/${one_pkg}.cfg")
+            RESOLVED_FROM="rpm:${one_pkg}"
             printf 'resolved from rpm -ql %s: %s\n' "${one_pkg}" "${TARGET_PATH}" >>"${TEST_DIR}/resolution.log"
             break
         fi
@@ -62,6 +64,7 @@ function run_test() {
         # grub2-pc-2.12-41.oe2403sp2.x86_64 while `rpm -ql grub2-pc` does not
         # list it; the file exists as -rw-r--r-- root root.
         TARGET_PATH="/boot/grub2/grub.cfg"
+        RESOLVED_FROM="fallback"
         printf 'resolved from fallback: %s\n' "${TARGET_PATH}" >>"${TEST_DIR}/resolution.log"
     fi
 
@@ -72,6 +75,18 @@ function run_test() {
     if [ ! -e "${TARGET_PATH}" ]; then
         LOG_ERROR "Precondition failed: ${TARGET_PATH} resolved from rpm or fallback does not exist on disk"
         exit 1
+    fi
+
+    owner=$(timeout 20 rpm -qf "${TARGET_PATH}" 2>/dev/null)
+    owner_rc=$?
+    if [ "${owner_rc}" -ne 0 ] || [ -z "${owner}" ]; then
+        if [ "${RESOLVED_FROM}" = "fallback" ]; then
+            LOG_INFO "grub.cfg owned by none (fallback path)"
+        else
+            LOG_INFO "grub.cfg owned by none"
+        fi
+    else
+        LOG_INFO "grub.cfg owned by ${owner}"
     fi
 
     mode=$(timeout 10 stat -c '%a' "${TARGET_PATH}" 2>"${TEST_DIR}/stat.err")
