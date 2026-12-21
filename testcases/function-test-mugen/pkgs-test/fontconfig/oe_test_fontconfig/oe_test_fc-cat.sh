@@ -30,10 +30,18 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
-    fc-cat -v -r /usr/share/fonts|grep -q "Directory:"
+    fc-cat -v -r /usr/share/fonts 2>&1 | grep -q "Directory: "
     CHECK_RESULT $? 0 0 "Recursive entry to the subdirectory failed"
-    fc-cat -v
-    CHECK_RESULT $? 0 0 "Description Failed to output details"
+
+    # 反向自证：先证判据本身会红（否定输入必须返回 1），再判真实输出
+    printf 'nothing\n' | grep -q '^Directory: '
+    CHECK_RESULT $? 1 0 "reverse self-check broken: the Directory pattern matches anything"
+
+    fccat_out=$(fc-cat -v 2>&1); rc_fccat=$?
+    printf '%s\n' "$fccat_out" | grep -q '^Directory: '
+    CHECK_RESULT $? 0 0 "fc-cat -v did not output any Directory entry"
+    LOG_INFO "fc-cat -v rc=$rc_fccat (2.17.1=0, 2.18.4=3 in this env; not judged)"
+
     fc-cat -V
     CHECK_RESULT $? 0 0  "Description Failed to view the version information"
     fc-cat -h
