@@ -47,3 +47,34 @@ Error opening rules directory: Error opening directory “/usr/local/share/polki
 # emitting this warning.
 # verified: 2026-12-19 task189 "error":"directory \"/var/lib/etcd\" exist, but the permission is \"drwxr-x---\". The recommended permission is \"-rwx------\" to prevent possible unprivileged access to the data"
 directory \"/var/lib/etcd\" exist, but the permission is \"drwxr-x---\"
+
+# reason: a unit may be pulled in as a dependency of a unit whose start
+# condition is not met (chrony-wait waiting on chronyd, networkd without a
+# netdev). systemd then fails the *dependency job* and prints it twice: once as
+# "Dependency failed for <unit>" and once as
+# "Job <unit>/start failed with result 'dependency'". The unit under test never
+# ran, and its own Result is "dependency", not "exit-code". Both entries keep
+# the dependency result: a 'timeout' or 'exit-code' result still fails the case,
+# see the (b) lines in journal_noise_selftest.sh.
+# removal: drop them once the affected units stop being pulled in behind a
+# condition that cannot be met on this image.
+# verified: 2026-12-19 task189 chrony::oe_test_service_chrony-wait
+#   "systemd[1]: Dependency failed for Wait for chrony to synchronize system clock."
+#   "systemd[1]: Job chrony-wait.service/start failed with result 'dependency'."
+Dependency failed for
+failed with result 'dependency'
+
+# reason: systemd-networkd probes the bus for a network device that this VM does
+# not have and logs an ERROR for the probe, then keeps running. The entry pins
+# the errno text, so any other bus failure is still reported.
+# removal: drop it once networkd stops probing for the absent device, or the
+# test VMs get the netdev the probe expects.
+# verified: 2026-12-19 task189 systemd::oe_test_service_systemd-networkd
+#   "systemd-networkd[12812]: Failed to parse bus message: No such device or address"
+Failed to parse bus message: No such device or address
+
+# Deliberately NOT listed: "Condition check resulted in ... being skipped."
+# Such a line carries no fail/error token, so the prefilter drops it before the
+# allowlist is consulted at all (journal_noise_selftest.sh asserts that PRE
+# classification for the chrony condition line). An entry here would be dead and
+# the dead-entry ratchet in that script would reject it.

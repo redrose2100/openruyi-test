@@ -228,6 +228,23 @@ function check_prefilter_blind_line() {
     esac
 }
 
+# (c2) Same proof for the "Condition check resulted in ... being skipped."
+# noise of the dependency/condition class: no fail/error token, dropped by the
+# prefilter, so it can never reach the allowlist and needs no entry. If the
+# wording ever changes to something the prefilter keeps, this goes red and the
+# line must be re-classified instead of silently staying red at runtime.
+CONDITION_LINE="Dec 19 09:26:51 openruyi-7a8e-156a systemd[1]: Condition check resulted in Wait for chrony to synchronize system clock being skipped."
+
+function check_condition_blind_line() {
+    local kind
+    kind="$(classify_line "${CONDITION_LINE}")"
+    case "${kind}" in
+        PRE) echo "ok(c2) PRE: the Condition check line never reaches the allowlist" ;;
+        SUP) fail "(c2) the Condition check line was suppressed, the prefilter expectation is wrong" ;;
+        *) fail "(c2) the Condition check line classified ${kind}, expected PRE" ;;
+    esac
+}
+
 function trim() {
     sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' <<< "$1"
 }
@@ -312,6 +329,7 @@ function main() {
     evaluate_cases
     detect_dead_entries
     check_prefilter_blind_line
+    check_condition_blind_line
     check_blindspots
     if [ "${1:-}" != "--no-meta" ]; then
         check_meta
@@ -369,6 +387,39 @@ Dec 19 05:46:57 openruyi-7a8e-156a etcd[1803]: {"level":"warn","ts":"2026-12-19T
 LINES
 case_keep <<'LINES'
 Dec 19 05:46:57 openruyi-7a8e-156a etcd[1803]: {"level":"warn","ts":"2026-12-19T05:46:57.208177+0800","caller":"fileutil/fileutil.go:56","msg":"check file permission","error":"directory \"/var/lib/etcd\" exist, but the permission is \"drwxrwxrwx\". The recommended permission is \"-rwx------\" to prevent possible unprivileged access to the data"}
+LINES
+case_run
+
+case_entry <<'ENTRY'
+Dependency failed for
+ENTRY
+case_suppress <<'LINES'
+Dec 19 09:26:51 openruyi-7a8e-156a systemd[1]: Dependency failed for Wait for chrony to synchronize system clock.
+LINES
+case_keep <<'LINES'
+Dec 19 09:26:51 openruyi-7a8e-156a systemd[1]: Failed to start Wait for chrony to synchronize system clock.
+LINES
+case_run
+
+case_entry <<'ENTRY'
+failed with result 'dependency'
+ENTRY
+case_suppress <<'LINES'
+Dec 19 09:26:51 openruyi-7a8e-156a systemd[1]: Job chrony-wait.service/start failed with result 'dependency'.
+LINES
+case_keep <<'LINES'
+Dec 19 09:26:51 openruyi-7a8e-156a systemd[1]: Job chrony-wait.service/start failed with result 'timeout'.
+LINES
+case_run
+
+case_entry <<'ENTRY'
+Failed to parse bus message: No such device or address
+ENTRY
+case_suppress <<'LINES'
+Dec 19 18:09:39 openruyi-7a8e-156a systemd-networkd[12812]: Failed to parse bus message: No such device or address
+LINES
+case_keep <<'LINES'
+Dec 19 18:09:39 openruyi-7a8e-156a systemd-networkd[12812]: Failed to parse bus message: Bad message
 LINES
 case_run
 

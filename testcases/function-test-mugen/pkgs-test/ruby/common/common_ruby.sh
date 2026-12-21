@@ -29,7 +29,11 @@ function delete_files() {
 #       dirnonempty (directory has entries)
 # Usage: rdoc_assert <label> <marker-regex> <mode> <path> <rdoc args...>
 function rdoc_assert() {
-    local label=$1 marker=$2 mode=$3 path=$4
+    # 后置检查的模式不能叫 mode：CHECK_RESULT 内部无 local 地赋 mode=${3-0}
+    # （libs/locallibs/common_lib.sh:52），bash 的动态作用域会把调用者的同名局部变量
+    # 改成 0，后置检查于是永远走进 "invalid post-check mode 0" 分支（task189
+    # oe_test_rdoc_01 日志：rdoc -R: invalid post-check mode 0）。改名为 post_mode。
+    local label=$1 marker=$2 post_mode=$3 path=$4
     local dump rc grc
     shift 4
     dump=$(mktemp)
@@ -40,15 +44,15 @@ function rdoc_assert() {
         tail -c 20000 "${dump}"
     fi
     CHECK_RESULT "${grc}" 0 0 "${label}: expected output line '${marker}' missing"
-    case "${mode}" in
+    case "${post_mode}" in
         file) test -s "${path}" ;;
         absent) test ! -e "${path}" ;;
         dirnonempty) test -n "$(ls -A "${path}" 2>/dev/null)" ;;
         *)
-            LOG_ERROR "${label}: invalid post-check mode ${mode}"
+            LOG_ERROR "${label}: invalid post-check mode ${post_mode}"
             false
             ;;
     esac
-    CHECK_RESULT $? 0 0 "${label}: generated output ${path} not as expected (${mode})"
+    CHECK_RESULT $? 0 0 "${label}: generated output ${path} not as expected (${post_mode})"
     rm -f "${dump}"
 }
