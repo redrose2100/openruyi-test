@@ -289,6 +289,13 @@ function DNF_INSTALL() {
         fi
         exit 1
     fi
+    # rpm_manage 的 stderr 被这里捕获，成功路径也要把每机一次的刷新耗时
+    # 暴露到用例日志，否则 "took Ns" 只留在临时文件里、看不出刷新发生过。
+    if [ -s "$dnf_err" ]; then
+        grep -E 'dnf makecache --refresh took [0-9]+s|already refreshed, skip makecache' "$dnf_err" | while IFS= read -r line; do
+            LOG_INFO "${line##* - }"
+        done
+    fi
     rm -f "$dnf_err"
 
     # 安装调用返回 0 不代表包真的装上了：174 批实测 DNF_INSTALL 返回 0 后

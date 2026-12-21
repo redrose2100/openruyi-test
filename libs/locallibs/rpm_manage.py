@@ -35,6 +35,20 @@ import ssh_cmd
 # 本地 dnf 命令超时（秒）：dnf 挂起时避免无限等待拖死整个用例会话
 DNF_TIMEOUT = 600
 
+# dnf makecache 的内层权威预算：由目标机上的 timeout 执行，到点由目标机
+# 自己返回 124。与 install 的 DNF_TIMEOUT 同量级但独立可调；不要小于
+# DNF_TIMEOUT，否则慢镜像上会被误杀成"刷新失败 -> exit 1 -> 整批红"。
+MAKECACHE_TIMEOUT = 600
+
+# 传输层只做 backstop：必须大于内层预算，先让目标机自己杀掉 makecache 并
+# 返回 124，再考虑杀通道；留 60s 余量，避免 143 抢在 124 前面导致
+# makecache 还在目标机上占着 rpm 锁。
+MAKECACHE_TRANSPORT_TIMEOUT = MAKECACHE_TIMEOUT + 60
+
+# 每台机只刷新一次 dnf 元数据的 sentinel。镜像里的元数据可能早于仓库重建后
+# 的 release，按旧 release 请求会 404；刷新成功后落这个文件，后续调用跳过。
+DNF_METADATA_SENTINEL = "/tmp/.mugen_dnf_makecache.ok"
+
 # 从 `dnf --assumeno install` 的交易表里抽取「Upgrading:」段中的包名。
 #
 # 不能用 `grep update`：那是按“仓库名”列做匹配。openRuyi 的仓库叫 Base，
@@ -70,13 +84,14 @@ AWK_NEW_PKGS = (
 )
 
 
-def local_cmd(cmd, conn=None, sudo_password=None):
+def local_cmd(cmd, conn=None, sudo_password=None, timeout=DNF_TIMEOUT):
     """本地命令执行，带超时保护；非 root 时用 sudo 提权
 
     Args:
         cmd ([str]): 需要执行的命令
         conn ([class], optional): 建立和远端的连接. Defaults to None.
         sudo_password ([str], optional): 非 root 本地提权密码. Defaults to None.
+        timeout ([int], optional): 命令超时（秒）. Defaults to DNF_TIMEOUT.
 
     Returns:
         [list]: 命令执行后的返回码，命令执行结果
@@ -95,9 +110,9 @@ def local_cmd(cmd, conn=None, sudo_password=None):
             start_new_session=True,
         )
         if use_sudo:
-            out, _ = p.communicate(input=sudo_password + "\n", timeout=DNF_TIMEOUT)
+            out, _ = p.communicate(input=sudo_password + "\n", timeout=timeout)
         else:
-            out, _ = p.communicate(timeout=DNF_TIMEOUT)
+            out, _ = p.communicate(timeout=timeout)
         return p.returncode, out
     except subprocess.TimeoutExpired:
         # 杀整个进程组（含 dnf 子进程），清 dnf 锁避免"另一个 dnf 实例运行中"假失败
@@ -110,7 +125,7 @@ def local_cmd(cmd, conn=None, sudo_password=None):
             shell=True,
             stderr=subprocess.DEVNULL,
         )
-        mugen_log.logging("error", "local cmd timeout(>%ss): %s" % (DNF_TIMEOUT, cmd))
+        mugen_log.logging("error", "local cmd timeout(>%ss): %s" % (timeout, cmd))
         return 143, "local cmd timeout"
 
 
@@ -259,6 +274,15 @@ def is_missing_package(text):
 
 
 DNF_RETRY_ATTEMPTS = 3
+
+# 元数据过期（仓库重建后旧 release 的 repomd/primary 已 404）的失败特征。
+# 命中后必须无视 sentinel 强制刷新一次元数据，再重试安装一次。
+DNF_STALE_METADATA_MARKERS = (
+    "Status code: 404",
+    "All mirrors were tried",
+    "Cannot download",
+)
+
 DNF_TRANSIENT_MARKERS = (
     "failed to download",
     "cannot download",
@@ -286,6 +310,21 @@ def is_dnf_conflict(text):
     ) or ("冲突" in text and "无法为该任务安装最佳候选" in text)
 
 
+def is_stale_metadata_failure(text):
+    """判断 dnf 失败是否由过期元数据（旧 release 已 404）导致。"""
+    if not text:
+        return False
+    return any(marker in text for marker in DNF_STALE_METADATA_MARKERS)
+
+
+def stale_metadata_failed_url(text):
+    """从 dnf 输出提取 `Status code: 404 for <URL>` 中的 URL，原样返回。"""
+    matched = re.search(r"Status code: 404 for (\S+)", str(text or ""))
+    if matched:
+        return matched.group(1)
+    return ""
+
+
 def is_transient_dnf_failure(text):
     """判断 dnf 失败是否值得重试；缺包、冲突等确定性错误不重试。"""
     if not text or is_missing_package(text) or is_dnf_conflict(text):
@@ -303,6 +342,83 @@ def log_dnf_failure(pkgs, exitcode, result):
         "error",
         "dnf install %s failed rc=%s:\n%s" % (pkgs, exitcode, tail),
     )
+
+
+def _dnf_makecache_once(func, conn=None, node=1, force=False):
+    """在目标机刷新 dnf 元数据，sentinel 命中则跳过.
+
+    Args:
+        func: 命令执行函数，签名等价于 func(conn=..., cmd=..., timeout=...)
+        conn: 远端连接；本地为 None
+        node: 节点号，仅用于日志
+        force: True 时无视 sentinel 强制刷新（安装遇 404 后使用）
+
+    Returns:
+        [int]: 0 表示元数据可用；非 0 表示刷新失败，调用方必须放弃安装
+    """
+    sentinel = DNF_METADATA_SENTINEL
+    # 一次往返里完成 sentinel 检查、刷新和 touch；marker 行带回刷新耗时。
+    refresh_cmd = (
+        "t0=$(date +%s); timeout " + str(MAKECACHE_TIMEOUT) + " dnf makecache --refresh; rc=$?; "
+        '[ "$rc" -eq 0 ] || exit "$rc"; '
+        "touch " + sentinel + "; "
+        'echo "MUGEN_DNF_CACHE_REFRESHED $(($(date +%s) - t0))"'
+    )
+    if force:
+        cmd = refresh_cmd
+    else:
+        cmd = (
+            "if [ -e " + sentinel + " ]; then echo MUGEN_DNF_CACHE_HIT; else "
+            + refresh_cmd + "; fi"
+        )
+    started = time.monotonic()
+    exitcode, result = func(conn=conn, cmd=cmd, timeout=MAKECACHE_TRANSPORT_TIMEOUT)
+    output = str(result or "")
+    if exitcode != 0:
+        # 三种非 0 分开打：124 = 目标机内层 timeout 到点；143 = 传输层
+        # backstop 先到点（余量给少了，目标机 dnf 可能还占着锁）；其余是
+        # makecache 自己失败。三种都不能回落到过期元数据继续安装。
+        path = "local" if conn is None else "remote"
+        if exitcode == 124:
+            # 目标机内层 timeout 到点，makecache 已在目标机被收掉。
+            mugen_log.logging(
+                "error",
+                "dnf makecache --refresh timed out after %ss (%s, node %s), metadata still stale"
+                % (MAKECACHE_TIMEOUT, path, node),
+            )
+        elif exitcode == 143:
+            # 传输层 backstop 先到点：makecache 可能还在目标机占着 rpm 锁。
+            if path == "remote":
+                mugen_log.logging(
+                    "error",
+                    "ssh layer killed makecache; remote dnf may still hold the lock (node %s)"
+                    % node,
+                )
+            else:
+                mugen_log.logging(
+                    "error",
+                    "transport layer killed makecache; local dnf may still hold the lock (node %s)"
+                    % node,
+                )
+        else:
+            mugen_log.logging(
+                "error",
+                "dnf makecache --refresh failed (%s, node %s), refusing to continue with stale metadata"
+                % (path, node),
+            )
+        return exitcode
+    if "MUGEN_DNF_CACHE_HIT" in output:
+        mugen_log.logging(
+            "info", "dnf metadata on node %s already refreshed, skip makecache." % node
+        )
+        return 0
+    matched = re.search(r"MUGEN_DNF_CACHE_REFRESHED\s+(\d+)", output)
+    if matched:
+        elapsed = int(matched.group(1))
+    else:
+        elapsed = int(round(time.monotonic() - started))
+    mugen_log.logging("info", "dnf makecache --refresh took %ss" % elapsed)
+    return 0
 
 
 def rpm_install(pkgs, node=1, tmpfile=""):
@@ -324,11 +440,13 @@ def rpm_install(pkgs, node=1, tmpfile=""):
     if localtion == "local":
         conn = None
 
-        def func(conn=None, cmd=""):
+        def func(conn=None, cmd="", timeout=DNF_TIMEOUT):
             local_sudo_pwd = None
             if hasattr(os, "geteuid") and os.geteuid() != 0:
                 local_sudo_pwd = os.environ.get("NODE" + str(node) + "_PASSWORD")
-            return local_cmd(cmd, conn=conn, sudo_password=local_sudo_pwd)
+            return local_cmd(
+                cmd, conn=conn, sudo_password=local_sudo_pwd, timeout=timeout
+            )
     else:
         conn = ssh_cmd.pssh_conn(
             os.environ.get("NODE" + str(node) + "_IPV4"),
@@ -338,6 +456,9 @@ def rpm_install(pkgs, node=1, tmpfile=""):
             sudo_mode="auto",
         )
         func = ssh_cmd.pssh_cmd
+
+    if _dnf_makecache_once(func, conn=conn, node=node) != 0:
+        return 1, "dnf makecache --refresh failed"
 
     result = func(conn=conn, cmd="dnf --assumeno install " + pkgs)[1]
     if "is already installed" in result and "Nothing to do" in result:
@@ -387,12 +508,36 @@ def rpm_install(pkgs, node=1, tmpfile=""):
         depList = ""
 
     attempts = DNF_RETRY_ATTEMPTS
+    install_cmd = "dnf --setopt=retries=3 --setopt=timeout=60 -y install " + pkgs
     for attempt in range(1, attempts + 1):
-        exitcode, result = func(
-            conn=conn,
-            cmd="dnf --setopt=retries=3 --setopt=timeout=60 -y install " + pkgs,
-        )
+        exitcode, result = func(conn=conn, cmd=install_cmd)
         if exitcode == 0:
+            if attempt == 1:
+                mugen_log.logging("info", "dnf install ok on first attempt")
+            break
+        if attempt == 1 and is_stale_metadata_failure(result):
+            failed_url = stale_metadata_failed_url(result)
+            if failed_url:
+                mugen_log.logging("info", "failed_url=%s" % failed_url)
+            # sentinel 只保证本机刷新过，不能保证刷新后的元数据没过期
+            # （仓库重建后旧 release 仍会 404），这里强制再刷新一次。
+            if _dnf_makecache_once(func, conn=conn, node=node, force=True) != 0:
+                mugen_log.logging(
+                    "error", "dnf metadata refresh failed, not retrying install"
+                )
+                break
+            exitcode, result = func(conn=conn, cmd=install_cmd)
+            if exitcode == 0:
+                mugen_log.logging(
+                    "info",
+                    "dnf install succeeded after metadata refresh and retry",
+                )
+            else:
+                mugen_log.logging("error", "refreshed and retried, still failing")
+                mugen_log.logging(
+                    "warn",
+                    "metadata still stale after refresh: repo repodata lags behind files; classified as environment, not a script bug",
+                )
             break
         if is_missing_package(result) or is_dnf_conflict(result):
             break

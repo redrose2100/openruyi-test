@@ -28,8 +28,10 @@ SCRIPT_PATH = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(SCRIPT_PATH)
 import mugen_log
 
-# 远端命令执行超时（秒）：dnf 等命令挂起时避免无限等待拖死整个用例会话
-REMOTE_CMD_TIMEOUT = 600
+# 远端命令执行超时（秒）：dnf 等命令挂起时避免无限等待拖死整个用例会话。
+# 必须比用例内层 `timeout 600` 留出余量：两者同额时外层会同时到点，远端本可
+# 返回的 124 被 143 抢走，日志会误写成"传输层杀掉"，124 不可观测。
+REMOTE_CMD_TIMEOUT = 660
 
 # 提权判定/探测类命令自身较短，独立设超时，避免把用例会话拖死
 RAW_CMD_TIMEOUT = 60
@@ -375,16 +377,19 @@ def pssh_conn(
     return conn
 
 
-def pssh_cmd(conn, cmd):
+def pssh_cmd(conn, cmd, timeout=None):
     """远端命令执行
 
     Args:
         conn ([class]): 和远端建立连接
         cmd ([str]): 需要执行的命令
+        timeout ([int], optional): 命令超时（秒）. Defaults to REMOTE_CMD_TIMEOUT.
 
     Returns:
         [list]: 错误码，命令执行结果
     """
+    if timeout is None:
+        timeout = REMOTE_CMD_TIMEOUT
     if conn == 519:
         return 519, ""
 
@@ -400,7 +405,7 @@ def pssh_cmd(conn, cmd):
 
     full_cmd = PATH_PREFIX + wrap_cmd(cmd, sudo)
     try:
-        stdin, stdout, stderr = conn.exec_command(full_cmd, timeout=REMOTE_CMD_TIMEOUT)
+        stdin, stdout, stderr = conn.exec_command(full_cmd, timeout=timeout)
         _feed_sudo_password(stdin, sudo_pwd)
         exitcode = stdout.channel.recv_exit_status()
         out = stdout.read().decode("utf-8", errors="ignore")
@@ -413,7 +418,8 @@ def pssh_cmd(conn, cmd):
     except paramiko.ssh_exception.SSHException:
         # 超时（exec_command 超时会抛 SSHException）：清理远端 dnf 锁/残留进程后快速失败，
         # 不再进入 360x10s 重连循环，避免挂起的 dnf 拖死整个用例会话。
-        mugen_log.logging("error", "remote cmd timeout(>%ss): %s" % (REMOTE_CMD_TIMEOUT, cmd))
+        mugen_log.logging("error", "remote cmd timeout(>%ss): %s" % (timeout, cmd))
+
         try:
             # openRuyi riscv64 无 pkill(procps)：清理命令用 /proc 遍历等价写法
             # （/proc 是内核接口，远端 shell 里同样可用）。
