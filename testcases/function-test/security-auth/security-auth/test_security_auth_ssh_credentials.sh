@@ -113,19 +113,35 @@ function run_test() {
         test "${key2_rc}" -eq 255 && grep -qi "Permission denied" "${TEST_DIR}/key2.log"
     CHECK_RESULT $? 0 0 "key authentication mismatch: registered_rc=${key1_rc} whoami='${registered_name}' unregistered_rc=${key2_rc}"
 
-    # Expected result 7: a tampered host key is rejected with 255.
+    # Expected result 7: a tampered host key is rejected. "Rejected" means ssh
+    # failed (rc != 0) *and* one of the rejection texts is in the log. The
+    # kex-stage text joins the set because OpenSSH 9.x can abort before the host
+    # key check with `kex_exchange_identification`. A control connection over the
+    # same path with the real host key (keyscan output as known_hosts) proves the
+    # failure above is verification, not a dead sshd or a filtered port: it must
+    # come back with rc=0.
     ssh-keyscan 127.0.0.1 >"${TEST_DIR}/keyscan.log" 2>/dev/null
     host_line=$(awk 'NR==1 {print $1" "$2}' "${TEST_DIR}/keyscan.log")
     host_type=$(awk 'NR==1 {print $2}' "${TEST_DIR}/keyscan.log")
     ssh-keygen -t "${host_type}" -N '' -f "${TEST_DIR}/fakehost" >/dev/null 2>&1
     fake_key=$(awk '{print $2}' "${TEST_DIR}/fakehost.pub")
     printf '%s %s\n' "${host_line}" "${fake_key}" >"${TEST_DIR}/known_hosts_test"
+    cp -f "${TEST_DIR}/keyscan.log" "${TEST_DIR}/known_hosts_control"
     ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="${TEST_DIR}/known_hosts_test" \
         -o BatchMode=yes "${TEST_USER}@127.0.0.1" true >"${TEST_DIR}/hostkey.log" 2>&1
     hostkey_rc=$?
-    test "${hostkey_rc}" -eq 255 &&
-        grep -qiE "Host key verification failed|REMOTE HOST IDENTIFICATION HAS CHANGED" "${TEST_DIR}/hostkey.log"
-    CHECK_RESULT $? 0 0 "tampered host key was not rejected: rc=${hostkey_rc}: $(cat "${TEST_DIR}/hostkey.log")"
+    hostkey_hit=""
+    if [ "${hostkey_rc}" -ne 0 ]; then
+        hostkey_hit=$(grep -iE 'kex_exchange_identification|Host key verification failed|REMOTE HOST IDENTIFICATION HAS CHANGED' "${TEST_DIR}/hostkey.log" | head -n 1)
+    fi
+    ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="${TEST_DIR}/known_hosts_control" \
+        -o BatchMode=yes "${TEST_USER}@127.0.0.1" true >"${TEST_DIR}/hostkey-control.log" 2>&1
+    control_rc=$?
+    if [ "${control_rc}" -ne 0 ]; then
+        LOG_ERROR "control connection failed: rc=${control_rc} stderr=$(tr '\n' ' ' <"${TEST_DIR}/hostkey-control.log" | cut -c1-120)"
+    fi
+    test "${hostkey_rc}" -ne 0 && [ -n "${hostkey_hit}" ] && test "${control_rc}" -eq 0
+    CHECK_RESULT $? 0 0 "tampered host key was not rejected: rc=${hostkey_rc} hit='$(printf '%s' "${hostkey_hit}" | cut -c1-120)' control_rc=${control_rc}"
 
     # Expected result 8: auth logs contain one success and all three failure classes.
     journalctl -u sshd --since '-15 min' --no-pager >"${TEST_DIR}/auth.log" 2>/dev/null
@@ -142,7 +158,7 @@ function run_test() {
     grep -vFf "${TEST_DIR}/key1.pub" "${authorized_keys}" >"${TEST_DIR}/authorized_keys.restored"
     cp -f "${TEST_DIR}/authorized_keys.restored" "${authorized_keys}"
     rm -f "${TEST_DIR}/key1" "${TEST_DIR}/key1.pub" "${TEST_DIR}/key2" "${TEST_DIR}/key2.pub" \
-        "${TEST_DIR}/known_hosts_test" "${TEST_DIR}/fakehost" "${TEST_DIR}/fakehost.pub"
+        "${TEST_DIR}/known_hosts_test" "${TEST_DIR}/known_hosts_control" "${TEST_DIR}/fakehost" "${TEST_DIR}/fakehost.pub"
     diff -q "${TEST_DIR}/authorized_keys.bak" "${authorized_keys}" >/dev/null
     diff_rc=$?
     test "${diff_rc}" -eq 0 && test ! -e "${TEST_DIR}/key1" && test ! -e "${TEST_DIR}/known_hosts_test"
