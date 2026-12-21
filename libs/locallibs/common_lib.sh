@@ -167,22 +167,28 @@ function main() {
     handle_signal() {
         local __ct_rc=$?
         local __ct_reason=exit
+        local __ct_exit=${__ct_rc}
         # $? 必须在任何其它语句之前取：EXIT trap 进入后 LOG_* 会把它改写成 0。
-        # 信号路径的 $? 只是"信号到达前最后一条命令的状态"，进程随后 exit 143；
-        # 把它当 exit= 会混淆"被信号打断"与"自己失败"，所以信号路径写死 143，
-        # 原始 $? 只放进 interrupted_rc 供追查。
-        if [ "${1:-}" = "SIGTERM_ABORT" ]; then
-            __ct_reason=signal
-        fi
+        # reason 四值互斥：exit / signal / skip / conflict。exit= 一律取该路径
+        # 实际将要执行的退出码：无参数路径才用入口 $?；信号 143、NOPKG 255、
+        # PKGCONFLICT 247。信号路径的 $? 只是"信号到达前最后一条命令的状态"，
+        # 放 interrupted_rc 供追查，不参与分类。
+        # 分析端口径：reason ∈ {exit, skip} 属正常路径（skip 是"包不存在，跳过"）；
+        # exit=255 是平台判 skipped 的依据，绝不能写成 0。
+        case "${1:-}" in
+            SIGTERM_ABORT) __ct_reason=signal; __ct_exit=143 ;;
+            NOPKG) __ct_reason=skip; __ct_exit=255 ;;
+            PKGCONFLICT) __ct_reason=conflict; __ct_exit=247 ;;
+        esac
         # end 行先于 post_test 落盘，配置/init 阶段退出同样打印（stage 门禁只管
-        # 跑不跑 post_test，不管打不打日志）。信号路径先打，随后 EXIT trap 进来
-        # 时本标志已置 1，不再重复。
+        # 跑不跑 post_test，不管打不打日志）。非 EXIT 路径先打，随后 EXIT trap
+        # 进来时本标志已置 1，不再重复。
         if [ "${__CT_END_PRINTED:-0}" -eq 0 ]; then
             __CT_END_PRINTED=1
-            if [ "${__ct_reason}" = "signal" ]; then
-                LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=143 reason=signal exec_result=${exec_result:-} interrupted_rc=${__ct_rc}"
+            if [ "${__ct_reason}" = "exit" ]; then
+                LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=${__ct_exit} reason=exit exec_result=${exec_result:-0}"
             else
-                LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=${__ct_rc} reason=exit exec_result=${exec_result:-}"
+                LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=${__ct_exit} reason=${__ct_reason} exec_result=${exec_result:-0} interrupted_rc=${__ct_rc}"
             fi
         fi
         if [ $__TRAP_EXECUTED -eq 0 ]; then
