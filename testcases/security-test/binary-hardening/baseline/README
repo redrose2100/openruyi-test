@@ -1,0 +1,158 @@
+# binary-hardening 基线
+
+`testcases/security-test/binary-hardening/` 的 6 个覆盖率类用例（BH-01 PIE、
+BH-02 Full RELRO、BH-03 NX、BH-04 Canary、BH-05 FORTIFY、BH-06 静态链接）
+不使用魔法阈值，全部从本目录的 `coverage.txt` 读基线：
+
+* 文件不存在：用例判红，日志给出「缺少基线文件」+ 路径，不放行。
+* 文件存在但缺某个键：该用例判红，日志给出缺的键和文件实际内容。
+* 基线值由调用方在目标实机上采数后写入，仓库里不放占位值。
+* 用例用 `DNF_INSTALL "binutils"` 保证 `readelf` 存在（binutils 是测试依赖，
+  不是镜像要求）；装不上就判红，不会带着缺失的 `readelf` 继续算覆盖率。
+
+`coverage.txt` 由本目录的用例在运行时读取（脚本通过 `BASH_SOURCE` 定位到
+本目录，再拼 `baseline/coverage.txt`），mugen 会把整个用例目录一起拷到远端。
+
+## 1 文件格式
+
+**前两行固定**：第 1 行是 `#` 开头的采数元信息，第 2 行是空格分隔的
+`key=value`：
+
+```
+# sample_total=272 sampled=200 image=openRuyi 26.11 riscv64 date=2026-12-21
+pie=100.0 relro=100.0 nx=100.0 canary=98.1 fortify=98.1 static=0
+```
+
+* 第 1 行必须给出 `sample_total`（候选普通文件数）、`sampled`（进基线计算
+  的 ELF 数，即 `elf.list` 行数，受 `SAMPLE_LIMIT=200` 截断）、`image` 与
+  `date`。读者要能判断这份数值是在多大的样本上算出来的。
+* 用例的基线加载器会先丢掉所有 `^[[:space:]]*#` 注释行，再按
+  `key=value` 取值，所以第 1 行里的 `sampled=`/`sample_total=` 不会被误当成
+  阈值；多写几行 `#` 注释也不影响解析。
+* 第 2 行的键见下表，`static` 是计数、其余是百分数。
+
+| 键 | 含义 | 取值 | 用例断言 |
+| --- | --- | --- | --- |
+| `pie` | 抽样 ELF 中 `readelf -h` 的 `Type: DYN` 占比 | 百分数，一位小数 | 实测覆盖率 >= `pie` |
+| `relro` | 抽样 ELF 中程序头同时有 `GNU_RELRO` 与 `BIND_NOW` 的占比 | 百分数，一位小数 | 实测覆盖率 >= `relro` |
+| `nx` | 抽样 ELF 中 `GNU_STACK` 不带执行标志的占比 | 百分数，一位小数 | 实测覆盖率 >= `nx` |
+| `canary` | 抽样 ELF 中符号表含 `__stack_chk_fail` 的占比 | 百分数，一位小数 | 实测覆盖率 >= `canary` |
+| `fortify` | 抽样 ELF 中符号表含 `__*_chk` 系列（`__memcpy_chk` 等）的占比 | 百分数，一位小数 | 实测覆盖率 >= `fortify` |
+| `static` | 抽样 ELF 中 `readelf -d` 无 `NEEDED` 的个数（静态链接） | 整数 | 实测个数 <= `static` |
+
+百分数范围是 0～100，不是 0～1。`static` 是计数不是百分数，因为静态链接
+ELF 在 bin/sbin/libexec 里本来就少，用占比会放大个位数差异。
+
+## 2 抽样口径（必须与用例脚本里的常量一致）
+
+采样集合决定了基线数值，采数时必须使用与用例完全相同的口径：
+
+* 包清单：`bash coreutils util-linux systemd openssh-server`（脚本常量
+  `SAMPLE_PKGS`）。镜像没装 `openssh-server` 时该包从口径中跳过，采数与
+  运行时都会跳过，两侧一致。
+* 目录：只取 `%{_bindir}`、`%{_sbindir}`、`%{_libexecdir}` 下的条目，
+  即 `/usr/bin`、`/bin`、`/usr/sbin`、`/sbin`、`/usr/libexec`、
+  `/usr/lib/libexec`。
+* 软链接解析：`rpm -ql` 会把 `/usr/bin/halt -> systemctl` 这类软链接也列出来。
+  每条先 `readlink -f` 解析到真实目标（目标可能落在上述目录之外，例如
+  `/usr/bin/init -> ../lib/systemd/systemd`），只保留解析后的普通文件，再
+  `sort -u` 去重。不解析会被 `file` 报成 "symbolic link to ..." 直接丢掉，
+  真实目标也不会被访问。
+* ELF 判定：**逐个文件**跑 `file -b -- <path>`，输出里**包含** `ELF` 才算 ELF
+  （不能用"以 `ELF` 开头"：SUID/SGID 二进制会被打成 `setuid ELF 64-bit ...`，
+  按首词匹配会整类丢掉）。不要批量跑 `file` 再按 `": ELF "` 切：`file` 会按
+  最长文件名补齐空格（`/usr/bin/[:      ELF ...`），那样切只命中极少数行，
+  样本会塌缩成 1 个。
+* BH-07（SUID 加固）不采样，也不用 `file` 的首词判 ELF：直接读文件头 4 字节
+  比对 ELF 魔数 `7f 45 4c 46`（`ELF_MAGIC=$'\x7fELF'`）。同样是因为 SUID
+  二进制带 `setuid ` 前缀；用首词判定在真实镜像上会数出 0 个 SUID ELF。
+* 上限与顺序：按路径排序（`LC_ALL=C sort -u`）后取前 200 个（脚本常量
+  `SAMPLE_LIMIT`）。同一镜像上多次运行得到同一清单。
+* 最小样本：命中数低于 `SAMPLE_MIN=100` 时用例前置判红，不允许在极小样本
+  上算覆盖率——这是 `file` 解析回归最容易造成的假绿。失败消息分两种，便于
+  区分"镜像里确实少"和"扫描本身坏了"：
+  * `扫描失败: ...`：没有候选路径、`file` 返回非 0、或全部候选都不是 ELF
+    （消息里带命令与 stderr）。
+  * `镜像里 ELF 太少: 期望 >=100, 实测 N 个 ...`：扫描成功但样本不足
+    （消息里带候选数与采样清单）。
+* 清单落盘：用例把结果写到 `TEST_DIR/elf.list` 并逐条打日志，采数时直接
+  核对这份清单。
+
+## 3 在实机上采数
+
+在目标镜像（同一次安装、同版本 rpm 集）上，按上面的口径跑下面这段脚本，
+把输出写成本目录的 `coverage.txt`。这段脚本只读，不改系统。
+
+```bash
+SAMPLE_PKGS="bash coreutils util-linux systemd openssh-server"
+SAMPLE_LIMIT=200
+SAMPLE_MIN=100
+tmp=$(mktemp -d)
+for pkg in ${SAMPLE_PKGS}; do
+    rpm -q "${pkg}" >/dev/null 2>&1 && rpm -ql "${pkg}" >>"${tmp}/cand.txt"
+done
+# 软链接解析到真实目标 + 去重
+grep -E '^/(usr/)?(s?bin|libexec|lib/libexec)/' "${tmp}/cand.txt" | sort -u |
+    while IFS= read -r p; do
+        t=$(readlink -f -- "$p")
+        [ -n "$t" ] && [ -f "$t" ] && echo "$t"
+    done | sort -u >"${tmp}/paths.txt"
+# 逐个文件判定 ELF：file -b 不做列对齐填充；用包含匹配 "ELF"，
+# 因为 SUID 二进制是 "setuid ELF ..."，按开头匹配会丢
+while IFS= read -r p; do
+    file -b -- "$p" | grep -q 'ELF' && echo "$p"
+done <"${tmp}/paths.txt" | sort -u | head -n "${SAMPLE_LIMIT}" >"${tmp}/elf.list"
+n=$(wc -l <"${tmp}/elf.list")
+if [ "${n}" -lt "${SAMPLE_MIN}" ]; then
+    echo "抽样 ELF 数 期望 >=${SAMPLE_MIN}, 实测 ${n}; 解析口径不对时不要采数" >&2
+    exit 1
+fi
+
+total=$(wc -l <"${tmp}/elf.list"); pie=0; relro=0; nx=0; canary=0; fortify=0; stat=0
+while IFS= read -r e; do
+    readelf -hW "$e" | grep -qE '^[[:space:]]*Type:[[:space:]]+DYN' && pie=$((pie+1))
+    l=$(readelf -lW "$e" 2>/dev/null)
+    if echo "$l" | grep -q GNU_RELRO; then
+        if echo "$l" | grep -q BIND_NOW || readelf -dW "$e" 2>/dev/null | grep -q BIND_NOW; then
+            relro=$((relro+1))
+        fi
+    fi
+    echo "$l" | awk '$1=="GNU_STACK"{exit ($0 ~ /RWE|R E/)}' && nx=$((nx+1))
+    readelf -sW "$e" 2>/dev/null | awk '$1 ~ /^[0-9]+:$/ && $8 ~ /^__stack_chk_fail(@|$)/{f=1} END{exit !f}' && canary=$((canary+1))
+    readelf -sW "$e" 2>/dev/null | awk '$1 ~ /^[0-9]+:$/ && $8 ~ /^__[A-Za-z0-9_]+_chk(@|$)/{f=1} END{exit !f}' && fortify=$((fortify+1))
+    readelf -dW "$e" 2>/dev/null | grep -q NEEDED || stat=$((stat+1))
+done <"${tmp}/elf.list"
+
+pct() { awk -v c="$1" -v t="$2" 'BEGIN{printf "%.1f", (t>0)?100.0*c/t:0}'; }
+total_cand=$(wc -l <"${tmp}/paths.txt")
+printf '# sample_total=%s sampled=%s image=%s date=%s\n' \
+    "${total_cand}" "${total}" \
+    "$(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-unknown}")" "$(date +%F)"
+printf 'pie=%s relro=%s nx=%s canary=%s fortify=%s static=%s\n' \
+    "$(pct "$pie" "$total")" "$(pct "$relro" "$total")" "$(pct "$nx" "$total")" \
+    "$(pct "$canary" "$total")" "$(pct "$fortify" "$total")" "$stat"
+```
+
+脚本会先打印第 1 行 `# sample_total=... sampled=...` 注释，再打印第 2 行的
+六个键；把这两行原样写进 `baseline/coverage.txt` 即满足第 1 节的格式要求。
+
+采数脚本里的判据与用例脚本一致（软链接解析、`file -b` 逐个判定、最小样本
+100）；如果镜像上 `openssh-server` 未安装，两侧都跳过，基线不用特殊处理。
+采数脚本与用例脚本是同一套口径，改一侧必须改另一侧，否则基线数值与运行时
+测量不可比。
+
+## 4 采数时刻与复核
+
+`coverage.txt` 的前两行必须按第 1 节的格式写：第 1 行 `#` 注释给
+`sample_total`/`sampled`/`image`/`date`，第 2 行给六个键。示例：
+
+```
+# sample_total=272 sampled=200 image=openRuyi 26.11 riscv64 date=2026-12-21
+pie=100.0 relro=100.0 nx=100.0 canary=98.1 fortify=98.1 static=0
+```
+
+* `sampled` 与 `sample_total` 直接抄第 3 节脚本输出的 `sampled=`/`total_cand=`
+  两个数；两者差距过大（例如 `sample_total=272` 而 `sampled=3`）本身就说明
+  抽样口径或 `file` 解析出了问题，不要拿这种数值当基线。
+* 用例解析时忽略 `#` 注释行；镜像重建或大批量换包后基线需要重采，否则
+  覆盖率断言会拿旧镜像的数值衡量新镜像。
