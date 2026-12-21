@@ -80,7 +80,7 @@ function pre_test() {
         exit 1
     fi
 
-    P_SSH_CMD --node 2 --cmd "dnf -y update linux" >"${TEST_DIR}/update.log" 2>&1
+    P_SSH_CMD --node 2 --cmd "timeout 600 dnf --refresh -y update linux" >"${TEST_DIR}/update.log" 2>&1
     update_rc=$?
     if [ "${update_rc}" -ne 0 ]; then
         LOG_ERROR "dnf update linux failed on node2, rc=${update_rc}: $(tail -n 10 "${TEST_DIR}/update.log")"
