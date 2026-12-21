@@ -31,8 +31,10 @@
 """
 
 import argparse
+import os
 import subprocess
 import sys
+import time
 import unicodedata
 from collections import OrderedDict
 
@@ -40,6 +42,11 @@ DEFAULT_BRANCHES = ("mugen", "os", "openruyi")
 
 # 只给顶层路径前缀；文件清单动态取自各分支的树，不写文件名清单
 FRAMEWORK_PREFIXES = ("mugen.sh", "runoet.sh", "libs/")
+
+# 检测到不一致后等待 CI 的 ref 快照传播，再重读；最多重试 3 次。
+# FRAMEWORK_SYNC_RETRY=0 时只读一次（本地/单测用），不改变退出码语义。
+SYNC_RETRY_ATTEMPTS = 3
+SYNC_RETRY_DELAY_SECONDS = 60
 
 # 分支名解析顺序：本地分支、origin、gitlab（本地开发仓库用 gitlab 远程）
 REF_CANDIDATES = (
@@ -101,6 +108,28 @@ def tree_blobs(ref):
             continue
         blobs[path] = sha
     return blobs
+
+
+def collect_rows(branches):
+    """读取一次分支 ref、框架文件清单与 blob 矩阵。"""
+    refs = OrderedDict((branch, resolve_ref(branch)) for branch in branches)
+    blobs = OrderedDict((branch, tree_blobs(refs[branch])) for branch in branches)
+    paths = sorted(set().union(*(blobs[branch] for branch in branches)))
+    rows = [
+        (path, OrderedDict((branch, blobs[branch].get(path)) for branch in branches))
+        for path in paths
+    ]
+    return refs, paths, rows
+
+
+def retry_enabled():
+    value = os.environ.get("FRAMEWORK_SYNC_RETRY", "1").strip().lower()
+    return value not in ("", "0", "false", "no", "off")
+
+
+def retry_delay_seconds():
+    # 默认 60s；允许测试用环境变量缩短，不改变生产默认值
+    return int(os.environ.get("FRAMEWORK_SYNC_RETRY_DELAY", str(SYNC_RETRY_DELAY_SECONDS)))
 
 
 def display_width(text):
@@ -202,52 +231,56 @@ def main():
     args = parser.parse_args()
 
     branches = args.branches
-    try:
-        refs = OrderedDict((branch, resolve_ref(branch)) for branch in branches)
-        blobs = OrderedDict((branch, tree_blobs(refs[branch])) for branch in branches)
-    except GitError as exc:
-        print("::error::%s" % exc, file=sys.stderr)
-        return 2
+    retries = SYNC_RETRY_ATTEMPTS if retry_enabled() else 0
+    delay = retry_delay_seconds()
 
-    paths = sorted(set().union(*(blobs[branch] for branch in branches)))
-    rows = [
-        (path, OrderedDict((branch, blobs[branch].get(path)) for branch in branches))
-        for path in paths
-    ]
+    divergent = []
+    for attempt in range(retries + 1):
+        try:
+            refs, paths, rows = collect_rows(branches)
+        except GitError as exc:
+            print("::error::%s" % exc, file=sys.stderr)
+            return 2
 
-    print(
-        "框架范围: %s（文件清单动态取自三条分支的树，共 %d 个）"
-        % (" ".join(FRAMEWORK_PREFIXES), len(paths))
-    )
-    for branch in branches:
         print(
-            "  %s = %s (%s)"
-            % (
-                short(branch),
-                git("rev-parse", refs[branch] + "^{commit}").strip(),
-                refs[branch],
-            )
+            "框架范围: %s（文件清单动态取自三条分支的树，共 %d 个）"
+            % (" ".join(FRAMEWORK_PREFIXES), len(paths))
         )
-    print("blob 列取前 8 位，比较使用完整 sha")
-    print()
-
-    divergent = render(branches, rows, args.all)
-
-    if divergent:
+        for branch in branches:
+            print(
+                "  %s = %s (%s)"
+                % (
+                    short(branch),
+                    git("rev-parse", refs[branch] + "^{commit}").strip(),
+                    refs[branch],
+                )
+            )
+        print("blob 列取前 8 位，比较使用完整 sha")
         print()
-        print("不一致文件: %d 个（框架级修复必须三条分支同一套）" % len(divergent))
-        lagging_count = OrderedDict((branch, 0) for branch in branches)
-        for _, row in divergent:
-            for branch in classify(branches, row)[1]:
-                lagging_count[branch] += 1
-        for branch, count in lagging_count.items():
-            if count:
-                print("  %s 落后 %d 个文件" % (short(branch), count))
-        return 1
+
+        divergent = render(branches, rows, args.all)
+        if not divergent:
+            print()
+            print("OK: %d 个框架文件在 %s 上 blob 全等" % (len(paths), "/".join(branches)))
+            return 0
+        if attempt >= retries:
+            break
+        time.sleep(delay)
+        print(
+            "retry %d/%d after %ds: still %d file(s) different"
+            % (attempt + 1, retries, delay, len(divergent))
+        )
 
     print()
-    print("OK: %d 个框架文件在 %s 上 blob 全等" % (len(paths), "/".join(branches)))
-    return 0
+    print("不一致文件: %d 个（框架级修复必须三条分支同一套）" % len(divergent))
+    lagging_count = OrderedDict((branch, 0) for branch in branches)
+    for _, row in divergent:
+        for branch in classify(branches, row)[1]:
+            lagging_count[branch] += 1
+    for branch, count in lagging_count.items():
+        if count:
+            print("  %s 落后 %d 个文件" % (short(branch), count))
+    return 1
 
 
 if __name__ == "__main__":
