@@ -320,6 +320,23 @@ jobs:
           set -eu
           bash testcases/function-test-mugen/pkgs-test/common/journal_noise_selftest.sh
 
+  trap-override:
+    name: trap override (testcases must not install their own EXIT trap)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      # 用例自带 `trap … EXIT` 会覆盖 common_lib 的 handle_signal，run_test 非 0
+      # 退出时 post_test 不执行、机器状态泄漏。脚本自带 --self-test；此处失败即红，
+      # 不加 continue-on-error、不加 `|| true`。
+      - name: Check trap override
+        run: |
+          set -eu
+          python3 .github/scripts/check_trap_override.py --root .
+
   framework-sync:
     name: framework sync (mugen / os / openruyi)
     runs-on: ubuntu-latest
@@ -340,7 +357,9 @@ jobs:
             +refs/heads/os:refs/remotes/origin/os \
             +refs/heads/openruyi:refs/remotes/origin/openruyi
 
-      - name: Check framework sync
+      # CI 的 canonical remote 是 origin；内网 gitlab 在 GitHub runner 上不可达，
+      # fail-closed 会直接判红，所以显式锁 --remote origin（provenance 会打 remote=URL）。
+      - name: framework-sync (remote=origin)
         run: |
           set -eu
-          python3 .github/scripts/check_framework_sync.py --branches mugen os openruyi
+          python3 .github/scripts/check_framework_sync.py --branches mugen os openruyi --remote origin

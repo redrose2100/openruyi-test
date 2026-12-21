@@ -228,6 +228,10 @@ def resolve_branch(name, allow_offline=False):
 
     reasons = []
     for remote in REMOTES:
+        # 总是先取一次远端分支：Actions 的 checkout 只拉触发 ref，本地对象/分支可能
+        # 停在旧头；只在「对象缺失」时 fetch 会拿过期本地分支参与比较。
+        if auto_fetch_enabled() and not fetch_branch(remote, name):
+            warn("WARN fetch failed: git fetch %s refs/heads/%s" % (remote, name))
         live_sha, why = ls_remote_sha(remote, name)
         if live_sha is None:
             reasons.append(why)
@@ -678,6 +682,12 @@ def main(argv=None):
         help="运行内置的 ref 解析自测",
     )
     parser.add_argument(
+        "--remote",
+        default=None,
+        help="只使用该 remote（默认 origin，其次 gitlab）；CI 里内网 gitlab 不可达时用它锁定远端，"
+        "provenance 的 remote= 打该 remote 的 URL",
+    )
+    parser.add_argument(
         "--allow-offline",
         action="store_true",
         help="远端不可达时退回本地 tracking ref（结论行改写为 OK(OFFLINE, tracking refs)）；CI 不得使用",
@@ -691,6 +701,13 @@ def main(argv=None):
 
     if args.self_test:
         return run_self_test()
+
+    global REMOTES, REF_CANDIDATES
+    if args.remote:
+        # --remote 覆盖候选 remote 的第一项：只问这一家，避免 CI 上内网 gitlab
+        # 的 SSH 超时把整个 job 拖住。
+        REMOTES = (args.remote,)
+        REF_CANDIDATES = ("%s/%%s" % args.remote,)
 
     branches = args.branches
     attempts = SYNC_ATTEMPTS if retry_enabled() else 1
