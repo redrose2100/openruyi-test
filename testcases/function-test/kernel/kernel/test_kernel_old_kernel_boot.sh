@@ -30,6 +30,46 @@ function node_cmd() {
     P_SSH_CMD --node "${NODE}" --cmd "$1"
 }
 
+# Reads node2's kernel inventory. A node2 that cannot list its kernels is a missing
+# precondition, not a defect, so this keeps the case's skip code.
+function read_node2_kernels() {
+    node_cmd "ls -1 /usr/lib/modules" >"${TEST_DIR}/modules.log" 2>"${TEST_DIR}/modules.err"
+    modules_rc=$?
+    node_cmd "ls -1 /boot/vmlinuz-* 2>/dev/null | sed 's#^/boot/vmlinuz-##'" >"${TEST_DIR}/vmlinuz.log" 2>"${TEST_DIR}/vmlinuz.err"
+    vmlinuz_rc=$?
+    installed_count=$(grep -c . "${TEST_DIR}/modules.log")
+    vmlinuz_count=$(grep -c . "${TEST_DIR}/vmlinuz.log")
+    if [ "${modules_rc}" -ne 0 ] || [ "${vmlinuz_rc}" -ne 0 ]; then
+        LOG_ERROR "node2 无法列出已安装内核：modules_rc=${modules_rc} vmlinuz_rc=${vmlinuz_rc}；modules=[$(tr '\n' ' ' <"${TEST_DIR}/modules.log")] vmlinuz=[$(tr '\n' ' ' <"${TEST_DIR}/vmlinuz.log")] modules_err=$(tail -n 5 "${TEST_DIR}/modules.err") vmlinuz_err=$(tail -n 5 "${TEST_DIR}/vmlinuz.err")"
+        exit 255
+    fi
+}
+
+# One attempt to provision the second kernel this case needs. The refresh is what makes
+# the attempt see a kernel a mirror still hides behind stale repodata.
+function prefetch_node2_kernel() {
+    node_cmd "timeout 600 dnf --refresh -y update linux" >"${TEST_DIR}/prefetch-kernel.log" 2>&1
+    prefetch_rc=$?
+    case "${prefetch_rc}" in
+    0)
+        read_node2_kernels
+        LOG_INFO "kernel pre-fetch on node2: rc=${prefetch_rc}, installed kernels now [$(tr '\n' ' ' <"${TEST_DIR}/modules.log")]"
+        ;;
+    124)
+        LOG_ERROR "pre-fetch kernel refresh timed out after 600s (inner timeout) on node2, rc=124, no kernel was added: $(tail -n 5 "${TEST_DIR}/prefetch-kernel.log")"
+        exit 1
+        ;;
+    143)
+        LOG_ERROR "transport layer killed the kernel refresh on node2, rc=143; cannot tell whether the remote dnf is still running or whether the repo has an update: $(tail -n 5 "${TEST_DIR}/prefetch-kernel.log")"
+        exit 1
+        ;;
+    *)
+        LOG_ERROR "pre-fetch kernel refresh failed on node2, rc=${prefetch_rc}: $(tail -n 5 "${TEST_DIR}/prefetch-kernel.log")"
+        exit 1
+        ;;
+    esac
+}
+
 function wait_node_down() {
     local timeout=${1:-240}
     local waited=0
@@ -70,22 +110,17 @@ function pre_test() {
         exit 255
     fi
 
-    node_cmd "ls -1 /usr/lib/modules" >"${TEST_DIR}/modules.log" 2>"${TEST_DIR}/modules.err"
-    modules_rc=$?
-    node_cmd "ls -1 /boot/vmlinuz-* 2>/dev/null | sed 's#^/boot/vmlinuz-##'" >"${TEST_DIR}/vmlinuz.log" 2>"${TEST_DIR}/vmlinuz.err"
-    vmlinuz_rc=$?
-    installed_count=$(grep -c . "${TEST_DIR}/modules.log")
-    vmlinuz_count=$(grep -c . "${TEST_DIR}/vmlinuz.log")
-    if [ "${modules_rc}" -ne 0 ] || [ "${vmlinuz_rc}" -ne 0 ]; then
-        LOG_ERROR "node2 无法列出已安装内核：modules_rc=${modules_rc} vmlinuz_rc=${vmlinuz_rc}；modules=[$(tr '\n' ' ' <"${TEST_DIR}/modules.log")] vmlinuz=[$(tr '\n' ' ' <"${TEST_DIR}/vmlinuz.log")] modules_err=$(tail -n 5 "${TEST_DIR}/modules.err") vmlinuz_err=$(tail -n 5 "${TEST_DIR}/vmlinuz.err")"
-        exit 255
-    fi
+    read_node2_kernels
     # The environment having only one kernel is a missing precondition, not a defect: the
     # two sibling cases of this suite skip on it in the same way. Booting an old kernel
-    # needs a second, older one to boot into, so there is nothing to test here.
+    # needs a second one to boot into, so the case first provisions it itself and only
+    # skips when the repo really has nothing newer to install.
     if [ "${installed_count}" -lt 2 ]; then
-        LOG_WARN "skip: node2 has ${installed_count} kernel(s) (modules=[$(tr '\n' ' ' <"${TEST_DIR}/modules.log")]) and ${vmlinuz_count} image(s) (vmlinuz=[$(tr '\n' ' ' <"${TEST_DIR}/vmlinuz.log")]); booting an old kernel needs two"
-        exit 255
+        prefetch_node2_kernel
+        if [ "${installed_count}" -lt 2 ]; then
+            LOG_WARN "skip: node2 has ${installed_count} kernel(s) (modules=[$(tr '\n' ' ' <"${TEST_DIR}/modules.log")]) and ${vmlinuz_count} image(s) (vmlinuz=[$(tr '\n' ' ' <"${TEST_DIR}/vmlinuz.log")]); booting an old kernel needs two prefetch=attempted rc=${prefetch_rc} repo=no-update"
+            exit 255
+        fi
     fi
     # Two installed kernels but fewer than two /boot/vmlinuz-* images means the image
     # ships a kernel without its boot image; expected result 1 depends on that image, so
