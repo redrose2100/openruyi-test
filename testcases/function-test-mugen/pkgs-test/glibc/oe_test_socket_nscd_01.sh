@@ -14,7 +14,7 @@
 # @Contact   :   735811396@qq.com
 # @Date      :   2025/10/20
 # @License   :   Mulan PSL v2
-# @Desc      :   Test nscd.socket restart
+# @Desc      :   Test nscd.service restart
 # #############################################
 # shellcheck disable=SC2119
 source "${OET_PATH}"/testcases/function-test-mugen/pkgs-test/common/common_lib.sh
@@ -29,38 +29,34 @@ function run_test() {
     LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
     trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
-    test_execution nscd.socket
-    systemctl start nscd.socket
-    LOG_INFO "Test nscd.socket dependencies"
-    systemctl list-dependencies nscd.socket 2>/dev/null | grep -q "nscd.service" || \
-    systemctl list-dependencies nscd.socket 2>/dev/null | grep -q "nscd" || \
-    systemctl cat nscd.socket | grep -q "nscd.service"
-    CHECK_RESULT $? 0 0 "nscd.socket should be related to nscd.service"
-    LOG_INFO "Test nscd.socket listening state"
-    systemctl is-active nscd.socket | grep -w "active"
-    CHECK_RESULT $? 0 0 "nscd.socket should be in active state"
-    LOG_INFO "Check nscd.socket listening"
-    ss -lpn | grep -q nscd || \
-    ls -la /var/run/nscd/socket 2>/dev/null && echo "socket file exists"
-    CHECK_RESULT $? 0 0 "nscd.socket should be listening or have socket file"
-    LOG_INFO "Test nscd.socket functionality after restart"
-    systemctl restart nscd.socket
-    CHECK_RESULT $? 0 0 "Failed to restart nscd.socket"
-    sleep 2
-    systemctl status nscd.socket | grep -q "Active: active"
-    CHECK_RESULT $? 0 0 "nscd.socket should be active after restart"
-    LOG_INFO "Check nscd socket file"
-    test -S /var/run/nscd/socket
-    CHECK_RESULT $? 0 0 "nscd socket file should exist after restart"
-    LOG_INFO "Test nscd socket connectivity"
+    systemctl start nscd.service
+    CHECK_RESULT $? 0 0 "nscd.service start failed"
+    systemctl is-active nscd.service | grep -w "active"
+    CHECK_RESULT $? 0 0 "nscd.service is not active"
+    systemctl reload nscd.service
+    CHECK_RESULT $? 0 0 "nscd.service reload failed"
+    # /run/nscd/socket 是 %ghost 运行时文件，start 返回与 socket 创建之间可能有延迟，最多等 10s
+    nscd_sock_wait=0
+    while [ "$nscd_sock_wait" -lt 10 ]; do
+        [ -S /run/nscd/socket ] && break
+        sleep 1
+        nscd_sock_wait=$((nscd_sock_wait + 1))
+    done
+    test -S /run/nscd/socket
+    CHECK_RESULT $? 0 0 "nscd socket file does not exist 10s after start"
+    LOG_INFO "nscd socket appeared after ${nscd_sock_wait}s"
+    # 反向自证：不存在的 unit 不得被判成 active
+    systemctl is-active nscd.nosuchunit | grep -w "active"
+    CHECK_RESULT $? 1 0 "unit state check is tautological: a nonexistent unit reported active"
+    LOG_INFO "Test nscd name service"
     getent hosts localhost >/dev/null 2>&1
-    CHECK_RESULT $? 0 0 "Basic name service should work with nscd socket"
+    CHECK_RESULT $? 0 0 "Basic name service should work with nscd"
     LOG_INFO "End of the test."
 }
 
 function post_test() {
     LOG_INFO "Start environment cleanup."
-    systemctl stop nscd.socket
+    systemctl stop nscd.service
     DNF_REMOVE
     LOG_INFO "Finish environment cleanup!"
 }

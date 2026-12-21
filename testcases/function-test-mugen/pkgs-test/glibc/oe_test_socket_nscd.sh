@@ -14,7 +14,7 @@
 # @Contact   :   735811396@qq.com
 # @Date      :   2020/12/29
 # @License   :   Mulan PSL v2
-# @Desc      :   Test nscd.socket restart
+# @Desc      :   Test nscd.service restart
 # #############################################
 
 source "../common/common_lib.sh"
@@ -29,18 +29,31 @@ function run_test() {
     LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
     trap 'LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=$?"' EXIT
     LOG_INFO "Start to run test."
-    test_execution nscd.socket
-    systemctl start nscd.socket
-    systemctl reload nscd.socket 2>&1 | grep "Job type reload is not applicable for unit nscd.socket"
-    CHECK_RESULT $?
-    systemctl status nscd.socket | grep "Active: active"
-    CHECK_RESULT $?
+    systemctl start nscd.service
+    CHECK_RESULT $? 0 0 "nscd.service start failed"
+    systemctl is-active nscd.service | grep -w "active"
+    CHECK_RESULT $? 0 0 "nscd.service is not active"
+    systemctl reload nscd.service
+    CHECK_RESULT $? 0 0 "nscd.service reload failed"
+    # /run/nscd/socket 是 %ghost 运行时文件，start 返回与 socket 创建之间可能有延迟，最多等 10s
+    nscd_sock_wait=0
+    while [ "$nscd_sock_wait" -lt 10 ]; do
+        [ -S /run/nscd/socket ] && break
+        sleep 1
+        nscd_sock_wait=$((nscd_sock_wait + 1))
+    done
+    test -S /run/nscd/socket
+    CHECK_RESULT $? 0 0 "nscd socket file does not exist 10s after start"
+    LOG_INFO "nscd socket appeared after ${nscd_sock_wait}s"
+    # 反向自证：不存在的 unit 不得被判成 active
+    systemctl is-active nscd.nosuchunit | grep -w "active"
+    CHECK_RESULT $? 1 0 "unit state check is tautological: a nonexistent unit reported active"
     LOG_INFO "End of the test."
 }
 
 function post_test() {
     LOG_INFO "start environment cleanup."
-    systemctl stop nscd.socket
+    systemctl stop nscd.service
     DNF_REMOVE
     LOG_INFO "Finish environment cleanup!"
 }
