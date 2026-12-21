@@ -37,6 +37,12 @@
   给 OK（tracking ref 是上次 fetch 的快照，过期时会静默假绿）。
 - 只有显式 `--allow-offline` 才允许退回 tracking ref，结论行改写为
   `OK(OFFLINE, tracking refs): …`。**CI 不得传 --allow-offline**。
+- provenance 的 `remote=` 是实际问的 remote；本地路径会标成 `remote=local:<path>`
+  并默认 exit 2（source=ls-remote 只说明怎么问，不说明问的是谁）。
+  只有显式 `--allow-local` 才放行，结论行改写为 `OK(LOCAL, local remotes): …`。
+  **CI 不得传 --allow-local**。
+- 失败时逐文件打印 `DIFF <path>  mugen=<blob8>  os=<blob8>  openruyi=<blob8>`，
+  一致的文件不打印。
 """
 
 import argparse
@@ -44,6 +50,7 @@ import contextlib
 import datetime
 import io
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -77,8 +84,9 @@ LOCAL_REF_PATTERN = "refs/heads/%s"
 # tracking ref，且结论行会改写为 OK(OFFLINE, tracking refs)，CI 不得传该开关。
 REMOTES = ("origin", "gitlab")
 
-# resolve_branch 的结果：比较用的 sha/ref、来源与取数时间（provenance 三行用）。
-Resolved = namedtuple("Resolved", ("sha", "source", "ref", "time"))
+# resolve_branch 的结果：比较用的 sha/ref、来源、remote 与取数时间（provenance 用）。
+# remote 是 remote= 那一列：本地路径会标成 "local:<path>"，local=True 时默认判红。
+Resolved = namedtuple("Resolved", ("sha", "source", "ref", "time", "remote", "local"))
 
 # 同一条 WARN 每次运行只打一次：不一致时会重试解析 ref，避免刷屏
 WARNED = set()
@@ -158,6 +166,40 @@ def fetch_branch(remote, branch):
     return proc.returncode == 0
 
 
+def remote_url(remote):
+    """remote 名对应的 URL；取不到时退回 remote 名本身。"""
+    proc = subprocess.run(
+        ("git", "remote", "get-url", remote),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    if proc.returncode != 0:
+        return remote
+    return proc.stdout.decode("utf-8", "replace").strip() or remote
+
+
+def is_local_remote(url):
+    """URL 是否指向本地路径。
+
+    source=ls-remote 只说明用了 ls-remote，不说明问的是谁：origin 指向本地仓时
+    sha 是本地分支，照样会被当成"实时远端"。这类 remote 默认判红。
+    """
+    if url.startswith("file://"):
+        return True
+    if re.match(r"^[A-Za-z]:[\\/]", url):
+        return True
+    if url.startswith(("/", "./", "../", ".\\", "..\\")):
+        return True
+    if "://" in url:
+        return False
+    head = url.split("/", 1)[0]
+    if ":" in head:
+        # scp 形态的远端：user@host:path
+        return False
+    # 既无 scheme 也无 host:path，按本地路径处理
+    return True
+
+
 def auto_fetch_enabled():
     value = os.environ.get("FRAMEWORK_SYNC_AUTO_FETCH", "1").strip().lower()
     return value not in ("", "0", "false", "no", "off")
@@ -214,7 +256,16 @@ def resolve_branch(name, allow_offline=False):
                 "WARN local branch out of date: %s=%s %s/%s=%s"
                 % (local_ref, local_sha[:12], remote, name, live_sha[:12])
             )
-        return Resolved(live_sha, "ls-remote", live_sha, now)
+        url = remote_url(remote)
+        local = is_local_remote(url)
+        return Resolved(
+            live_sha,
+            "ls-remote",
+            live_sha,
+            now,
+            "local:" + url if local else url,
+            local,
+        )
 
     if allow_offline:
         if tracking_sha is not None:
@@ -227,13 +278,13 @@ def resolve_branch(name, allow_offline=False):
                 "WARN comparing local tracking refs, remote unreachable: %s @ %s"
                 % (tracking_ref, tracking_sha[:12])
             )
-            return Resolved(tracking_sha, "tracking", tracking_ref, now)
+            return Resolved(tracking_sha, "tracking", tracking_ref, now, "(none)", False)
         if local_sha is not None:
             warn(
                 "WARN comparing local refs, remote unreachable: %s @ %s"
                 % (local_ref, local_sha[:12])
             )
-            return Resolved(local_sha, "tracking", local_ref, now)
+            return Resolved(local_sha, "tracking", local_ref, now, "(none)", False)
         reasons.append(
             "no tracking ref or local branch for %r (tried %s)"
             % (
@@ -513,11 +564,33 @@ def run_self_test():
         )
         rc, out, err = run()
         check(
-            "stale tracking + live advanced: not OK",
-            rc != 0 and ("ref=mugen sha=%s source=ls-remote" % newer) in out,
+            "local remote: fail-closed red with remote=local",
+            rc == 2 and "FAIL(local-remote):" in out and "remote=local:" in out,
             "rc=%s stderr=%r stdout=%r" % (rc, err, out),
         )
-        print("---- self-test: stale tracking, live remote advanced ----")
+        print("---- self-test: local remote red ----")
+        sys.stdout.write(out)
+        print("---- self-test: end ----")
+
+        rc, out, err = run(["--allow-local"])
+        check(
+            "stale tracking + live advanced (--allow-local): not OK",
+            rc != 0
+            and ("ref=mugen sha=%s source=ls-remote" % newer) in out
+            and "remote=local:" in out,
+            "rc=%s stderr=%r stdout=%r" % (rc, err, out),
+        )
+        newer_blob = tree_blobs(newer)["mugen.sh"]
+        older_blob = tree_blobs(older)["mugen.sh"]
+        check(
+            "mismatch prints DIFF with three blobs",
+            "DIFF mugen.sh" in out
+            and ("mugen=%s" % newer_blob[:8]) in out
+            and ("os=%s" % older_blob[:8]) in out
+            and ("openruyi=%s" % older_blob[:8]) in out,
+            "rc=%s newer=%s older=%s stdout=%r" % (rc, newer_blob[:8], older_blob[:8], out),
+        )
+        print("---- self-test: stale tracking, live remote advanced (--allow-local) ----")
         sys.stdout.write(out)
         sys.stdout.write(err)
         print("---- self-test: end ----")
@@ -554,10 +627,12 @@ def run_self_test():
             and "object not available locally" in out,
             "rc=%s stderr=%r stdout=%r" % (rc, err, out),
         )
-        rc, out, err = run(["--allow-offline"])
+        rc, out, err = run(["--allow-offline", "--allow-local"])
         check(
-            "auto fetch disabled + --allow-offline: tracking refs, OFFLINE conclusion",
-            rc == 0 and "OK(OFFLINE, tracking refs):" in out and "source=tracking" in out,
+            "auto fetch disabled + offline/local allowed: OFFLINE+LOCAL conclusion",
+            rc == 0
+            and "OK(OFFLINE+LOCAL, tracking/local refs):" in out
+            and "source=tracking" in out,
             "rc=%s stderr=%r stdout=%r" % (rc, err, out),
         )
     finally:
@@ -607,6 +682,11 @@ def main(argv=None):
         action="store_true",
         help="远端不可达时退回本地 tracking ref（结论行改写为 OK(OFFLINE, tracking refs)）；CI 不得使用",
     )
+    parser.add_argument(
+        "--allow-local",
+        action="store_true",
+        help="允许 remote 指向本地路径（provenance 标 remote=local:<path>，结论行改写为 OK(LOCAL, …)）；CI 不得使用",
+    )
     args = parser.parse_args(argv)
 
     if args.self_test:
@@ -634,18 +714,41 @@ def main(argv=None):
         for branch in branches:
             info = refs[branch]
             print(
-                "ref=%s sha=%s source=%s time=%s"
-                % (short(branch), info.sha, info.source, info.time)
+                "ref=%s sha=%s source=%s remote=%s time=%s"
+                % (short(branch), info.sha, info.source, info.remote, info.time)
             )
+        local_remotes = [
+            (branch, refs[branch]) for branch in branches if refs[branch].local
+        ]
+        if local_remotes and not args.allow_local:
+            for branch, info in local_remotes:
+                print(
+                    "FAIL(local-remote): %s remote=%s (source=ls-remote only says how, not whom)"
+                    % (short(branch), info.remote)
+                )
+            return 2
         print("blob 列取前 8 位，比较使用完整 sha")
         print()
 
         divergent = render(branches, rows, args.all)
         if not divergent:
             print()
-            if args.allow_offline:
+            offline = args.allow_offline and any(
+                refs[branch].source == "tracking" for branch in branches
+            )
+            if offline and args.allow_local:
+                print(
+                    "OK(OFFLINE+LOCAL, tracking/local refs): %d 个框架文件在 %s 上 blob 全等"
+                    % (len(paths), "/".join(branches))
+                )
+            elif offline:
                 print(
                     "OK(OFFLINE, tracking refs): %d 个框架文件在 %s 上 blob 全等"
+                    % (len(paths), "/".join(branches))
+                )
+            elif args.allow_local and local_remotes:
+                print(
+                    "OK(LOCAL, local remotes): %d 个框架文件在 %s 上 blob 全等"
                     % (len(paths), "/".join(branches))
                 )
             else:
@@ -660,6 +763,17 @@ def main(argv=None):
         time.sleep(delay)
 
     print()
+    for path, row in divergent:
+        print(
+            "DIFF %s  %s"
+            % (
+                path,
+                "  ".join(
+                    "%s=%s" % (short(branch), blob_cell(row[branch]))
+                    for branch in branches
+                ),
+            )
+        )
     print("不一致文件: %d 个（框架级修复必须三条分支同一套）" % len(divergent))
     lagging_count = OrderedDict((branch, 0) for branch in branches)
     for _, row in divergent:
