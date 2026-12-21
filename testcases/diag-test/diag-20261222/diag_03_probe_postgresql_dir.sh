@@ -16,7 +16,8 @@
 # @License   :   Mulan PSL v2
 # @Desc      :   只读诊断探针：把 postgresql-server 的 /run/postgresql 目录缺失疑点
 #                与 geneve 模块可用性一次性取回机上事实。不装包、不 initdb、不启动
-#                服务、不写文件；输出只是证据，不做任何产品断言。
+#                服务；唯一写操作是 /tmp/pgprobe（L3 下载目录，post_test 删掉）。
+#                输出只是证据，不做任何内容断言。
 # @TC        :   TC-DIAG-PG-DIR
 # #############################################
 
@@ -31,26 +32,64 @@ function pre_test() {
 
 function run_test() {
     local probe_done=0
+    local pg_installed=0
+    local path_tag="L2"
+    local path_note=""
+    local dl_rc dl_out
 
-    LOG_INFO "PGPROBE dirs $(ls -ld /run/postgresql /var/run/postgresql 2>&1 | tr '\n' ' ')"
-    probe_done=$((probe_done + 1))
-    LOG_INFO "PGPROBE files $(rpm -ql postgresql-server 2>&1 | grep -E 'tmpfiles\.d/|postgresql\.conf$' | tr '\n' ' ')"
-    probe_done=$((probe_done + 1))
-    LOG_INFO "PGPROBE proc $(rpm -q --scripts postgresql-server 2>&1 | grep -i tmpfiles | tr '\n' ' ')"
-    probe_done=$((probe_done + 1))
-    LOG_INFO "PGPROBE cat $(systemd-tmpfiles --cat-config 2>/dev/null | grep -n pgsql | tr '\n' ' ')"
-    probe_done=$((probe_done + 1))
-    LOG_INFO "PGPROBE stat $(stat -c '%n %U:%G %a' /var/lib/pgsql 2>&1 | tr '\n' ' ')"
-    probe_done=$((probe_done + 1))
-    LOG_INFO "PGPROBE geneve $(modinfo geneve 2>&1 | head -3 | tr '\n' ' ')"
+    # 每行都以 || true 收尾：rpm/modinfo/stat 任一非 0 都不许把后面的行截断，
+    # 「行数=7」的判据只该因探针真的没跑完而红。
+    LOG_INFO "PGPROBE dirs $(ls -ld /run/postgresql /var/run/postgresql 2>&1 | tr '\n' ' ')" || true
     probe_done=$((probe_done + 1))
 
-    # 判据只有一条：六行探针都打出来了。内容本身是证据，不是断言。
-    test "${probe_done}" -eq 6
-    CHECK_RESULT $? 0 0 "probe loop did not finish (${probe_done}/6)"
+    LOG_INFO "PGPROBE files $(rpm -ql postgresql-server 2>&1 | grep -E 'tmpfiles\.d/|postgresql\.conf$' | tr '\n' ' ')" || true
+    probe_done=$((probe_done + 1))
+
+    if rpm -q postgresql-server >/dev/null 2>&1; then
+        pg_installed=1
+    fi
+
+    if [ "${pg_installed}" -eq 1 ]; then
+        # L2：已装，直接问 rpm 要脚本
+        path_tag="L2"
+        LOG_INFO "PGPROBE proc $(rpm -q --scripts postgresql-server 2>&1 | grep -i tmpfiles | tr '\n' ' ')" || true
+    else
+        # L3：未装，下载 rpm 后读包脚本。下载失败时把原文打出来，再在 path 行标
+        # L3-unavailable —— 「取不到」与「取到了但没有 tmpfiles」是两件事。
+        dl_rc=0
+        dl_out=$(dnf -q download --destdir /tmp/pgprobe postgresql-server 2>&1) || dl_rc=$?
+        if [ "${dl_rc}" -eq 0 ] && ls /tmp/pgprobe/*.rpm >/dev/null 2>&1; then
+            path_tag="L3"
+            LOG_INFO "PGPROBE proc $(rpm -qp --scripts /tmp/pgprobe/*.rpm 2>&1 | grep -i tmpfiles | tr '\n' ' ')" || true
+        else
+            path_tag="L3-unavailable"
+            path_note=$(printf '%s' "${dl_out}" | head -n 1 | tr '\n' ' ')
+            LOG_INFO "PGPROBE download $(printf '%s' "${dl_out}" | tail -n 3 | tr '\n' ' ')" || true
+            LOG_INFO "PGPROBE proc $(printf '%s' "${dl_out}" | tail -n 3 | tr '\n' ' ')" || true
+        fi
+    fi
+    probe_done=$((probe_done + 1))
+
+    LOG_INFO "PGPROBE cat $(systemd-tmpfiles --cat-config 2>/dev/null | grep -n pgsql | tr '\n' ' ')" || true
+    probe_done=$((probe_done + 1))
+
+    LOG_INFO "PGPROBE stat $(stat -c '%n %U:%G %a' /var/lib/pgsql 2>&1 | tr '\n' ' ')" || true
+    probe_done=$((probe_done + 1))
+
+    LOG_INFO "PGPROBE geneve $(modinfo geneve 2>&1 | head -n 3 | tr '\n' ' ')" || true
+    probe_done=$((probe_done + 1))
+
+    LOG_INFO "PGPROBE path = ${path_tag} ${path_note}" || true
+    probe_done=$((probe_done + 1))
+
+    # 判据只有一条：七行探针都打出来了。内容本身是证据，不是断言。
+    test "${probe_done}" -eq 7
+    CHECK_RESULT $? 0 0 "probe loop did not finish (${probe_done}/7)"
 }
 
 function post_test() {
+    # 唯一被允许的写目录：L3 下载的 rpm 必须清掉，避免污染下一次任务。
+    rm -rf /tmp/pgprobe
     LOG_INFO "Start to restore the test environment."
     LOG_INFO "End to restore the test environment."
 }
