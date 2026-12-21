@@ -1,0 +1,599 @@
+{
+    "CVE-2011-0999": {
+        "args": [
+            "-I",
+            "120"
+        ],
+        "kind": "binary",
+        "test": "thp01",
+        "year": 2011
+    },
+    "CVE-2011-2183": {
+        "args": [
+            "-I",
+            "10"
+        ],
+        "kind": "binary",
+        "test": "ksm05",
+        "year": 2011
+    },
+    "CVE-2011-2496": {
+        "args": [],
+        "kind": "binary",
+        "test": "vma03",
+        "year": 2011
+    },
+    "CVE-2012-0957": {
+        "args": [],
+        "kind": "binary",
+        "test": "uname04",
+        "year": 2012
+    },
+    "CVE-2014-0196": {
+        "args": [],
+        "kind": "binary",
+        "test": "cve-2014-0196",
+        "year": 2014
+    },
+    "CVE-2015-0235": {
+        "args": [],
+        "kind": "binary",
+        "test": "gethostbyname_r01",
+        "year": 2015
+    },
+    "CVE-2015-3290": {
+        "args": [],
+        "kind": "binary",
+        "test": "cve-2015-3290",
+        "year": 2015
+    },
+    "CVE-2015-7550": {
+        "args": [],
+        "kind": "binary",
+        "test": "keyctl02",
+        "year": 2015
+    },
+    "CVE-2016-10044": {
+        "args": [],
+        "kind": "binary",
+        "test": "cve-2016-10044",
+        "year": 2016
+    },
+    "CVE-2016-4470": {
+        "args": [],
+        "kind": "shell",
+        "test": "keyctl01.sh",
+        "year": 2016
+    },
+    "CVE-2016-4997": {
+        "args": [],
+        "kind": "binary",
+        "test": "setsockopt03",
+        "year": 2016
+    },
+    "CVE-2016-5195": {
+        "args": [],
+        "kind": "binary",
+        "test": "dirtyc0w",
+        "year": 2016
+    },
+    "CVE-2016-7042": {
+        "args": [],
+        "kind": "binary",
+        "test": "cve-2016-7042",
+        "year": 2016
+    },
+    "CVE-2016-7117": {
+        "args": [],
+        "kind": "binary",
+        "test": "cve-2016-7117",
+        "year": 2016
+    },
+    "CVE-2016-8655": {
+        "args": [],
+        "kind": "binary",
+        "test": "setsockopt06",
+        "year": 2016
+    },
+    "CVE-2016-9604": {
+        "args": [],
+        "kind": "binary",
+        "test": "keyctl08",
+        "year": 2016
+    },
+    "CVE-2016-9793": {
+        "args": [],
+        "kind": "binary",
+        "test": "setsockopt04",
+        "year": 2016
+    },
+    "CVE-2017-1000111": {
+        "args": [],
+        "kind": "binary",
+        "test": "setsockopt07",
+        "year": 2017
+    },
+    "CVE-2017-1000112": {
+        "args": [],
+        "kind": "binary",
+        "test": "setsockopt05",
+        "year": 2017
+    },
+    "CVE-2017-1000364": {
+        "args": [],
+        "kind": "binary",
+        "test": "stack_clash",
+        "year": 2017
+    },
+    "CVE-2017-1000380": {
+        "args": [],
+        "kind": "binary",
+        "test": "snd_timer01",
+        "year": 2017
+    },
+    "CVE-2017-1000405": {
+        "args": [],
+        "kind": "binary",
+        "test": "thp04",
+        "year": 2017
+    },
+    "CVE-2017-10661": {
+        "args": [],
+        "kind": "binary",
+        "test": "timerfd_settime02",
+        "year": 2017
+    },
+    "CVE-2017-12192": {
+        "args": [],
+        "kind": "binary",
+        "test": "keyctl07",
+        "year": 2017
+    },
+    "CVE-2017-12193": {
+        "args": [],
+        "kind": "binary",
+        "test": "add_key04",
+        "year": 2017
+    },
+    "CVE-2017-15274": {
+        "args": [],
+        "kind": "binary",
+        "test": "add_key02",
+        "year": 2017
+    },
+    "CVE-2017-15299": {
+        "args": [
+            "-b",
+            "cve-2017-15299"
+        ],
+        "kind": "binary",
+        "test": "request_key03",
+        "year": 2017
+    },
+    "CVE-2017-15537": {
+        "args": [],
+        "kind": "binary",
+        "test": "ptrace07",
+        "year": 2017
+    },
+    "CVE-2017-15649": {
+        "args": [],
+        "kind": "binary",
+        "test": "fanout01",
+        "year": 2017
+    },
+    "CVE-2017-15951": {
+        "args": [
+            "-b",
+            "cve-2017-15951"
+        ],
+        "kind": "binary",
+        "test": "request_key03",
+        "year": 2017
+    },
+    "CVE-2017-16939": {
+        "args": [],
+        "kind": "binary",
+        "test": "cve-2017-16939",
+        "year": 2017
+    },
+    "CVE-2017-16995": {
+        "args": [],
+        "kind": "binary",
+        "test": "bpf_prog03",
+        "year": 2017
+    },
+    "CVE-2017-17052": {
+        "args": [],
+        "kind": "binary",
+        "test": "cve-2017-17052",
+        "year": 2017
+    },
+    "CVE-2017-17053": {
+        "args": [],
+        "kind": "binary",
+        "test": "cve-2017-17053",
+        "year": 2017
+    },
+    "CVE-2017-17712": {
+        "args": [],
+        "kind": "binary",
+        "test": "sendmsg03",
+        "year": 2017
+    },
+    "CVE-2017-17805": {
+        "args": [],
+        "kind": "binary",
+        "test": "af_alg02",
+        "year": 2017
+    },
+    "CVE-2017-17806": {
+        "args": [],
+        "kind": "binary",
+        "test": "af_alg01",
+        "year": 2017
+    },
+    "CVE-2017-17807": {
+        "args": [],
+        "kind": "binary",
+        "test": "request_key04",
+        "year": 2017
+    },
+    "CVE-2017-18075": {
+        "args": [],
+        "kind": "binary",
+        "test": "pcrypt_aead01",
+        "year": 2017
+    },
+    "CVE-2017-18344": {
+        "args": [],
+        "kind": "binary",
+        "test": "timer_create03",
+        "year": 2017
+    },
+    "CVE-2017-2618": {
+        "args": [],
+        "kind": "binary",
+        "test": "cve-2017-2618",
+        "year": 2017
+    },
+    "CVE-2017-2636": {
+        "args": [],
+        "kind": "binary",
+        "test": "pty05",
+        "year": 2017
+    },
+    "CVE-2017-2671": {
+        "args": [],
+        "kind": "binary",
+        "test": "cve-2017-2671",
+        "year": 2017
+    },
+    "CVE-2017-5754": {
+        "args": [],
+        "kind": "binary",
+        "test": "meltdown",
+        "year": 2017
+    },
+    "CVE-2017-6951": {
+        "args": [],
+        "kind": "binary",
+        "test": "request_key05",
+        "year": 2017
+    },
+    "CVE-2017-7308": {
+        "args": [],
+        "kind": "binary",
+        "test": "setsockopt02",
+        "year": 2017
+    },
+    "CVE-2017-7472": {
+        "args": [],
+        "kind": "binary",
+        "test": "keyctl04",
+        "year": 2017
+    },
+    "CVE-2017-7616": {
+        "args": [],
+        "kind": "binary",
+        "test": "set_mempolicy05",
+        "year": 2017
+    },
+    "CVE-2017-8890": {
+        "args": [],
+        "kind": "binary",
+        "test": "accept02",
+        "year": 2017
+    },
+    "CVE-2018-1000001": {
+        "args": [],
+        "kind": "binary",
+        "test": "realpath01",
+        "year": 2018
+    },
+    "CVE-2018-1000199": {
+        "args": [],
+        "kind": "binary",
+        "test": "ptrace08",
+        "year": 2018
+    },
+    "CVE-2018-1000204": {
+        "args": [],
+        "kind": "binary",
+        "test": "ioctl_sg01",
+        "year": 2018
+    },
+    "CVE-2018-10124": {
+        "args": [],
+        "kind": "binary",
+        "test": "kill13",
+        "year": 2018
+    },
+    "CVE-2018-11508": {
+        "args": [],
+        "kind": "binary",
+        "test": "adjtimex03",
+        "year": 2018
+    },
+    "CVE-2018-12896": {
+        "args": [],
+        "kind": "binary",
+        "test": "timer_settime03",
+        "year": 2018
+    },
+    "CVE-2018-13405": {
+        "args": [],
+        "kind": "binary",
+        "test": "creat09",
+        "year": 2018
+    },
+    "CVE-2018-18445": {
+        "args": [],
+        "kind": "binary",
+        "test": "bpf_prog04",
+        "year": 2018
+    },
+    "CVE-2018-18559": {
+        "args": [],
+        "kind": "binary",
+        "test": "bind06",
+        "year": 2018
+    },
+    "CVE-2018-18955": {
+        "args": [],
+        "kind": "binary",
+        "test": "userns08",
+        "year": 2018
+    },
+    "CVE-2018-19854": {
+        "args": [],
+        "kind": "binary",
+        "test": "crypto_user01",
+        "year": 2018
+    },
+    "CVE-2018-5803": {
+        "args": [],
+        "kind": "binary",
+        "test": "sctp_big_chunk",
+        "year": 2018
+    },
+    "CVE-2018-6927": {
+        "args": [],
+        "kind": "binary",
+        "test": "futex_cmp_requeue02",
+        "year": 2018
+    },
+    "CVE-2018-7566": {
+        "args": [],
+        "kind": "binary",
+        "test": "snd_seq01",
+        "year": 2018
+    },
+    "CVE-2018-8897": {
+        "args": [],
+        "kind": "binary",
+        "test": "ptrace09",
+        "year": 2018
+    },
+    "CVE-2018-9568": {
+        "args": [],
+        "kind": "binary",
+        "test": "connect02",
+        "year": 2018
+    },
+    "CVE-2019-8912": {
+        "args": [],
+        "kind": "binary",
+        "test": "af_alg07",
+        "year": 2019
+    },
+    "CVE-2020-11494": {
+        "args": [],
+        "kind": "binary",
+        "test": "pty04",
+        "year": 2020
+    },
+    "CVE-2020-14386": {
+        "args": [],
+        "kind": "binary",
+        "test": "sendto03",
+        "year": 2020
+    },
+    "CVE-2020-14416": {
+        "args": [],
+        "kind": "binary",
+        "test": "pty03",
+        "year": 2020
+    },
+    "CVE-2020-25704": {
+        "args": [],
+        "kind": "binary",
+        "test": "perf_event_open03",
+        "year": 2020
+    },
+    "CVE-2020-25705": {
+        "args": [],
+        "kind": "binary",
+        "test": "icmp_rate_limit01",
+        "year": 2020
+    },
+    "CVE-2020-29373": {
+        "args": [],
+        "kind": "binary",
+        "test": "io_uring02",
+        "year": 2020
+    },
+    "CVE-2020-36557": {
+        "args": [],
+        "kind": "binary",
+        "test": "pty06",
+        "year": 2020
+    },
+    "CVE-2021-22555": {
+        "args": [
+            "-i",
+            "100"
+        ],
+        "kind": "binary",
+        "test": "setsockopt08",
+        "year": 2021
+    },
+    "CVE-2021-22600": {
+        "args": [],
+        "kind": "binary",
+        "test": "setsockopt09",
+        "year": 2021
+    },
+    "CVE-2021-26708": {
+        "args": [],
+        "kind": "binary",
+        "test": "vsock01",
+        "year": 2021
+    },
+    "CVE-2021-3444": {
+        "args": [],
+        "kind": "binary",
+        "test": "bpf_prog05",
+        "year": 2021
+    },
+    "CVE-2021-3609": {
+        "args": [],
+        "kind": "binary",
+        "test": "can_bcm01",
+        "year": 2021
+    },
+    "CVE-2021-38604": {
+        "args": [],
+        "kind": "binary",
+        "test": "mq_notify03",
+        "year": 2021
+    },
+    "CVE-2021-4034": {
+        "args": [],
+        "kind": "binary",
+        "test": "execve06",
+        "year": 2021
+    },
+    "CVE-2021-4197_1": {
+        "args": [],
+        "kind": "binary",
+        "test": "cgroup_core01",
+        "year": 2021
+    },
+    "CVE-2021-4197_2": {
+        "args": [],
+        "kind": "binary",
+        "test": "cgroup_core02",
+        "year": 2021
+    },
+    "CVE-2021-4204": {
+        "args": [],
+        "kind": "binary",
+        "test": "bpf_prog06",
+        "year": 2021
+    },
+    "CVE-2022-0185": {
+        "args": [],
+        "kind": "binary",
+        "test": "fsconfig03",
+        "year": 2022
+    },
+    "CVE-2022-0847": {
+        "args": [],
+        "kind": "binary",
+        "test": "dirtypipe",
+        "year": 2022
+    },
+    "CVE-2022-23222": {
+        "args": [],
+        "kind": "binary",
+        "test": "bpf_prog07",
+        "year": 2022
+    },
+    "CVE-2022-2590": {
+        "args": [],
+        "kind": "binary",
+        "test": "dirtyc0w_shmem",
+        "year": 2022
+    },
+    "CVE-2022-4378": {
+        "args": [],
+        "kind": "binary",
+        "test": "cve-2022-4378",
+        "year": 2022
+    },
+    "CVE-2023-0461": {
+        "args": [],
+        "kind": "binary",
+        "test": "setsockopt10",
+        "year": 2023
+    },
+    "CVE-2023-1829": {
+        "args": [],
+        "kind": "binary",
+        "test": "tcindex01",
+        "year": 2023
+    },
+    "CVE-2023-31248": {
+        "args": [],
+        "kind": "binary",
+        "test": "nft02",
+        "year": 2023
+    },
+    "CVE-2025-21756": {
+        "args": [],
+        "kind": "binary",
+        "test": "cve-2025-21756",
+        "year": 2025
+    },
+    "CVE-2025-38236": {
+        "args": [],
+        "kind": "binary",
+        "test": "cve-2025-38236",
+        "year": 2025
+    },
+    "CVE-2026-31431": {
+        "args": [],
+        "kind": "binary",
+        "test": "af_alg08",
+        "year": 2026
+    },
+    "CVE-2026-43284": {
+        "args": [],
+        "kind": "binary",
+        "test": "xfrm01",
+        "year": 2026
+    },
+    "CVE-2026-46300": {
+        "args": [],
+        "kind": "binary",
+        "test": "xfrm02",
+        "year": 2026
+    },
+    "CVE-2026-46300_skb_segment": {
+        "args": [],
+        "kind": "binary",
+        "test": "xfrm03",
+        "year": 2026
+    }
+}

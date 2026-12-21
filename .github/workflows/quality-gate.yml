@@ -285,3 +285,61 @@ jobs:
         run: |
           set -eu
           python3 .github/scripts/check_framework_sync.py --branches mugen os openruyi
+  cve-kernel-regeneration:
+    name: cve-kernel suites regenerate cleanly
+    runs-on: ubuntu-latest
+    # 生成器与用例只存在于 os 分支；mugen/openruyi 上没有这些路径
+    if: github.ref == 'refs/heads/os' || github.base_ref == 'os'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Regenerate cases and suites, diff against the repository
+        run: |
+          set -eu
+          regen="$(mktemp -d)"
+          # --from-map 只读 ltp_map.json，不依赖 LTP 安装，保证 CI 里可复现
+          python3 .github/scripts/cve_ltp/gen_suite.py \
+            --from-map testcases/security-test/cve-kernel/common/ltp_map.json \
+            --out "${regen}"
+
+          committed="$(git ls-files 'testcases/security-test/cve-kernel/cve-kernel-*/test_CVE-*.sh' | LC_ALL=C sort)"
+          generated="$(cd "${regen}" && find testcases/security-test/cve-kernel -mindepth 2 -maxdepth 2 -name 'test_CVE-*.sh' | LC_ALL=C sort)"
+          if [ "${committed}" != "${generated}" ]; then
+            echo "::error::regenerated case list differs from the committed tree"
+            diff <(printf '%s\n' "${committed}") <(printf '%s\n' "${generated}") || true
+            exit 1
+          fi
+
+          cases=0
+          suites=0
+          diff_count=0
+          while IFS= read -r rel; do
+            cases=$((cases + 1))
+            if ! diff -u --label "committed/${rel}" --label "regenerated/${rel}" \
+              "${rel}" "${regen}/${rel}"; then
+              diff_count=$((diff_count + 1))
+            fi
+          done < <(printf '%s\n' "${committed}")
+
+          # 三个套件 json 同样必须逐字节一致，不排除任何文件
+          while IFS= read -r rel; do
+            suites=$((suites + 1))
+            if ! diff -u --label "committed/${rel}" --label "regenerated/${rel}" \
+              "${rel}" "${regen}/${rel}"; then
+              diff_count=$((diff_count + 1))
+            fi
+          done < <(git ls-files 'suite2cases/security-test/cve-kernel-*.json' | LC_ALL=C sort)
+
+          if [ "${diff_count}" -ne 0 ]; then
+            echo "::error::regenerated ${cases} files, diff ${diff_count}"
+            exit 1
+          fi
+          if [ "${cases}" -ne 97 ] || [ "${suites}" -ne 3 ]; then
+            echo "::error::regenerated ${cases} case files and ${suites} suite jsons, expected 97 and 3"
+            exit 1
+          fi
+          echo "regenerated ${cases} files, diff ${diff_count}"
+          echo "regenerated ${suites} suite json files, diff ${diff_count}"
