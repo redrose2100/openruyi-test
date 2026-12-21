@@ -42,7 +42,7 @@ return 0;
 EOF
     test -f glog_test.cpp
     CHECK_RESULT $? 0 0 "File generation failed"
-    g++ -o glog_test glog_test.cpp -lglog
+    g++ -DGLOG_USE_GLOG_EXPORT -o glog_test glog_test.cpp -lglog
     test -f glog_test
     CHECK_RESULT $? 0 0 "File generation failed"
     ./glog_test
