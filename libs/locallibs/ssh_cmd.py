@@ -377,7 +377,7 @@ def pssh_conn(
     return conn
 
 
-def pssh_cmd(conn, cmd, timeout=None):
+def pssh_cmd(conn, cmd, timeout=REMOTE_CMD_TIMEOUT):
     """远端命令执行
 
     Args:
@@ -388,8 +388,6 @@ def pssh_cmd(conn, cmd, timeout=None):
     Returns:
         [list]: 错误码，命令执行结果
     """
-    if timeout is None:
-        timeout = REMOTE_CMD_TIMEOUT
     if conn == 519:
         return 519, ""
 
@@ -419,7 +417,6 @@ def pssh_cmd(conn, cmd, timeout=None):
         # 超时（exec_command 超时会抛 SSHException）：清理远端 dnf 锁/残留进程后快速失败，
         # 不再进入 360x10s 重连循环，避免挂起的 dnf 拖死整个用例会话。
         mugen_log.logging("error", "remote cmd timeout(>%ss): %s" % (timeout, cmd))
-
         try:
             # openRuyi riscv64 无 pkill(procps)：清理命令用 /proc 遍历等价写法
             # （/proc 是内核接口，远端 shell 里同样可用）。
