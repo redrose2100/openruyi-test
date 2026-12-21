@@ -103,6 +103,12 @@ function CASE_RESULT() {
 
     test "$exec_result" -gt 0 && {
         LOG_ERROR "failed to execute the case."
+        # 失败次数直接当退出码会与平台的判定码撞码：255 被判 skipped、247 被判
+        # conflict。只有真到 >=255 次失败才封顶到 254（仍是失败），其余保持原值。
+        if [ "$exec_result" -ge 255 ]; then
+            LOG_WARN "failed assertion count capped at 254 (was ${exec_result})"
+            exit 254
+        fi
         exit "$exec_result"
     }
     LOG_INFO "succeed to execute the case."
