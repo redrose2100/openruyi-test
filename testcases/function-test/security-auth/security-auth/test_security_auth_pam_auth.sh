@@ -27,20 +27,38 @@ PAM_PASS="PamTest@123"
 USER_PASS="PamUser@123"
 
 # PAM password change face: passwd runs locally and expect answers each prompt
-# exactly once. A password-quality rejection is recognised from passwd's own
+# exactly once. root is never asked for the current password of another account,
+# so root answers only the New/Retype prompts while a non-root caller answers
+# all three. Every answer is logged with the elapsed time measured by expect, so
+# the next run shows which prompts were answered instead of inferring it from a
+# missing hang line. A password-quality rejection is recognised from passwd's own
 # message, so the reason is logged instead of being inferred from the exit code.
 function pam_passwd() {
     local user=$1 cur=$2 new=$3
     local exp="${TEST_DIR}/pam_passwd.exp"
     local log="${TEST_DIR}/pam_passwd.log"
-    cat >"${exp}" <<'EOF'
+    local as_root=1 line
+    [ "$(id -un)" = root ] || as_root=0
+    {
+        cat <<'EOF'
 set timeout 10
 log_user 1
+set t0 [clock seconds]
+proc answered {what} {
+    global t0
+    send_user "\nPAM_ANSWERED: $what at t=[expr {[clock seconds] - $t0}]\n"
+}
 spawn passwd $env(PAM_USER)
 expect {
-    -re {[Cc]urrent.*[Pp]assword} { send -- "$env(PAM_CUR)\r"; exp_continue }
-    -re {[Rr]etype.*[Pp]assword} { send -- "$env(PAM_NEW)\r"; exp_continue }
-    -re {[Nn]ew.*[Pp]assword} { send -- "$env(PAM_NEW)\r"; exp_continue }
+    -re {[Rr]etype.*[Pp]assword} { answered "Retype password"; send -- "$env(PAM_NEW)\r"; exp_continue }
+EOF
+        if [ "${as_root}" -eq 0 ]; then
+            cat <<'EOF'
+    -re {[Cc]urrent.*[Pp]assword} { answered "Current password"; send -- "$env(PAM_CUR)\r"; exp_continue }
+EOF
+        fi
+        cat <<'EOF'
+    -re {[Nn]ew.*[Pp]assword} { answered "New password"; send -- "$env(PAM_NEW)\r"; exp_continue }
     -re {BAD PASSWORD|too short|not changed|authentication token manipulation error} {
         send_user "\nPAM_REJECT: $expect_out(0,string)\n"
         exp_continue
@@ -51,6 +69,8 @@ expect {
 catch wait result
 exit [lindex $result 3]
 EOF
+    } >"${exp}"
+    LOG_INFO "passwd runs as $(id -un) for ${user}: answering current=$((1 - as_root)) new=1 retype=1"
     PAM_USER="${user}" PAM_CUR="${cur}" PAM_NEW="${new}" \
         timeout 20 expect -f "${exp}" 2>&1 | tee "${log}"
     local rc=${PIPESTATUS[0]}
@@ -59,6 +79,9 @@ EOF
     if [ -n "${reason}" ]; then
         LOG_INFO "PAM rejected the new password of ${user}: ${reason#PAM_REJECT: }"
     fi
+    while IFS= read -r line; do
+        LOG_INFO "answered ${line#PAM_ANSWERED: }"
+    done < <(grep '^PAM_ANSWERED: ' "${log}")
     if [ "${rc}" -eq 124 ]; then
         LOG_ERROR "expect passwd hung 20s: timeout 20 expect -f ${exp} (passwd ${user})"
     fi
@@ -81,16 +104,42 @@ function ssh_auth_check() {
 # accepted; changed=1 expects the change refused and the old one still accepted.
 function check_passwd_result() {
     local user=$1 old=$2 new=$3 changed=$4
+    local old_rc new_rc old_msg new_msg rc
     ssh_auth_check "${user}" "${old}"
-    local old_rc=$?
+    old_rc=$?
     ssh_auth_check "${user}" "${new}"
-    local new_rc=$?
+    new_rc=$?
+    # The message names what was observed; only the state the step expects is
+    # written as "(expected)". An old password rejected after a successful change
+    # is the point of the check, so it must not read like a failure.
     if [ "${changed}" -eq 0 ]; then
         test "${old_rc}" -ne 0 && test "${new_rc}" -eq 0
-        CHECK_RESULT $? 0 0 "PAM password change of ${user} is not effective: old=${old_rc} (want non-zero), new=${new_rc} (want 0)"
+        rc=$?
+        if [ "${old_rc}" -ne 0 ]; then
+            old_msg="old rejected (expected)"
+        else
+            old_msg="old still accepted"
+        fi
+        if [ "${new_rc}" -eq 0 ]; then
+            new_msg="new accepted (expected)"
+        else
+            new_msg="new rejected"
+        fi
+        CHECK_RESULT "${rc}" 0 0 "PAM password change of ${user} is not effective: ${old_msg} old=${old_rc}, ${new_msg} new=${new_rc}"
     else
         test "${old_rc}" -eq 0 && test "${new_rc}" -ne 0
-        CHECK_RESULT $? 0 0 "refused PAM password change of ${user} altered the logins: old=${old_rc} (want 0), new=${new_rc} (want non-zero)"
+        rc=$?
+        if [ "${old_rc}" -eq 0 ]; then
+            old_msg="old accepted (expected)"
+        else
+            old_msg="old rejected"
+        fi
+        if [ "${new_rc}" -ne 0 ]; then
+            new_msg="new rejected (expected)"
+        else
+            new_msg="new accepted"
+        fi
+        CHECK_RESULT "${rc}" 0 0 "refused PAM password change of ${user} altered the logins: ${old_msg} old=${old_rc}, ${new_msg} new=${new_rc}"
     fi
 }
 
@@ -185,10 +234,10 @@ function run_test() {
 
     # Expected result 5.1: a 6-digit weak password is rejected through PAM, an
     # 8-15 char one is accepted; both directions are verified by logging in.
-    pam_passwd "${PAM_USER}" "${PAM_PASS}" "123456" >"${TEST_DIR}/weak.log" 2>&1
+    pam_passwd "${PAM_USER}" "${PAM_PASS}" "123456" >"${TEST_DIR}/weak.log"
     weak_rc=$?
     check_passwd_result "${PAM_USER}" "${PAM_PASS}" "123456" 1
-    pam_passwd "${PAM_USER}" "${PAM_PASS}" "Compliant@1" >"${TEST_DIR}/compliant.log" 2>&1
+    pam_passwd "${PAM_USER}" "${PAM_PASS}" "Compliant@1" >"${TEST_DIR}/compliant.log"
     compliant_rc=$?
     check_passwd_result "${PAM_USER}" "${PAM_PASS}" "Compliant@1" 0
     test "${weak_rc}" -ne 0 && grep -qiE "too short|BAD PASSWORD|not changed" "${TEST_DIR}/weak.log" && test "${compliant_rc}" -eq 0
@@ -202,7 +251,7 @@ function run_test() {
     sed -i 's/\(pam_pwquality\.so.*local_users_only\)/\1 minlen=16/' "${SYSTEM_AUTH}"
     grep -q "minlen=16" "${SYSTEM_AUTH}"
     minlen_added=$?
-    pam_passwd "${PAM_USER}" "Compliant@1" "Compliant@2" >"${TEST_DIR}/minlen.log" 2>&1
+    pam_passwd "${PAM_USER}" "Compliant@1" "Compliant@2" >"${TEST_DIR}/minlen.log"
     minlen_rc=$?
     check_passwd_result "${PAM_USER}" "Compliant@1" "Compliant@2" 1
     test "${minlen_added}" -eq 0 && test "${minlen_rc}" -ne 0 &&
@@ -211,7 +260,7 @@ function run_test() {
 
     # Expected result 5.4: after restoring the file the same password can be set.
     cp -f "${TEST_DIR}/system-auth.bak" "${SYSTEM_AUTH}"
-    pam_passwd "${PAM_USER}" "Compliant@1" "Compliant@2" >"${TEST_DIR}/restored.log" 2>&1
+    pam_passwd "${PAM_USER}" "Compliant@1" "Compliant@2" >"${TEST_DIR}/restored.log"
     test $? -eq 0
     CHECK_RESULT $? 0 0 "PAM password cannot be set after restoring system-auth: $(tail -n 3 "${TEST_DIR}/restored.log")"
 

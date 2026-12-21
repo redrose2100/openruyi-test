@@ -29,8 +29,19 @@ NOSUDO_USER="nosudo-test"
 WHEEL_USER="wheel-test"
 TEST_PASS="PamLimit@123"
 LIMITS_FILE="/etc/security/limits.d/99-nofile-test.conf"
+SUDOERS_WHEEL_FILE="/etc/sudoers.d/99-pam-wheel-test"
+
+# A wheel or root rule may live in /etc/sudoers or in a drop-in, and sudo accepts
+# both the (ALL) and (ALL:ALL) runas forms. Matching either form keeps the
+# baseline assertion real instead of relaxing it into an always-pass.
+function has_sudoers_rule() {
+    local who=$1
+    grep -hqE "^[[:space:]]*${who}[[:space:]]+ALL=\(ALL(:ALL)?\)[[:space:]]+ALL([[:space:]]|\$)" \
+        /etc/sudoers /etc/sudoers.d/* 2>/dev/null
+}
 
 function pre_test() {
+    local line
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL "pam sudo util-linux"
     DNF_INSTALL "diffutils"
@@ -44,8 +55,34 @@ function pre_test() {
         exit 255
     fi
     cp -f /etc/sudoers "${TEST_DIR}/sudoers.bak"
+    ls -A /etc/sudoers.d >"${TEST_DIR}/sudoers.d.bak" 2>/dev/null
     getent group wheel >"${TEST_DIR}/wheel.bak"
     ls -A /etc/security/limits.d >"${TEST_DIR}/limits.bak" 2>/dev/null
+    # Evidence first: the rules and the drop-in listing decide whether the %wheel
+    # precondition has to be created below.
+    grep -n '%wheel\|^root\|includedir' /etc/sudoers /etc/sudoers.d/* 2>/dev/null | while IFS= read -r line; do
+        LOG_INFO "sudoers evidence: ${line}"
+    done
+    visudo -c 2>&1 | while IFS= read -r line; do
+        LOG_INFO "visudo -c: ${line}"
+    done
+    if ! has_sudoers_rule '%wheel'; then
+        # No %wheel rule anywhere: creating it is the precondition, not permission
+        # to relax the assertion above, so the wheel distinction can be exercised.
+        LOG_INFO "no %wheel rule in /etc/sudoers or /etc/sudoers.d: creating ${SUDOERS_WHEEL_FILE}"
+        printf '%%wheel ALL=(ALL) ALL\n' >"${SUDOERS_WHEEL_FILE}" &&
+            chmod 440 "${SUDOERS_WHEEL_FILE}"
+        if [ ! -s "${SUDOERS_WHEEL_FILE}" ]; then
+            LOG_ERROR "cannot write ${SUDOERS_WHEEL_FILE}, the %wheel precondition is missing"
+            exit 1
+        fi
+        if ! visudo -c >"${TEST_DIR}/visudo-created.log" 2>&1; then
+            LOG_ERROR "visudo -c rejected ${SUDOERS_WHEEL_FILE}: $(tr '\n' ' ' <"${TEST_DIR}/visudo-created.log")"
+            exit 1
+        fi
+        touch "${TEST_DIR}/sudoers_wheel_created"
+        LOG_INFO "visudo -c after creating ${SUDOERS_WHEEL_FILE}: $(tr '\n' ' ' <"${TEST_DIR}/visudo-created.log")"
+    fi
     for user in "${SUDO_USER}" "${NOSUDO_USER}" "${WHEEL_USER}"; do
         if ! id -u "${user}" >/dev/null 2>&1; then
             useradd -m "${user}"
@@ -74,11 +111,24 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start to run test."
 
-    # Expected result 1.1: the group rule is %wheel, the only user rule is root and sudoers.d is empty.
-    grep -qE '^%wheel[[:space:]]+ALL=\(ALL\)[[:space:]]+ALL' /etc/sudoers &&
-        grep -qE '^root[[:space:]]+ALL=\(ALL\)[[:space:]]+ALL' /etc/sudoers &&
-        test -z "$(ls -A /etc/sudoers.d 2>/dev/null)"
-    CHECK_RESULT $? 0 0 "sudoers baseline mismatch"
+    # Expected result 1.1: a %wheel rule and a root rule exist in /etc/sudoers or a
+    # drop-in, in the (ALL) or (ALL:ALL) runas form, and sudoers.d lists exactly the
+    # pre-test baseline plus the precondition drop-in this case may have added.
+    wheel_rule_rc=1
+    has_sudoers_rule '%wheel' && wheel_rule_rc=0
+    root_rule_rc=1
+    has_sudoers_rule 'root' && root_rule_rc=0
+    {
+        cat "${TEST_DIR}/sudoers.d.bak"
+        if [ -f "${TEST_DIR}/sudoers_wheel_created" ]; then
+            basename "${SUDOERS_WHEEL_FILE}"
+        fi
+    } | sort >"${TEST_DIR}/sudoers.d.expected"
+    ls -A /etc/sudoers.d 2>/dev/null | sort >"${TEST_DIR}/sudoers.d.actual"
+    diff -q "${TEST_DIR}/sudoers.d.expected" "${TEST_DIR}/sudoers.d.actual" >/dev/null
+    sudoers_d_rc=$?
+    test "${wheel_rule_rc}" -eq 0 && test "${root_rule_rc}" -eq 0 && test "${sudoers_d_rc}" -eq 0
+    CHECK_RESULT $? 0 0 "sudoers baseline mismatch: wheel=${wheel_rule_rc} root=${root_rule_rc} sudoers.d=${sudoers_d_rc} baseline='$(tr '\n' ' ' <"${TEST_DIR}/sudoers.d.bak")' actual='$(ls -A /etc/sudoers.d 2>/dev/null | tr '\n' ' ')'"
 
     # Expected result 1.2: wheel initially contains openruyi.
     getent group wheel | grep -qE ':openruyi(,|$)'
@@ -121,10 +171,16 @@ function run_test() {
     # Evidence is logged verbatim before any assertion.
     LOG_INFO "/etc/pam.d/su: $(grep -nE 'pam_wheel|pam_unix' /etc/pam.d/su | tr '\n' ' ')"
     LOG_INFO "wheel group: $(getent group wheel)"
-    if grep -q 'pam_wheel' /etc/pam.d/su; then
+    if grep -qE '^[^#]*pam_wheel' /etc/pam.d/su; then
         # pam_wheel present: pam checks the caller's uid, so a non-wheel caller must
         # be rejected and a wheel member must be admitted.
-        LOG_INFO "pam_wheel is enabled in /etc/pam.d/su: a non-wheel user must be rejected, a wheel member must be admitted."
+        LOG_INFO "pam_wheel branch selected: a non-wheel user must be rejected, a wheel member must be admitted."
+        # Without the %wheel rule the branch cannot reach its verdict, so it must
+        # be reported as not covered instead of being counted as a pass.
+        if ! has_sudoers_rule '%wheel'; then
+            LOG_ERROR "pam_wheel branch not covered: no %wheel rule in /etc/sudoers or /etc/sudoers.d"
+            exit 1
+        fi
         printf '%s\n' "${TEST_PASS}" |
             runuser -u "${NOSUDO_USER}" -- script -qec "su - ${SUDO_USER} -c whoami" /dev/null >"${TEST_DIR}/su-nowheel.log" 2>&1
         su_nowheel_rc=$?
@@ -140,7 +196,7 @@ function run_test() {
     else
         # No pam_wheel: su makes no wheel distinction, so the correct target password
         # must be admitted and a wrong one must be rejected.
-        LOG_INFO "pam_wheel is absent from /etc/pam.d/su: no wheel distinction; the correct password must be admitted, a wrong one rejected."
+        LOG_INFO "no-pam_wheel branch selected: no wheel distinction; the correct password must be admitted, a wrong one rejected."
         ( sleep 1; printf '%s\n' "${TEST_PASS}" ) |
             runuser -u "${WHEEL_USER}" -- script -qec "su - ${SUDO_USER} -c whoami" /dev/null >"${TEST_DIR}/su.log" 2>&1
         su_rc=$?
@@ -204,6 +260,10 @@ function run_test() {
 function post_test() {
     LOG_INFO "Start to restore the test environment."
     rm -f "${LIMITS_FILE}"
+    if [ -f "${TEST_DIR}/sudoers_wheel_created" ]; then
+        rm -f "${SUDOERS_WHEEL_FILE}"
+        LOG_INFO "removed the precondition ${SUDOERS_WHEEL_FILE}"
+    fi
     diff -q "${TEST_DIR}/sudoers.bak" /etc/sudoers >/dev/null 2>&1 || cp -f "${TEST_DIR}/sudoers.bak" /etc/sudoers
     for user in "${SUDO_USER}" "${NOSUDO_USER}" "${WHEEL_USER}"; do
         if [ -f "${TEST_DIR}/created_${user}" ]; then
