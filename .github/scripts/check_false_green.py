@@ -1862,6 +1862,77 @@ def print_migration_stale(stale):
             )
 
 
+# 计数只认 strip 后行首的关键字；`# CHECK_RESULT ...` 这类注释不算。
+STALE_ASSERT_RE = re.compile(r"^(CHECK_RESULT|CASE_RESULT)\b")
+STALE_REPLACEMENT_RE = re.compile(
+    r"^(CHECK_RESULT|CASE_RESULT|LOG_INFO|LOG_WARN|LOG_ERROR)\b"
+)
+
+
+def stale_deletion_forms(root, base, rel_path, cache):
+    """STALE 条目是不是"删代码绕过门禁"。
+
+    返回 (forms, minus, plus, worst_removed_assert, worst_added_repl)：
+      S1 文件整体删除；S2 该 path 净删除（-行 > +行）；
+      S3 某个 hunk 里删掉的断言行数 > 加回来的断言/日志行数。
+    一律用 `git diff -U0` 切 hunk：带上下文行会把相邻而无关的改动并进
+    同一个 hunk，计数互相抵消后 S3 就失效了。
+    """
+    if rel_path in cache:
+        return cache[rel_path]
+    forms = []
+    deleted = run_git(
+        root,
+        ["diff", "--diff-filter=D", "--name-only", "%s..HEAD" % base, "--", rel_path],
+    ).splitlines()
+    if rel_path in deleted:
+        forms.append("S1")
+    diff = run_git(
+        root, ["diff", "-U0", "--no-color", "%s..HEAD" % base, "--", rel_path]
+    )
+    minus = 0
+    plus = 0
+    removed_assert = 0
+    added_repl = 0
+    hunk_s3 = False
+    worst = (0, 0)
+
+    def flush_hunk():
+        nonlocal hunk_s3, worst
+        # worst 记录 removed_assert 最大的 hunk，供输出/自测核对原始计数。
+        if removed_assert > worst[0] or (
+            removed_assert == worst[0] and added_repl > worst[1]
+        ):
+            worst = (removed_assert, added_repl)
+        if removed_assert > added_repl:
+            hunk_s3 = True
+
+    for line in diff.splitlines():
+        if line.startswith("@@"):
+            flush_hunk()
+            removed_assert = 0
+            added_repl = 0
+            continue
+        if line.startswith("---") or line.startswith("+++"):
+            continue
+        if line.startswith("-"):
+            minus += 1
+            if STALE_ASSERT_RE.match(line[1:].strip()):
+                removed_assert += 1
+            continue
+        if line.startswith("+"):
+            plus += 1
+            if STALE_REPLACEMENT_RE.match(line[1:].strip()):
+                added_repl += 1
+    flush_hunk()
+    if minus > plus:
+        forms.append("S2")
+    if hunk_s3:
+        forms.append("S3")
+    cache[rel_path] = (forms, minus, plus, worst[0], worst[1])
+    return cache[rel_path]
+
+
 def migrate_baseline(root, target):
     """旧行号锚 -> 片段锚。k_max 与当前 HEAD 出现次数不一致的整组不写回。"""
     _comments, commit, entries = read_baseline_meta(target)
@@ -1876,7 +1947,7 @@ def migrate_baseline(root, target):
         else:
             preserved.add(entry)
     if not old_matches:
-        print("migrated=0 groups=0 stale=0 needs-review=0 unresolvable=0")
+        print("migrated=0 groups=0 stale=0 suspect=0 needs-review=0 unresolvable=0")
         return 0
 
     pairs = read_rev_tree(root, "HEAD")
@@ -1885,17 +1956,55 @@ def migrate_baseline(root, target):
     groups = _group_resolved(resolved)
     writes, review, stale = plan_migration(groups, group_counts)
     print_migration_review(review)
-    print_migration_stale(stale)
+    base = commit or "HEAD"
+    forms_cache = {}
+    stale_entries = []
+    suspects = []
+    for (path, rule, _sha), k_max, entries in stale:
+        forms, minus, plus, worst_removed, worst_added = stale_deletion_forms(
+            root, base, path, forms_cache
+        )
+        if forms:
+            for number, _text in entries:
+                suspects.append(
+                    (path, number, rule, forms, minus, plus, worst_removed, worst_added)
+                )
+        else:
+            stale_entries.append(((path, rule, _sha), k_max, entries))
+    print_migration_stale(stale_entries)
+    for path, number, rule, forms, minus, plus, worst_removed, worst_added in suspects:
+        print(
+            "STALE-DELETION-SUSPECT %s:%d:%s forms=%s path-diff=-%d/+%d "
+            "worst-hunk(-assert/+repl)=-%d/+%d"
+            % (
+                path,
+                number,
+                rule,
+                ",".join(forms),
+                minus,
+                plus,
+                worst_removed,
+                worst_added,
+            )
+        )
     preserved.update(writes)
     migrated = len(writes)
     for entry in unresolvable:
         print("UNRESOLVABLE %s" % entry)
-    _write_baseline_file(target, commit or run_git(root, ["rev-parse", "HEAD"]).strip(), preserved)
+    if not suspects:
+        _write_baseline_file(target, base, preserved)
     print(
-        "migrated=%d groups=%d stale=%d needs-review=%d unresolvable=%d"
-        % (migrated, len(groups), sum(len(entries) for _g, _k, entries in stale), len(review), len(unresolvable))
+        "migrated=%d groups=%d stale=%d suspect=%d needs-review=%d unresolvable=%d"
+        % (
+            migrated,
+            len(groups),
+            sum(len(entries) for _g, _k, entries in stale_entries),
+            len(suspects),
+            len(review),
+            len(unresolvable),
+        )
     )
-    return 1 if review or unresolvable else 0
+    return 1 if suspects or review or unresolvable else 0
 
 
 def regen_result(additions, removals, allow_new):
@@ -2595,6 +2704,7 @@ def run_self_test():
         _self_test_fg014(temp_root, failures)
         _self_test_fg000(failures)
         _self_test_baseline(failures)
+        _self_test_stale_deletion(failures)
     finally:
         shutil.rmtree(temp_root, ignore_errors=True)
 
@@ -3026,6 +3136,232 @@ def _self_test_baseline(failures):
             )
     finally:
         shutil.rmtree(temp_root, ignore_errors=True)
+
+
+def _git_fixture(base_files, head_files):
+    """造一个两 commit 的临时仓库，返回 (root, base_commit)。"""
+    root = tempfile.mkdtemp(prefix="false-green-migrate-")
+
+    def run(args):
+        result = subprocess.run(
+            ["git", "-C", root] + args,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+        if result.returncode != 0:
+            raise RuntimeError(result.stderr.decode("utf-8", "replace"))
+        return result.stdout.decode("utf-8", "replace")
+
+    def write_all(files):
+        for rel_path, lines in files.items():
+            full = os.path.join(root, rel_path)
+            parent = os.path.dirname(full)
+            if parent:
+                os.makedirs(parent, exist_ok=True)
+            with open(full, "w", encoding="utf-8", newline="\n") as handle:
+                handle.write("\n".join(lines) + "\n")
+
+    run(["init", "-q"])
+    run(["config", "user.email", "selftest@example.invalid"])
+    run(["config", "user.name", "selftest"])
+    write_all(base_files)
+    run(["add", "-A"])
+    run(["commit", "-q", "-m", "base"])
+    base = run(["rev-parse", "HEAD"]).strip()
+    for rel_path, lines in head_files.items():
+        full = os.path.join(root, rel_path)
+        if lines is None:
+            os.remove(full)
+            continue
+        with open(full, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write("\n".join(lines) + "\n")
+    run(["add", "-A"])
+    run(["commit", "-q", "-m", "head"])
+    return root, base
+
+
+def _migration_case_fixture(base_lines, head_lines, anchor_line, rule):
+    rel = "testcases/selftest/mig.sh"
+    extra = "testcases/selftest/keep.sh"
+    base_files = {
+        rel: base_lines,
+        extra: ["#!/bin/bash"],
+        "libs/locallibs/common_lib.sh": ["# fixture"],
+    }
+    head_files = {rel: head_lines}
+    root, base = _git_fixture(base_files, head_files)
+    target = os.path.join(root, ".github", "false_green_baseline.txt")
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    content = (
+        "# generated by: selftest\n# commit: %s\n# format: test fixture\n"
+        "# (fixture)\n%s:%d:%s\n" % (base, rel, anchor_line, rule)
+    )
+    with open(target, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(content)
+    return root, base, rel, target, content
+
+
+def _run_migration_case(base_lines, head_lines, anchor_line, rule):
+    root, base, rel, target, content = _migration_case_fixture(
+        base_lines, head_lines, anchor_line, rule
+    )
+    captured = io.StringIO()
+    with contextlib.redirect_stdout(captured):
+        rc = migrate_baseline(root, target)
+    with open(target, "r", encoding="utf-8") as handle:
+        after = handle.read()
+    forms, minus, plus, worst_removed, worst_added = stale_deletion_forms(
+        root, base, rel, {}
+    )
+    return {
+        "root": root,
+        "rc": rc,
+        "output": captured.getvalue(),
+        "unchanged": after == content,
+        "written": after != content,
+        "forms": forms,
+        "minus": minus,
+        "plus": plus,
+        "worst": (worst_removed, worst_added),
+    }
+
+
+def _self_test_stale_deletion(failures):
+    """S1/S2/S3 与反例（替换断言）的假迁移，全部在临时 git 仓库里跑。"""
+    base_assert = [
+        "#!/bin/bash",
+        "echo a",
+        "echo b",
+        'CHECK_RESULT $? 0 0 "x"',
+        "echo c",
+    ]
+    cases = []
+
+    # a 文件被删：-U0 下整文件删除（S1，同时 -行 > +行 也会命中 S2）
+    case = _run_migration_case(base_assert, None, 4, "FG003")
+    cases.append(("a", case))
+    # b 净删除 1 行（-2 +1）：S2
+    case = _run_migration_case(
+        base_assert, ["#!/bin/bash", "echo a", "echo d", "echo c"], 4, "FG003"
+    )
+    cases.append(("b", case))
+    # c 同一个 hunk 里删掉断言、只加一行无关代码：S3
+    case = _run_migration_case(
+        base_assert,
+        ["#!/bin/bash", "echo a", "echo b", "echo unrelated", "echo c"],
+        4,
+        "FG003",
+    )
+    cases.append(("c", case))
+    # d 反例：CHECK_RESULT 0 0 0 -> LOG_INFO（今晚 17 条的真实形态）必须是 STALE
+    case = _run_migration_case(
+        ["#!/bin/bash", "echo a", 'CHECK_RESULT 0 0 0 "m"', "echo c"],
+        ["#!/bin/bash", "echo a", 'LOG_INFO "m"', "echo c"],
+        3,
+        "FG001",
+    )
+    cases.append(("d", case))
+    # e 注释里的 CHECK_RESULT 不计入 removed_assert（否则 2>1 会误判 S3）
+    case = _run_migration_case(
+        [
+            "#!/bin/bash",
+            "echo a",
+            'CHECK_RESULT 0 0 0 "m"',
+            "# CHECK_RESULT 0 0 0 已删除",
+            "echo c",
+        ],
+        [
+            "#!/bin/bash",
+            "echo a",
+            'LOG_INFO "m"',
+            "echo unrelated",
+            "echo c",
+        ],
+        3,
+        "FG001",
+    )
+    cases.append(("e", case))
+
+    results = {}
+    for name, case in cases:
+        results[name] = case
+    try:
+        a = results["a"]
+        if (
+            a["rc"] == 1
+            and "STALE-DELETION-SUSPECT" in a["output"]
+            and "forms=S1" in a["output"]
+            and a["unchanged"]
+        ):
+            print(
+                "migrate ok (S1 deleted file is suspect, rc=1, baseline untouched, "
+                "hunk -%d/+%d)" % (a["worst"][0], a["worst"][1])
+            )
+        else:
+            failures.append("migrate S1 case failed: rc=%d output=%r" % (a["rc"], a["output"]))
+
+        b = results["b"]
+        if (
+            b["rc"] == 1
+            and "STALE-DELETION-SUSPECT" in b["output"]
+            and "S2" in b["forms"]
+            and b["unchanged"]
+        ):
+            print(
+                "migrate ok (S2 net deletion -%d/+%d is suspect, rc=1, baseline untouched)"
+                % (b["minus"], b["plus"])
+            )
+        else:
+            failures.append("migrate S2 case failed: rc=%d output=%r" % (b["rc"], b["output"]))
+
+        c = results["c"]
+        if (
+            c["rc"] == 1
+            and "STALE-DELETION-SUSPECT" in c["output"]
+            and c["forms"] == ["S3"]
+            and c["worst"] == (1, 0)
+            and c["unchanged"]
+        ):
+            print(
+                "migrate ok (S3 assertion removed in a -U0 hunk, worst-hunk -assert/+repl=-%d/+%d, "
+                "rc=1, baseline untouched)" % c["worst"]
+            )
+        else:
+            failures.append("migrate S3 case failed: forms=%r worst=%r output=%r" % (c["forms"], c["worst"], c["output"]))
+
+        d = results["d"]
+        if (
+            d["rc"] == 0
+            and "STALE " in d["output"]
+            and "SUSPECT" not in d["output"]
+            and d["written"]
+        ):
+            print(
+                "migrate ok (CHECK_RESULT->LOG_INFO replacement stays STALE, rc=0, file rewritten)"
+            )
+        else:
+            failures.append("migrate counterexample failed: rc=%d output=%r" % (d["rc"], d["output"]))
+
+        e = results["e"]
+        if (
+            e["rc"] == 0
+            and "STALE " in e["output"]
+            and "SUSPECT" not in e["output"]
+            and e["worst"] == (1, 1)
+            and e["minus"] == 2
+            and e["plus"] == 2
+        ):
+            print(
+                "migrate ok (comment `# CHECK_RESULT ...` is not counted: "
+                "worst-hunk -assert/+repl=-%d/+%d, path-diff -%d/+%d)"
+                % (e["worst"][0], e["worst"][1], e["minus"], e["plus"])
+            )
+        else:
+            failures.append("migrate comment case failed: rc=%d worst=%r output=%r" % (e["rc"], e["worst"], e["output"]))
+    finally:
+        for _name, case in cases:
+            shutil.rmtree(case["root"], ignore_errors=True)
 
 
 def build_parser():
