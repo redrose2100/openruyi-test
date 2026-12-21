@@ -21,7 +21,8 @@ source "${OET_PATH}/libs/locallibs/common_lib.sh"
 
 function pre_test() {
     LOG_INFO "Start environment preparation."
-    DNF_INSTALL "openssl"
+    # 用例用 diff 比对公钥/私钥，diff 来自 diffutils（不装则 rc=127 直接判失败）
+    DNF_INSTALL "openssl diffutils"
     LOG_INFO "End of environmental preparation!"
 }
 

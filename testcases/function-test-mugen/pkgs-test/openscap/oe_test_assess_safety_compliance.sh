@@ -21,7 +21,9 @@
 source "$OET_PATH/libs/locallibs/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start environmental preparation."
-    DNF_INSTALL "openscap scap-security-guide"
+    # oscap-ssh 在本机 fork ssh(1)，缺 openssh-clients 时它只报
+    # "Cannot find ssh, please install the OpenSSH client." 而不说缺包。
+    DNF_INSTALL "openscap scap-security-guide openssh-clients"
     DNF_INSTALL "openscap scap-security-guide" 2
     xccdf_path="/usr/share/xml/scap/ssg/content/ssg-ol8-xccdf.xml"
     LOG_INFO "End of environmental preparation!"

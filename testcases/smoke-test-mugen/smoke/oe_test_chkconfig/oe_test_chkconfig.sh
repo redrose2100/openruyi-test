@@ -21,6 +21,8 @@ source ${OET_PATH}/libs/locallibs/common_lib.sh
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
+    # chkconfig(8) 由 chkconfig 包提供（该包存在但镜像默认不装）
+    DNF_INSTALL "chkconfig"
     OLD_LANG=$LANG
     export LANG=en_US.UTF-8
     LOG_INFO "End to prepare the test environment."

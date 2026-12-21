@@ -21,7 +21,8 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    DNF_INSTALL bzip2
+    # 用例用 cmp 比对解压结果，cmp 来自 diffutils（不装则 rc=127 被记成 bzip2 -t 失败）
+    DNF_INSTALL "bzip2 diffutils"
     OLD_LANG=$LANG
     export LANG=en_US.UTF-8
     # 清理上次运行残留，避免 bzip2 报 "Output file ... already exists"

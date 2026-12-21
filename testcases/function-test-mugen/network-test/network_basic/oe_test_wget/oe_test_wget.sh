@@ -20,7 +20,8 @@ source "${OET_PATH}"/libs/locallibs/common_lib.sh
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    DNF_INSTALL wget
+    # 用例用 cmp 比对下载文件，cmp 来自 diffutils（不装则 rc=127）
+    DNF_INSTALL "wget diffutils"
     LOG_INFO "End to prepare the test environment."
 }
 

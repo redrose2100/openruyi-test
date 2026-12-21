@@ -21,6 +21,10 @@ source "${OET_PATH}"/libs/locallibs/common_lib.sh
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
+    # fc-list(1) 由 fontconfig 提供，本镜像默认没装
+    DNF_INSTALL "fontconfig"
+    rpm -q fontconfig
+    CHECK_RESULT $? 0 0 "fontconfig is not installed, fc-list(1) is missing"
     OLD_LANG=$LANG
     export LANG=en_US.UTF-8
     TEST_DIR="/tmp/fc-list_test"

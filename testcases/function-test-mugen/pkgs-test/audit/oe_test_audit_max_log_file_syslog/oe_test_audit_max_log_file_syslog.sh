@@ -22,7 +22,9 @@ source "$OET_PATH/testcases/function-test-mugen/pkgs-test/audit/common/common_li
 function pre_test()
 {
     LOG_INFO "Start to prepare the test environment."
-    DNF_INSTALL "audit"
+    # SYSLOG 动作把记录写进 /var/log/messages，该文件由 rsyslog 维护；不装 rsyslog
+    # 时用例只能报 "/var/log/messages is not available"。
+    DNF_INSTALL "audit rsyslog"
     ls /var/log/audit/audit.log && rm -rf /var/log/audit/audit.log
     disk_total_mb=$(df -m / | awk 'NR==2 {print int($2 * 0.1)}')
     sed -i 's/max_log_file = 8/max_log_file = 1/g' "/etc/audit/auditd.conf"
