@@ -8,6 +8,7 @@
 """
 
 import subprocess
+import threading
 import time
 import os
 import sys
@@ -70,29 +71,6 @@ def _kill_remote_processes():
     os.remove(case_file)
 
 
-def _drain_timeout_output(p, deadline):
-    """非阻塞转发 PIPE 剩余输出；用例脚本退出（EOF）返回 True，窗口耗尽返回 False。"""
-    try:
-        fd = p.stdout.fileno()
-        os.set_blocking(fd, False)
-    except (OSError, ValueError):
-        return False
-    while True:
-        try:
-            chunk = os.read(fd, 65536)
-        except BlockingIOError:
-            if time.monotonic() >= deadline:
-                return False
-            time.sleep(0.05)
-            continue
-        except OSError:
-            return True
-        if not chunk:
-            return True
-        sys.stdout.write(chunk.decode("utf-8", "replace"))
-        sys.stdout.flush()
-
-
 def _print_process_tree(p):
     """idle 超时时打印子进程（含子孙）的进程树，便于定位卡住的命令（如 dnf/expect）"""
     try:
@@ -119,47 +97,79 @@ def _print_process_tree(p):
 
 
 def _run_with_idle_probe(cmd, wait_time, idle_timeout):
-    """mode=1 核心：PIPE + select 轮询转发输出，idle 超时打印进程树诊断（不杀进程）
+    """mode=1 核心：读线程收输出，主线程独立计算硬截止时间。
 
-    硬超时（wait_time 到）仍按原逻辑杀进程组并返回 143。
+    - 读线程用 os.read(fd, 65536)：管道上有多少读多少，不会等满 64KiB；
+      阻塞只发生在这个后台线程里。
+    - 主线程用 Popen.wait(timeout=0.5) 轮询退出，并用 monotonic() 判硬超时，
+      因此零输出的命令也会在 wait_time 到点触发 TERM。
+    - 硬超时后先 SIGTERM（trap 跑 post_test），KILL_GRACE_SECONDS 内未 EOF
+      才 SIGKILL；返回码仍是 143。
     """
     pid_file = MUGEN_PID_FILE
-    # errors="replace"：被测命令的 stdout 可能包含非 UTF-8 字节（例如本地化输出、
-    # 二进制片段、GBK/ISO-8859 文本），默认 text=True 会抛 UnicodeDecodeError
-    # 让整个用例以异常失败，而不是被测用例自身的结果。这里做容错解码。
+    # 二进制管道：输出由读线程按字节收，再统一容错解码，避免 UnicodeDecodeError
+    # 让整个用例以异常失败，而不是被测用例自身的结果。
     p = subprocess.Popen(
         cmd,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        text=True,
-        errors="replace",
-        bufsize=1,
+        bufsize=0,
         shell=True,
         start_new_session=True,
     )
     with open(pid_file, "w") as f:
         f.write(str(p.pid))
+
+    out_lock = threading.Lock()
+    out_buf = bytearray()
+    eof = threading.Event()
+
+    def _reader():
+        try:
+            fd = p.stdout.fileno()
+            while True:
+                chunk = os.read(fd, 65536)
+                if not chunk:
+                    break
+                with out_lock:
+                    out_buf.extend(chunk)
+        except OSError:
+            pass
+        finally:
+            eof.set()
+
+    reader = threading.Thread(target=_reader, daemon=True)
+    reader.start()
+
+    def _drain():
+        with out_lock:
+            if not out_buf:
+                return False
+            data = bytes(out_buf)
+            out_buf.clear()
+        sys.stdout.write(data.decode("utf-8", "replace"))
+        sys.stdout.flush()
+        return True
+
     try:
         last_output = time.monotonic()
-        start = time.monotonic()
+        start = last_output
         while True:
-            remaining = wait_time - (time.monotonic() - start)
-            if remaining <= 0:
-                raise subprocess.TimeoutExpired(cmd, wait_time)
-            # 非阻塞读一行；无输出则 sleep 1s 后继续，兼顾 idle 判定与硬超时精度
-            line = p.stdout.readline()
-            if line:
-                sys.stdout.write(line)
-                sys.stdout.flush()
+            if _drain():
                 last_output = time.monotonic()
-                continue
-            if p.poll() is not None:
-                break
-            if time.monotonic() - last_output >= idle_timeout:
+            try:
+                if p.wait(timeout=0.5) is not None:
+                    break
+            except subprocess.TimeoutExpired:
+                pass
+            now = time.monotonic()
+            if now - start > wait_time:
+                raise subprocess.TimeoutExpired(cmd, wait_time)
+            if now - last_output >= idle_timeout:
                 _print_process_tree(p)
-                last_output = time.monotonic()  # 重置，继续等硬超时，不杀进程
-            else:
-                time.sleep(1)
+                last_output = now
+        reader.join(timeout=1)
+        _drain()
         exitcode = p.returncode
         if os.path.exists(pid_file):
             os.remove(pid_file)
@@ -176,9 +186,13 @@ def _run_with_idle_probe(cmd, wait_time, idle_timeout):
             p.wait(timeout=KILL_GRACE_SECONDS)
         except subprocess.TimeoutExpired:
             pass
-        # shell=True 的 sh 包装器可能先于用例脚本退出；以 PIPE EOF（用例脚本退出）
-        # 作为清理完成的判据，同时把善终窗口内 trap 的输出补发到日志。
-        if _drain_timeout_output(p, deadline):
+        # shell=True 的 sh 包装器可能先于用例脚本退出；以 PIPE EOF（所有写端
+        # 关闭 = 用例脚本退出）作为清理完成判据，并把窗口内输出补发到日志。
+        while not eof.is_set() and time.monotonic() < deadline:
+            _drain()
+            time.sleep(0.05)
+        _drain()
+        if eof.is_set():
             mugen_log.logging(
                 "info",
                 "case exited within %ss after SIGTERM, cleanup ran" % KILL_GRACE_SECONDS,
@@ -196,7 +210,8 @@ def _run_with_idle_probe(cmd, wait_time, idle_timeout):
                 p.wait(timeout=1)
             except subprocess.TimeoutExpired:
                 pass
-            _drain_timeout_output(p, time.monotonic() + 1)
+            reader.join(timeout=1)
+            _drain()
         # 把已知会话首进程留给 mugen.sh 做最后的残留确认（pgrep 只作兜底）
         try:
             with open(MUGEN_SESSION_FILE, "w") as f:
