@@ -31,9 +31,13 @@
 """
 
 import argparse
+import contextlib
+import io
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import unicodedata
 from collections import OrderedDict
@@ -48,15 +52,16 @@ FRAMEWORK_PREFIXES = ("mugen.sh", "runoet.sh", "libs/")
 SYNC_ATTEMPTS = 3
 SYNC_RETRY_DELAY_SECONDS = 60
 
-# 分支名解析顺序：本地分支、origin、gitlab（本地开发仓库用 gitlab 远程）
+# 远端优先：CI 只看得到远端引用，本地分支停在旧头时拿它比对，会静默给出过期结论。
+# 远端都不可达才退回本地分支；任何退化都打 WARN，但继续比较（离线要能跑）。
 REF_CANDIDATES = (
-    "%s",
-    "refs/heads/%s",
     "origin/%s",
     "gitlab/%s",
-    "refs/remotes/origin/%s",
-    "refs/remotes/gitlab/%s",
 )
+LOCAL_REF_PATTERN = "refs/heads/%s"
+
+# 同一条 WARN 每次运行只打一次：不一致时会重试解析 ref，避免刷屏
+WARNED = set()
 
 MISSING = "(missing)"
 
@@ -77,21 +82,67 @@ def git(*args):
     return proc.stdout.decode("utf-8", "replace")
 
 
-def resolve_ref(name):
-    """把分支名解析成可在 ls-tree 里用的 ref，失败抛 GitError。"""
-    for pattern in REF_CANDIDATES:
-        candidate = pattern % name
-        proc = subprocess.run(
-            ("git", "rev-parse", "--verify", "--quiet", candidate + "^{commit}"),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-        )
-        if proc.returncode == 0:
-            return candidate
-    raise GitError(
-        "cannot resolve branch %r (tried %s)"
-        % (name, ", ".join(pattern % name for pattern in REF_CANDIDATES))
+def warn(message):
+    if message in WARNED:
+        return
+    WARNED.add(message)
+    print(message, file=sys.stderr)
+
+
+def commit_sha(ref):
+    """ref 指向的 commit sha；不可达返回 None。"""
+    proc = subprocess.run(
+        ("git", "rev-parse", "--verify", "--quiet", ref + "^{commit}"),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
     )
+    if proc.returncode != 0:
+        return None
+    return proc.stdout.decode("utf-8", "replace").strip()
+
+
+def resolve_ref(name):
+    """把分支名解析成可在 ls-tree 里用的 ref，失败抛 GitError。
+
+    远端优先（origin -> gitlab），远端都不可达才退回本地分支。远端与本地
+    不一致、或退回本地时打 WARN：否则本地分支停在旧头，守卫会拿旧树比对
+    却报告成「某分支落后」。
+    """
+    local_ref = LOCAL_REF_PATTERN % name
+    local_sha = commit_sha(local_ref)
+    remote = None
+    for pattern in REF_CANDIDATES:
+        ref = pattern % name
+        sha = commit_sha(ref)
+        if sha is not None:
+            remote = (ref, sha)
+            break
+
+    if remote is None:
+        if local_sha is None:
+            raise GitError(
+                "cannot resolve branch %r (tried %s)"
+                % (
+                    name,
+                    ", ".join(
+                        pattern % name
+                        for pattern in REF_CANDIDATES + (LOCAL_REF_PATTERN,)
+                    ),
+                )
+            )
+        warn(
+            "WARN comparing local refs, remote unreachable: %s @ %s"
+            % (local_ref, local_sha[:12])
+        )
+        return local_ref
+
+    ref, sha = remote
+    if local_sha is not None and local_sha != sha:
+        warn(
+            "WARN ref out of date: %s=%s %s=%s"
+            % (local_ref, local_sha[:12], ref, sha[:12])
+        )
+    return ref
 
 
 def tree_blobs(ref):
@@ -212,7 +263,131 @@ def render(branches, rows, show_all):
     return divergent
 
 
-def main():
+def run_self_test():
+    """构造临时仓库，验证 ref 解析远端优先、任何退化都叫。"""
+    failures = []
+    temp_root = tempfile.mkdtemp(prefix="framework-sync-selftest-")
+    original_cwd = os.getcwd()
+    original_retry = os.environ.get("FRAMEWORK_SYNC_RETRY")
+    os.environ["FRAMEWORK_SYNC_RETRY"] = "0"
+    args = ["--branches", "mugen", "os", "openruyi"]
+
+    def check(name, condition, detail):
+        if condition:
+            print("ok %s" % name)
+        else:
+            failures.append("%s: %s" % (name, detail))
+
+    def run():
+        out, err = io.StringIO(), io.StringIO()
+        WARNED.clear()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = main(args)
+        return rc, out.getvalue(), err.getvalue()
+
+    def drop_ref(ref):
+        subprocess.run(
+            ("git", "update-ref", "-d", ref),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+
+    try:
+        repo = os.path.join(temp_root, "repo")
+        os.makedirs(repo)
+        os.chdir(repo)
+        git("init", "-q")
+        git("config", "user.email", "self-test@example.com")
+        git("config", "user.name", "framework-sync-self-test")
+
+        def commit(text, message):
+            with open("mugen.sh", "w", encoding="utf-8") as handle:
+                handle.write(text)
+            git("add", "mugen.sh")
+            git("commit", "-q", "-m", message)
+            return git("rev-parse", "HEAD").strip()
+
+        older = commit("echo older\n", "older")
+        newer = commit("echo newer\n", "newer")
+
+        def same_tree_remote_and_local(sha):
+            for branch in ("mugen", "os", "openruyi"):
+                git("update-ref", "refs/remotes/origin/" + branch, sha)
+                git("update-ref", "refs/heads/" + branch, sha)
+
+        # 1. 本地与 origin 一致：用 origin 的 sha，无任何 WARN
+        same_tree_remote_and_local(newer)
+        rc, out, err = run()
+        check(
+            "local matches origin: compare origin, no WARN",
+            rc == 0 and not err.strip() and ("  os = %s (origin/os)" % newer) in out,
+            "rc=%s stderr=%r stdout=%r" % (rc, err, out),
+        )
+
+        # 2. origin 不存在、gitlab 在：用 gitlab，无 ref-out-of-date WARN
+        drop_ref("refs/remotes/origin/os")
+        git("update-ref", "refs/remotes/gitlab/os", newer)
+        rc, out, err = run()
+        check(
+            "origin missing: use gitlab, no stale WARN",
+            rc == 0
+            and ("  os = %s (gitlab/os)" % newer) in out
+            and "ref out of date:" not in err,
+            "rc=%s stderr=%r stdout=%r" % (rc, err, out),
+        )
+
+        # 3. 两个远端都不存在：退回本地，必须叫
+        drop_ref("refs/remotes/gitlab/os")
+        rc, out, err = run()
+        local_warn = (
+            "WARN comparing local refs, remote unreachable: refs/heads/os @ %s"
+            % newer[:12]
+        )
+        check(
+            "remote unreachable: fall back to local with WARN",
+            rc == 0
+            and local_warn in err
+            and ("  os = %s (refs/heads/os)" % newer) in out,
+            "rc=%s stderr=%r stdout=%r" % (rc, err, out),
+        )
+
+        # 4. 本地落后 origin 一个 commit：必须叫，结论仍取 origin
+        git("update-ref", "refs/remotes/origin/os", newer)
+        git("update-ref", "refs/heads/os", older)
+        rc, out, err = run()
+        stale_warn = (
+            "WARN ref out of date: refs/heads/os=%s origin/os=%s"
+            % (older[:12], newer[:12])
+        )
+        print("---- self-test: local ref one commit behind origin ----")
+        sys.stdout.write(out)
+        sys.stdout.write(err)
+        print("---- self-test: end ----")
+        check(
+            "local ref behind origin: WARN and compare origin",
+            rc == 0
+            and stale_warn in err
+            and ("  os = %s (origin/os)" % newer) in out,
+            "rc=%s stderr=%r stdout=%r" % (rc, err, out),
+        )
+    finally:
+        os.chdir(original_cwd)
+        shutil.rmtree(temp_root, ignore_errors=True)
+        if original_retry is None:
+            os.environ.pop("FRAMEWORK_SYNC_RETRY", None)
+        else:
+            os.environ["FRAMEWORK_SYNC_RETRY"] = original_retry
+
+    if failures:
+        for failure in failures:
+            print("FAIL %s" % failure)
+        print("self-test failed")
+        return 1
+    print("self-test passed")
+    return 0
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(
         description="检查 mugen / os / openruyi 三条分支的框架文件（mugen.sh、runoet.sh、libs/**）blob 是否全等"
     )
@@ -228,7 +403,15 @@ def main():
         action="store_true",
         help="打印全部被比较文件（默认只打印不一致的行）",
     )
-    args = parser.parse_args()
+    parser.add_argument(
+        "--self-test",
+        action="store_true",
+        help="运行内置的 ref 解析自测",
+    )
+    args = parser.parse_args(argv)
+
+    if args.self_test:
+        return run_self_test()
 
     branches = args.branches
     attempts = SYNC_ATTEMPTS if retry_enabled() else 1
