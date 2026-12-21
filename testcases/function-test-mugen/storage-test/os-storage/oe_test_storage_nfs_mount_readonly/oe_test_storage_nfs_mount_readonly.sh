@@ -61,7 +61,10 @@ function post_test() {
     umount /home/client
     rmdir /home/client
     LOG_INFO "removing nfs-kernel-server nfs-client rpcbind"
-    SSH_CMD "rm -rf /home/nfs;dnf remove -y nfs-kernel-server nfs-client rpcbind;mv -f /etc/exports.bak /etc/exports" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
+    # run_test 里的备份是 `mv /etc/exports /etc/exports.bak`，节点上 /etc/exports 本来
+    # 就可能不存在（文件由 nfs-server 首次安装生成），此时备份没建成，这里的还原
+    # 会以 "mv: cannot stat '/etc/exports.bak'" rc=1 结束，SSH_CMD 判整例失败。
+    SSH_CMD "rm -rf /home/nfs;dnf remove -y nfs-kernel-server nfs-client rpcbind;[ -f /etc/exports.bak ] && mv -f /etc/exports.bak /etc/exports || true" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     LOG_INFO "NODE2 rpm -q after remove: $(SSH_CMD "rpm -q nfs-kernel-server nfs-client rpcbind || true" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER})"
     DNF_REMOVE
     LOG_INFO "Finish environment cleanup."

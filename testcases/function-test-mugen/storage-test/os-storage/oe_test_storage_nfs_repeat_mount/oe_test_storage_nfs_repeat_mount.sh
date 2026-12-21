@@ -56,7 +56,8 @@ function run_test() {
 function post_test() {
     LOG_INFO "start environment cleanup."
     LOG_INFO "removing nfs-kernel-server nfs-client rpcbind"
-    SSH_CMD "rm -rf /home/nfs;dnf remove -y nfs-kernel-server nfs-client rpcbind;mv -f /etc/exports.bak /etc/exports" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
+    # 备份不存在时 `mv -f /etc/exports.bak /etc/exports` rc=1 会让 SSH_CMD 判整例失败
+    SSH_CMD "rm -rf /home/nfs;dnf remove -y nfs-kernel-server nfs-client rpcbind;[ -f /etc/exports.bak ] && mv -f /etc/exports.bak /etc/exports || true" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     LOG_INFO "NODE2 rpm -q after remove: $(SSH_CMD "rpm -q nfs-kernel-server nfs-client rpcbind || true" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER})"
     DNF_REMOVE
     LOG_INFO "Finish environment cleanup."
