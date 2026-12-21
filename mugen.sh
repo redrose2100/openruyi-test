@@ -23,6 +23,10 @@ OET_PATH=$(
 )
 export OET_PATH
 
+# mugen 自己能被观测到的最早时刻：用例超时日志里的 startup_overhead 以它为起点，
+# 算到 exec_case 打开用例日志为止。ssh 建链发生在 mugen 启动之前，框架内部看不到。
+MUGEN_START_EPOCH=$(date +%s 2>/dev/null)
+
 # shellcheck disable=SC1091
 source "${OET_PATH}"/libs/locallibs/common_lib.sh
 
@@ -34,6 +38,34 @@ fi
 
 TIMEOUT="30m"
 IDLE_TIMEOUT="120"
+# 用例超时宽限（秒）：**只算内层**。EXECUTE_T 是**ssh exec 窗口**而不是用例运行
+# 时长，启动开销实测同一套用例在 testTask/200 是 14s、在 testTask/188 是 29s。
+# inner grace only: runner clock starts at ssh dispatch; this clock starts at sleep_wait launch.
+# outer must satisfy: outer_grace > startup_overhead(29) + inner_grace + KILL_GRACE(30) + margin(15)
+# => inner 15 with outer 90 (runner DEFAULT_EXECUTE_T_GRACE).  29+15+30+15=89 <= 90
+# 不等式写法：startup(29) + inner(15) + KILL_GRACE(30) + margin(15) <= 90。
+# 时间轴：T+0 runner 派发 ssh -> T+29 mugen 起跑（最坏启动开销）-> 内层 deadline
+# = mugen 起跑 + EXECUTE_T + 15 -> 内层 SIGTERM 后再等 KILL_GRACE(30) 才 SIGKILL
+# -> 外层 deadline = T + EXECUTE_T + 90。
+# 宽限只加在超时判定上：判定用 EXECUTE_T+EXECUTE_T_GRACE，用例脚本里的
+# EXECUTE_T 原文不改写，正常结束的用例耗时也不受影响。
+# 默认 15：外层 90 扣掉最坏启动开销 29、KILL_GRACE 30、余量 15 后只剩 16，内层取 15。
+# 环境变量 EXECUTE_T_GRACE 可覆盖；值不可用时告警并退回默认 15，0 表示关闭宽限。
+EXECUTE_T_GRACE_DEFAULT=15
+# 钉住 sleep_wait.py 的 SIGTERM->SIGKILL 窗口：它参与外层宽限的预算
+# （29+15+30+15=89<=90），所以不能由环境变量漂移。必须在任何 SLEEP_WAIT 调用
+# 之前 export——sleep_wait.py 在进程启动时读这个值，之后 export 对已起的子进程无效。
+# sleep_wait.py 自己已经有默认 30，但**默认值可以被改**，这里的 export 是本轮
+# 实际取值：门禁 check_exect_grace.py 比对的就是这两处是否一致。
+export SLEEP_WAIT_KILL_GRACE=30
+# 当前用例的 EXECUTE_T 原文与实际用掉的宽限秒数：仅用于超时判定与超时日志，
+# 不写回用例脚本，也不参与通过/失败判定。
+EXECUTE_T_VALUE=""
+EXECUTE_T_GRACE_USED=0
+# 内层窗口：mugen 启动 -> 用例命令下发（用例日志打开）的秒数，是 runner 侧
+# 14/29s 的下界（ssh 建链发生在 mugen 启动之前，框架内部看不到）。算不出来时
+# 保持空值，超时日志里整段省略该字段，不猜。
+STARTUP_OVERHEAD=""
 COMMAND_X="no"
 COMMAND_S="no"
 COPY_DONE="no"
@@ -175,18 +207,80 @@ function generate_result_file() {
     touch "$result_path"/"$case"
 }
 
+# 把 mugen 的超时写法（60 / 60s / 30m / 2h）换算成秒；无法识别返回 1。
+function timeout_to_seconds() {
+    local value=$1
+    local unit=1
+    local number=$1
+    case "$value" in
+    *h)
+        number=${value%h}
+        unit=3600
+        ;;
+    *m)
+        number=${value%m}
+        unit=60
+        ;;
+    *s)
+        number=${value%s}
+        ;;
+    esac
+    [[ "$number" =~ ^[0-9]+$ ]] || return 1
+    printf '%s\n' "$((number * unit))"
+}
+
+# 宽限秒数：环境变量 EXECUTE_T_GRACE 优先，非法值告警后退回默认值（0 = 关闭）。
+function execute_t_grace_seconds() {
+    local grace=${EXECUTE_T_GRACE:-${EXECUTE_T_GRACE_DEFAULT}}
+    if ! [[ "$grace" =~ ^[0-9]+$ ]]; then
+        LOG_WARN "EXECUTE_T_GRACE value not usable: [$grace], falling back to ${EXECUTE_T_GRACE_DEFAULT}s"
+        grace=${EXECUTE_T_GRACE_DEFAULT}
+    fi
+    printf '%s\n' "$grace"
+}
+
+# 用例被 deadline 杀掉时的唯一日志点：同时给出用例原始 EXECUTE_T 与实际用掉的
+# 宽限，读日志的人能区分「用例真的超预算」与「启动开销吃掉了预算」。
+# startup_overhead_mugen 与 runner 的 startup_overhead 不是同一个窗口，
+# 故意用不同字段名，避免拿内层数去套外层预算。
+function log_case_timeout() {
+    local overhead=""
+    if [[ "${STARTUP_OVERHEAD:-}" =~ ^[0-9]+$ ]]; then
+        overhead=" startup_overhead_mugen=${STARTUP_OVERHEAD}s"
+    fi
+    LOG_WARN "The case execution timeout. EXECUTE_T=${EXECUTE_T_VALUE:-unknown} grace_used=${EXECUTE_T_GRACE_USED:-0} deadline=${TIMEOUT}s${overhead}"
+}
+
 function exec_case() {
     local cmd=$1
     local log_path=$2
     local case_name=$3
     local test_suite=$4
 
+    local case_log="$log_path/$(date +%Y-%m-%d_%H-%M-%S).log"
+
     exec 6>&1
     exec 7>&2
-    exec >>"$log_path"/"$(date +%Y-%m-%d_%H-%M-%S)".log 2>&1
+    exec >>"$case_log" 2>&1
+
+    # startup_overhead_mugen：mugen 启动到用例日志被打开（用例命令即将下发）的
+    # 秒数。日志打开即首行可观测时刻；不把 ssh 建链算进来（看不到），所以它是
+    # runner 侧 14/29s 的下界，字段名必须与 runner 的口径区分开。
+    STARTUP_OVERHEAD=""
+    local log_open_epoch
+    if [[ "${MUGEN_START_EPOCH:-}" =~ ^[0-9]+$ ]] && [ -f "$case_log" ]; then
+        log_open_epoch=$(date +%s 2>/dev/null)
+        if [[ "$log_open_epoch" =~ ^[0-9]+$ ]] && [ "$log_open_epoch" -ge "$MUGEN_START_EPOCH" ]; then
+            STARTUP_OVERHEAD=$((log_open_epoch - MUGEN_START_EPOCH))
+        fi
+    fi
 
     SLEEP_WAIT "$TIMEOUT" "$cmd" 1 "$IDLE_TIMEOUT"
     ret_code=$?
+
+    # 超时结论先写进用例日志（此时 stdout/stderr 仍指向该日志）；控制台侧在
+    # 清理残留进程之后再打同一行，两处口径一致。
+    test "$ret_code"x == "143"x && log_case_timeout
 
     exec 1>&6 6>&-
     exec 2>&7 7>&-
@@ -223,7 +317,7 @@ function exec_case() {
             fi
         done
         LOG_WARN "killed ${killed} leftover pid(s), ${skipped} skipped as self/parent"
-        LOG_WARN "The case execution timeout."
+        log_case_timeout
     }
 
     generate_result_file "$test_suite" "$case_name" "$ret_code"
@@ -239,6 +333,11 @@ function run_test_case() {
         LOG_ERROR "Parameter(test suite or test case) loss."
         exit 1
     fi
+
+    # 每个用例重置：解析出 EXECUTE_T 之前的 skip/环境不满足路径里 exec_case
+    # 也可能进超时日志，残留上一个用例的数字会让日志说谎。
+    EXECUTE_T_VALUE=""
+    EXECUTE_T_GRACE_USED=0
 
     suite_json=$(find_suite_json "$test_suite") || return $?
 
@@ -328,7 +427,14 @@ function run_test_case() {
         [ -n "$time_out" ] && LOG_WARN "EXECUTE_T value not usable: [$time_out], falling back to 30m"
         time_out="30m"
     fi
-    local TIMEOUT=$time_out
+    # 超时判定的 deadline = EXECUTE_T + 宽限；time_out 本身原样保留，
+    # 只把加法结果交给 SLEEP_WAIT。上面已校验 time_out 只能是 <数字>[hms]?，
+    # 换算不会失败。
+    local time_out_seconds
+    time_out_seconds=$(timeout_to_seconds "$time_out")
+    EXECUTE_T_VALUE=$time_out
+    EXECUTE_T_GRACE_USED=$(execute_t_grace_seconds)
+    local TIMEOUT="$((time_out_seconds + EXECUTE_T_GRACE_USED))"
 
     local script_type
     script_type=$(find . -name "${test_case}.*" | awk -F '.' '{print $NF}')
