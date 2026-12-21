@@ -161,6 +161,11 @@ function main() {
     # exit 255 这种“跳过”场景也会触发清理，把本不该动的盘清掉。
     __MAIN_STAGE=init
     handle_signal() {
+        local __ct_rc=$?
+        # $? 必须在任何其它语句之前取：EXIT trap 进入后 LOG_* 会把它改写成 0。
+        # end 行先于 post_test 落盘，配置/init 阶段退出同样打印（stage 门禁只管
+        # 跑不跑 post_test，不管打不打日志）。
+        LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=${__ct_rc}"
         if [ $__TRAP_EXECUTED -eq 0 ]; then
             __TRAP_EXECUTED=1
             case $__MAIN_STAGE in
@@ -234,6 +239,7 @@ function main() {
 
     if [ -n "$(type -t run_test)" ]; then
         __MAIN_STAGE=run
+        LOG_INFO "[case-timing] start $(date +%s) $(date +%FT%T)"
         run_test
         CASE_RESULT $?
     fi
