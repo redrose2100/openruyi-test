@@ -261,6 +261,50 @@ jobs:
           set -eu
           python3 .github/scripts/check_suite_cases.py --all
 
+  false-green:
+    name: false-green
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # REF...HEAD 需要 merge-base，必须取完整历史
+          fetch-depth: 0
+
+      - name: Resolve diff base
+        id: base
+        run: |
+          set -eu
+
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE="${{ github.event.pull_request.base.sha }}"
+          else
+            BASE="${{ github.event.before }}"
+            ZERO="0000000000000000000000000000000000000000"
+            if [ "${BASE}" = "${ZERO}" ] || ! git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
+              # 新分支首次推送 / force push 后 before 不可达，降级为只看最新一个提交
+              echo "::warning::diff base '${BASE}' is unusable; falling back to HEAD^"
+              BASE="HEAD^"
+            fi
+          fi
+
+          echo "base=${BASE}" >> "${GITHUB_OUTPUT}"
+
+      - name: Check false-green patterns
+        run: |
+          set -eu
+          # .github/false_green_baseline.txt 存在时脚本自动加载：openruyi 是零容忍，
+          # 该文件里只有尚未修复的存量违规；mugen 上的基线是棘轮，只减不增。
+          # --diff-base 只对本次新增行判 error，存量债务不因全仓扫描而阻塞。
+          python3 .github/scripts/check_false_green.py \
+            --root . \
+            --diff-base "${{ steps.base.outputs.base }}" \
+            --report false-green-report.txt
+
+      - name: Show report
+        if: always()
+        run: cat false-green-report.txt || true
+
   framework-sync:
     name: framework sync (mugen / os / openruyi)
     runs-on: ubuntu-latest
