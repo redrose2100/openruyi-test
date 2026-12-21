@@ -1,14 +1,12 @@
 # diag-20261222
 
 本套件由用例集 157（openruyi-test-diag-20261222b）执行，平台解析 commitId = 01d5b46e1e8b31631bd9d41806ae92d8315e1ba8。
-本分支头在其后只追加过文档（本 README），`git diff 01d5b46e1..HEAD -- testcases/ suite2cases/` 为空输出。
+本分支头在其后只追加过文档（本 README）。可执行核对：
 
-> 严格来说上面第二条命令会把本 README 自己也列出来；排除 README 后才是空：
->
-> ```bash
-> git diff 01d5b46e1..HEAD -- testcases/ suite2cases/ \
->   ':!testcases/diag-test/diag-20261222/README.md'
-> ```
+    git diff --stat 01d5b46e1..HEAD -- testcases/ suite2cases/ ':!testcases/diag-test/diag-20261222/README.md'
+    # 期望：空输出。README 自身在 testcases/ 下，所以必须排除它；其余任何一行输出都说明用例代码变了。
+
+不要用不带排除的 `git diff … -- testcases/ suite2cases/` 判空——README 本身会命中，那条命令只能证明"除了 README 没别的变化"，不能独立证明代码未变。
 
 本套件是只读诊断探针：把几组"机上事实"一次性取回日志，供人判断，不做产品断言。
 它只存在于 `verify/` 分支，永不合并进 mugen/os/openruyi 主链。
