@@ -155,6 +155,10 @@ function POST_TEST_DEFAULT() {
 function main() {
     # 只执行一次清理
     __TRAP_EXECUTED=0
+    # 每个进程只打一条 [case-timing] end：TERM 路径先打 reason=signal，随后
+    # `exit 143` 触发的 EXIT trap 看到本标志已置 1，不再打第二条。与
+    # __TRAP_EXECUTED（管 post_test）分开，避免 stage 门禁语义被合并。
+    __CT_END_PRINTED=0
     # 记录用例推进到哪一步：init -> config -> pre -> run。
     # post_test 里常含 fdisk/pvremove/wipefs 等破坏性清理动作，只有在 pre_test
     # 已经开始（磁盘环境可能已被改动）之后才允许执行；否则像 config_params 里
@@ -162,10 +166,25 @@ function main() {
     __MAIN_STAGE=init
     handle_signal() {
         local __ct_rc=$?
+        local __ct_reason=exit
         # $? 必须在任何其它语句之前取：EXIT trap 进入后 LOG_* 会把它改写成 0。
+        # 信号路径的 $? 只是"信号到达前最后一条命令的状态"，进程随后 exit 143；
+        # 把它当 exit= 会混淆"被信号打断"与"自己失败"，所以信号路径写死 143，
+        # 原始 $? 只放进 interrupted_rc 供追查。
+        if [ "${1:-}" = "SIGTERM_ABORT" ]; then
+            __ct_reason=signal
+        fi
         # end 行先于 post_test 落盘，配置/init 阶段退出同样打印（stage 门禁只管
-        # 跑不跑 post_test，不管打不打日志）。
-        LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=${__ct_rc}"
+        # 跑不跑 post_test，不管打不打日志）。信号路径先打，随后 EXIT trap 进来
+        # 时本标志已置 1，不再重复。
+        if [ "${__CT_END_PRINTED:-0}" -eq 0 ]; then
+            __CT_END_PRINTED=1
+            if [ "${__ct_reason}" = "signal" ]; then
+                LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=143 reason=signal exec_result=${exec_result:-} interrupted_rc=${__ct_rc}"
+            else
+                LOG_INFO "[case-timing] end $(date +%s) $(date +%FT%T) exit=${__ct_rc} reason=exit exec_result=${exec_result:-}"
+            fi
+        fi
         if [ $__TRAP_EXECUTED -eq 0 ]; then
             __TRAP_EXECUTED=1
             case $__MAIN_STAGE in
