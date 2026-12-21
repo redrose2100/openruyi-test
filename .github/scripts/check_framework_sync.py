@@ -43,9 +43,9 @@ DEFAULT_BRANCHES = ("mugen", "os", "openruyi")
 # 只给顶层路径前缀；文件清单动态取自各分支的树，不写文件名清单
 FRAMEWORK_PREFIXES = ("mugen.sh", "runoet.sh", "libs/")
 
-# 检测到不一致后等待 CI 的 ref 快照传播，再重读；最多重试 3 次。
-# FRAMEWORK_SYNC_RETRY=0 时只读一次（本地/单测用），不改变退出码语义。
-SYNC_RETRY_ATTEMPTS = 3
+# 不一致时等待 CI 的 ref 快照传播后重读：3 次尝试，只在失败后 sleep，
+# 最后一次失败不再 sleep（最坏 2×60s）。FRAMEWORK_SYNC_RETRY=0 只读一次。
+SYNC_ATTEMPTS = 3
 SYNC_RETRY_DELAY_SECONDS = 60
 
 # 分支名解析顺序：本地分支、origin、gitlab（本地开发仓库用 gitlab 远程）
@@ -231,11 +231,11 @@ def main():
     args = parser.parse_args()
 
     branches = args.branches
-    retries = SYNC_RETRY_ATTEMPTS if retry_enabled() else 0
+    attempts = SYNC_ATTEMPTS if retry_enabled() else 1
     delay = retry_delay_seconds()
 
     divergent = []
-    for attempt in range(retries + 1):
+    for attempt in range(1, attempts + 1):
         try:
             refs, paths, rows = collect_rows(branches)
         except GitError as exc:
@@ -263,13 +263,13 @@ def main():
             print()
             print("OK: %d 个框架文件在 %s 上 blob 全等" % (len(paths), "/".join(branches)))
             return 0
-        if attempt >= retries:
+        if attempt >= attempts:
             break
-        time.sleep(delay)
         print(
-            "retry %d/%d after %ds: still %d file(s) different"
-            % (attempt + 1, retries, delay, len(divergent))
+            "framework sync retry %d/%d, mismatch: %d file(s) different"
+            % (attempt, attempts, len(divergent))
         )
+        time.sleep(delay)
 
     print()
     print("不一致文件: %d 个（框架级修复必须三条分支同一套）" % len(divergent))
