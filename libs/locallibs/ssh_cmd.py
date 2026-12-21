@@ -28,8 +28,10 @@ SCRIPT_PATH = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(SCRIPT_PATH)
 import mugen_log
 
-# 远端命令执行超时（秒）：dnf 等命令挂起时避免无限等待拖死整个用例会话
-REMOTE_CMD_TIMEOUT = 600
+# 远端命令执行超时（秒）：dnf 等命令挂起时避免无限等待拖死整个用例会话。
+# 必须比用例内层 `timeout 600` 留出余量：两者同额时外层会同时到点，远端本可
+# 返回的 124 被 143 抢走，日志会误写成"传输层杀掉"，124 不可观测。
+REMOTE_CMD_TIMEOUT = 660
 
 # 提权判定/探测类命令自身较短，独立设超时，避免把用例会话拖死
 RAW_CMD_TIMEOUT = 60
