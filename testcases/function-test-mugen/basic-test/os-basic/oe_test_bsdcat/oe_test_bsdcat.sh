@@ -38,6 +38,7 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start to run test."
     echo "111" >testfile1
+    test -f testfile1 && grep -q 111 testfile1
     CHECK_RESULT $? 0 0 "check create file fail"
     bsdcat testfile1|grep 111
     CHECK_RESULT $? 0 0  "look file fail"

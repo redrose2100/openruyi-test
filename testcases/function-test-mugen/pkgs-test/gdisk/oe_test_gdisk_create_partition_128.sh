@@ -44,6 +44,7 @@ function run_test() {
         touch "mount_tmp_$i/testfile"
         CHECK_RESULT $?
         echo 123 >"mount_tmp_$i/testfile"
+        test -f "mount_tmp_$i/testfile" && grep -q 123 "mount_tmp_$i/testfile"
         CHECK_RESULT $?
         CHECK_RESULT "$(cat "mount_tmp_$i/testfile")" 123
         rm -rf "mount_tmp_$i/testfile"
