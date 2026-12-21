@@ -37,6 +37,13 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start to run test."
 
+    timeout 20 rpm -q 'grub2*' >"${TEST_DIR}/grub2.q" 2>"${TEST_DIR}/grub2.q.err"
+    grub_q_rc=$?
+    if [ "${grub_q_rc}" -ne 0 ] && [ ! -f /boot/grub2/grub.cfg ]; then
+        LOG_WARN "no grub2 on this image, not applicable"
+        exit 255
+    fi
+
     TARGET_PATH=""
     RESOLVED_FROM=""
     : >"${TEST_DIR}/resolution.log"

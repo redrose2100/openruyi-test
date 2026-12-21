@@ -14,7 +14,7 @@
 # @Contact   :   openruyi@osssc.ac.cn
 # @Date      :   2026-12-21
 # @License   :   Mulan PSL v2
-# @Desc      :   File permission: no SUID file outside the committed baseline
+# @Desc      :   File permission: no SUID file outside the baseline committed for this distro
 # @TC        :   TC-SEC-FP-12
 # #############################################
 
@@ -23,7 +23,6 @@ source "${OET_PATH}/libs/locallibs/common_lib.sh"
 EXECUTE_T=60
 
 TEST_DIR="/tmp/sec_file_permission_12_suid_baseline"
-BASELINE="${OET_PATH}/testcases/security-test/file-permission/baseline/suid.list"
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
@@ -35,8 +34,19 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start to run test."
 
+    if [ ! -f /etc/os-release ]; then
+        LOG_ERROR "Precondition failed: /etc/os-release does not exist; cannot derive the SUID baseline name"
+        exit 1
+    fi
+    . /etc/os-release
+    if [ -z "${ID}" ] || [ -z "${VERSION_ID}" ]; then
+        LOG_ERROR "Precondition failed: /etc/os-release has no ID or VERSION_ID; cannot derive the SUID baseline name"
+        exit 1
+    fi
+    distro_id="${ID}-${VERSION_ID}"
+    BASELINE="${OET_PATH}/testcases/security-test/file-permission/baseline/suid-${distro_id}.txt"
     if [ ! -f "${BASELINE}" ]; then
-        LOG_ERROR "Precondition failed: SUID baseline ${BASELINE} does not exist"
+        LOG_ERROR "no SUID baseline for distro ${distro_id}"
         exit 1
     fi
 
@@ -52,8 +62,9 @@ function run_test() {
     timeout 10 grep -Ec . "${TEST_DIR}/new.list" >"${TEST_DIR}/new.count"
     new_count=$(timeout 10 tr -d '[:space:]' <"${TEST_DIR}/new.count")
 
-    printf 'object=SUID files outside %s\nexpected=0 new entries\nactual=%s new entries\n' \
-        "${BASELINE}" "${new_count}" >"${TEST_DIR}/evidence.log"
+    printf 'object=SUID files outside baseline for distro %s\nexpected=0 new entries\nactual=%s new entries\n' \
+        "${distro_id}" "${new_count}" >"${TEST_DIR}/evidence.log"
+    printf 'baseline: %s\n' "${BASELINE}" >>"${TEST_DIR}/evidence.log"
     printf 'current SUID list:\n' >>"${TEST_DIR}/evidence.log"
     timeout 10 cat "${TEST_DIR}/current.list" >>"${TEST_DIR}/evidence.log"
     printf 'new entries:\n' >>"${TEST_DIR}/evidence.log"
@@ -66,7 +77,7 @@ function run_test() {
     if [ "${result}" -ne 0 ]; then
         timeout 10 cat "${TEST_DIR}/evidence.log"
     fi
-    CHECK_RESULT "${result}" 0 0 "object=SUID files outside the committed baseline expected 0 new actual ${new_count} new: $(timeout 10 tr '\n' ' ' <"${TEST_DIR}/new.list")" 1
+    CHECK_RESULT "${result}" 0 0 "object=SUID files outside the baseline for distro ${distro_id} expected 0 new actual ${new_count} new: $(timeout 10 tr '\n' ' ' <"${TEST_DIR}/new.list")" 1
 
     LOG_INFO "End to run test."
 }
