@@ -21,7 +21,11 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    DNF_INSTALL "ctags"
+    DNF_INSTALL "universal-ctags"
+    if ! command -v ctags >/dev/null 2>&1; then
+        LOG_ERROR "ctags not found after installing universal-ctags"
+        exit 1
+    fi
     LOG_INFO "Finish preparing the test environment."
 }
 

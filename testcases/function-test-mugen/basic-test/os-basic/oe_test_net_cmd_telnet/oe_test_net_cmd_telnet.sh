@@ -20,7 +20,11 @@
 source ${OET_PATH}/libs/locallibs/common_lib.sh
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    DNF_INSTALL telnet
+    DNF_INSTALL inetutils
+    if ! command -v telnet >/dev/null 2>&1; then
+        LOG_ERROR "telnet not found after installing inetutils"
+        exit 1
+    fi
     LOG_INFO "End to prepare the test environment."
 }
 

@@ -21,7 +21,11 @@ source ${OET_PATH}/libs/locallibs/common_lib.sh
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    DNF_INSTALL "bsdcat"
+    DNF_INSTALL "libarchive"
+    if ! command -v bsdcat >/dev/null 2>&1; then
+        LOG_ERROR "bsdcat not found after installing libarchive"
+        exit 1
+    fi
     OLD_LANG=$LANG
     export LANG=en_US.UTF-8    
     LOG_INFO "End to prepare the test environment."

@@ -22,7 +22,7 @@ FG009:testcases/smoke-test-mugen/smoke/oe_test_timeout/oe_test_timeout_01.sh:run
 testcases/function-test-mugen/basic-test/admin_guide/oe_test_procmgmt_create_another_cron_file/oe_test_procmgmt_create_another_cron_file.sh:33:FG003
 testcases/function-test-mugen/basic-test/os-basic/oe_test_ProcMgmt_crontab_cronfile/oe_test_ProcMgmt_crontab_cronfile.sh:39:FG003
 testcases/function-test-mugen/basic-test/os-basic/oe_test_b2sum/oe_test_b2sum.sh:32:FG003
-testcases/function-test-mugen/basic-test/os-basic/oe_test_bsdcat/oe_test_bsdcat.sh:33:FG003
+testcases/function-test-mugen/basic-test/os-basic/oe_test_bsdcat/oe_test_bsdcat.sh:37:FG003
 testcases/function-test-mugen/basic-test/os-basic/oe_test_chrony_chronyc_cmd/oe_test_chrony_chronyc_cmd.sh:52:FG001
 testcases/function-test-mugen/basic-test/os-basic/oe_test_cksum/oe_test_cksum.sh:32:FG003
 testcases/function-test-mugen/basic-test/os-basic/oe_test_cksum/oe_test_cksum.sh:36:FG003
