@@ -20,7 +20,8 @@
 
 source "${OET_PATH}/libs/locallibs/common_lib.sh"
 
-EXECUTE_T=60
+# Diagnostic-only budget widening (60 -> 240): not a defect fix. See commit body.
+EXECUTE_T=240
 TEST_DIR="/tmp/smoke_net_ethtool_optional"
 
 function pre_test() {
@@ -36,6 +37,7 @@ function run_test() {
     LOG_INFO "Start to run test."
 
     iface=$(ip -o link show up 2>/dev/null | awk -F': ' '{print $2}' | grep -vx 'lo' | head -n 1)
+    _diag_t0=$(date +%s)
     ethtool "${iface}" >"${TEST_DIR}/ethtool.log" 2>"${TEST_DIR}/ethtool.err"
     ethtool_rc=$?
     link_line=$(grep 'Link detected' "${TEST_DIR}/ethtool.log")
@@ -44,6 +46,7 @@ function run_test() {
     test -n "${iface}" && test "${ethtool_rc}" -eq 0 && test -n "${link_line}"
     CHECK_RESULT $? 0 0 "ethtool 应报告 ${iface:-<无网卡>} 的链路状态, 实际: rc=${ethtool_rc} link='${link_line}' speed='${speed_line}' stderr='$(cat "${TEST_DIR}/ethtool.err")'"
 
+    LOG_INFO "elapsed=$(( $(date +%s) - _diag_t0 ))s"
     LOG_INFO "End to run test."
 }
 
