@@ -35,13 +35,53 @@ function pre_test() {
     kernel_count=$(grep -c . "${TEST_DIR}/versions-before.log")
     current=$(uname -r)
     oldest=$(head -n 1 "${TEST_DIR}/versions-before.log")
-    if [ "${kernel_count}" -lt 2 ] || [ "${oldest}" != "${current}" ]; then
+    prefetch_rc=""
+    # A single kernel is a missing precondition for retention pruning, but the case can
+    # provision the second one itself. Refresh first: a stale mirror repodata hides the
+    # kernel the repo already carries, so a plain update would look like "no update".
+    if [ "${kernel_count}" -lt 2 ]; then
+        timeout 600 dnf --refresh -y update linux >"${TEST_DIR}/prefetch-kernel.log" 2>&1
+        prefetch_rc=$?
+        case "${prefetch_rc}" in
+        0)
+            # Re-read the inventory: the attempt may have installed a kernel.
+            rpm -q --qf '%{version}-%{release}\n' linux | sort -V >"${TEST_DIR}/versions-before.log"
+            kernel_count=$(grep -c . "${TEST_DIR}/versions-before.log")
+            oldest=$(head -n 1 "${TEST_DIR}/versions-before.log")
+            LOG_INFO "kernel pre-fetch: rc=${prefetch_rc}, installed kernels now [$(tr '\n' ' ' <"${TEST_DIR}/versions-before.log")]"
+            ;;
+        124)
+            LOG_ERROR "pre-fetch kernel refresh timed out after 600s (inner timeout) on the test node, rc=124, no kernel was added: $(tail -n 5 "${TEST_DIR}/prefetch-kernel.log")"
+            exit 1
+            ;;
+        143)
+            LOG_ERROR "transport layer killed the kernel refresh, rc=143; cannot tell whether the local dnf is still running or whether the repo has an update: $(tail -n 5 "${TEST_DIR}/prefetch-kernel.log")"
+            exit 1
+            ;;
+        *)
+            LOG_ERROR "pre-fetch kernel refresh failed, rc=${prefetch_rc}: $(tail -n 5 "${TEST_DIR}/prefetch-kernel.log")"
+            exit 1
+            ;;
+        esac
+        if [ "${kernel_count}" -lt 2 ]; then
+            LOG_WARN "skip: need multiple kernels with the running one being the oldest (count=${kernel_count} current=${current} oldest=${oldest}) prefetch=attempted rc=${prefetch_rc} repo=no-update"
+            exit 255
+        fi
+    fi
+    if [ "${oldest}" != "${current}" ]; then
         LOG_WARN "skip: need multiple kernels with the running one being the oldest (count=${kernel_count} current=${current} oldest=${oldest})"
         exit 255
     fi
-    dnf check-update linux >"${TEST_DIR}/check-update.log" 2>&1
-    if [ $? -ne 100 ]; then
-        LOG_WARN "skip: no kernel update is available to trigger retention pruning"
+    timeout 600 dnf --refresh check-update linux >"${TEST_DIR}/check-update.log" 2>&1
+    check_rc=$?
+    if [ "${check_rc}" -eq 124 ]; then
+        LOG_ERROR "dnf --refresh check-update linux timed out after 600s (inner timeout), cannot tell whether a kernel update exists: $(tail -n 5 "${TEST_DIR}/check-update.log")"
+        exit 1
+    elif [ "${check_rc}" -eq 143 ]; then
+        LOG_ERROR "transport layer killed dnf --refresh check-update linux, rc=143; cannot tell whether the local dnf is still running or whether a kernel update exists: $(tail -n 5 "${TEST_DIR}/check-update.log")"
+        exit 1
+    elif [ "${check_rc}" -ne 100 ]; then
+        LOG_WARN "skip: no kernel update is available to trigger retention pruning (rc=${check_rc} prefetch_rc=${prefetch_rc:-none})"
         exit 255
     fi
     LOG_INFO "End to prepare the test environment."
@@ -52,7 +92,7 @@ function run_test() {
     version=$(uname -r)
 
     # Expected result 1: an upgradeable kernel is printed and the running kernel is the oldest.
-    dnf check-update linux >"${TEST_DIR}/check-update-run.log" 2>&1
+    timeout 600 dnf --refresh check-update linux >"${TEST_DIR}/check-update-run.log" 2>&1
     check_rc=$?
     oldest_now=$(head -n 1 "${TEST_DIR}/versions-before.log")
     test "${check_rc}" -eq 100 && grep -q "linux" "${TEST_DIR}/check-update-run.log" && test "${oldest_now}" = "${version}"
@@ -65,7 +105,7 @@ function run_test() {
     CHECK_RESULT $? 0 0 "kernel package/version inventory is incomplete"
 
     # Expected result 3: the update completes without error.
-    dnf -y update linux >"${TEST_DIR}/update.log" 2>&1
+    timeout 600 dnf --refresh -y update linux >"${TEST_DIR}/update.log" 2>&1
     update_rc=$?
     test "${update_rc}" -eq 0 && ! grep -qiE "^Error|Transaction failed" "${TEST_DIR}/update.log"
     CHECK_RESULT $? 0 0 "kernel update failed, rc=${update_rc}: $(tail -n 10 "${TEST_DIR}/update.log")"
