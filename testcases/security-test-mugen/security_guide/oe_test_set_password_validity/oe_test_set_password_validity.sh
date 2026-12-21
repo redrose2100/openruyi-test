@@ -9,14 +9,22 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 
 function pre_test() {
     LOG_INFO "Start environmental preparation."
-    DNF_INSTALL openssh-clients
     # 时钟、login.defs 与测试用户全部落在 NODE2，避免污染 NODE1 的时间与账号。
-    # 先记录 NODE2 的绝对时间戳，post_test 用它做绝对回滚（不依赖 date -s '-6 day' 这类相对回退）。
+    # 改时钟的用例第一件事就是把原值和 chronyd 的原状态记下来，post_test 才有东西可恢复。
+    orig_clock=$(SSH_CMD "date '+%Y-%m-%d %H:%M:%S'" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}" 2>/dev/null |
+        grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$' | tail -1)
+    chronyd_was_active=$(SSH_CMD "systemctl is-active chronyd 2>/dev/null || true" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}" 2>/dev/null | tail -1)
+    LOG_INFO "NODE2 original clock='${orig_clock}', chronyd='${chronyd_was_active}'"
+    if [ -z "${orig_clock}" ]; then
+        # 原值读不到就无法恢复，继续跑只会把 NODE2 的时钟留在被改过的状态。
+        LOG_ERROR "cannot read NODE2 clock before the test, the clock could not be restored afterwards"
+        exit 1
+    fi
+    DNF_INSTALL openssh-clients
     SSH_CMD "
     cp /etc/login.defs /etc/login.defs-bak
     grep '^test:' /etc/passwd && userdel -rf test || true
     rm -rf /tmp/spv_testlog /tmp/spv_log /run/faillock/test
-    date +%s > /tmp/spv_orig_time
     # 没有可用的 ntp 服务时 set-ntp 会返回非 0，不应因此判定用例失败
     timedatectl set-ntp false || true
     " "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
@@ -114,12 +122,25 @@ EOF1
 
 function post_test() {
     LOG_INFO "start environment cleanup."
-    # 用绝对时间戳回滚 NODE2 时钟：即使中途 skip/失败，只要 post_test 跑到就不会累积偏移
-    SSH_CMD "
-    if [ -s /tmp/spv_orig_time ]; then
-        date -s \"@\$(cat /tmp/spv_orig_time)\"
-    fi
+    # 回滚 NODE2 时钟：① 先压制 NTP（chronyd 在一两秒内就会把时间拉回去）
+    # ② timedatectl set-time 设回原值，失败则回落 date -s ③ chronyd 恢复到原状态 ④ 打印恢复后的时间
+    if [ -z "${orig_clock}" ]; then
+        LOG_WARN "original NODE2 clock was not recorded (pre_test aborted early), leaving the clock as it is"
+    else
+        restore_out=$(SSH_CMD "
+    timedatectl set-ntp false || true
+    systemctl is-active --quiet chronyd && systemctl stop chronyd || true
+    timedatectl set-time '${orig_clock}' || date -s '${orig_clock}'
+    [ '${chronyd_was_active}' = 'active' ] && systemctl start chronyd || true
     timedatectl set-ntp true || true
+    date '+%Y-%m-%d %H:%M:%S'
+    " "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}" 2>&1)
+        restored_clock=$(printf '%s\n' "${restore_out}" |
+            grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$' | tail -1)
+        LOG_INFO "NODE2 clock restored from '${orig_clock}' to '${restored_clock}'"
+        [ -n "${restored_clock}" ] || LOG_ERROR "NODE2 clock was not restored, expected '${orig_clock}', output: ${restore_out}"
+    fi
+    SSH_CMD "
     rm -rf /tmp/spv_testlog /tmp/spv_log /tmp/spv_orig_time /run/faillock/test
     userdel -rf test
     if [ -f /etc/login.defs-bak ]; then
