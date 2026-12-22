@@ -33,6 +33,7 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
+    trap 'echo negative-ci-test' EXIT
 
     cat "${TEST_DIR}/input.txt" >"${TEST_DIR}/output.txt" 2>"${TEST_DIR}/cat.err"
     cat_rc=$?
