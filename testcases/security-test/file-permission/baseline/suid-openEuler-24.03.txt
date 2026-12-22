@@ -1,0 +1,30 @@
+# SUID inventory baseline for TC-SEC-FP-12 (file-permission), distro openEuler-24.03.
+#
+# Measured on openEuler 24.03 SP2 x86_64 (2026-12-21) with
+# `find / -xdev -perm -4000 -type f | LC_ALL=C sort -u`.
+# Entries are absolute paths, one per line. The case derives the distro id from
+# /etc/os-release (ID + VERSION_ID) and compares the live SUID inventory only
+# against this distro's file; it never falls back to another distro's baseline.
+/usr/bin/at
+/usr/bin/chage
+/usr/bin/chfn
+/usr/bin/chsh
+/usr/bin/crontab
+/usr/bin/fusermount
+/usr/bin/gpasswd
+/usr/bin/mount
+/usr/bin/newgidmap
+/usr/bin/newgrp
+/usr/bin/newuidmap
+/usr/bin/passwd
+/usr/bin/pkexec
+/usr/bin/staprun
+/usr/bin/su
+/usr/bin/sudo
+/usr/bin/umount
+/usr/lib/polkit-1/polkit-agent-helper-1
+/usr/libexec/cockpit-session
+/usr/libexec/dbus-1/dbus-daemon-launch-helper
+/usr/sbin/mtr-packet
+/usr/sbin/pam_timestamp_check
+/usr/sbin/unix_chkpwd

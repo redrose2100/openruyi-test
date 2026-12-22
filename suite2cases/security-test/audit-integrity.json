@@ -1,0 +1,10 @@
+{
+    "path": "$OET_PATH/testcases/security-test/audit-integrity",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_audit_integrity_01_rules_produce_events"
+        }
+    ]
+}

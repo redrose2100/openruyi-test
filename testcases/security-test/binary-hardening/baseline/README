@@ -228,3 +228,79 @@ pie=100.0 relro=100.0 nx=100.0 canary=97.5 fortify=99.0 static=0
   抽样口径或 `file` 解析出了问题，不要拿这种数值当基线。
 * 用例解析时忽略 `#` 注释行；镜像重建或大批量换包后基线需要重采，否则
   覆盖率断言会拿旧镜像的数值衡量新镜像。
+
+## 6 文件 capabilities 基线（BH-09，批次 2 才注册进套件）
+
+`test_binary_hardening_09_caps_baseline.sh` 与本文档的 §6 已在主干上，但**尚未**写进
+`suite2cases/security-test/binary-hardening.json`：基线数据必须由平台自己的机器采出来
+（本机没有 openRuyi 镜像，手工采数只能靠 owner 开机器，不做）。批次 1 的套件数与
+用例数因此仍是 8 例 / 246 例；BH-09、基线与套件注册一起进批次 2，**并进去时是绿的**。
+
+断言指向：`getcap -r / 2>/dev/null` 的实际结果 ⊆ 已入库基线（不是"在基线里能查到
+某个值"）。逐路径按 `<name>=<flags>` 比集合：
+
+| 情形 | 判定 |
+| --- | --- |
+| 实际有、基线无这条路径 | 红（新加了 capability） |
+| 同路径同 capability，但 flags 多出字母（`ep` → `eip`） | 红（继承/生效集变大） |
+| 基线有、实际无（少 capability / 少 flag / 整条不再带 caps） | 不红，只 `LOG_INFO`（镜像少装包不是缺陷） |
+| 基线文件缺失、缺 `image=`/`kernel=`、`entries=` 与条目数不符 | 红（fail-closed，防误删基线/截断） |
+
+文件名随 `/etc/os-release` 的 `ID-VERSION_ID` 变化（`caps-openruyi-26.11.txt`），
+不做跨镜像回落。
+
+### 6.1 格式
+
+```
+# image="openRuyi 26.11 riscv64" kernel=6.6.0-1.or.riscv64 date=2026-12-22T10:00:00+08:00 command="getcap -r / 2>/dev/null" entries=2
+# getcap_provider: rpm -q --whatprovides /usr/sbin/getcap -> libcap-2.71-1.or.riscv64
+# getcap_path: /usr/sbin/getcap
+/usr/bin/ping cap_net_raw=ep
+/usr/sbin/dumpcap cap_dac_read_search,cap_net_admin,cap_net_raw=eip
+```
+
+* 首行是基线头，必须有 `image=` 与 `kernel=`：换镜像后条目会变，缺这两个字段就
+  分不清"产品变了"还是"镜像换了"。`entries=` 必须等于数据行条数，**不一致判红**：
+  基线被截断时集合偏小，断言会漏掉真实新增，这是 BH-09 最主要的假绿路径。
+* `getcap_provider:` 记录提供 `getcap` 的包（`rpm -q --whatprovides
+  /usr/sbin/getcap`，采集任务里用 `|| true`）：换包后条目可能不变而来源变了，
+  没有这行分不清是产品变更还是打包方式变更。
+* 数据行：`<path> <cap_a,cap_b,...>`，capabilities 按 C 序排序、逗号连接；
+  用例对基线与实时清单都做同一套归一化（排序、去重、按路径排序），
+  所以 getcap 输出顺序、空格数或 `cap_a cap_b` 分开写都不会制造假红。
+
+### 6.2 采数（走平台任务，不手工登机器）
+
+采集能力已经内置在用例脚本里，不另写脚本：
+
+```bash
+# verify/caps-collect-<日期> 分支：1 套 1 例，只跑 --collect
+bash testcases/security-test/binary-hardening/test_binary_hardening_09_caps_baseline.sh --collect
+```
+
+`--collect` 只打印、不断言，标准输出原样就是 §6.1 的基线文件（头 + 数据行）。
+平台任务把日志写进 S3，取回后原样存成 `baseline/caps-<ID-VERSION_ID>.txt` 即可。
+`--collect` 只活在 verify 分支，不注册进主干套件，全量轮里不会多一条空跑用例。
+
+运行时 `getcap` 缺失时，用例的 `pre_test` 走 `DNF_INSTALL "libcap"`，装不上判红；
+基线与运行时用同一套归一化，改一侧必须改另一侧。
+
+### 6.3 离线自证断言会红
+
+`--caps-selftest` 不碰真机，用 fixture 文件跑同一套 `caps_delta` 判据，5 项：
+
+1. 与基线一致 → 必须绿；
+2. 基线外路径 → 必须红；
+3. 同一路径多一个 capability → 必须红；
+4. 同一路径少一个 flag（`ep` → `p`，收紧）→ 必须绿，并进 reduced 记录；
+5. 同一 capability 多一个 flag（`ep` → `eip`，继承集变大）→ 必须红。
+
+判据按 `<name>=<flags>` 拆开比：name 新增、或同一 name 的 flags 多出字母才判红；
+整串逐字比较会把 `ep` → `p` 这种收紧误判成红，也会把 flag 增权的语义绑死在
+字符串相等上。
+
+```bash
+bash testcases/security-test/binary-hardening/test_binary_hardening_09_caps_baseline.sh --caps-selftest
+```
+
+mugen 以 `bash <用例>.sh`（无参数）调用，不会进入 `--collect` / `--caps-selftest` 分支。

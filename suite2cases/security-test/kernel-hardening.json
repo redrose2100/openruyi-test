@@ -1,0 +1,49 @@
+{
+    "path": "$OET_PATH/testcases/security-test/kernel-hardening",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_kernel_hardening_01_kptr_restrict"
+        },
+        {
+            "name": "test_kernel_hardening_02_dmesg_restrict"
+        },
+        {
+            "name": "test_kernel_hardening_03_randomize_va_space"
+        },
+        {
+            "name": "test_kernel_hardening_04_yama_ptrace_scope"
+        },
+        {
+            "name": "test_kernel_hardening_05_unprivileged_bpf_disabled"
+        },
+        {
+            "name": "test_kernel_hardening_06_kexec_load_disabled"
+        },
+        {
+            "name": "test_kernel_hardening_07_perf_event_paranoid"
+        },
+        {
+            "name": "test_kernel_hardening_08_mmap_min_addr"
+        },
+        {
+            "name": "test_kernel_hardening_09_protected_hardlinks"
+        },
+        {
+            "name": "test_kernel_hardening_10_protected_symlinks"
+        },
+        {
+            "name": "test_kernel_hardening_11_suid_dumpable"
+        },
+        {
+            "name": "test_kernel_hardening_12_rp_filter"
+        },
+        {
+            "name": "test_kernel_hardening_13_tcp_syncookies"
+        },
+        {
+            "name": "test_kernel_hardening_14_kallsyms_unprivileged"
+        }
+    ]
+}

@@ -1,0 +1,43 @@
+{
+    "path": "$OET_PATH/testcases/security-test/file-permission",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_file_permission_01_shadow_mode"
+        },
+        {
+            "name": "test_file_permission_02_gshadow_mode"
+        },
+        {
+            "name": "test_file_permission_03_passwd_mode"
+        },
+        {
+            "name": "test_file_permission_04_group_mode"
+        },
+        {
+            "name": "test_file_permission_05_sudoers_mode"
+        },
+        {
+            "name": "test_file_permission_06_sshd_config_mode"
+        },
+        {
+            "name": "test_file_permission_07_grub_cfg_mode"
+        },
+        {
+            "name": "test_file_permission_08_crontab_mode"
+        },
+        {
+            "name": "test_file_permission_09_root_dir_mode"
+        },
+        {
+            "name": "test_file_permission_10_tmp_mode"
+        },
+        {
+            "name": "test_file_permission_11_no_world_writable"
+        },
+        {
+            "name": "test_file_permission_12_suid_baseline"
+        }
+    ]
+}
