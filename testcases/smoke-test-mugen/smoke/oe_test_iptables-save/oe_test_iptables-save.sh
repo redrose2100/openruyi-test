@@ -59,6 +59,12 @@ function post_test() {
     LOG_INFO "Start to restore the test environment."
     iptables-restore <"/tmp/iptables_save_$$.bak"
     CHECK_RESULT $? 0 0 "failed to restore iptables rules from /tmp/iptables_save_$$.bak"
+    # 备份里没有 *filter 段时（原规则集为空），iptables-restore 不会清掉本轮新增的规则，
+    # 需要显式删掉这一条，否则环境残留一条 INPUT ACCEPT。
+    if ! grep -q '^\*filter' "/tmp/iptables_save_$$.bak"; then
+        iptables -t filter -D INPUT -j ACCEPT
+        CHECK_RESULT $? 0 0 "failed to remove the filter rule added by this case"
+    fi
     rm -f "/tmp/iptables_save_$$.bak"
     DNF_REMOVE "$@"
     LOG_INFO "End to restore the test environment."
