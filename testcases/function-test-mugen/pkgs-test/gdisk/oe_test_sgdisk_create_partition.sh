@@ -22,8 +22,7 @@ source "${OET_PATH}"/testcases/function-test-mugen/pkgs-test/gdisk/common_lib.sh
 
 function pre_test() {
     DNF_INSTALL gdisk
-    get_unused_disk
-    [ -z "$unused_disk" ] && echo "no unused disk" && exit 1
+    require_unused_disk
 }
 
 function run_test() {

@@ -24,8 +24,7 @@ function pre_test() {
 	DNF_INSTALL gptfdisk
 	rpm -q gptfdisk
 	CHECK_RESULT $? 0 0 "gptfdisk is not installed, gdisk(8) is missing"
-	get_unused_disk
-	[ -z "$unused_disk" ] && echo "no unused disk" && exit 1
+	require_unused_disk
 }
 
 function run_test() {
