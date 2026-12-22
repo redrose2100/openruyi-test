@@ -1,0 +1,10 @@
+{
+    "path": "$OET_PATH/testcases/security-test/openscap",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_security_openscap_01_standard_profile"
+        }
+    ]
+}

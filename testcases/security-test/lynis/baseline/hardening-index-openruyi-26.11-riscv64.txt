@@ -1,0 +1,2 @@
+# hardening_index=63 image="openRuyi 26.11 riscv64" lynis=3.1.6 kernel=7.3.6-1.0_575.1.or measured_date=2026-12-22 duration_s=~790 host="qemu-system-riscv64 guest (admin218-vdo)" command="lynis audit system --quick --no-colors" runs=1
+hardening_index=63

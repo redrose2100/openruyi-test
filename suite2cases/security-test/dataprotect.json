@@ -1,0 +1,16 @@
+{
+    "path": "$OET_PATH/testcases/security-test/dataprotect",
+    "machine type": "kvm",
+    "machine num": 2,
+    "cases": [
+        {
+            "name": "test_dataprotect_01_luks_lifecycle"
+        },
+        {
+            "name": "test_dataprotect_02_clevis_tang"
+        },
+        {
+            "name": "test_dataprotect_03_ima_measurement"
+        }
+    ]
+}

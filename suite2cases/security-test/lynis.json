@@ -1,0 +1,10 @@
+{
+    "path": "$OET_PATH/testcases/security-test/lynis",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_security_lynis_01_hardening_index"
+        }
+    ]
+}
