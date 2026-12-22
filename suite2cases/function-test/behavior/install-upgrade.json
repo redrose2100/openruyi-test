@@ -1,0 +1,27 @@
+{
+    "path": "$OET_PATH/testcases/function-test/behavior/install-upgrade",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {"name": "test_upgrade_01_os_release_owner"},
+        {"name": "test_upgrade_02_os_release_identity"},
+        {"name": "test_upgrade_03_repo_enabled"},
+        {"name": "test_upgrade_04_repo_gpgcheck"},
+        {"name": "test_upgrade_05_makecache"},
+        {"name": "test_upgrade_06_check_update"},
+        {"name": "test_upgrade_07_install_plan_noop"},
+        {"name": "test_upgrade_08_upgrade_plan_noop"},
+        {"name": "test_upgrade_09_rpmdb_verify"},
+        {"name": "test_upgrade_10_dnf_check"},
+        {"name": "test_upgrade_11_system_upgrade_plugin"},
+        {"name": "test_upgrade_12_system_upgrade_entrypoint"},
+        {"name": "test_upgrade_13_boot_space"},
+        {"name": "test_upgrade_14_var_space"},
+        {"name": "test_upgrade_15_boot_entries"},
+        {"name": "test_upgrade_16_grubenv_readable"},
+        {"name": "test_upgrade_17_history_list"},
+        {"name": "test_upgrade_18_history_undo_dryrun"},
+        {"name": "test_upgrade_19_rpm_verify_clean"},
+        {"name": "test_upgrade_20_needs_restarting"}
+    ]
+}

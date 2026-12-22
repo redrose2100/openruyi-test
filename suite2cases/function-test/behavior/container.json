@@ -1,0 +1,27 @@
+{
+    "path": "$OET_PATH/testcases/function-test/behavior/container",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {"name": "test_container_01_import_local_tar"},
+        {"name": "test_container_02_image_config_cmd"},
+        {"name": "test_container_03_save_load_roundtrip"},
+        {"name": "test_container_04_import_bad_tar_rejected"},
+        {"name": "test_container_05_run_exit_zero"},
+        {"name": "test_container_06_run_exit_one"},
+        {"name": "test_container_07_missing_binary_code"},
+        {"name": "test_container_08_detached_running"},
+        {"name": "test_container_09_stop_state"},
+        {"name": "test_container_10_rm_removes_record"},
+        {"name": "test_container_11_restart_keeps_id"},
+        {"name": "test_container_12_logs_capture"},
+        {"name": "test_container_13_exec_in_container"},
+        {"name": "test_container_14_pause_unpause"},
+        {"name": "test_container_15_network_bridge"},
+        {"name": "test_container_16_container_ip"},
+        {"name": "test_container_17_port_publish"},
+        {"name": "test_container_18_bind_mount_ro"},
+        {"name": "test_container_19_volume_mountpoint"},
+        {"name": "test_container_20_storage_driver"}
+    ]
+}
