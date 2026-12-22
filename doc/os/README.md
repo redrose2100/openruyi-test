@@ -2,14 +2,23 @@
 
 从 `mugen` 拉出、清空过 `suite2cases/` 与 `testcases/` 的自有测试集，用例从零写，不受上游组织方式约束。
 
-## 规模（取数 2026-12-21）
+## 体系文档
+
+- [总体架构与目录](test-architecture.md) —— 分层、6 大类目录、规模、执行集、门禁、实测成本
+- [测试标准](test-standards.md) —— 断言、255 边界、命名、12 小时上限、失败归因六分类
+- [发行版契约矩阵](contract-matrix.md) —— 69 条契约与覆盖状态（"够不够"的唯一判据）
+- [function-test 规划](function-test-plan.md) —— behavior 11 套 / matrix 9 套
+- [包级测试规划](package-test-plan.md) —— T1/T2/T3 三档、生成器、命名与成本
+- [smoke 设计](smoke-test设计.md)、[安全测试设计](安全测试设计.md)
+
+## 规模（取数 2026-12-22）
 
 ```
-suite2cases/smoke-test/*.json        10 个套件
-testcases/smoke-test/**/*.sh        100 条用例（已验证）
+suite2cases/smoke-test/*.json        10 套 /  100 例（已验证）
+suite2cases/security-test/*.json     11 套 /  151 例（W1–W3 已落地，平台跑过）
 
-suite2cases/security-test/*.json    11 个套件（计划，实施中）
-testcases/security-test/**/*.sh    106 条用例（计划，实施中）
+规划总量（见 test-architecture.md）
+  1074 套 / 5201 例，其中包级 1000 套 / 3000 例
 ```
 
 ## 目录布局
