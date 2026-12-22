@@ -24,14 +24,18 @@ MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
            5. mugen.sh 在三条分支上 blob 全等（复用 check_framework_sync.py 的
               ref 解析与 ls-tree，不复制那份逻辑）。
 
-关于第 2 条的判定规则（只认执行顺序，不认定义顺序）：mugen.sh 顶层的语句按行
-顺序执行，函数定义本身不执行；所以只要 export 在**第一个 SLEEP_WAIT 调用点**
-（exec_case 里 `SLEEP_WAIT "$TIMEOUT" ...`）之前，任何一次 sleep_wait.py 子进程
-启动时它都已在环境里。这就是充分条件：顶层 export 之后不存在更早的调用路径。
-比行号先比对 exec_case 定义更准确——把 export 挪到 exec_case 定义之后、调用之前
-依然是正确的，判定不该因此失败。
+关于取值来源（2026-12-22 修正）：六条检查一律按 check_framework_sync 的
+`resolve_branch()` 拿到**实时远端 sha**，再用 `git show <sha>:<path>` 读文件。
+2026-12-22 之前这里读的是字面分支名（`git show mugen:mugen.sh`），即本地分支：
+本地头过期会比对旧树，干净 checkout 上三条本地分支都不存在则直接 rc=2，两种都是
+「门禁看起来在跑、实际判的是别的东西」。
 
-退出码：0 全部通过；1 有不通过项；2 用法/仓库解析失败。
+关于错误分级（同上修正）：解析不到分支 = FAIL(unreachable)，rc=1，与
+check_framework_sync 同口径；脚本自身异常 = rc=2，且必须打印异常类型与首行。
+历史缺陷是第 5 条调用了已改名的 `sync.resolve_ref`，于是每次运行都
+`AttributeError` —— 输出看起来像一次失败，实际是崩在报错上，门禁等于没执行。
+
+退出码：0 全部通过；1 有不通过项；2 用法/仓库解析失败或脚本自身异常。
 """
 
 import argparse
@@ -54,9 +58,16 @@ MARGIN = 15
 
 LOG_FIELDS = ("EXECUTE_T=", "grace_used=", "deadline=", "startup_overhead_mugen=")
 
+MUGEN_SH = "mugen.sh"
+SLEEP_WAIT = "libs/locallibs/sleep_wait.py"
+
 
 class Fail(RuntimeError):
     """检查不通过（不是脚本自身错误）。"""
+
+
+class Unreachable(Fail):
+    """取不到分支的实时 sha：fail-closed，但报 FAIL(unreachable) 以便与断言失败区分。"""
 
 
 def sh(*args):
@@ -69,12 +80,45 @@ def sh(*args):
     return proc.stdout.decode("utf-8", "replace")
 
 
+def sync_module():
+    """运行时导入同目录的 check_framework_sync（路径依赖，不能放文件头）。"""
+    sys.path.insert(0, SCRIPT_DIR)
+    import check_framework_sync  # noqa: E402
+
+    return check_framework_sync
+
+
+_RESOLVED = {}
+
+
+def resolve(branch):
+    """分支名 -> 实时远端 sha。取不到按 Unreachable 抛出（rc=1，不是崩溃）。
+
+    一次运行内缓存：六条检查用的是同一个快照，重复问远端只会把一次判定拉长到分钟级。
+    """
+    if branch in _RESOLVED:
+        return _RESOLVED[branch]
+    sync = sync_module()
+    try:
+        resolved = sync.resolve_branch(branch)
+    except sync.Unreachable as exc:
+        raise Unreachable("%s: %s" % (branch, exc))
+    except sync.GitError as exc:  # 解析过程中的 git 失败同属"取不到"
+        raise Unreachable("%s: %s" % (branch, exc))
+    _RESOLVED[branch] = resolved.sha
+    return resolved.sha
+
+
+def show(sha, path):
+    return sh("git", "show", "%s:%s" % (sha, path))
+
+
 def mugen_sh(ref):
-    return sh("git", "show", "%s:mugen.sh" % ref)
+    return show(ref, MUGEN_SH)
 
 
 def sleep_wait_py(ref):
-    return sh("git", "show", "%s:libs/locallibs/sleep_wait.py" % ref)
+    return show(ref, SLEEP_WAIT)
 
 
 def line_of(text, pattern):
@@ -183,26 +227,24 @@ def check_sleep_wait_default(text, exported):
     return "sleep_wait.py 默认 %ss 与导出值一致" % declared
 
 
-def check_blob_equality(branches):
-    """复用 check_framework_sync.py 的 ref 解析与 tree_blobs，不复制逻辑。"""
-    sys.path.insert(0, SCRIPT_DIR)
-    import check_framework_sync as sync  # noqa: E402  (路径依赖，必须运行时导入)
-
-    refs = {branch: sync.resolve_ref(branch) for branch in branches}
-    blobs = {branch: sync.tree_blobs(refs[branch]).get("mugen.sh") for branch in branches}
+def check_blob_equality(refs, path=MUGEN_SH):
+    """refs: 分支名 -> 已解析的 sha（或任意 tree-ish）。复用 check_framework_sync 的
+    tree_blobs，不复制那份逻辑。"""
+    sync = sync_module()
+    blobs = {branch: sync.tree_blobs(ref).get(path) for branch, ref in refs.items()}
     values = list(blobs.values())
     if any(value is None for value in values):
-        raise Fail("有分支的树里没有 mugen.sh：%s" % blobs)
+        raise Fail("有分支的树里没有 %s：%s" % (path, blobs))
     if len(set(values)) != 1:
-        raise Fail("mugen.sh blob 不一致：%s" % blobs)
-    return "mugen.sh blob %s 在 %s 上全等" % (values[0][:8], "/".join(branches))
+        raise Fail("%s blob 不一致：%s" % (path, blobs))
+    return "%s blob %s 在 %s 上全等" % (path, values[0][:8], "/".join(refs))
 
 
 def check_outside_repo():
     """把脚本自身拷到临时非 git 目录执行，要求退出码非 0（2 = 用法/仓库解析失败）。
 
     断言的是退出码而不是输出文案：文案会变，静默通过则一定让门禁失效。
-    同时核对它确实报出了 attempted path 与 git 错误原文，避免"随便非零退出"也算过。
+    同时核对它确实报出了 git 错误原文，避免"随便非零退出"也算过。
     """
     import shutil
     import tempfile
@@ -210,23 +252,35 @@ def check_outside_repo():
     with tempfile.TemporaryDirectory() as tmp:
         copy = os.path.join(tmp, "check_exect_grace.py")
         shutil.copyfile(os.path.abspath(__file__), copy)
+        # 同目录的 check_framework_sync.py 必须一起放：少了它只会得到
+        # ModuleNotFoundError，那证不了"非 git 目录会 fail-closed"。
+        shutil.copyfile(
+            os.path.join(SCRIPT_DIR, "check_framework_sync.py"),
+            os.path.join(tmp, "check_framework_sync.py"),
+        )
         proc = subprocess.run(
             [sys.executable, copy, "--branches", "mugen", "os", "openruyi"],
             cwd=tmp,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
-            timeout=120,
+            timeout=300,
         )
         output = proc.stdout.decode("utf-8", "replace")
     if proc.returncode == 0:
         raise Fail("在非 git 目录执行时退出码为 0（输出尾部 %r）：门禁会静默失效" % output[-160:])
-    if "not a git repository" not in output:
+    # git 对"当前目录不是仓库"有两种原文：解析仓库时说 not a git repository，
+    # 解析 remote 名时说 '<name>' does not appear to be a git repository。两种都算
+    # 报出了原文；只认一种会让门禁在 git 改文案时假红。
+    if not re.search(r"(not a git repository|does not appear to be a git repository)", output):
         raise Fail("非 git 目录执行虽非零退出，但没有报出 git 错误原文：%r" % output[-160:])
     return "非 git 目录执行被拒（rc=%d，报出 git 错误原文）" % proc.returncode
 
 
 def run(branches):
-    canonical = branches[0]
+    refs = {branch: resolve(branch) for branch in branches}
+    canonical = refs[branches[0]]
+    print("refs: %s" % ", ".join("%s=%s" % (b, refs[b][:12]) for b in branches))
+
     text = mugen_sh(canonical)
     results = [check_inner_grace(text), check_comment_budget(text)]
 
@@ -234,7 +288,7 @@ def run(branches):
     results.append(check_kill_grace_order(text))
     results.append(check_log_fields(text))
     results.append(check_sleep_wait_default(sleep_wait_py(canonical), int(pin.group(1))))
-    results.append(check_blob_equality(branches))
+    results.append(check_blob_equality(refs))
     return results
 
 
@@ -247,17 +301,136 @@ def move_pin_after_call(text):
     return text[: call.end()] + pin + text[call.end():]
 
 
+def differing_tree(path=MUGEN_SH):
+    """造一个只在该文件上与 HEAD 不同的树对象，作为"blob 不同"的反例输入。
+
+    用 hash-object -w + mktree 在本地对象库里造，不依赖历史深度：CI 的 checkout
+    是 fetch-depth 1，`HEAD~1` 这类旧提交根本不存在，拿它当反例会假通过。
+    """
+    head = sh("git", "rev-parse", "HEAD").strip()
+    original = show(head, path)
+    variant = original + "\n# blob-equality self-test variant\n"
+    proc = subprocess.run(
+        ("git", "hash-object", "-w", "--stdin"),
+        cwd=REPO_ROOT,
+        input=variant.encode("utf-8"),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError("git hash-object failed: %s" % proc.stderr.decode("utf-8", "replace")[:200])
+    new_blob = proc.stdout.decode("utf-8", "replace").strip()
+
+    listing = sh("git", "ls-tree", head).splitlines()
+    rows = []
+    replaced = False
+    for line in listing:
+        meta, name = line.split("\t", 1)
+        mode, objtype, sha = meta.split()
+        if name == path:
+            sha = new_blob
+            replaced = True
+        rows.append("%s %s %s\t%s" % (mode, objtype, sha, name))
+    if not replaced:
+        raise RuntimeError("HEAD 的顶层里没有 %s，无法造反例" % path)
+    proc = subprocess.run(
+        ("git", "mktree"),
+        cwd=REPO_ROOT,
+        input=("\n".join(rows) + "\n").encode("utf-8"),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError("git mktree failed: %s" % proc.stderr.decode("utf-8", "replace")[:200])
+    return proc.stdout.decode("utf-8", "replace").strip()
+
+
+def run_python(args, cwd=None, env=None):
+    proc = subprocess.run(
+        [sys.executable, os.path.abspath(__file__)] + list(args),
+        cwd=cwd or REPO_ROOT,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        timeout=1200,
+        env=env,
+    )
+    return proc.returncode, proc.stdout.decode("utf-8", "replace")
+
+
+def self_test_unreachable():
+    """反例 a：不存在的远端分支 -> rc=1 且含 FAIL(unreachable)，且不是崩溃。"""
+    code, output = run_python(["--branches", "no-such-branch-zzz", "os", "openruyi"])
+    print("     " + " / ".join(output.strip().splitlines()[-2:]))
+    if code != 1:
+        raise Fail("不存在的分支应 rc=1，实际 rc=%d" % code)
+    if "FAIL(unreachable)" not in output:
+        raise Fail("不存在的分支没有输出 FAIL(unreachable)：%r" % output[-200:])
+    if "AttributeError" in output:
+        raise Fail("不存在的分支走到 AttributeError（崩溃而不是判红）")
+    return True
+
+
+def self_test_clean_checkout():
+    """反例 b（行为正例）：干净 checkout —— 本地没有 mugen/os/openruyi 三条分支，
+    仍须能靠远端取值并通过。造一个只有 origin 远端、无分支的临时仓库来模拟。"""
+    import shutil
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.run(("git", "init", "-q", tmp), stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
+        scripts = os.path.join(tmp, ".github", "scripts")
+        os.makedirs(scripts)
+        for name in ("check_exect_grace.py", "check_framework_sync.py"):
+            shutil.copyfile(os.path.join(SCRIPT_DIR, name), os.path.join(scripts, name))
+        subprocess.run(
+            ("git", "-C", tmp, "remote", "add", "origin", REPO_ROOT),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=True,
+        )
+        local = subprocess.run(
+            ("git", "-C", tmp, "branch", "--list", "mugen", "os", "openruyi"),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        ).stdout.decode("utf-8", "replace").strip()
+        if local:
+            raise Fail("临时仓库里意外存在本地分支：%r" % local)
+        env = dict(os.environ)
+        env["FRAMEWORK_SYNC_AUTO_FETCH"] = "1"
+        code, output = run_python([], cwd=tmp, env=env)
+    print("     " + " / ".join(output.strip().splitlines()[-2:]))
+    if code != 0:
+        raise Fail("无本地分支的干净仓库应能取值通过，实际 rc=%d：%r" % (code, output[-300:]))
+    return True
+
+
+def self_test_blob_differs():
+    """反例 c：一条分支的 mugen.sh blob 与另两条不同 -> 第 5 条必须红。"""
+    refs = {branch: resolve(branch) for branch in DEFAULT_BRANCHES}
+    names = list(refs)
+    refs[names[0]] = differing_tree()
+    try:
+        check_blob_equality(refs)
+    except Fail as exc:
+        print("     %s" % exc)
+        return True
+    raise Fail("blob 不同的反例居然通过（断言恒真）：%s" % refs)
+
+
 def run_self_test():
     """反例必须失败、正例必须通过：证明每条断言都不是恒真。"""
-    real = mugen_sh("HEAD")
-    sleep_wait = sleep_wait_py("HEAD")
+    head = sh("git", "rev-parse", "HEAD").strip()
+    real = mugen_sh(head)
+    sleep_wait = sleep_wait_py(head)
     failures = []
 
     def expect_pass(name, func):
         try:
-            func()
+            res = func()
         except Fail as exc:
             failures.append("%s 正例被拒：%s" % (name, exc))
+            return
+        print("ok   正例通过：%s%s" % (name, "（%s）" % res if isinstance(res, str) else ""))
 
     def expect_fail(name, func):
         try:
@@ -295,6 +468,10 @@ def run_self_test():
     # 取不到仓库/文件必须是非零退出：门禁在非 git 目录里静默通过等于失效。
     # 这是正例（要求"被拒"这一行为成立），不是反例。
     expect_pass("非 git 目录执行 rc!=0", check_outside_repo)
+    # a / b / c：分支解析与 blob 比较的两类历史缺陷各有一条反例兜住。
+    expect_pass("不存在的分支 -> FAIL(unreachable)", self_test_unreachable)
+    expect_pass("干净 checkout（无本地分支）仍能取值", self_test_clean_checkout)
+    expect_pass("一条分支 blob 不同 -> 第 5 条红", self_test_blob_differs)
 
     if failures:
         for failure in failures:
@@ -326,11 +503,15 @@ def main(argv=None):
         return run_self_test()
     try:
         results = run(args.branches)
+    except Unreachable as exc:
+        print("FAIL(unreachable) %s" % exc)
+        return 1
     except Fail as exc:
         print("FAIL %s" % exc)
         return 1
-    except RuntimeError as exc:
-        print("::error::%s" % exc, file=sys.stderr)
+    except Exception as exc:  # 脚本自身异常必须与"判红"区分开
+        first = str(exc).splitlines()[0] if str(exc) else ""
+        print("::error::%s: %s" % (type(exc).__name__, first), file=sys.stderr)
         return 2
     for line in results:
         print("ok   %s" % line)
