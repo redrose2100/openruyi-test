@@ -19,6 +19,7 @@ source "${OET_PATH}/libs/locallibs/common_lib.sh"
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
+    DNF_INSTALL "diffutils bzip2"
     echo "This is a test file." > file1.txt
     echo "This is another test file." > file2.txt
     bzip2 file1.txt

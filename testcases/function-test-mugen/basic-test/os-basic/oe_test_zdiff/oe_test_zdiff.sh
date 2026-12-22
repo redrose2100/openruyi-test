@@ -21,7 +21,7 @@ source "${OET_PATH}"/libs/locallibs/common_lib.sh
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    DNF_INSTALL "zip"
+    DNF_INSTALL "zip diffutils"
     echo "test1" > testfile_zdiff_1
     echo "test2" > testfile_zdiff_2
     zip testfile_zdiff_1.zip testfile_zdiff_1
@@ -32,9 +32,9 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start to run test."
     zdiff testfile_zdiff_1.zip testfile_zdiff_2.zip
-    CHECK_RESULT $? 0 1 "zipgrep error"
+    CHECK_RESULT $? 0 1 "zdiff error"
     zdiff testfile_zdiff_1.zip testfile_zdiff_1.zip
-    CHECK_RESULT $? 0 0 "zipgrep error"
+    CHECK_RESULT $? 0 0 "zdiff error"
     zdiff testfile_zdiff_1.zip testfile_zdiff_1
     CHECK_RESULT $? 0 2 "Mixed comparison failed"
     zdiff --help | grep -q "Usage:"
