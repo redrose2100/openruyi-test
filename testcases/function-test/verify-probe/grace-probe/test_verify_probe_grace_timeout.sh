@@ -46,12 +46,16 @@ function run_test() {
 }
 
 function post_test() {
-    # $? 必须在函数体第一条就取走：任何命令（含 LOG_INFO）都会覆盖它。
-    # local 是内建命令，先求值 $? 再执行 local，所以一行写完才拿得到真实值；
-    # 拆成 local x / x=$? 两行时第二行拿到的是 local 的返回值 0。
+    # CLEANUP_MARK_ 只证明 post_test 跑过了（存在性）。**它后面的数字不是用例退出码**：
+    # TERM 路径下 handle_signal 先打 `[case-timing] end … exit=143 reason=signal`、
+    # 再调 post_test，进到这里时 $? 已经是那几条语句的 0。
+    # 退出码以 `[case-timing] end` 那行（exit=/reason=）为准，本行数字不参与任何判定；
+    # 报告里只写 "marker present"，不比数字。
+    # 一行写完仍然必要：拆成 local x / x=$? 两行时，第二行取到的是 local 的返回值 0，
+    # 连"当时的 $?" 都不是了。
     local case_rc=$?
-    LOG_INFO "[grace-probe] CLEANUP_MARK_${case_rc}"
-    LOG_INFO "[grace-probe] post_test entered at $(date '+%F %T') rc=${case_rc}"
+    LOG_INFO "[grace-probe] CLEANUP_MARK_present (rc_var=${case_rc} is NOT the case exit code)"
+    LOG_INFO "[grace-probe] post_test entered at $(date '+%F %T') rc_var=${case_rc}"
     LOG_INFO "[grace-probe] post_test done at $(date '+%F %T')"
 }
 
