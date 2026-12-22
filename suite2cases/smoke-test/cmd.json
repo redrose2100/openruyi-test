@@ -1,5 +1,5 @@
 {
-    "path": "$OET_PATH/testcases/smoke-test/smoke-cmd",
+    "path": "$OET_PATH/testcases/smoke-test/cmd",
     "machine type": "kvm",
     "machine num": 1,
     "cases": [

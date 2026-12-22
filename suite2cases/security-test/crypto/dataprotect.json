@@ -1,5 +1,5 @@
 {
-    "path": "$OET_PATH/testcases/security-test/dataprotect",
+    "path": "$OET_PATH/testcases/security-test/crypto/dataprotect",
     "machine type": "kvm",
     "machine num": 2,
     "cases": [

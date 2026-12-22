@@ -1,5 +1,5 @@
 {
-    "path": "$OET_PATH/testcases/security-test/file-permission",
+    "path": "$OET_PATH/testcases/security-test/hardening/file-permission",
     "machine type": "kvm",
     "machine num": 1,
     "cases": [

@@ -1,5 +1,5 @@
 {
-    "path": "$OET_PATH/testcases/security-test/audit-integrity",
+    "path": "$OET_PATH/testcases/security-test/audit/audit-integrity",
     "machine type": "kvm",
     "machine num": 1,
     "cases": [
