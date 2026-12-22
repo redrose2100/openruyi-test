@@ -19,28 +19,36 @@
 
 source ../common/lib.sh
 
+function waldump_expect_rmgr() {
+    local out rc
+    # pg_controldata 不带 -D 时只认 PGDATA 环境变量，postgres 用户的登录环境里
+    # 没有该变量，取到的 checkpoint/WAL 会是空串；pg_waldump 默认也不去
+    # /var/lib/pgsql/data/pg_wal 找 WAL，故这里把数据目录固定传给两者。
+    out=$(su - postgres -c "pg_waldump -p /var/lib/pgsql/data/pg_wal ${WALfile} $*" 2>&1)
+    rc=$?
+    printf '%s\n' "${out}" | grep "rmgr"
+    CHECK_RESULT $? 0 0 "pg_waldump $* failed: rc=${rc} output=${out}"
+}
+
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     postgresql_install
-    checkpoint=$(su - postgres -c "pg_controldata" | grep "Latest checkpoint location:" | awk '{printf $4}')
-    WALfile=$(su - postgres -c "pg_controldata" | grep "Latest checkpoint's REDO WAL file:" | awk '{printf $6}')
+    controldata=$(su - postgres -c "pg_controldata -D /var/lib/pgsql/data")
+    checkpoint=$(printf '%s\n' "${controldata}" | grep "Latest checkpoint location:" | awk '{printf $4}')
+    WALfile=$(printf '%s\n' "${controldata}" | grep "Latest checkpoint's REDO WAL file:" | awk '{printf $6}')
+    [ -n "${checkpoint}" ] && [ -n "${WALfile}" ]
+    CHECK_RESULT $? 0 0 "pg_controldata returned no checkpoint/WAL file: checkpoint='${checkpoint}' wal_file='${WALfile}' raw='${controldata}'"
     LOG_INFO "End to prepare the test environment."
 }
 
 function run_test() {
     LOG_INFO "Start to run test."
-    su - postgres -c "pg_waldump ${WALfile} -n 3 -b" | grep "rmgr"
-    CHECK_RESULT $?
-    su - postgres -c "pg_waldump ${WALfile} -s ${checkpoint} -n 3" | grep "rmgr"
-    CHECK_RESULT $?
-    su - postgres -c "pg_waldump ${WALfile} -f -s ${checkpoint} -n 3" | grep "rmgr"
-    CHECK_RESULT $?
-    su - postgres -c "pg_waldump ${WALfile} -n 3" | grep "rmgr"
-    CHECK_RESULT $?
-    su - postgres -c "pg_waldump -p /var/lib/pgsql/data/pg_wal ${WALfile} -n 1" | grep "rmgr"
-    CHECK_RESULT $?
-    su - postgres -c "pg_waldump ${WALfile} -r Heap -n 3" | grep "rmgr"
-    CHECK_RESULT $?
+    waldump_expect_rmgr -n 3 -b
+    waldump_expect_rmgr -s ${checkpoint} -n 3
+    waldump_expect_rmgr -f -s ${checkpoint} -n 3
+    waldump_expect_rmgr -n 3
+    waldump_expect_rmgr -n 1
+    waldump_expect_rmgr -r Heap -n 3
     pg_waldump -V | grep "(PostgreSQL)"
     CHECK_RESULT $?
     pg_waldump -? | grep "Usage:"

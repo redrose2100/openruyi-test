@@ -27,8 +27,10 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
-    pg_config --sharedir | grep "/usr/share/pgsql"
-    CHECK_RESULT $?
+    # sharedir 随构建前缀而不同（openRuyi 不是 /usr/share/pgsql），
+    # 改为自洽校验：值必须落在 pg_config --prefix 之下。
+    pg_config --sharedir | grep -q "^$(pg_config --prefix)/"
+    CHECK_RESULT $? 0 0 "pg_config --sharedir is not under --prefix: sharedir=$(pg_config --sharedir) prefix=$(pg_config --prefix)"
     pg_config --sysconfdir | grep "/etc"
     CHECK_RESULT $?
     pg_config --pgxs | grep "pgxs.mk"

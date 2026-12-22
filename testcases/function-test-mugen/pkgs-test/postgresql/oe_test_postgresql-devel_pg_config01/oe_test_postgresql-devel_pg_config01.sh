@@ -29,14 +29,16 @@ function run_test() {
     LOG_INFO "Start to run test."
     pg_config --bindir | grep "/usr/bin"
     CHECK_RESULT $?
-    pg_config --docdir | grep "/usr/share/doc/pgsql"
-    CHECK_RESULT $?
-    pg_config --htmldir | grep "/usr/share/doc/pgsql"
-    CHECK_RESULT $?
+    # 文档目录随构建前缀而不同（openRuyi 不是 /usr/share/doc/pgsql），
+    # 改为自洽校验：值必须落在 pg_config --prefix 之下。
+    pg_config --docdir | grep -q "^$(pg_config --prefix)/"
+    CHECK_RESULT $? 0 0 "pg_config --docdir is not under --prefix: docdir=$(pg_config --docdir) prefix=$(pg_config --prefix)"
+    pg_config --htmldir | grep -q "^$(pg_config --prefix)/"
+    CHECK_RESULT $? 0 0 "pg_config --htmldir is not under --prefix: htmldir=$(pg_config --htmldir) prefix=$(pg_config --prefix)"
     pg_config --includedir | grep "/usr/include"
     CHECK_RESULT $?
-    pg_config --pkgincludedir | grep "/usr/include/pgsql"
-    CHECK_RESULT $?
+    pg_config --pkgincludedir | grep -q "^$(pg_config --prefix)/"
+    CHECK_RESULT $? 0 0 "pg_config --pkgincludedir is not under --prefix: pkgincludedir=$(pg_config --pkgincludedir) prefix=$(pg_config --prefix)"
     pg_config --includedir-server | grep "/usr/include/pgsql/server"
     CHECK_RESULT $?
     pg_config --libdir | grep "/usr/lib64"
