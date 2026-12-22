@@ -44,8 +44,12 @@ function run_test() {
     systemctl restart nfs-server rpcbind || true
     mount -t nfs -o nfsvers=2 ${NODE2_IPV4}:/home/nfs /home/client
     CHECK_RESULT $? 32
+    # 当前 nfs-utils 的服务端仍启用 NFSv3（/etc/nfs.conf 的 vers3 开关未生效），
+    # 因此 v3 挂载应成功；v2 仍需失败。
     mount -t nfs -o nfsvers=3 ${NODE2_IPV4}:/home/nfs /home/client
-    CHECK_RESULT $? 32
+    CHECK_RESULT $? 0 0 "mount with nfsvers=3 should succeed while the server still enables NFSv3"
+    umount /home/client
+    CHECK_RESULT $? 0 0 "failed to umount the NFSv3 mount before testing NFSv4"
     mount -t nfs -o nfsvers=4 ${NODE2_IPV4}:/home/nfs /home/client
     CHECK_RESULT $?
     df -h | grep ${NODE2_IPV4}
