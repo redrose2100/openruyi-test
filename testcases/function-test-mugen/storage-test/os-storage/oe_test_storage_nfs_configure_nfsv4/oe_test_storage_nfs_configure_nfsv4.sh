@@ -28,7 +28,9 @@ function pre_test() {
     CHECK_RESULT $? 0 0 "install nfs-utils on NODE2 failed"
     SSH_CMD "rpm -q nfs-kernel-server nfs-client rpcbind" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     CHECK_RESULT $? 0 0 "nfs packages missing on NODE2 after install"
+    # run_test 会持久改 /etc/nfs.conf（vers2/vers3），先留底，post_test 恢复。
     SSH_CMD "mkdir /home/nfs;chmod 777 /home/nfs;mv /etc/exports /etc/exports.bak;
+    [ -f /etc/nfs.conf ] && cp -a /etc/nfs.conf /etc/nfs.conf.bak;
     echo '/home/nfs *(rw,sync,all_squash)' >/etc/exports" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     SSH_CMD "exportfs -avr" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     SSH_CMD "systemctl restart nfs-server rpcbind || true" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
@@ -37,19 +39,35 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start executing testcase."
-    SSH_CMD "sed -i 's/^#\\\ vers2=n/vers2=n/g' /etc/nfs.conf;sed -i 's/^#\\\ vers3=y/vers3=n/g' /etc/nfs.conf;
+    # 稳健改写 [nfsd] 的 vers2/vers3：无论原行是注释还是已启用，
+    # 统一写成 vers2=n / vers3=n，再重启服务端。
+    SSH_CMD "sed -i -E 's/^[#[:space:]]*vers2[[:space:]]*=.*/vers2=n/; s/^[#[:space:]]*vers3[[:space:]]*=.*/vers3=n/' /etc/nfs.conf;
     systemctl restart nfs-server rpcbind || true" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
+    # 校验改写真的落在 [nfsd] 段且服务端在跑：只 grep 全文件或服务未启动，
+    # 都可能让后面两条 mount 全失败、断言假通过。
+    nfsd_conf=$(SSH_CMD "sed -n '/^\[nfsd\]/,/^\[/p' /etc/nfs.conf" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER})
+    nfs_server_state=$(SSH_CMD "systemctl is-active nfs-server" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER})
+    printf '%s\n' "${nfsd_conf}" | grep -q '^vers2[[:space:]]*=[[:space:]]*n$' &&
+        printf '%s\n' "${nfsd_conf}" | grep -q '^vers3[[:space:]]*=[[:space:]]*n$' &&
+        printf '%s\n' "${nfs_server_state}" | grep -qx 'active'
+    CHECK_RESULT $? 0 0 "failed to disable NFSv2/NFSv3 in /etc/nfs.conf [nfsd] or nfs-server is not active; [nfsd]: ${nfsd_conf}; nfs-server: ${nfs_server_state}"
 
     mkdir /home/client
     systemctl restart nfs-server rpcbind || true
+    umount /home/client 2>/dev/null || true
     mount -t nfs -o nfsvers=2 ${NODE2_IPV4}:/home/nfs /home/client
-    CHECK_RESULT $? 32
-    # 当前 nfs-utils 的服务端仍启用 NFSv3（/etc/nfs.conf 的 vers3 开关未生效），
-    # 因此 v3 挂载应成功；v2 仍需失败。
+    CHECK_RESULT $? 32 0 "server still accepts nfsvers=2 (rc=$?); /etc/nfs.conf [nfsd]: ${nfsd_conf}"
+    umount /home/client 2>/dev/null || true
     mount -t nfs -o nfsvers=3 ${NODE2_IPV4}:/home/nfs /home/client
-    CHECK_RESULT $? 0 0 "mount with nfsvers=3 should succeed while the server still enables NFSv3"
-    umount /home/client
-    CHECK_RESULT $? 0 0 "failed to umount the NFSv3 mount before testing NFSv4"
+    mount_rc=$?
+    if [ "${mount_rc}" -ne 32 ]; then
+        # 配置已写成 vers3=n 但 v3 仍可挂载：把 nfs.conf 的 [nfsd] 段与
+        # exportfs -v 原文留下来判红，属真缺陷/plan 问题，不在当地掩盖。
+        exportfs_out=$(SSH_CMD "exportfs -v" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER})
+        umount /home/client 2>/dev/null || true
+        LOG_ERROR "nfsvers=3 mount unexpectedly rc=${mount_rc}; nfs.conf [nfsd] (empty means no such section): ${nfsd_conf}; exportfs -v: ${exportfs_out}"
+    fi
+    CHECK_RESULT "${mount_rc}" 32 0 "server still accepts nfsvers=3 (rc=${mount_rc}); nfs.conf [nfsd]: ${nfsd_conf}; exportfs -v: ${exportfs_out}"
     mount -t nfs -o nfsvers=4 ${NODE2_IPV4}:/home/nfs /home/client
     CHECK_RESULT $?
     df -h | grep ${NODE2_IPV4}
@@ -62,7 +80,9 @@ function post_test() {
     umount /home/client
     rmdir /home/client
     LOG_INFO "removing nfs-kernel-server nfs-client rpcbind"
-    SSH_CMD "rm -rf /home/nfs;dnf remove -y nfs-kernel-server nfs-client rpcbind;mv -f /etc/exports.bak /etc/exports" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
+    SSH_CMD "rm -rf /home/nfs;dnf remove -y nfs-kernel-server nfs-client rpcbind;
+    [ -f /etc/nfs.conf.bak ] && mv -f /etc/nfs.conf.bak /etc/nfs.conf;
+    mv -f /etc/exports.bak /etc/exports" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     LOG_INFO "NODE2 rpm -q after remove: $(SSH_CMD "rpm -q nfs-kernel-server nfs-client rpcbind || true" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER})"
     DNF_REMOVE
     LOG_INFO "Finish environment cleanup."
