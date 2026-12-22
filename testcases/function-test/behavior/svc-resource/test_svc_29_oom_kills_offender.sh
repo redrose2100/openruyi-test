@@ -71,7 +71,7 @@ function run_test() {
     [ "${oom_kill}" -ge 1 ] && counter_positive="yes"
     assert_eq "oom_counter=${counter_positive} service_killed=${killed}" \
         "oom_counter=yes service_killed=yes" \
-        "a 64MiB allocation under MemoryMax=16M must be OOM-killed and stop the unit (D02)"
+        "a 128MiB allocation under MemoryMax=32M must be OOM-killed and stop the unit (D02)"
 
     LOG_INFO "End to run test."
 }
