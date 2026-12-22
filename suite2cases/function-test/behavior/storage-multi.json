@@ -1,0 +1,43 @@
+{
+    "path": "$OET_PATH/testcases/function-test/behavior/storage-multi",
+    "machine type": "kvm",
+    "machine num": 2,
+    "cases": [
+        {
+            "name": "test_storage_multi_01_raid1_both_nodes"
+        },
+        {
+            "name": "test_storage_multi_02_raid1_degraded_local"
+        },
+        {
+            "name": "test_storage_multi_03_raid1_degraded_remote"
+        },
+        {
+            "name": "test_storage_multi_04_raid1_rebuild"
+        },
+        {
+            "name": "test_storage_multi_05_raid0_span"
+        },
+        {
+            "name": "test_storage_multi_06_raid5_degraded"
+        },
+        {
+            "name": "test_storage_multi_07_dm_linear"
+        },
+        {
+            "name": "test_storage_multi_08_lvm_two_pv"
+        },
+        {
+            "name": "test_storage_multi_09_lvm_on_raid1"
+        },
+        {
+            "name": "test_storage_multi_10_reassemble"
+        },
+        {
+            "name": "test_storage_multi_11_three_disks"
+        },
+        {
+            "name": "test_storage_multi_12_capacity_consistency"
+        }
+    ]
+}

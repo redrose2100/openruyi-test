@@ -1,0 +1,127 @@
+{
+    "path": "$OET_PATH/testcases/function-test/behavior/pkg-mgmt",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_pkgmgmt_01_install_remove_roundtrip"
+        },
+        {
+            "name": "test_pkgmgmt_02_install_file_list_present"
+        },
+        {
+            "name": "test_pkgmgmt_03_remove_leaves_no_files"
+        },
+        {
+            "name": "test_pkgmgmt_04_rpm_verify_clean"
+        },
+        {
+            "name": "test_pkgmgmt_05_reinstall_verify_clean"
+        },
+        {
+            "name": "test_pkgmgmt_06_scriptlet_order"
+        },
+        {
+            "name": "test_pkgmgmt_07_provides_resolution"
+        },
+        {
+            "name": "test_pkgmgmt_08_rpmdb_no_duplicates"
+        },
+        {
+            "name": "test_pkgmgmt_09_upgrade_version_moves"
+        },
+        {
+            "name": "test_pkgmgmt_10_upgrade_replaces_paths"
+        },
+        {
+            "name": "test_pkgmgmt_11_upgrade_config_noreplace"
+        },
+        {
+            "name": "test_pkgmgmt_12_upgrade_verify_clean"
+        },
+        {
+            "name": "test_pkgmgmt_13_downgrade_version_moves"
+        },
+        {
+            "name": "test_pkgmgmt_14_downgrade_verify_clean"
+        },
+        {
+            "name": "test_pkgmgmt_15_downgrade_dependency_closure"
+        },
+        {
+            "name": "test_pkgmgmt_16_downgrade_upgrade_roundtrip"
+        },
+        {
+            "name": "test_pkgmgmt_17_downgrade_then_remove"
+        },
+        {
+            "name": "test_pkgmgmt_18_missing_dep_rejected"
+        },
+        {
+            "name": "test_pkgmgmt_19_file_conflict_rejected"
+        },
+        {
+            "name": "test_pkgmgmt_20_version_constraint_rejected"
+        },
+        {
+            "name": "test_pkgmgmt_21_conflicts_header_rejected"
+        },
+        {
+            "name": "test_pkgmgmt_22_rpm_test_missing_dep"
+        },
+        {
+            "name": "test_pkgmgmt_23_local_rpm_pulls_repo_dep"
+        },
+        {
+            "name": "test_pkgmgmt_24_interrupted_install_verifydb"
+        },
+        {
+            "name": "test_pkgmgmt_25_interrupted_install_no_partial_files"
+        },
+        {
+            "name": "test_pkgmgmt_26_interrupted_install_retry_succeeds"
+        },
+        {
+            "name": "test_pkgmgmt_27_interrupted_erase_consistent"
+        },
+        {
+            "name": "test_pkgmgmt_28_interrupted_erase_retry"
+        },
+        {
+            "name": "test_pkgmgmt_29_transaction_engine_recovers"
+        },
+        {
+            "name": "test_pkgmgmt_30_history_undo_install"
+        },
+        {
+            "name": "test_pkgmgmt_31_history_undo_upgrade"
+        },
+        {
+            "name": "test_pkgmgmt_32_history_rollback"
+        },
+        {
+            "name": "test_pkgmgmt_33_history_undo_service"
+        },
+        {
+            "name": "test_pkgmgmt_34_history_info_lists_package"
+        },
+        {
+            "name": "test_pkgmgmt_35_history_undo_remove"
+        },
+        {
+            "name": "test_pkgmgmt_36_subpackage_split"
+        },
+        {
+            "name": "test_pkgmgmt_37_subpackage_remove_parent"
+        },
+        {
+            "name": "test_pkgmgmt_38_subpackage_requires"
+        },
+        {
+            "name": "test_pkgmgmt_39_arch_matches_system"
+        },
+        {
+            "name": "test_pkgmgmt_40_multilib_secondary_arch"
+        }
+    ]
+}

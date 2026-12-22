@@ -1,0 +1,115 @@
+{
+    "path": "$OET_PATH/testcases/function-test/behavior/svc-resource",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_svc_01_active_state"
+        },
+        {
+            "name": "test_svc_02_inactive_state"
+        },
+        {
+            "name": "test_svc_03_failed_state"
+        },
+        {
+            "name": "test_svc_04_enabled_state"
+        },
+        {
+            "name": "test_svc_05_disabled_state"
+        },
+        {
+            "name": "test_svc_06_masked_state"
+        },
+        {
+            "name": "test_svc_07_reload_effective"
+        },
+        {
+            "name": "test_svc_08_reload_unsupported"
+        },
+        {
+            "name": "test_svc_09_restart_on_failure"
+        },
+        {
+            "name": "test_svc_10_no_restart_on_success"
+        },
+        {
+            "name": "test_svc_11_restart_limit"
+        },
+        {
+            "name": "test_svc_12_restart_on_sigkill"
+        },
+        {
+            "name": "test_svc_13_requires_stop_propagates"
+        },
+        {
+            "name": "test_svc_14_requires_failure_propagates"
+        },
+        {
+            "name": "test_svc_15_wants_failure_isolated"
+        },
+        {
+            "name": "test_svc_16_wants_stop_isolated"
+        },
+        {
+            "name": "test_svc_17_reload_hup"
+        },
+        {
+            "name": "test_svc_18_reload_not_restart"
+        },
+        {
+            "name": "test_svc_19_sshd_unit_startable"
+        },
+        {
+            "name": "test_svc_20_crond_unit_startable"
+        },
+        {
+            "name": "test_svc_21_stop_kills_children"
+        },
+        {
+            "name": "test_svc_22_main_exit_kills_children"
+        },
+        {
+            "name": "test_svc_23_failed_unit_no_children"
+        },
+        {
+            "name": "test_svc_24_cgroup_v2_unified"
+        },
+        {
+            "name": "test_svc_25_cpu_quota"
+        },
+        {
+            "name": "test_svc_26_memory_max"
+        },
+        {
+            "name": "test_svc_27_pids_max"
+        },
+        {
+            "name": "test_svc_28_io_weight"
+        },
+        {
+            "name": "test_svc_29_oom_kills_offender"
+        },
+        {
+            "name": "test_svc_30_oom_system_survives"
+        },
+        {
+            "name": "test_svc_31_oom_recorded"
+        },
+        {
+            "name": "test_svc_32_limit_nofile"
+        },
+        {
+            "name": "test_svc_33_limit_nproc"
+        },
+        {
+            "name": "test_svc_34_limit_inherited"
+        },
+        {
+            "name": "test_svc_35_nice"
+        },
+        {
+            "name": "test_svc_36_ionice"
+        }
+    ]
+}
