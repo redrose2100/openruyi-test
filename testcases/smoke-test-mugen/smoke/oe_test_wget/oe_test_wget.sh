@@ -23,7 +23,7 @@ function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     OLD_LANG=$LANG
     export LANG=en_US.UTF-8
-    DNF_INSTALL "wget python3"
+    DNF_INSTALL "wget python3 diffutils"
     mkdir -p /tmp/www
     dd if=/dev/urandom of=/tmp/www/testfile.bin bs=1M count=4 2>/dev/null
     (cd /tmp/www && python3 -m http.server 18080 >/tmp/wget_http.log 2>&1 &)

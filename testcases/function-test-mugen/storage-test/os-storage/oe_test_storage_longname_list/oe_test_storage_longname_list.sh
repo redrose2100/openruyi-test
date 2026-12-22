@@ -17,6 +17,12 @@
 # @Desc      :   List persistent named properties
 # ############################################
 source "${OET_PATH}"/testcases/function-test-mugen/storage-test/os-storage/common/storage_disk_lib.sh
+function pre_test() {
+    LOG_INFO "Start to prepare the test environment."
+    # pvcreate/pvremove 由 lvm2 提供（仓库 lvm2 含 /usr/bin/pvcreate）。
+    DNF_INSTALL lvm2
+    LOG_INFO "End to prepare the test environment."
+}
 function config_params() {
     LOG_INFO "Start loading data!"
     mkfs.ext4 -F /dev/"${local_disk}"
@@ -53,6 +59,7 @@ function post_test() {
     LOG_INFO "start environment cleanup."
     pvremove -ff -y "/dev/${local_disk}" 2>/dev/null
     echo -e "d\nw" | fdisk "/dev/${local_disk}"
+    DNF_REMOVE "$@"
     LOG_INFO "Finish environment cleanup."
 }
 main "$@"
