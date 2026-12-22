@@ -47,8 +47,10 @@ function run_test() {
     [ "${mount_rc}" -eq 0 ] && state="accepted"
 
     # 正对照：同一套解析逻辑对发行版自带 fstab 必须通过，否则 11 的"拒绝"没有判别力。
-    assert_eq "entries=${entries} shipped_fstab=${state}" \
-        "entries=${entries} shipped_fstab=accepted" \
+    entry_state="empty"
+    [ "${entries}" -gt 0 ] && entry_state="non-empty"
+    assert_eq "entries=${entry_state} shipped_fstab=${state}" \
+        "entries=non-empty shipped_fstab=accepted" \
         "mount -a --fake must accept the distribution /etc/fstab as shipped"
 
     LOG_INFO "End to run test."

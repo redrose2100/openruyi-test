@@ -56,12 +56,15 @@ function run_test() {
     done <"${TEST_DIR}/files.list")
 
     # 期望：文件清单非空，且清单里的每个路径都真的落盘（missing 为空）。
-    if [ "${file_count}" -gt 0 ] && [ -z "${missing}" ]; then
-        actual="files=${file_count} missing=<none>"
+    count_state="zero"
+    [ "${file_count}" -gt 0 ] && count_state="nonzero"
+    if [ "${count_state}" = "nonzero" ] && [ -z "${missing}" ]; then
+        actual="count=nonzero missing=<none>"
     else
-        actual="files=${file_count} missing=${missing:-<unknown>}"
+        actual="count=${count_state} missing=${missing:-<none>}"
     fi
-    assert_eq "${actual}" "files=${file_count} missing=<none>" "installed ${PICK_PKG} owns ${file_count} paths, all must exist on disk"
+    assert_eq "${actual}" "count=nonzero missing=<none>" \
+        "installed ${PICK_PKG} must own a non-empty file list and every listed path must exist"
 
     LOG_INFO "End to run test."
 }
