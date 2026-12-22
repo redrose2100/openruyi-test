@@ -134,8 +134,16 @@ function run_test() {
     if [ "${hostkey_rc}" -ne 0 ]; then
         hostkey_hit=$(grep -iE 'kex_exchange_identification|Host key verification failed|REMOTE HOST IDENTIFICATION HAS CHANGED' "${TEST_DIR}/hostkey.log" | head -n 1)
     fi
-    ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="${TEST_DIR}/known_hosts_control" \
-        -o BatchMode=yes "${TEST_USER}@127.0.0.1" true >"${TEST_DIR}/hostkey-control.log" 2>&1
+    # The control connection must succeed once, otherwise result 7 can never pass
+    # (a batch-mode probe only offers publickey, so a machine without a key for
+    # ${TEST_USER} fails here regardless of host-key handling). Approach used:
+    # password auth with the same credentials result 2 already proved work.
+    LOG_INFO "control probe: password auth (no BatchMode), user=${TEST_USER}, known_hosts=${TEST_DIR}/known_hosts_control"
+    sshpass -p "${TEST_PASS}" ssh -o StrictHostKeyChecking=yes \
+        -o UserKnownHostsFile="${TEST_DIR}/known_hosts_control" \
+        -o ConnectTimeout=10 -o NumberOfPasswordPrompts=1 \
+        -o PreferredAuthentications=password -o PubkeyAuthentication=no \
+        "${TEST_USER}@127.0.0.1" true >"${TEST_DIR}/hostkey-control.log" 2>&1
     control_rc=$?
     if [ "${control_rc}" -ne 0 ]; then
         LOG_ERROR "control connection failed: rc=${control_rc} stderr=$(tr '\n' ' ' <"${TEST_DIR}/hostkey-control.log" | cut -c1-120)"

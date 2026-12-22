@@ -25,12 +25,139 @@ TEST_DIR="/tmp/oe_test_security_auth_pam"
 PAM_USER="pam-test"
 PAM_PASS="PamTest@123"
 USER_PASS="PamUser@123"
-SSH_OPTS="-tt -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10"
 
-function ssh_passwd() {
+# PAM password change face: passwd runs locally and expect answers each prompt
+# exactly once. root starts it as the target account (`su - <user> -c passwd`),
+# so pam_pwquality applies instead of root's upstream exemption; a non-root
+# caller drives `passwd` directly. Every answer is logged with the elapsed time
+# measured by expect, so the next run shows which prompts were answered instead
+# of inferring it from a missing hang line. A password-quality rejection is
+# recognised from passwd's own message, so the reason is logged instead of being
+# inferred from the exit code.
+function pam_passwd() {
     local user=$1 cur=$2 new=$3
-    printf '%s\n%s\n%s\n' "${cur}" "${new}" "${new}" |
-        sshpass -p "${cur}" ssh ${SSH_OPTS} "${user}@127.0.0.1" passwd
+    local exp="${TEST_DIR}/pam_passwd.exp"
+    local log="${TEST_DIR}/pam_passwd.log"
+    local as_root=1 mode line answers rc reason
+    [ "$(id -un)" = root ] || as_root=0
+    if [ "${as_root}" -eq 1 ]; then
+        mode="su - ${user} -c passwd"
+    else
+        mode="passwd ${user}"
+    fi
+    {
+        cat <<'EOF'
+set timeout 10
+log_user 1
+set t0 [clock seconds]
+proc answered {what} {
+    global t0
+    send_user "\nPAM_ANSWERED: $what at t=[expr {[clock seconds] - $t0}]\n"
+}
+EOF
+        if [ "${as_root}" -eq 1 ]; then
+            cat <<'EOF'
+spawn su - $env(PAM_USER) -c passwd
+EOF
+        else
+            cat <<'EOF'
+spawn passwd $env(PAM_USER)
+EOF
+        fi
+        cat <<'EOF'
+expect {
+    -re {[Rr]etype.*[Pp]assword} { answered "Retype password"; send -- "$env(PAM_NEW)\r"; exp_continue }
+    -re {[Cc]urrent.*[Pp]assword} { answered "Current password"; send -- "$env(PAM_CUR)\r"; exp_continue }
+    -re {[Nn]ew.*[Pp]assword} { answered "New password"; send -- "$env(PAM_NEW)\r"; exp_continue }
+    -re {BAD PASSWORD|too short|not changed|authentication token manipulation error} {
+        send_user "\nPAM_REJECT: $expect_out(0,string)\n"
+        exit 1
+    }
+    timeout { send_user "\nPAM_TIMEOUT\n"; exit 124 }
+    eof {}
+}
+catch wait result
+exit [lindex $result 3]
+EOF
+    } >"${exp}"
+    LOG_INFO "PAM password change of ${user} is driven by: ${mode}"
+    PAM_USER="${user}" PAM_CUR="${cur}" PAM_NEW="${new}" \
+        timeout 20 expect -f "${exp}" 2>&1 | tee "${log}"
+    rc=${PIPESTATUS[0]}
+    reason=$(grep -m1 '^PAM_REJECT: ' "${log}")
+    if [ -n "${reason}" ]; then
+        LOG_INFO "PAM rejected the new password of ${user}: ${reason#PAM_REJECT: }"
+    fi
+    answers=$(grep -c '^PAM_ANSWERED: ' "${log}")
+    while IFS= read -r line; do
+        LOG_INFO "answered ${line#PAM_ANSWERED: }"
+    done < <(grep '^PAM_ANSWERED: ' "${log}")
+    if [ "${answers}" -eq 0 ]; then
+        # No prompt was ever answered: the interaction itself failed (no tty,
+        # su refused the login, expect could not spawn). This is a hard red with
+        # its own message, never a hang.
+        LOG_ERROR "${mode} failed: rc=${rc} $(tail -n 2 "${log}" | tr '\n' ' ')"
+        return 1
+    fi
+    if [ "${rc}" -eq 124 ]; then
+        LOG_ERROR "expect passwd hung 20s: timeout 20 expect -f ${exp} (${mode})"
+    fi
+    return "${rc}"
+}
+
+# sshd password authentication face: one non-interactive probe, bounded so a
+# re-prompt cannot hang the case. 0 means the password was accepted.
+function ssh_auth_check() {
+    local user=$1 pass=$2
+    timeout 20 sshpass -p "${pass}" ssh -o StrictHostKeyChecking=no \
+        -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10 \
+        -o NumberOfPasswordPrompts=1 -o PreferredAuthentications=password \
+        -o PubkeyAuthentication=no "${user}@127.0.0.1" true >/dev/null 2>&1
+    return $?
+}
+
+# A returned pam_passwd is not proof that PAM accepted the change, so both
+# passwords are probed. changed=0 expects the old one rejected and the new one
+# accepted; changed=1 expects the change refused and the old one still accepted.
+function check_passwd_result() {
+    local user=$1 old=$2 new=$3 changed=$4
+    local old_rc new_rc old_msg new_msg rc
+    ssh_auth_check "${user}" "${old}"
+    old_rc=$?
+    ssh_auth_check "${user}" "${new}"
+    new_rc=$?
+    # The message names what was observed; only the state the step expects is
+    # written as "(expected)". An old password rejected after a successful change
+    # is the point of the check, so it must not read like a failure.
+    if [ "${changed}" -eq 0 ]; then
+        test "${old_rc}" -ne 0 && test "${new_rc}" -eq 0
+        rc=$?
+        if [ "${old_rc}" -ne 0 ]; then
+            old_msg="old rejected (expected)"
+        else
+            old_msg="old still accepted"
+        fi
+        if [ "${new_rc}" -eq 0 ]; then
+            new_msg="new accepted (expected)"
+        else
+            new_msg="new rejected"
+        fi
+        CHECK_RESULT "${rc}" 0 0 "PAM password change of ${user} is not effective: ${old_msg} old=${old_rc}, ${new_msg} new=${new_rc}"
+    else
+        test "${old_rc}" -eq 0 && test "${new_rc}" -ne 0
+        rc=$?
+        if [ "${old_rc}" -eq 0 ]; then
+            old_msg="old accepted (expected)"
+        else
+            old_msg="old rejected"
+        fi
+        if [ "${new_rc}" -ne 0 ]; then
+            new_msg="new rejected (expected)"
+        else
+            new_msg="new accepted"
+        fi
+        CHECK_RESULT "${rc}" 0 0 "refused PAM password change of ${user} altered the logins: ${old_msg} old=${old_rc}, ${new_msg} new=${new_rc}"
+    fi
 }
 
 function ssh_run() {
@@ -41,8 +168,14 @@ function ssh_run() {
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    DNF_INSTALL "openssh-server openssh-clients pam sshpass"
+    DNF_INSTALL "openssh-server openssh-clients pam sshpass expect"
     DNF_INSTALL "diffutils"
+    # passwd is driven locally through expect; a missing expect is a red case,
+    # not a reason to skip (the password change face would not be exercised).
+    if ! command -v expect >/dev/null 2>&1; then
+        LOG_ERROR "expect is unavailable, the PAM password change cannot be driven"
+        exit 1
+    fi
     rpm -q diffutils >/dev/null 2>&1
     CHECK_RESULT $? 0 0 "diffutils is required for this case's comparisons but it is not installed"
     LOG_INFO "diff: $(command -v diff) $(diff --version | head -n 1)"
@@ -89,31 +222,47 @@ function run_test() {
     id -u "${PAM_USER}" >/dev/null 2>&1 && ! id -nG "${PAM_USER}" | grep -qw "wheel"
     CHECK_RESULT $? 0 0 "${PAM_USER} does not exist or unexpectedly belongs to wheel"
 
-    # Expected result 3: a valid openruyi login prints PAM_OK and opens a session.
-    pam_ok=$(ssh_run openruyi "${USER_PASS}" "echo PAM_OK")
-    pam_ok_rc=$?
+    # Expected result 3: sshd password authentication (face 2) admits the correct
+    # password non-interactively and opens a session. This face is independent of
+    # the PAM password change; its messages name sshd, never PAM.
+    ssh_auth_check openruyi "${USER_PASS}"
+    sshd_ok_rc=$?
     journalctl --since '-15 min' --no-pager >"${TEST_DIR}/auth.log" 2>/dev/null
     grep -q "session opened for user openruyi" "${TEST_DIR}/auth.log"
     session_rc=$?
-    test "${pam_ok_rc}" -eq 0 && test "${pam_ok}" = "PAM_OK" && test "${session_rc}" -eq 0
-    CHECK_RESULT $? 0 0 "valid login/session record failed: rc=${pam_ok_rc} out='${pam_ok}' session=${session_rc}"
+    test "${sshd_ok_rc}" -eq 0 && test "${session_rc}" -eq 0
+    CHECK_RESULT $? 0 0 "sshd password auth failed for openruyi: auth=${sshd_ok_rc} session=${session_rc}"
+    if [ "${sshd_ok_rc}" -ne 0 ]; then
+        LOG_ERROR "sshd password auth rejected the correct password of openruyi, rc=${sshd_ok_rc}"
+    fi
 
-    # Expected result 4: a wrong openruyi password is denied and logged as a pam_unix failure.
-    ssh_passwd openruyi "WrongPass@1" "WrongPass@2" >"${TEST_DIR}/wrong.log" 2>&1
+    # Expected result 4: a wrong openruyi password is denied by sshd and logged
+    # as a pam_unix failure.
+    ssh_auth_check openruyi "WrongPass@1"
     wrong_rc=$?
     journalctl --since '-2 min' --no-pager >"${TEST_DIR}/auth-fail.log" 2>/dev/null
     grep -q "authentication failure.*user=openruyi\|Failed password for openruyi" "${TEST_DIR}/auth-fail.log"
     fail_log_rc=$?
     test "${wrong_rc}" -ne 0 && test "${fail_log_rc}" -eq 0
-    CHECK_RESULT $? 0 0 "wrong password handling failed: rc=${wrong_rc} log=${fail_log_rc}: $(tail -n 3 "${TEST_DIR}/wrong.log")"
+    CHECK_RESULT $? 0 0 "sshd password auth accepted a wrong password of openruyi: rc=${wrong_rc} log=${fail_log_rc}"
+    if [ "${wrong_rc}" -eq 0 ]; then
+        LOG_ERROR "sshd password auth accepted the wrong password of openruyi"
+    fi
 
-    # Expected result 5.1: a 6-digit weak password is rejected, an 8-15 char one is accepted.
-    ssh_passwd "${PAM_USER}" "${PAM_PASS}" "123456" >"${TEST_DIR}/weak.log" 2>&1
+    # Expected result 5.1: a 6-digit weak password is rejected through PAM, an
+    # 8-15 char one is accepted; both directions are verified by logging in.
+    # Boundary (documented, not a failure): a root-initiated password change is
+    # exempt from pam_pwquality upstream, so this face drives passwd inside the
+    # target account via `su - <user> -c passwd` instead of as root.
+    LOG_INFO "[boundary] root password change bypasses pwquality (enforce_for_root=off, upstream default)"
+    pam_passwd "${PAM_USER}" "${PAM_PASS}" "123456" >"${TEST_DIR}/weak.log"
     weak_rc=$?
-    ssh_passwd "${PAM_USER}" "${PAM_PASS}" "Compliant@1" >"${TEST_DIR}/compliant.log" 2>&1
+    check_passwd_result "${PAM_USER}" "${PAM_PASS}" "123456" 1
+    pam_passwd "${PAM_USER}" "${PAM_PASS}" "Compliant@1" >"${TEST_DIR}/compliant.log"
     compliant_rc=$?
+    check_passwd_result "${PAM_USER}" "${PAM_PASS}" "Compliant@1" 0
     test "${weak_rc}" -ne 0 && grep -qiE "too short|BAD PASSWORD|not changed" "${TEST_DIR}/weak.log" && test "${compliant_rc}" -eq 0
-    CHECK_RESULT $? 0 0 "password quality mismatch: weak=${weak_rc} compliant=${compliant_rc}: $(tail -n 3 "${TEST_DIR}/weak.log")"
+    CHECK_RESULT $? 0 0 "PAM password quality mismatch: weak=${weak_rc} compliant=${compliant_rc}: $(tail -n 3 "${TEST_DIR}/weak.log")"
 
     # Expected result 5.2: the backup equals the real PAM file content.
     cmp -s "${TEST_DIR}/system-auth.bak" "${SYSTEM_AUTH}"
@@ -123,21 +272,25 @@ function run_test() {
     sed -i 's/\(pam_pwquality\.so.*local_users_only\)/\1 minlen=16/' "${SYSTEM_AUTH}"
     grep -q "minlen=16" "${SYSTEM_AUTH}"
     minlen_added=$?
-    ssh_passwd "${PAM_USER}" "Compliant@1" "Compliant@2" >"${TEST_DIR}/minlen.log" 2>&1
+    pam_passwd "${PAM_USER}" "Compliant@1" "Compliant@2" >"${TEST_DIR}/minlen.log"
     minlen_rc=$?
+    check_passwd_result "${PAM_USER}" "Compliant@1" "Compliant@2" 1
     test "${minlen_added}" -eq 0 && test "${minlen_rc}" -ne 0 &&
         grep -qiE "length|too short|BAD PASSWORD" "${TEST_DIR}/minlen.log"
-    CHECK_RESULT $? 0 0 "minlen policy mismatch: added=${minlen_added} rc=${minlen_rc}: $(tail -n 3 "${TEST_DIR}/minlen.log")"
+    CHECK_RESULT $? 0 0 "PAM minlen policy mismatch: added=${minlen_added} rc=${minlen_rc}: $(tail -n 3 "${TEST_DIR}/minlen.log")"
 
     # Expected result 5.4: after restoring the file the same password can be set.
     cp -f "${TEST_DIR}/system-auth.bak" "${SYSTEM_AUTH}"
-    ssh_passwd "${PAM_USER}" "Compliant@1" "Compliant@2" >"${TEST_DIR}/restored.log" 2>&1
+    pam_passwd "${PAM_USER}" "Compliant@1" "Compliant@2" >"${TEST_DIR}/restored.log"
     test $? -eq 0
-    CHECK_RESULT $? 0 0 "password cannot be set after restoring system-auth: $(tail -n 3 "${TEST_DIR}/restored.log")"
+    CHECK_RESULT $? 0 0 "PAM password cannot be set after restoring system-auth: $(tail -n 3 "${TEST_DIR}/restored.log")"
 
-    # Expected result 6.1: without faillock, five failures do not block a correct login.
+    check_passwd_result "${PAM_USER}" "Compliant@1" "Compliant@2" 0
+
+    # Expected result 6.1: without faillock, five sshd password failures do not
+    # block a correct login.
     for i in 1 2 3 4 5; do
-        ssh_passwd "${PAM_USER}" "BadPass@${i}" "BadPass@${i}" >/dev/null 2>&1
+        ssh_auth_check "${PAM_USER}" "BadPass@${i}"
     done
     no_faillock_login=$(ssh_run "${PAM_USER}" "Compliant@2" "echo NOFAILLOCK_OK")
     test "${no_faillock_login}" = "NOFAILLOCK_OK"
@@ -153,7 +306,7 @@ function run_test() {
 
     # Expected result 6.3: after 3 recorded failures the correct password is rejected.
     for i in 1 2 3 4 5; do
-        ssh_passwd "${PAM_USER}" "WrongLock@${i}" "WrongLock@${i}" >/dev/null 2>&1
+        ssh_auth_check "${PAM_USER}" "WrongLock@${i}"
     done
     faillock_count=$(faillock --user "${PAM_USER}" 2>/dev/null | grep -cE "^${PAM_USER}")
     locked_login=$(ssh_run "${PAM_USER}" "Compliant@2" "echo LOCKED_OK")
@@ -169,7 +322,7 @@ function run_test() {
     # Expected result 6.5: after restoring password-auth five failures do not block login.
     cp -f "${TEST_DIR}/password-auth.bak" "${PASSWD_AUTH}"
     for i in 1 2 3 4 5; do
-        ssh_passwd "${PAM_USER}" "WrongAfter@${i}" "WrongAfter@${i}" >/dev/null 2>&1
+        ssh_auth_check "${PAM_USER}" "WrongAfter@${i}"
     done
     after_restore_login=$(ssh_run "${PAM_USER}" "Compliant@2" "echo RESTORED_OK")
     test "${after_restore_login}" = "RESTORED_OK"
