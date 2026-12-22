@@ -68,9 +68,9 @@ function run_test() {
     spawn mysql -u root -p
     expect {
         \"Enter*\" { send \"${NODE1_PASSWORD}\r\";
-        expect \"Maria*\" { send \"CREATE USER 'userexample1@localhost' IDENTIFIED BY '123456';\r\"}
-	    expect \"Maria*\" { send \"CREATE USER 'userexample2@${NODE1_IPV4}' IDENTIFIED BY '123456';\r\"}
-        expect \"Maria*\" { send \"SHOW GRANTS FOR 'userexample1@localhost';\r\"}
+        expect \"Maria*\" { send \"CREATE USER 'userexample1'@'localhost' IDENTIFIED BY '123456';\r\"}
+	    expect \"Maria*\" { send \"CREATE USER 'userexample2'@'${NODE1_IPV4}' IDENTIFIED BY '123456';\r\"}
+        expect \"Maria*\" { send \"SHOW GRANTS FOR 'userexample1'@'localhost';\r\"}
         expect \"Maria*\" { send \"SELECT USER,HOST,PASSWORD FROM mysql.user;\r\"}
         expect \"Maria*\" { send \"exit\r\"}
 }
