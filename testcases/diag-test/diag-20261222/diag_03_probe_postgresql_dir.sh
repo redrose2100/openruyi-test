@@ -23,7 +23,7 @@
 
 source "${OET_PATH}/libs/locallibs/common_lib.sh"
 
-EXECUTE_T=120
+EXECUTE_T=300
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
@@ -64,6 +64,14 @@ function run_test() {
         if [ "${dl_rc}" -eq 0 ] && ls /tmp/pgprobe/*.rpm >/dev/null 2>&1; then
             path_tag="L3"
             LOG_INFO "PGPROBE proc $(rpm -qp --scripts /tmp/pgprobe/*.rpm 2>&1 | grep -i tmpfiles | tr '\n' ' ')" || true
+            # Full scriptlet head: the grep above cannot distinguish "no tmpfiles in %pre"
+            # from "grep missed it after macro expansion". Both are one line per scriptlet.
+            while IFS= read -r line; do
+                [ -n "${line}" ] && LOG_INFO "PGPROBE scripts_head40 ${line}"
+            done < <(rpm -qp --scripts /tmp/pgprobe/*.rpm 2>&1 | head -n 40)
+            # Does the rpm even ship a tmpfiles.d config for postgresql?
+            LOG_INFO "PGPROBE rpmfiles $(rpm -qp --files /tmp/pgprobe/*.rpm 2>&1 | grep -E 'tmpfiles|pgsql' | tr '\n' ' ')" || true
+            LOG_INFO "PGPROBE rpminfo $(rpm -qp --info /tmp/pgprobe/*.rpm 2>&1 | head -n 12 | tr '\n' ' ')" || true
         else
             path_tag="L3-unavailable"
             path_note=$(printf '%s' "${dl_out}" | head -n 1 | tr '\n' ' ')
@@ -82,12 +90,25 @@ function run_test() {
     LOG_INFO "PGPROBE geneve $(modinfo geneve 2>&1 | head -n 3 | tr '\n' ' ')" || true
     probe_done=$((probe_done + 1))
 
+    # Socket fallback evidence: if /run/postgresql is missing but postgres still starts,
+    # a /tmp socket or a listening 5432 must show up. Both may legitimately be absent
+    # (service not started) - that is why this row is evidence only, never an assertion.
+    LOG_INFO "PGPROBE sock $(ls -l /tmp/.s.PGSQL.* 2>&1 | tr '\n' ' ')" || true
+    probe_done=$((probe_done + 1))
+
+    LOG_INFO "PGPROBE listen $(ss -lnp 2>/dev/null | grep 5432 | tr '\n' ' ')" || true
+    probe_done=$((probe_done + 1))
+
+    # /run ownership: proves whether the postgres user could mkdir /run/postgresql itself.
+    LOG_INFO "PGPROBE run $(stat -c '%n %U:%G %a' /run 2>&1 | tr '\n' ' ')" || true
+    probe_done=$((probe_done + 1))
+
     LOG_INFO "PGPROBE path = ${path_tag} ${path_note}" || true
     probe_done=$((probe_done + 1))
 
-    # 判据只有一条：七行探针都打出来了。内容本身是证据，不是断言。
-    test "${probe_done}" -eq 7
-    CHECK_RESULT $? 0 0 "probe loop did not finish (${probe_done}/7)"
+    # Only "every probe row printed" is asserted; the values are evidence, not verdicts.
+    test "${probe_done}" -eq 10
+    CHECK_RESULT $? 0 0 "probe loop did not finish (${probe_done}/10)"
 }
 
 function post_test() {

@@ -44,11 +44,13 @@ function run_test() {
     local rc
     local target
 
-    # a) Poison permanent state the same way block_all_icmp does.
-    out=$(sudo firewall-cmd --permanent --set-target=DROP 2>&1)
+    # a) Poison the runtime target. It must be the runtime copy: step3
+    #    (--runtime-to-permanent) copies runtime over permanent, so poisoning
+    #    only the permanent zone would be erased by step3 itself.
+    out=$(sudo firewall-cmd --set-target=DROP 2>&1)
     rc=$?
     _fwdiag_log 1 "${rc}" "${out}"
-    CHECK_RESULT "${rc}" 0 0 "step1: --permanent --set-target=DROP failed"
+    CHECK_RESULT "${rc}" 0 0 "step1: --set-target=DROP failed"
 
     out=$(sudo firewall-cmd --add-icmp-block-inversion 2>&1)
     rc=$?
@@ -84,10 +86,14 @@ function run_test() {
     _fwdiag_log 7 0 "firewalld_reset invoked"
 
     # d) Prove the reset is actually in effect.
+    # --query-* answers "state true => rc 0, state false => rc 1" and still prints the
+    # state. Asserting rc==0 after the reset would therefore be a permanently failing
+    # check on any firewall-cmd following that contract, so only the printed state is
+    # asserted here; rc is logged for the record.
     out=$(firewall-cmd --query-icmp-block-inversion 2>&1)
     rc=$?
     _fwdiag_log 8 "${rc}" "${out}"
-    [ "${rc}" -eq 0 ] && [ "${out}" = "no" ]
+    [ "${out}" = "no" ]
     CHECK_RESULT $? 0 0 "step8: inversion expected no after reset, got rc=${rc} out=${out}"
 
     out=$(firewall-cmd --permanent --list-all 2>&1)
