@@ -83,3 +83,18 @@ smoke 一词  只允许出现在 smoke-test/ 与其套件名里
 - 每份终表必须写：跑的 `commitId`、该轮是否有套件未全量执行（套名 / 声明 N / 实际 M）。
 - "红转 skip"与"红转绿"分两栏；转 skip 的必须带 `skip_reason` 原文，且不计入通过率改善。
 - 引用上游套件结果时用 `total`（含准备段），不引 `exec`（会让人误以为包级测试很快）。
+
+## 11 长输出与上游套件
+
+任何输出量大（>1000 行）或用例内嵌第三方测试框架（LTP / blktests / xfstests / kselftest / fio）的用例，
+**必须在用例输出的最后**打印结构化结果，任何人 `tail` 日志即可看到结论：
+
+```
+UPSTREAM_RESULT tool=<工具> group=<组> total=N pass=N fail=N skip=N brok=N new_fail=N verdict=<PASS|FAIL|SKIP|UNKNOWN> duration=<秒>
+===== UPSTREAM RESULT =====   （人读块，紧随其后）
+...
+```
+
+约束：字段固定、顺序固定、值内不许空格；解析失败必须 `verdict=UNKNOWN`（不得判 PASS）；
+跳过路径也必须打印（`verdict=SKIP` + `skip_reason`）；摘要是用例输出的最后一段。
+完整格式与实现约束见 `upstream-plan.md` §3。
