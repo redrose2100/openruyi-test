@@ -1,0 +1,79 @@
+{
+    "path": "$OET_PATH/testcases/function-test/behavior/network",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_net_01_nm_address_apply_immediate"
+        },
+        {
+            "name": "test_net_02_nm_profile_survives_reload"
+        },
+        {
+            "name": "test_net_03_nm_profile_survives_restart"
+        },
+        {
+            "name": "test_net_04_nm_keyfile_mode_and_content"
+        },
+        {
+            "name": "test_net_05_nm_down_releases_address"
+        },
+        {
+            "name": "test_net_06_ip_route_via_gateway"
+        },
+        {
+            "name": "test_net_07_default_route_replace"
+        },
+        {
+            "name": "test_net_08_default_route_metric"
+        },
+        {
+            "name": "test_net_09_route_delete_rollback"
+        },
+        {
+            "name": "test_net_10_route_save_restore"
+        },
+        {
+            "name": "test_net_11_resolv_nameserver_from_profile"
+        },
+        {
+            "name": "test_net_12_resolv_overwrite_recovered"
+        },
+        {
+            "name": "test_net_13_etc_hosts_resolution"
+        },
+        {
+            "name": "test_net_14_nsswitch_hosts_order"
+        },
+        {
+            "name": "test_net_15_nft_drop_blocks_connect"
+        },
+        {
+            "name": "test_net_16_firewalld_zone_target"
+        },
+        {
+            "name": "test_net_17_firewalld_rich_reject"
+        },
+        {
+            "name": "test_net_18_firewalld_permanent_rule"
+        },
+        {
+            "name": "test_net_19_firewalld_ipset_match"
+        },
+        {
+            "name": "test_net_20_vlan_interface_created"
+        },
+        {
+            "name": "test_net_21_vlan_tagged_ping"
+        },
+        {
+            "name": "test_net_22_bridge_forwarding"
+        },
+        {
+            "name": "test_net_23_bond_failover_keeps_ping"
+        },
+        {
+            "name": "test_net_24_netns_dnat_forward"
+        }
+    ]
+}

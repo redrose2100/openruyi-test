@@ -1,0 +1,97 @@
+{
+    "path": "$OET_PATH/testcases/function-test/behavior/kernel",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_kernel_01_kptr_restrict"
+        },
+        {
+            "name": "test_kernel_02_dmesg_restrict"
+        },
+        {
+            "name": "test_kernel_03_randomize_va_space"
+        },
+        {
+            "name": "test_kernel_04_rp_filter"
+        },
+        {
+            "name": "test_kernel_05_tcp_syncookies"
+        },
+        {
+            "name": "test_kernel_06_ptrace_scope"
+        },
+        {
+            "name": "test_kernel_07_protected_hardlinks"
+        },
+        {
+            "name": "test_kernel_08_protected_symlinks"
+        },
+        {
+            "name": "test_kernel_09_bpf_unprivileged_disabled"
+        },
+        {
+            "name": "test_kernel_10_sysctl_dropin_applied"
+        },
+        {
+            "name": "test_kernel_11_proc_ostype_osrelease"
+        },
+        {
+            "name": "test_kernel_12_cpuinfo_processor_count"
+        },
+        {
+            "name": "test_kernel_13_meminfo_totals"
+        },
+        {
+            "name": "test_kernel_14_thp_enabled_mode"
+        },
+        {
+            "name": "test_kernel_15_block_scheduler_node"
+        },
+        {
+            "name": "test_kernel_16_modprobe_dummy_sysfs"
+        },
+        {
+            "name": "test_kernel_17_rmmod_dummy_sysfs_gone"
+        },
+        {
+            "name": "test_kernel_18_modprobe_vcan_link"
+        },
+        {
+            "name": "test_kernel_19_rmmod_vcan_sysfs_gone"
+        },
+        {
+            "name": "test_kernel_20_proc_modules_matches_sysfs"
+        },
+        {
+            "name": "test_kernel_21_module_parameters_readable"
+        },
+        {
+            "name": "test_kernel_22_uname_system_name"
+        },
+        {
+            "name": "test_kernel_23_arch_long_bit_consistent"
+        },
+        {
+            "name": "test_kernel_24_elf64_abi"
+        },
+        {
+            "name": "test_kernel_25_vdso_mapped"
+        },
+        {
+            "name": "test_kernel_26_time_beyond_2038"
+        },
+        {
+            "name": "test_kernel_27_edac_counters_readable"
+        },
+        {
+            "name": "test_kernel_28_edac_ce_count_clear"
+        },
+        {
+            "name": "test_kernel_29_machinecheck_banks"
+        },
+        {
+            "name": "test_kernel_30_cpu_mce_flag"
+        }
+    ]
+}

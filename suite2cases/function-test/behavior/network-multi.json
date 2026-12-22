@@ -1,0 +1,43 @@
+{
+    "path": "$OET_PATH/testcases/function-test/behavior/network-multi",
+    "machine type": "kvm",
+    "machine num": 2,
+    "cases": [
+        {
+            "name": "test_net_multi_01_ping_node2"
+        },
+        {
+            "name": "test_net_multi_02_reverse_ping_node1"
+        },
+        {
+            "name": "test_net_multi_03_tcp_remote_port"
+        },
+        {
+            "name": "test_net_multi_04_mtu_df_1400"
+        },
+        {
+            "name": "test_net_multi_05_ipv6_ping"
+        },
+        {
+            "name": "test_net_multi_06_zero_packet_loss"
+        },
+        {
+            "name": "test_net_multi_07_remote_firewall_block"
+        },
+        {
+            "name": "test_net_multi_08_link_down_breaks_ping"
+        },
+        {
+            "name": "test_net_multi_09_link_up_recovers_ping"
+        },
+        {
+            "name": "test_net_multi_10_route_via_node2"
+        },
+        {
+            "name": "test_net_multi_11_transfer_checksum"
+        },
+        {
+            "name": "test_net_multi_12_large_ping_fragment"
+        }
+    ]
+}

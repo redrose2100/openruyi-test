@@ -1,0 +1,67 @@
+{
+    "path": "$OET_PATH/testcases/function-test/behavior/log-audit",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_logaudit_01_journald_persistent_storage"
+        },
+        {
+            "name": "test_logaudit_02_journald_marker_survives_restart"
+        },
+        {
+            "name": "test_logaudit_03_journald_verify_clean"
+        },
+        {
+            "name": "test_logaudit_04_journald_dir_permissions"
+        },
+        {
+            "name": "test_logaudit_05_journald_disk_usage"
+        },
+        {
+            "name": "test_logaudit_06_journald_vacuum_size"
+        },
+        {
+            "name": "test_logaudit_07_journald_max_file_size_rotate"
+        },
+        {
+            "name": "test_logaudit_08_logrotate_size_rotation"
+        },
+        {
+            "name": "test_logaudit_09_rsyslog_local_route"
+        },
+        {
+            "name": "test_logaudit_10_rsyslog_tcp_forward"
+        },
+        {
+            "name": "test_logaudit_11_rsyslog_udp_forward"
+        },
+        {
+            "name": "test_logaudit_12_rsyslog_bad_forward_rejected"
+        },
+        {
+            "name": "test_logaudit_13_audit_watch_execve_event"
+        },
+        {
+            "name": "test_logaudit_14_audit_file_write_event"
+        },
+        {
+            "name": "test_logaudit_15_audit_rule_remove_stops_events"
+        },
+        {
+            "name": "test_logaudit_16_audit_reload_keeps_events"
+        },
+        {
+            "name": "test_logaudit_17_audit_event_fields"
+        },
+        {
+            "name": "test_logaudit_18_dmesg_level_filter"
+        },
+        {
+            "name": "test_logaudit_19_pstore_mount_and_backend"
+        },
+        {
+            "name": "test_logaudit_20_coredump_recorded"
+        }
+    ]
+}
