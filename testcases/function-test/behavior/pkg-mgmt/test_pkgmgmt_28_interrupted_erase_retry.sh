@@ -75,7 +75,7 @@ SPEC
 function run_test() {
     LOG_INFO "Start to run test."
 
-    setsid dnf -y remove oeft-slow >"${TEST_DIR}/first.log" 2>&1 &
+    dnf -y remove oeft-slow >"${TEST_DIR}/first.log" 2>&1 &
     dnf_pid=$!
     reached=0
     for _try in $(seq 1 60); do
@@ -85,12 +85,18 @@ function run_test() {
         fi
         sleep 1
     done
-    kill -KILL -"${dnf_pid}" 2>/dev/null
+    proc_kill_pids $(proc_pids_by_name dnf) 2>/dev/null
+    proc_kill_pids $(proc_pids_by_name rpm) 2>/dev/null
     wait "${dnf_pid}" 2>/dev/null
     if [ "${reached}" -ne 1 ]; then
         LOG_ERROR "erase never reached %preun: $(tr '\n' ' ' <"${TEST_DIR}/first.log" | tail -c 400)"
     fi
     sleep 2
+    # 中断必须发生在卸载提交之前：包仍应完整装着，否则 retry 成功不具证明力。
+    rpm -q oeft-slow >/dev/null 2>&1
+    first_rc=$?
+    first_state="still-installed"
+    [ "${first_rc}" -eq 0 ] || first_state="already-gone"
 
     timeout 240 dnf -y remove oeft-slow >"${TEST_DIR}/retry.log" 2>&1
     retry_rc=$?
@@ -99,8 +105,8 @@ function run_test() {
     file_state="absent"
     [ -e /opt/oeft/slow/file ] && file_state="present"
 
-    assert_eq "retry=${retry_rc} rpm_q_rc=${q_rc} file=${file_state}" \
-        "retry=0 rpm_q_rc=1 file=absent" \
+    assert_eq "first=${first_state} retry=${retry_rc} rpm_q_rc=${q_rc} file=${file_state}" \
+        "first=still-installed retry=0 rpm_q_rc=1 file=absent" \
         "retrying a killed erase must complete the removal without residue"
 
     LOG_INFO "End to run test."

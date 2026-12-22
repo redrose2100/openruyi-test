@@ -94,7 +94,7 @@
             "name": "test_pkgmgmt_30_history_undo_install"
         },
         {
-            "name": "test_pkgmgmt_31_history_undo_upgrade"
+            "name": "test_pkgmgmt_31_history_undo_remove"
         },
         {
             "name": "test_pkgmgmt_32_history_rollback"
@@ -106,7 +106,7 @@
             "name": "test_pkgmgmt_34_history_info_lists_package"
         },
         {
-            "name": "test_pkgmgmt_35_history_undo_remove"
+            "name": "test_pkgmgmt_35_history_rollback_two_txns"
         },
         {
             "name": "test_pkgmgmt_36_subpackage_split"

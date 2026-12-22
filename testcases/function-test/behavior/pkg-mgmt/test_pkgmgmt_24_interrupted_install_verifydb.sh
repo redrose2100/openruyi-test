@@ -69,8 +69,9 @@ SPEC
 function run_test() {
     LOG_INFO "Start to run test."
 
-    # setsid 让 dnf 独占一个进程组，kill -KILL -PGID 同时杀掉 dnf 与 rpm。
-    setsid dnf -y install "${RPM_FILE}" >"${TEST_DIR}/install.log" 2>&1 &
+    # 不用 setsid + 进程组：setsid 可能再 fork 一层，PGID 未必等于 $!，会杀空。
+    # 直接按进程名杀 dnf 与 rpm；这是"事务被中断"的唯一可靠证据。
+    dnf -y install "${RPM_FILE}" >"${TEST_DIR}/install.log" 2>&1 &
     dnf_pid=$!
     reached=0
     for _try in $(seq 1 60); do
@@ -82,25 +83,32 @@ function run_test() {
     done
     rm -f "${MARKER}"
     if [ "${reached}" -ne 1 ]; then
-        kill -KILL -"${dnf_pid}" 2>/dev/null
+        proc_kill_pids $(proc_pids_by_name dnf) 2>/dev/null
+        proc_kill_pids $(proc_pids_by_name rpm) 2>/dev/null
         wait "${dnf_pid}" 2>/dev/null
         LOG_ERROR "transaction never reached %pre within 60s: $(tr '\n' ' ' <"${TEST_DIR}/install.log" | tail -c 400)"
         assert_eq "reached=%pre" "reached=%pre" "precondition: rpm %pre must start so the kill hits an active transaction"
         LOG_INFO "End to run test."
         return 0
     fi
-    kill -KILL -"${dnf_pid}" 2>/dev/null
+    proc_kill_pids $(proc_pids_by_name dnf) 2>/dev/null
+    proc_kill_pids $(proc_pids_by_name rpm) 2>/dev/null
     wait "${dnf_pid}" 2>/dev/null
-    LOG_INFO "killed dnf/rpm process group ${dnf_pid} during %pre"
+    LOG_INFO "killed dnf/rpm processes of transaction ${dnf_pid} during %pre"
     sleep 2
 
     timeout 180 rpm --verifydb >"${TEST_DIR}/verifydb.out" 2>&1
     verifydb_rc=$?
     detail=$(tr '\n' '|' <"${TEST_DIR}/verifydb.out")
+    # 被杀后包必须没有装上：否则说明 kill 没命中，本次"中断"前提不成立。
+    rpm -q oeft-slow >/dev/null 2>&1
+    q_rc=$?
+    interrupted="yes"
+    [ "${q_rc}" -eq 0 ] && interrupted="no"
 
-    assert_eq "verifydb_rc=${verifydb_rc} output=${detail:-<empty>}" \
-        "verifydb_rc=0 output=<empty>" \
-        "rpm --verifydb must report a consistent database after a killed install transaction"
+    assert_eq "verifydb_rc=${verifydb_rc} output=${detail:-<empty>} interrupted=${interrupted}" \
+        "verifydb_rc=0 output=<empty> interrupted=yes" \
+        "rpm --verifydb must stay consistent after a real mid-%pre kill (package must remain uninstalled)"
 
     LOG_INFO "End to run test."
 }

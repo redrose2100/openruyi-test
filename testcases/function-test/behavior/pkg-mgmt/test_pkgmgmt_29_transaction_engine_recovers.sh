@@ -68,7 +68,7 @@ SPEC
 function run_test() {
     LOG_INFO "Start to run test."
 
-    setsid dnf -y install "${RPM_FILE}" >"${TEST_DIR}/killed.log" 2>&1 &
+    dnf -y install "${RPM_FILE}" >"${TEST_DIR}/killed.log" 2>&1 &
     dnf_pid=$!
     reached=0
     for _try in $(seq 1 60); do
@@ -78,13 +78,18 @@ function run_test() {
         fi
         sleep 1
     done
-    kill -KILL -"${dnf_pid}" 2>/dev/null
+    proc_kill_pids $(proc_pids_by_name dnf) 2>/dev/null
+    proc_kill_pids $(proc_pids_by_name rpm) 2>/dev/null
     wait "${dnf_pid}" 2>/dev/null
     rm -f "${MARKER}"
     if [ "${reached}" -ne 1 ]; then
         LOG_ERROR "transaction never reached %pre: $(tr '\n' ' ' <"${TEST_DIR}/killed.log" | tail -c 400)"
     fi
     sleep 2
+    rpm -q oeft-slow >/dev/null 2>&1
+    killed_rc=$?
+    first_state="absent"
+    [ "${killed_rc}" -eq 0 ] && first_state="present"
 
     # 新事务必须立即能拿到锁并完成；卡在 stale lock 上会在这里超时。
     timeout 240 dnf -y install "${PICK_PKG}" >"${TEST_DIR}/next.log" 2>&1
@@ -94,8 +99,8 @@ function run_test() {
     detail=$(tail -n 3 "${TEST_DIR}/next.log" | tr '\n' '|')
     LOG_INFO "next transaction evidence: ${detail}"
 
-    assert_eq "next_transaction=${next_rc} package_rc=${q_rc}" \
-        "next_transaction=0 package_rc=0" \
+    assert_eq "killed_transaction=${first_state} next_transaction=${next_rc} package_rc=${q_rc}" \
+        "killed_transaction=absent next_transaction=0 package_rc=0" \
         "after a killed transaction, a new dnf transaction must not be blocked by a stale lock"
 
     LOG_INFO "End to run test."

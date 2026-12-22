@@ -70,7 +70,7 @@ SPEC
 function run_test() {
     LOG_INFO "Start to run test."
 
-    setsid dnf -y install "${RPM_FILE}" >"${TEST_DIR}/first.log" 2>&1 &
+    dnf -y install "${RPM_FILE}" >"${TEST_DIR}/first.log" 2>&1 &
     dnf_pid=$!
     reached=0
     for _try in $(seq 1 60); do
@@ -80,12 +80,18 @@ function run_test() {
         fi
         sleep 1
     done
-    kill -KILL -"${dnf_pid}" 2>/dev/null
+    proc_kill_pids $(proc_pids_by_name dnf) 2>/dev/null
+    proc_kill_pids $(proc_pids_by_name rpm) 2>/dev/null
     wait "${dnf_pid}" 2>/dev/null
     if [ "${reached}" -ne 1 ]; then
         LOG_ERROR "first transaction never reached %pre: $(tr '\n' ' ' <"${TEST_DIR}/first.log" | tail -c 400)"
     fi
     sleep 2
+    rpm -q oeft-slow >/dev/null 2>&1
+    q_rc=$?
+    first_state="absent"
+    [ "${q_rc}" -eq 0 ] && first_state="present"
+    [ "${first_state}" = "present" ] && LOG_ERROR "first install was not interrupted (package already installed)"
 
     timeout 240 dnf -y install "${RPM_FILE}" >"${TEST_DIR}/retry.log" 2>&1
     retry_rc=$?
@@ -93,8 +99,8 @@ function run_test() {
     verify_rc=$?
     content=$(head -n 1 /opt/oeft/slow/file 2>/dev/null)
 
-    assert_eq "retry=${retry_rc} verify_rc=${verify_rc} content=${content:-<missing>}" \
-        "retry=0 verify_rc=0 content=payload" \
+    assert_eq "first=${first_state} retry=${retry_rc} verify_rc=${verify_rc} content=${content:-<missing>}" \
+        "first=absent retry=0 verify_rc=0 content=payload" \
         "re-running the transaction after a kill must install oeft-slow completely"
 
     LOG_INFO "End to run test."

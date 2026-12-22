@@ -73,7 +73,7 @@ SPEC
 function run_test() {
     LOG_INFO "Start to run test."
 
-    setsid dnf -y remove oeft-slow >"${TEST_DIR}/erase.log" 2>&1 &
+    dnf -y remove oeft-slow >"${TEST_DIR}/erase.log" 2>&1 &
     dnf_pid=$!
     reached=0
     for _try in $(seq 1 60); do
@@ -83,7 +83,8 @@ function run_test() {
         fi
         sleep 1
     done
-    kill -KILL -"${dnf_pid}" 2>/dev/null
+    proc_kill_pids $(proc_pids_by_name dnf) 2>/dev/null
+    proc_kill_pids $(proc_pids_by_name rpm) 2>/dev/null
     wait "${dnf_pid}" 2>/dev/null
     rm -f "${MARKER}"
     if [ "${reached}" -ne 1 ]; then
