@@ -44,8 +44,10 @@ function run_test() {
     echo -e "[test]\npath =${des_dir}\nread only = no\nuid = root" >$conf_file
     getenforce | grep Enforcing && setenforce 0
     # openRuyi 的 rsync 包不提供 rsyncd.service，直接以守护进程方式启动。
-    rsync --daemon --config="${conf_file}" --pid-file=/tmp/rsyncd_$$.pid
-    CHECK_RESULT $?
+    # rsync 3.5 的守护进程模式已移除 --pid-file（unknown option），改为
+    # --no-detach 前台运行并记录 PID，post_test 用同一 PID 结束。
+    rsync --daemon --no-detach --config="${conf_file}" &
+    rsync_daemon_pid=$!
     SLEEP_WAIT 5
     rsync -a "$0" "$(hostname)"::test
     CHECK_RESULT $?
@@ -56,8 +58,7 @@ function run_test() {
 
 function post_test() {
     LOG_INFO "start environment cleanup."
-    [ -f /tmp/rsyncd_$$.pid ] && kill "$(cat /tmp/rsyncd_$$.pid)" 2>/dev/null
-    rm -f /tmp/rsyncd_$$.pid
+    [ -n "${rsync_daemon_pid}" ] && kill "${rsync_daemon_pid}" 2>/dev/null
     mv conf_bak "$conf_file"
     rm -rf "${src_dir}" "${des_dir}"
     setenforce "${se_stat}"

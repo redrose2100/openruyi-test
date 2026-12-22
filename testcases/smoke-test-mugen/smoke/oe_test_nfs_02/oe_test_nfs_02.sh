@@ -33,7 +33,8 @@ function run_test() {
     LOG_INFO "Start to run test."
     exportfs -r
     CHECK_RESULT $? 0 0 "Load failed"
-    systemctl restart nfs
+    # nfs-kernel-server 只提供 nfs-server.service（无 nfs.service 单元）。
+    systemctl restart nfs-server
     CHECK_RESULT $? 0 0 "Service restart failed"
     showmount -e | grep "/tmp/test"
     CHECK_RESULT $? 0 0 "Failed to execute showmount"
@@ -45,7 +46,7 @@ function post_test() {
     rm -rf /tmp/test
     mv -f /etc/exports.bak /etc/exports
     exportfs -r
-    systemctl stop nfs
+    systemctl stop nfs-server
     DNF_REMOVE
     LOG_INFO "End to restore the test environment."
 }

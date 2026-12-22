@@ -39,10 +39,11 @@ function run_test() {
     curl -o index.html "$(hostname)" && return 1
     systemctl restart haproxy
     CHECK_RESULT $?
-    curl -o index.html "$(hostname)"
-    CHECK_RESULT $?
-    grep -q "openEuler" index.html
-    CHECK_RESULT $?
+    # 首页文案随发行版不同（openRuyi 不带 openEuler 字样），改为断言
+    # haproxy 代理链路的实际结果：HTTP 200 且落盘了页面。
+    index_code=$(curl -s -o index.html -w '%{http_code}' "http://$(hostname)/")
+    [ "${index_code}" = "200" ] && [ -s index.html ]
+    CHECK_RESULT $? 0 0 "haproxy did not serve an HTTP 200 page for $(hostname) (http_code=${index_code})"
     LOG_INFO "Finish test!"
 }
 

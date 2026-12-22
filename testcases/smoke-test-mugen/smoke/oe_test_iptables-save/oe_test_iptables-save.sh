@@ -23,11 +23,17 @@ function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL iptables
     systemctl start iptables
+    # 记下改动前的完整规则集，post_test 原样恢复。
+    iptables-save >"/tmp/iptables_save_$$.bak"
     LOG_INFO "End to prepare the test environment."
 }
 
 function run_test() {
     LOG_INFO "Start to run test."
+    # nf_tables 后端的 iptables-save 对空表不输出表头；先建一条 filter 规则，
+    # 让 filter 表真实存在再断言，而不是假定空规则集也会打印 *filter。
+    iptables -t filter -A INPUT -j ACCEPT
+    CHECK_RESULT $? 0 0 "failed to add a filter rule so that iptables-save renders the filter table"
     if grep docker /proc/1/cgroup; then
         LOG_INFO "The current environment is Docker."
     else
@@ -51,6 +57,9 @@ function run_test() {
 
 function post_test() {
     LOG_INFO "Start to restore the test environment."
+    iptables-restore <"/tmp/iptables_save_$$.bak"
+    CHECK_RESULT $? 0 0 "failed to restore iptables rules from /tmp/iptables_save_$$.bak"
+    rm -f "/tmp/iptables_save_$$.bak"
     DNF_REMOVE "$@"
     LOG_INFO "End to restore the test environment."
 }
