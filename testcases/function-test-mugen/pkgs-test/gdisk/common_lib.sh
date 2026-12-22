@@ -27,6 +27,14 @@ function get_unused_disk() {
     done
 }
 
+function require_unused_disk() {
+    get_unused_disk
+    if [ -z "$unused_disk" ]; then
+        LOG_WARN "skip_reason=no-unused-disk"
+        exit 255
+    fi
+}
+
 function create_partition() {
     partition_num=${1:-1}
     partition_size=${2:-5G}
