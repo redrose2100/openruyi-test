@@ -11,6 +11,9 @@
         },
         {
             "name": "diag_03_probe_postgresql_dir"
+        },
+        {
+            "name": "diag_04_probe_shadow_encrypt"
         }
     ]
 }
