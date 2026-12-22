@@ -36,9 +36,8 @@ function pre_test() {
     SSH_CMD "sed -i '/testsamba/d' /etc/security/opasswd;useradd testsamba;
 	(echo ${NODE1_PASSWORD};echo ${NODE1_PASSWORD}) | smbpasswd -a testsamba -s" \
         ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
-    SSH_CMD "cp -a /etc/samba/smb.conf /etc/samba/smb.conf.bak;echo  \\\" \\\" >> /etc/samba/smb.conf;
-	echo  \\\"\\[testsamba\\]\\\" >> /etc/samba/smb.conf;echo  \\\"\\tcomment = public stuff\\\" >> /etc/samba/smb.conf;
-	echo  \\\"\\tpath = /home/testsamba\\\" >> /etc/samba/smb.conf" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
+    SSH_CMD "cp -a /etc/samba/smb.conf /etc/samba/smb.conf.bak;
+	printf '\\n[testsamba]\\n\\tcomment = public stuff\\n\\tpath = /home/testsamba\\n' >> /etc/samba/smb.conf" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     SSH_CMD "systemctl start smb" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     CHECK_RESULT $? 0 0 "start smb on NODE2 failed"
     SSH_CMD "systemctl is-active smb" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}

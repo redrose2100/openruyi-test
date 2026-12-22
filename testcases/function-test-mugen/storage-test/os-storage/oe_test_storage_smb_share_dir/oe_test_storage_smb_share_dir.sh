@@ -36,12 +36,11 @@ function pre_test() {
     test -d /var/lib/samba/usershares/ || mkdir -p /var/lib/samba/usershares/;
     chgrp example /var/lib/samba/usershares/;chmod 1770 /var/lib/samba/usershares/" \
         ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
-    SSH_CMD "cp -a /etc/samba/smb.conf /etc/samba/smb.conf.bak;echo  \\\" \\\" >> /etc/samba/smb.conf;
-    echo  \\\"\\[example\\]\\\" >> /etc/samba/smb.conf;echo  \\\"\\tpath = /tmp/testsamba\\\" >> /etc/samba/smb.conf;
-    echo  \\\"\\tread only = no\\\" >> /etc/samba/smb.conf;
-    sed -i \\\"/\\[global\\]/a \\tusershare path = /var/lib/samba/usershares/\\\" /etc/samba/smb.conf;
-    sed -i \\\"/\\[global\\]/a \\tusershare max shares = 100\\\" /etc/samba/smb.conf;
-    sed -i \\\"/\\[global\\]/a \\tusershare prefix allow list = /data /srv\\\" /etc/samba/smb.conf" \
+    SSH_CMD "cp -a /etc/samba/smb.conf /etc/samba/smb.conf.bak;
+	printf '\\n[testsamba]\\n\\tpath = /tmp/testsamba\\n\\tread only = no\\n' >> /etc/samba/smb.conf;
+    sed -i '/\\[global\\]/a usershare path = /var/lib/samba/usershares/' /etc/samba/smb.conf;
+    sed -i '/\\[global\\]/a usershare max shares = 100' /etc/samba/smb.conf;
+    sed -i '/\\[global\\]/a usershare prefix allow list = /data /srv' /etc/samba/smb.conf" \
         ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     SSH_CMD "systemctl stop firewalld || true; smbcontrol all reload-config" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     SSH_CMD "systemctl restart smb" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}

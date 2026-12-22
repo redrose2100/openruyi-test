@@ -30,9 +30,8 @@ function pre_test() {
     (echo ${NODE1_PASSWORD};echo ${NODE1_PASSWORD}) | smbpasswd -a testsamba -s" \
         ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     SSH_CMD "test -d /tmp/testsamba || mkdir -p /tmp/testsamba; if [ $(getenforce) = 'SELinux'];then semanage fcontext -a -t samba_share_t \"/tmp/testsamba/(/.*)?\";restorecon -Rv /tmp/testsamba/;fi" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
-    SSH_CMD "cp -a /etc/samba/smb.conf /etc/samba/smb.conf.bak;echo  \\\" \\\" >> /etc/samba/smb.conf;
-    echo  \\\"\\[example\\]\\\" >> /etc/samba/smb.conf;echo  \\\"\\tpath = /tmp/testsamba\\\" >> /etc/samba/smb.conf;
-    echo  \\\"\\tread only = no\\\" >> /etc/samba/smb.conf" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
+    SSH_CMD "cp -a /etc/samba/smb.conf /etc/samba/smb.conf.bak;
+	printf '\\n[testsamba]\\n\\tpath = /tmp/testsamba\\n\\tread only = no\\n' >> /etc/samba/smb.conf" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     SSH_CMD "systemctl stop firewalld || true" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     SSH_CMD "systemctl restart smb" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     CHECK_RESULT $? 0 0 "start smb on NODE2 failed"

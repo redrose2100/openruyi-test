@@ -43,14 +43,10 @@ function pre_test() {
     SSH_CMD "rpm -q samba" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
     CHECK_RESULT $? 0 0 "samba package missing on NODE2 after install"
     SSH_CMD "sed -i '/testsamba/d' /etc/security/opasswd;useradd testsamba;
-    (echo \\\"${NODE1_PASSWORD}\\\";echo \\\"${NODE1_PASSWORD}\\\") | smbpasswd -a testsamba -s" \
+    (echo ${NODE1_PASSWORD};echo ${NODE1_PASSWORD}) | smbpasswd -a testsamba -s" \
         "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
-    SSH_CMD "cp -a /etc/samba/smb.conf /etc/samba/smb.conf.bak;echo  \\\" \\\" >> /etc/samba/smb.conf;
-	echo  \\\"\\[testsamba\\]\\\" >> /etc/samba/smb.conf;
-	echo  \\\"\\tcomment = public stuff\\\" >> /etc/samba/smb.conf;
-	echo  \\\"\\tpath = /home/testsamba\\\" >> /etc/samba/smb.conf;
-	echo  \\\"\\tpath = /home/testsamba\\\" >> /etc/samba/smb.conf;
-	echo  \\\"\\twriteable = yes\\\" >> /etc/samba/smb.conf" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    SSH_CMD "cp -a /etc/samba/smb.conf /etc/samba/smb.conf.bak;
+	printf '\\n[testsamba]\\n\\tcomment = public stuff\\n\\tpath = /home/testsamba\\n\\twriteable = yes\\n' >> /etc/samba/smb.conf" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
     SSH_CMD "systemctl start smb" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
     CHECK_RESULT $? 0 0 "start smb on NODE2 failed"
     SSH_CMD "systemctl is-active smb" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
@@ -72,9 +68,9 @@ function run_test() {
     CHECK_RESULT $?
     test -d /home/client
     CHECK_RESULT $?
-    SSH_CMD "mkfs.ext4 /dev/\\\"${remote_disk}\\\"" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    SSH_CMD "mkfs.ext4 /dev/${remote_disk}" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
     CHECK_RESULT $?
-    SSH_CMD "mount /dev/\\\"${remote_disk}\\\" /home/testsamba" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
+    SSH_CMD "mount /dev/${remote_disk} /home/testsamba" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
     CHECK_RESULT $?
     SSH_CMD "chmod 777 /home/testsamba" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
     CHECK_RESULT $?

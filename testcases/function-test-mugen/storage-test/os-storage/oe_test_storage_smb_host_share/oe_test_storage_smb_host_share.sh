@@ -23,15 +23,12 @@ function pre_test() {
     SSH_CMD "sed -i '/testsamba/d' /etc/security/opasswd;useradd testsamba;
 	(echo ${NODE1_PASSWORD};echo ${NODE1_PASSWORD}) | smbpasswd -a testsamba -s" \
         ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
-    SSH_CMD "cp -a /etc/hosts /etc/hosts.bak;echo  \\\" \\\" >> /etc/hosts;
-	echo \\\"${NODE1_IPV4} client1.example.com\\\" >>/etc/hosts;
-	echo \\\"${NODE2_IPV4} client2.example.com\\\" >>/etc/hosts" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
+    SSH_CMD "cp -a /etc/hosts /etc/hosts.bak;
+	echo ${NODE1_IPV4} client1.example.com >>/etc/hosts;
+	echo ${NODE2_IPV4} client2.example.com >>/etc/hosts" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     SSH_CMD "test -d /tmp/testsamba || mkdir -p /tmp/testsamba" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
-    SSH_CMD "cp -a /etc/samba/smb.conf /etc/samba/smb.conf.bak;echo  \\\" \\\" >> /etc/samba/smb.conf;
-	echo  \\\"\\[testsamba\\]\\\" >> /etc/samba/smb.conf;echo  \\\"\\tcomment = public stuff\\\" >> /etc/samba/smb.conf;
-	echo  \\\"\\tpath = /home/testsamba\\\" >> /etc/samba/smb.conf;
-	echo  \\\"\\thosts allow = 127.0.0.1 client1.example.com\\\" >> /etc/samba/smb.conf;
-	echo  \\\"\\thosts deny = client2.example.com\\\" >> /etc/samba/smb.conf" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
+    SSH_CMD "cp -a /etc/samba/smb.conf /etc/samba/smb.conf.bak;
+	printf '\\n[testsamba]\\n\\tcomment = public stuff\\n\\tpath = /home/testsamba\\n\\thosts allow = 127.0.0.1 client1.example.com\\n\\thosts deny = client2.example.com\\n' >> /etc/samba/smb.conf" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     SSH_CMD "systemctl stop firewalld || true" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     SSH_CMD "systemctl restart smb" ${NODE2_IPV4} ${NODE2_PASSWORD} ${NODE2_USER}
     CHECK_RESULT $? 0 0 "start smb on NODE2 failed"
