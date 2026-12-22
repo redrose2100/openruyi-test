@@ -22,6 +22,7 @@ function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     echo "1" >/proc/sys/net/ipv4/ip_forward
     lsmod | grep ipip || modprobe ipip
+    ip link set dev tunl0 up
     build_env
     ip addr add "$ipvs_vip"/24 dev tunl0
     ipvsadm -A -t "$ipvs_vip":80 -s lblc

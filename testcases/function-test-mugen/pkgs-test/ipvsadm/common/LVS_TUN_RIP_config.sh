@@ -21,6 +21,14 @@ start)
     systemctl start httpd
     systemctl stop firewalld
     lsmod | grep ipip || modprobe ipip
+    # tunl0 由 modprobe ipip 创建后是 DOWN 的，直接加路由会报
+    # "Error: Device for nexthop is not up"；先拉起设备并校验 UP 标志。
+    ip link set dev tunl0 up
+    ip link show dev tunl0 | grep -qw UP || {
+        echo "SETUP FAILED: tunl0 is not UP: $(ip link show dev tunl0 2>&1)"
+        cleanup_partial_setup
+        exit 1
+    }
     ip addr add dev tunl0 ipvs_vip/24
     ip route add ipvs_vip/32 dev tunl0
     ip route get ipvs_vip | grep -q "dev tunl0" || {
