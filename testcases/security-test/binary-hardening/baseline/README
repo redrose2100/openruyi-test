@@ -231,10 +231,24 @@ pie=100.0 relro=100.0 nx=100.0 canary=97.5 fortify=99.0 static=0
 
 ## 6 文件 capabilities 基线（BH-09，批次 2 才注册进套件）
 
+**基线以仓库 RPM 的 `FILECAPS`（header tag 5010）为准，不是机器实测、也不是 SPECS 里的
+`%caps(`。** 这一条不是偏好，是被数据推翻过一次的结论：
+
+```
+SPECS 里 grep -rn '%caps('  →  16 条（8 个源包）
+仓库 RISCV64+noarch 的 FILECAPS  →  18 条
+漏的 2 条：/usr/bin/kwin_wayland  cap_sys_nice=ep            (kwin)
+           /usr/bin/nexttrace     cap_net_admin,cap_net_raw=ep (nexttrace)
+```
+
+两个都来自**构建期 setcap**，SPECS 看不出来：`kwin.spec` 写的是
+`%verify(not caps) %{_kf6_bindir}/kwin_wayland`（这条修饰符只在文件确实带 cap 时才
+有意义），`nexttrace.spec` 里只有裸的 `%{_bindir}/nexttrace`。所以"用 grep
+`%caps(` 重建基线"会稳定漏条目，**下一个人不要这么干**。
+
 `test_binary_hardening_09_caps_baseline.sh` 与本文档的 §6 已在主干上，但**尚未**写进
-`suite2cases/security-test/binary-hardening.json`：基线数据必须由平台自己的机器采出来
-（本机没有 openRuyi 镜像，手工采数只能靠 owner 开机器，不做）。批次 1 的套件数与
-用例数因此仍是 8 例 / 246 例；BH-09、基线与套件注册一起进批次 2，**并进去时是绿的**。
+`suite2cases/security-test/binary-hardening.json`：批次 1 的套件数与用例数因此仍是
+8 例 / 246 例，BH-09、基线与套件注册一起进批次 2，**并进去时是绿的**。
 
 断言指向：`getcap -r / 2>/dev/null` 的实际结果 ⊆ 已入库基线（不是"在基线里能查到
 某个值"）。逐路径按 `<name>=<flags>` 比集合：
@@ -249,7 +263,49 @@ pie=100.0 relro=100.0 nx=100.0 canary=97.5 fortify=99.0 static=0
 文件名随 `/etc/os-release` 的 `ID-VERSION_ID` 变化（`caps-openruyi-26.11.txt`），
 不做跨镜像回落。
 
-### 6.1 格式
+### 6.1 格式（两种来源，同一个解析器）
+
+基线有两种来源，头部字段不同，数据行相同地都在 `---` 之后：
+
+**A. 仓库生成的基线（主用，`gen_caps_baseline.py` 产出）**
+
+```
+repo_url=https://repo.build.openruyi.cn/openruyi/riscv64
+repo_revision=1797901984
+repo_revision_time=2026-12-22T09:13:04+0800
+scanned_at=2026-12-22T16:47:26+0800
+arch=all
+rpms_scanned=36266
+rpms_read=36266
+rpms_skipped=0
+entries=18
+skipped=<原因><TAB><url>          ← 仅当有取头失败的 RPM，逐条列出
+---
+path<TAB>caps<TAB>package
+/usr/bin/ping	cap_net_raw=p	iputils
+/usr/bin/kwin_wayland	cap_sys_nice=ep	kwin
+```
+
+* `repo_revision` 是锚点：**换仓库必须换基线**，与"换镜像必须换基线"同一条纪律。
+  缺 `repo_revision` 的仓库基线一律按"基线不可用"判红。
+* `rpms_skipped` 必须为 `0`。生成器在任何 RPM 取头失败时**退出码为 1**，理由见 §6.4。
+* 数据行第三列是**实际交付包名**（`newuidmap`/`newgidmap` 属于 `shadow`，
+  `newrole` 属于 `policycoreutils-newrole`），换包时能看出是产品变更还是打包变更。
+* 路径取 RPM header 的真实路径，**不要用 `%files` 文本**：`%{_sbindir}` 在 usr2
+  合并后实际落在 `/usr/bin`（`mtr-packet`、`suexec` 两例），照文本生成会写错路径。
+* **加载器认两种头，且先按当前仓库 revision 选文件**：
+  `caps-<当前 repo_revision>.txt` 优先；没有才回落到机器采数版
+  `caps-<ID>-<VERSION_ID>.txt`（锚点 `image=`+`kernel=`）。两者都没有锚点判红。
+* **基线过期判红**：运行时读当前仓库 `repomd.xml` 的 `<revision>`（来源顺序
+  `EXT_RPM_URL` → `EXIST_RPM_URLS` → `/etc/yum.repos.d/*.repo` 的 `baseurl`），
+  与基线的 `repo_revision=` 比对；不等即
+  `baseline stale: repo_revision=<基线>, current=<当前>, regenerate with gen_caps_baseline.py`。
+  取不到当前 revision 也判红——判断不了是否过期，放过等于用旧标准断言新产品。
+  目录里存在仓库版基线、但 revision 不是当前值时**不回落到机器采数版**，同样判过期。
+* 日志固定打一行来源，报告里据此区分两种基线：
+  `caps baseline: source=repo_revision file=caps-1797901984.txt entries=18 repo_revision=1797901984`
+
+**B. 机器采集的基线（对账用，`--collect` 产出）**
 
 ```
 # image="openRuyi 26.11 riscv64" kernel=6.6.0-1.or.riscv64 date=2026-12-22T10:00:00+08:00 command="getcap -r / 2>/dev/null" entries=2
@@ -269,7 +325,50 @@ pie=100.0 relro=100.0 nx=100.0 canary=97.5 fortify=99.0 static=0
   用例对基线与实时清单都做同一套归一化（排序、去重、按路径排序），
   所以 getcap 输出顺序、空格数或 `cap_a cap_b` 分开写都不会制造假红。
 
-### 6.2 采数（走平台任务，不手工登机器）
+### 6.2 采数 A：仓库离线生成（不需要机器、不需要 root、不需要 rpm 命令）
+
+```bash
+python3 testcases/security-test/binary-hardening/baseline/gen_caps_baseline.py \
+  --repo https://repo.build.openruyi.cn/openruyi/riscv64 \
+  --out  testcases/security-test/binary-hardening/baseline/caps-<repoRevision>.txt \
+  --arch all
+```
+
+实现要点：只发 HTTP `Range` 取 RPM 头部（lead + signature header + main header），
+不解 payload、不落盘 RPM，所以 Windows/macOS 上也能跑；仓库与 `repomd.xml` 的
+`<revision>` 写进头部，作为"基线匹配哪个仓库"的锚。
+
+### 6.2.1 为什么必须 `--arch all`，以及漏一条会怎样
+
+```
+若基线漏一条（真实例：kwin）
+  机器上 /usr/bin/kwin_wayland 有 cap_sys_nice=ep，基线里没有
+  → 实际 ⊄ 基线 → BH-09 判红
+  → 但这**不是产品变差，是基线不全**
+```
+
+红的方向反了，等于把"我们漏采"报成"产品回退"。所以：
+
+1. 生成器默认 `--arch all`（riscv64 + noarch 一起扫；noarch 实测 0 条，但扫它只要 7 分钟，
+   换来的是"没有采样"这句话）；
+2. `rpms_skipped > 0` 时生成器**退出码 1**，并在头部逐条列出失败的 URL：
+   有跳过就意味着基线可能漏条目，此时任何"通过"都不可信；
+3. 基线文件与生成器同目录、同提交入库：换了仓库不重新生成，比没有基线更危险。
+
+### 6.2.2 仓库 revision 变了怎么更新
+
+```
+1 重跑 gen_caps_baseline.py → 得到 caps-<新 revision>.txt
+2 删除旧的 caps-<旧 revision>.txt（不要两份并存：并存会让"当前该用哪份"含糊）
+3 新文件与旧文件的数据段做 diff，逐条解释变化（新增/删除/flag 变动各是什么包引起）
+4 commit：基线文件 + 若产生新条目则同步确认 BH-09 的断言仍成立
+```
+
+顺序上第 2 步不能提前：**在旧文件被删之前，BH-09 的 stale 判据会先红一次**——
+这正是它存在的意义（防止有人拿旧基线断言新仓库）。若把删除与更新合成一次 commit
+并跳过这次红，就失去了一次"仓库确实变了"的显式确认。
+
+### 6.3 采数 B（走平台任务，不手工登机器）
 
 采集能力已经内置在用例脚本里，不另写脚本：
 
@@ -285,7 +384,7 @@ bash testcases/security-test/binary-hardening/test_binary_hardening_09_caps_base
 运行时 `getcap` 缺失时，用例的 `pre_test` 走 `DNF_INSTALL "libcap"`，装不上判红；
 基线与运行时用同一套归一化，改一侧必须改另一侧。
 
-### 6.3 离线自证断言会红
+### 6.4 离线自证断言会红
 
 `--caps-selftest` 不碰真机，用 fixture 文件跑同一套 `caps_delta` 判据，5 项：
 

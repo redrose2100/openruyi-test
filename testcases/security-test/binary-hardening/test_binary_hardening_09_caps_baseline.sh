@@ -241,8 +241,36 @@ function caps_selftest() {
     return 0
 }
 
+# 运行时解析"当前仓库 revision"，用于判断基线是否过期。顺序：
+# EXT_RPM_URL -> EXIST_RPM_URLS 首个 -> /etc/yum.repos.d/*.repo 的 baseurl。
+# 取不到就返回非 0，由调用方判红：拿不到当前 revision 就无法判断基线是否该重生成，
+# 这时放过等于用旧标准断言新产品，是最隐蔽的一类假绿。
+function resolve_repo_url() {
+    local candidate
+    candidate="${EXT_RPM_URL:-}"
+    [ -n "${candidate}" ] && { printf '%s\n' "${candidate%% *}"; return 0; }
+    candidate="${EXIST_RPM_URLS:-}"
+    [ -n "${candidate}" ] && { printf '%s\n' "${candidate%% *}"; return 0; }
+    candidate=$(grep -rhE '^[[:space:]]*baseurl[[:space:]]*=' /etc/yum.repos.d/*.repo 2>/dev/null \
+        | head -n 1 | sed -E 's/^[[:space:]]*baseurl[[:space:]]*=[[:space:]]*//')
+    [ -n "${candidate}" ] && { printf '%s\n' "${candidate%% *}"; return 0; }
+    return 1
+}
+
+function fetch_repo_revision() {
+    local url="$1" body=""
+    if command -v curl >/dev/null 2>&1; then
+        body=$(curl -sfL --max-time 30 "${url%/}/repodata/repomd.xml" 2>/dev/null)
+    elif command -v wget >/dev/null 2>&1; then
+        body=$(wget -q -T 30 -O - "${url%/}/repodata/repomd.xml" 2>/dev/null)
+    elif command -v python3 >/dev/null 2>&1; then
+        body=$(python3 -c 'import sys,urllib.request; sys.stdout.write(urllib.request.urlopen(sys.argv[1].rstrip("/")+"/repodata/repomd.xml", timeout=30).read().decode())' "${url}" 2>/dev/null)
+    fi
+    printf '%s\n' "${body}" | sed -n 's:.*<revision>\([0-9][0-9]*\)</revision>.*:\1:p' | head -n 1
+}
+
 function load_baseline() {
-    local distro_id declared actual
+    local distro_id declared actual source="" cur_rev="" repo_url="" baseline_rev="" other
     if [ ! -f /etc/os-release ]; then
         LOG_ERROR "前置校验失败: /etc/os-release 不存在, 无法确定基线文件名 (期望存在且含 ID/VERSION_ID)"
         exit 1
@@ -253,21 +281,56 @@ function load_baseline() {
         exit 1
     fi
     distro_id="${ID}-${VERSION_ID}"
-    BASELINE_FILE="${BASELINE_DIR}/caps-${distro_id}.txt"
-    if [ ! -f "${BASELINE_FILE}" ]; then
-        LOG_ERROR "缺少基线文件 ${BASELINE_FILE}: 期望在平台任务里跑 'bash $(basename -- "${BASH_SOURCE[0]}") --collect' 采数后入库, 实测文件不存在 (fail-closed, 不做跨镜像回落)"
+
+    # 基线的主来源是仓库 RPM 的 FILECAPS，所以先按当前仓库 revision 找；
+    # 镜像采数版（caps-<ID-VERSION>.txt）只在没有仓库版时回落使用。
+    repo_url=$(resolve_repo_url) || repo_url=""
+    cur_rev=""
+    [ -n "${repo_url}" ] && cur_rev=$(fetch_repo_revision "${repo_url}")
+    if [ -z "${cur_rev}" ]; then
+        LOG_ERROR "前置校验失败: 无法确定当前仓库 revision (期望 EXT_RPM_URL / EXIST_RPM_URLS / yum.repos.d baseurl 任一能取到 repomd.xml 的 <revision>, 实测试过 url='${repo_url}'): 基线是否过期无法判断, fail-closed"
         exit 1
     fi
-    # 头部缺少 image=/kernel= 时换镜像后无法区分"产品变了"与"镜像换了"，判红。
-    if ! grep -qE '(^|[[:space:]])image=' "${BASELINE_FILE}" || ! grep -qE '(^|[[:space:]])kernel=' "${BASELINE_FILE}"; then
-        LOG_ERROR "基线文件 ${BASELINE_FILE} 缺少 image= 或 kernel= 采数元信息 (期望首行形如 '# image=\"...\" kernel=... date=... entries=N'), 实测首行: $(head -n 1 "${BASELINE_FILE}")"
+
+    if [ -f "${BASELINE_DIR}/caps-${cur_rev}.txt" ]; then
+        BASELINE_FILE="${BASELINE_DIR}/caps-${cur_rev}.txt"
+    else
+        # 目录里存在仓库版基线、但当前 revision 不是它：不允许回落到另一种来源。
+        # 这种情况文件在、格式对、entries 也对，只有 revision 是旧的，是最容易静默放过的一种。
+        other=$(grep -l 'repo_revision=' "${BASELINE_DIR}"/caps-*.txt 2>/dev/null | head -n 1)
+        if [ -n "${other}" ]; then
+            baseline_rev=$(grep -oE 'repo_revision=[0-9]+' "${other}" | tail -n 1 | sed 's/repo_revision=//')
+            LOG_ERROR "baseline stale: repo_revision=${baseline_rev:-unknown}, current=${cur_rev}, regenerate with gen_caps_baseline.py (期望 ${BASELINE_DIR}/caps-${cur_rev}.txt, 实测只有 $(basename -- "${other}"))"
+            exit 1
+        fi
+        BASELINE_FILE="${BASELINE_DIR}/caps-${distro_id}.txt"
+        if [ ! -f "${BASELINE_FILE}" ]; then
+            LOG_ERROR "缺少基线文件 ${BASELINE_FILE}: 期望用 baseline/gen_caps_baseline.py 按当前仓库生成 caps-${cur_rev}.txt 后入库, 实测该文件不存在 (fail-closed, 不做跨仓库回落)"
+            exit 1
+        fi
+    fi
+
+    # 锚点二选一：仓库版认 repo_revision=，机器采数版认 image= + kernel= 齐全。
+    # 都没有就分不清"产品变了"与"换仓库/换镜像了"，判红。
+    baseline_rev=$(grep -oE 'repo_revision=[0-9]+' "${BASELINE_FILE}" | tail -n 1 | sed 's/repo_revision=//')
+    if [ -n "${baseline_rev}" ]; then
+        source="repo_revision"
+        if [ "${baseline_rev}" != "${cur_rev}" ]; then
+            LOG_ERROR "baseline stale: repo_revision=${baseline_rev}, current=${cur_rev}, regenerate with gen_caps_baseline.py"
+            exit 1
+        fi
+    elif grep -qE '(^|[[:space:]])image=' "${BASELINE_FILE}" && grep -qE '(^|[[:space:]])kernel=' "${BASELINE_FILE}"; then
+        source="image_kernel"
+    else
+        LOG_ERROR "基线文件 ${BASELINE_FILE} 既无 repo_revision= 也无 image= + kernel= 采数元信息 (期望 'repo_revision=N' 或 '# image=\"...\" kernel=... entries=N'), 实测首行: $(head -n 1 "${BASELINE_FILE}")"
         exit 1
     fi
+
     # entries= 是采数元信息：条目数与声明不符说明基线被截断/损坏。这时基线集合偏小，
     # 断言会漏掉真实新增，必须判红而不是继续比较。
     declared=$(grep -oE 'entries=[0-9]+' "${BASELINE_FILE}" | tail -n 1 | sed 's/entries=//')
     if [ -z "${declared}" ]; then
-        LOG_ERROR "基线文件 ${BASELINE_FILE} 缺少 entries= 采数元信息 (期望首行形如 '# image=\"...\" date=... entries=N'), 实测首行: $(head -n 1 "${BASELINE_FILE}")"
+        LOG_ERROR "基线文件 ${BASELINE_FILE} 缺少 entries= 采数元信息 (期望首行含 entries=N), 实测首行: $(head -n 1 "${BASELINE_FILE}")"
         exit 1
     fi
     normalize_caps "${BASELINE_FILE}" "${TEST_DIR}/caps.baseline"
@@ -279,6 +342,7 @@ function load_baseline() {
     if [ "${actual}" -eq 0 ]; then
         LOG_WARN "基线文件 ${BASELINE_FILE} 声明 0 条记录: 本镜像上任何带 capabilities 的路径都会判红"
     fi
+    LOG_INFO "caps baseline: source=${source} file=$(basename -- "${BASELINE_FILE}") entries=${declared} repo_revision=${cur_rev}"
 }
 
 function pre_test() {
