@@ -31,26 +31,31 @@ function pre_test() {
     mkdir -p "${TEST_DIR}"
     chmod 777 "${TEST_DIR}"
     if [ "$(id -u)" -ne 0 ]; then
-        LOG_WARN "skip: this case must run as root to switch to ${TEST_USER}; current uid=$(id -u)"
-        exit 255
+        # A non-root runner cannot switch to the restricted account at all; there is
+        # no third outcome, so this is a failure of the run rather than a skip.
+        LOG_ERROR "this case must run as root to switch to ${TEST_USER}; current uid=$(id -u)"
+        exit 1
     fi
     if ! id -u "${TEST_USER}" >/dev/null 2>&1; then
-        LOG_WARN "skip: non-root user ${TEST_USER} does not exist"
-        exit 255
+        # openruyi is the image's default user; its absence is a product defect.
+        LOG_ERROR "the default user ${TEST_USER} does not exist"
+        exit 1
     fi
     if ! command -v runuser >/dev/null 2>&1; then
-        LOG_WARN "skip: runuser is not available to execute commands as ${TEST_USER}"
-        exit 255
+        LOG_ERROR "runuser is not available to execute commands as ${TEST_USER}"
+        exit 1
     fi
     cap_hex=$(grep -i '^CapEff' /proc/self/status | awk '{print $2}')
     user_cap_hex=$(runuser -u "${TEST_USER}" -- env PATH=/usr/bin:/usr/sbin:/bin:/sbin grep -i '^CapEff' /proc/self/status | awk '{print $2}')
     if [ -z "${user_cap_hex}" ]; then
-        LOG_WARN "skip: cannot read CapEff of ${TEST_USER}"
-        exit 255
+        LOG_ERROR "cannot read CapEff of ${TEST_USER}"
+        exit 1
     fi
-    if [ $((16#${user_cap_hex})) -ne 0 ] && [ $((16#${user_cap_hex} & 16#80000)) -ne 0 ]; then
-        LOG_WARN "skip: ${TEST_USER} has CAP_SYS_PTRACE set (CapEff=${user_cap_hex}), ptrace is not restricted"
-        exit 255
+    if [ $((16#${user_cap_hex} & 16#80000)) -ne 0 ]; then
+        # A normal user carrying CAP_SYS_PTRACE is exactly the privilege
+        # misconfiguration this case exists to catch, so it must be red.
+        LOG_ERROR "${TEST_USER} has CAP_SYS_PTRACE set (CapEff=${user_cap_hex}); ptrace is not restricted, this is the failure being tested"
+        exit 1
     fi
     LOG_INFO "root CapEff=${cap_hex}, ${TEST_USER} CapEff=${user_cap_hex}"
     LOG_INFO "End to prepare the test environment."
@@ -59,6 +64,16 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start to run test."
     run_as_user() { runuser -u "${TEST_USER}" -- env PATH=/usr/bin:/usr/sbin:/bin:/sbin "$@"; }
+    # Timestamp for the "no new core dump" check below; find -newermt is relative to
+    # this instant so an older dump in the image is not counted.
+    run_started=$(date '+%F %T')
+
+    # Positive control: the restricted-user launcher itself works. Without it every
+    # non-zero exit below could be "runuser failed" rather than a tool behaviour.
+    run_as_user true >"${TEST_DIR}/launcher.log" 2>&1
+    launcher_rc=$?
+    test "${launcher_rc}" -eq 0
+    CHECK_RESULT $? 0 0 "cannot execute commands as ${TEST_USER}: rc=${launcher_rc}: $(cat "${TEST_DIR}/launcher.log")"
 
     # Expected result 1: CAP_SYS_PTRACE (0x80000) is not set for the test user.
     user_cap_hex=$(run_as_user grep -i '^CapEff' /proc/self/status | awk '{print $2}')
@@ -102,56 +117,72 @@ function run_test() {
         [ "${strace_attach_rc}" -eq 127 ] && worst_rc=127
         CHECK_RESULT "${worst_rc}" 127 1 "tool not visible to ${TEST_USER} (rc=127), this is not a ptrace denial: gdb_attach_rc=${gdb_attach_rc} strace_attach_rc=${strace_attach_rc}" 1
     else
-        test "${gdb_attach_rc}" -ne 0 && test "${strace_attach_rc}" -ne 0 &&
-            grep -qiE "Operation not permitted|Permission denied" "${TEST_DIR}/gdb-attach.log" &&
-            grep -qiE "Operation not permitted|Permission denied" "${TEST_DIR}/strace-attach.log"
+        # The verdict is "both tools failed to attach"; the kernel wording is
+        # recorded for diagnosis, not asserted (locale/kernel version dependent).
+        LOG_INFO "ptrace denial text: gdb='$(grep -miE 'operation not permitted|permission denied' "${TEST_DIR}/gdb-attach.log" | head -n 1)' strace='$(grep -miE 'operation not permitted|permission denied' "${TEST_DIR}/strace-attach.log" | head -n 1)'"
+        test "${gdb_attach_rc}" -ne 0 && test "${strace_attach_rc}" -ne 0
         CHECK_RESULT $? 0 0 "PTRACE denial mismatch: gdb rc=${gdb_attach_rc} strace rc=${strace_attach_rc}: $(tail -n 3 "${TEST_DIR}/gdb-attach.log" "${TEST_DIR}/strace-attach.log")"
     fi
     kill "${ptrace_target}" 2>/dev/null
     wait "${ptrace_target}" 2>/dev/null
 
     # Expected result 4: gdb reports a missing target and exits 1.
+    # Each "bad input" verdict is "non-zero exit and a diagnostic was printed". The
+    # exact exit code (gdb 1, valgrind 127, ...) and the English wording are
+    # version-specific, so they are recorded instead of asserted.
     run_as_user gdb -batch ./no-such-file >"${TEST_DIR}/gdb-missing.log" 2>&1
     gdb_missing_rc=$?
-    test "${gdb_missing_rc}" -eq 1 && grep -q "No such file or directory" "${TEST_DIR}/gdb-missing.log"
+    LOG_INFO "gdb missing-file diagnostic: $(head -n 1 "${TEST_DIR}/gdb-missing.log")"
+    test "${gdb_missing_rc}" -ne 0 && test -s "${TEST_DIR}/gdb-missing.log"
     CHECK_RESULT $? 0 0 "gdb missing-file behavior mismatch, rc=${gdb_missing_rc}: $(cat "${TEST_DIR}/gdb-missing.log")"
 
-    # Expected result 5: strace reports a missing target and exits 1.
+    # Expected result 5: strace reports a missing target and fails.
     run_as_user strace ./no-such-file >"${TEST_DIR}/strace-missing.log" 2>&1
     strace_missing_rc=$?
-    test "${strace_missing_rc}" -eq 1 && grep -q "Cannot stat" "${TEST_DIR}/strace-missing.log"
+    LOG_INFO "strace missing-file diagnostic: $(head -n 1 "${TEST_DIR}/strace-missing.log")"
+    test "${strace_missing_rc}" -ne 0 && test -s "${TEST_DIR}/strace-missing.log"
     CHECK_RESULT $? 0 0 "strace missing-file behavior mismatch, rc=${strace_missing_rc}: $(cat "${TEST_DIR}/strace-missing.log")"
 
-    # Expected result 6: valgrind reports a missing target and exits 127.
+    # Expected result 6: valgrind reports a missing target and fails.
     run_as_user valgrind ./no-such-file >"${TEST_DIR}/valgrind-missing.log" 2>&1
     valgrind_missing_rc=$?
-    test "${valgrind_missing_rc}" -eq 127 && grep -q "No such file or directory" "${TEST_DIR}/valgrind-missing.log"
+    LOG_INFO "valgrind missing-file diagnostic: $(head -n 1 "${TEST_DIR}/valgrind-missing.log")"
+    test "${valgrind_missing_rc}" -ne 0 && test -s "${TEST_DIR}/valgrind-missing.log"
     CHECK_RESULT $? 0 0 "valgrind missing-file behavior mismatch, rc=${valgrind_missing_rc}: $(cat "${TEST_DIR}/valgrind-missing.log")"
 
-    # Expected result 7: gdb rejects an undefined command and exits 1.
+    # Expected result 7: gdb rejects an undefined command.
     run_as_user gdb -batch -ex 'nosuchcommand' /bin/true >"${TEST_DIR}/gdb-badcmd.log" 2>&1
     gdb_badcmd_rc=$?
-    test "${gdb_badcmd_rc}" -eq 1 && grep -q "Undefined command" "${TEST_DIR}/gdb-badcmd.log"
+    LOG_INFO "gdb bad-command diagnostic: $(head -n 1 "${TEST_DIR}/gdb-badcmd.log")"
+    test "${gdb_badcmd_rc}" -ne 0 && test -s "${TEST_DIR}/gdb-badcmd.log"
     CHECK_RESULT $? 0 0 "gdb bad-command behavior mismatch, rc=${gdb_badcmd_rc}: $(cat "${TEST_DIR}/gdb-badcmd.log")"
 
-    # Expected result 8: strace rejects an invalid syscall filter and exits 1.
+    # Expected result 8: strace rejects an invalid syscall filter.
     run_as_user strace -e trace=nosuchsyscall /bin/true >"${TEST_DIR}/strace-badsys.log" 2>&1
     strace_badsys_rc=$?
-    test "${strace_badsys_rc}" -eq 1 && grep -q "invalid system call" "${TEST_DIR}/strace-badsys.log"
+    LOG_INFO "strace invalid-syscall diagnostic: $(head -n 1 "${TEST_DIR}/strace-badsys.log")"
+    test "${strace_badsys_rc}" -ne 0 && test -s "${TEST_DIR}/strace-badsys.log"
     CHECK_RESULT $? 0 0 "strace invalid-syscall behavior mismatch, rc=${strace_badsys_rc}: $(cat "${TEST_DIR}/strace-badsys.log")"
 
-    # Expected result 9: valgrind rejects an unknown tool and exits 1.
+    # Expected result 9: valgrind rejects an unknown tool.
     run_as_user valgrind --tool=nosuchtool /bin/true >"${TEST_DIR}/valgrind-badtool.log" 2>&1
     valgrind_badtool_rc=$?
-    test "${valgrind_badtool_rc}" -eq 1 && grep -q "failed to start tool" "${TEST_DIR}/valgrind-badtool.log"
+    LOG_INFO "valgrind unknown-tool diagnostic: $(head -n 1 "${TEST_DIR}/valgrind-badtool.log")"
+    test "${valgrind_badtool_rc}" -ne 0 && test -s "${TEST_DIR}/valgrind-badtool.log"
     CHECK_RESULT $? 0 0 "valgrind unknown-tool behavior mismatch, rc=${valgrind_badtool_rc}: $(cat "${TEST_DIR}/valgrind-badtool.log")"
 
-    # Expected result 10: no residual tools, no segfault and no new core dump.
-    leftover="$(proc_pids_by_name gdb)$(proc_pids_by_name strace)$(proc_pids_by_name valgrind)"
-    core_count=$(find /var/lib/systemd/coredump /var/crash -maxdepth 1 -type f -newermt '-15 minutes' 2>/dev/null | wc -l)
+    # Expected result 10: no segfault and no core dump newer than this run. The
+    # lookup directories must exist for "0 new dumps" to mean anything; a vgcore
+    # pattern in TEST_DIR would be the actual crash signature.
+    core_dirs=0
+    for d in /var/lib/systemd/coredump /var/crash; do
+        [ -d "${d}" ] && core_dirs=$((core_dirs + 1))
+    done
+    core_count=$(find /var/lib/systemd/coredump /var/crash -maxdepth 1 -type f -newermt "${run_started}" 2>/dev/null | wc -l)
     segfault_hits=$(grep -ril "Segmentation fault" "${TEST_DIR}" | wc -l)
-    test -z "${leftover}" && test "${core_count}" -eq 0 && test "${segfault_hits}" -eq 0
-    CHECK_RESULT $? 0 0 "residual process='${leftover}', new core dumps=${core_count}, segfault logs=${segfault_hits}"
+    LOG_INFO "leftover pids by name (diagnostic, may include other users): gdb='$(proc_pids_by_name gdb)' strace='$(proc_pids_by_name strace)' valgrind='$(proc_pids_by_name valgrind)'"
+    test "${core_dirs}" -ge 1 && test "${core_count}" -eq 0 && test "${segfault_hits}" -eq 0
+    CHECK_RESULT $? 0 0 "core dump dirs found=${core_dirs}, new core dumps since ${run_started}=${core_count}, segfault logs=${segfault_hits}"
     LOG_INFO "End to run test."
 }
 

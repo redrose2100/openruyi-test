@@ -42,9 +42,13 @@ EOF
 
 function run_test() {
     LOG_INFO "Start to run test."
-    # Expected result 1: gcc prints version information and exits 0.
-    gcc --version >"${TEST_DIR}/version.log" 2>&1 && grep -q "gcc" "${TEST_DIR}/version.log"
-    CHECK_RESULT $? 0 0 "gcc did not print version information."
+    # Expected result 1: gcc prints version information and exits 0. The banner words
+    # are logged; a working toolchain is proven by the compile below.
+    gcc --version >"${TEST_DIR}/version.log" 2>&1
+    gcc_version_rc=$?
+    LOG_INFO "gcc --version: $(head -n 1 "${TEST_DIR}/version.log")"
+    test "${gcc_version_rc}" -eq 0
+    CHECK_RESULT $? 0 0 "gcc --version failed, rc=${gcc_version_rc}: $(cat "${TEST_DIR}/version.log")"
 
     # Expected result 2: compile and link succeeds and the executable is generated.
     (cd "${TEST_DIR}" && gcc -o sum_bin sum.c) && test -x "${TEST_DIR}/sum_bin"
@@ -57,9 +61,11 @@ function run_test() {
     CHECK_RESULT $? 0 0 "test program output/exit code mismatch, rc=${program_rc} output=${program_output}"
 
     # Expected result 4: source file and executable are removed.
-    rm -f "${TEST_DIR}/sum.c" "${TEST_DIR}/sum_bin"
-    test ! -e "${TEST_DIR}/sum.c" && test ! -e "${TEST_DIR}/sum_bin"
+    test -f "${TEST_DIR}/sum.c" && test -x "${TEST_DIR}/sum_bin" &&
+        rm -f "${TEST_DIR}/sum.c" "${TEST_DIR}/sum_bin" &&
+        test ! -e "${TEST_DIR}/sum.c" && test ! -e "${TEST_DIR}/sum_bin"
     CHECK_RESULT $? 0 0 "test source/executable were not removed."
+
     LOG_INFO "End to run test."
 }
 

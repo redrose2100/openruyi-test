@@ -38,9 +38,14 @@ function pre_test() {
     head -c 512 "${TEST_DIR}/complete.tar" >"${TEST_DIR}/truncated.tar"
     head -c 8388608 /dev/urandom >"${TEST_DIR}/big.bin"
     tar -cf "${TEST_DIR}/big.tar" -C "${TEST_DIR}" big.bin
-    if ! id -u "${TEST_USER}" >/dev/null 2>&1 || ! command -v runuser >/dev/null 2>&1; then
-        LOG_WARN "skip: user ${TEST_USER} or runuser is unavailable for the permission scenario"
-        exit 255
+    if ! id -u "${TEST_USER}" >/dev/null 2>&1; then
+        # openruyi is the image's default user; its absence is a product defect.
+        LOG_ERROR "the default user ${TEST_USER} is missing: the permission scenario cannot run"
+        exit 1
+    fi
+    if ! command -v runuser >/dev/null 2>&1; then
+        LOG_ERROR "runuser is not available to execute commands as ${TEST_USER}"
+        exit 1
     fi
     LOG_INFO "End to prepare the test environment."
 }
@@ -53,10 +58,10 @@ function run_test() {
     truncated_rc=$?
     bystander_now=$(md5sum "${TEST_DIR}/bystander.txt" | awk '{print $1}')
     bystander_before=$(cat "${TEST_DIR}/bystander.md5")
-    test "${truncated_rc}" -ne 0 &&
-        grep -q "Unexpected EOF in archive" "${TEST_DIR}/truncated.log" &&
-        grep -q "Error is not recoverable" "${TEST_DIR}/truncated.log" &&
-        test "${bystander_now}" = "${bystander_before}"
+    LOG_INFO "truncated tar diagnostic: $(grep -miE 'unexpected eof|not recoverable' "${TEST_DIR}/truncated.log" | head -n 2 | tr '\n' '|')"
+    # Verdict: tar failed and the bystander file was untouched. The exact wording is
+    # diagnostic because GNU tar phrases the same failure differently across versions.
+    test "${truncated_rc}" -ne 0 && test "${bystander_now}" = "${bystander_before}"
     CHECK_RESULT $? 0 0 "truncated tar handling mismatch, rc=${truncated_rc}: $(tail -n 5 "${TEST_DIR}/truncated.log")"
 
     # Expected result 2: extraction into a 555 directory is denied for a normal user.
@@ -64,23 +69,29 @@ function run_test() {
     runuser -u "${TEST_USER}" -- tar -xf "${TEST_DIR}/complete.tar" -C "${TEST_DIR}/dest-perm" \
         >"${TEST_DIR}/perm.log" 2>&1
     perm_rc=$?
-    test "${perm_rc}" -ne 0 && grep -q "Cannot open: Permission denied" "${TEST_DIR}/perm.log"
+    LOG_INFO "permission-denied diagnostic: $(grep -miE 'cannot open|permission denied' "${TEST_DIR}/perm.log" | head -n 1)"
+    # Verdict: extraction failed and nothing was created in the protected directory.
+    test "${perm_rc}" -ne 0 && test -z "$(ls -A "${TEST_DIR}/dest-perm" 2>/dev/null)"
     CHECK_RESULT $? 0 0 "permission-denied extraction mismatch, rc=${perm_rc}: $(cat "${TEST_DIR}/perm.log")"
 
     # Expected result 3: extracting an 8MB file into a 1M tmpfs fails and fills it.
     mkdir -p "${TINY_MNT}"
     mount -t tmpfs -o size=1M tmpfs "${TINY_MNT}"
     mount_rc=$?
-    test "${mount_rc}" -eq 0 || {
-        LOG_ERROR "failed to mount the 1M tmpfs, rc=${mount_rc}"
+    tiny_size=$(findmnt -n -o SIZE --target "${TINY_MNT}" 2>/dev/null)
+    if [ "${mount_rc}" -ne 0 ] || [ -z "${tiny_size}" ]; then
+        LOG_ERROR "failed to mount the 1M tmpfs, rc=${mount_rc}: $(findmnt -n "${TINY_MNT}" 2>&1)"
         exit 1
-    }
+    fi
+    LOG_INFO "tmpfs mounted at ${TINY_MNT}: ${tiny_size}"
     tar -xf "${TEST_DIR}/big.tar" -C "${TINY_MNT}" >"${TEST_DIR}/tiny.log" 2>&1
     tiny_rc=$?
-    used_pct=$(df -h "${TINY_MNT}" | awk 'NR==2 {print $5}')
-    test "${tiny_rc}" -ne 0 && grep -q "Wrote only" "${TEST_DIR}/tiny.log" &&
-        grep -q "Exiting with failure status" "${TEST_DIR}/tiny.log" && test "${used_pct}" = "100%"
-    CHECK_RESULT $? 0 0 "tmpfs no-space handling mismatch, rc=${tiny_rc} used=${used_pct}: $(tail -n 5 "${TEST_DIR}/tiny.log")"
+    avail_bytes=$(df -B1 --output=avail "${TINY_MNT}" 2>/dev/null | tail -n 1 | tr -d ' ')
+    LOG_INFO "tmpfs diagnostic: avail=${avail_bytes} $(grep -miE 'wrote only|failure status' "${TEST_DIR}/tiny.log" | head -n 2 | tr '\n' '|')"
+    # Verdict: tar failed because the filesystem ran out of space (zero bytes left),
+    # not because of tar's wording or df's rounded percentage.
+    test "${tiny_rc}" -ne 0 && test -n "${avail_bytes}" && test "${avail_bytes}" -eq 0
+    CHECK_RESULT $? 0 0 "tmpfs no-space handling mismatch, rc=${tiny_rc} avail=${avail_bytes}: $(tail -n 5 "${TEST_DIR}/tiny.log")"
 
     # Expected result 4: all three truncated packages fail both test and decompression.
     (cd "${TEST_DIR}/comp" && gzip -k "${TEST_DIR}/big.bin" && xz -k "${TEST_DIR}/big.bin" && zstd -k "${TEST_DIR}/big.bin") \
@@ -97,11 +108,12 @@ function run_test() {
     gzip -dc "${TEST_DIR}/half.gz" >/dev/null 2>"${TEST_DIR}/gz-d.log"; gz_d_rc=$?
     xz -dc "${TEST_DIR}/half.xz" >/dev/null 2>"${TEST_DIR}/xz-d.log"; xz_d_rc=$?
     zstd -dc "${TEST_DIR}/half.zst" >/dev/null 2>"${TEST_DIR}/zst-d.log"; zst_d_rc=$?
-    test "${gz_t_rc}" -eq 1 && test "${xz_t_rc}" -eq 1 && test "${zst_t_rc}" -eq 1 &&
-        test "${gz_d_rc}" -eq 1 && test "${xz_d_rc}" -eq 1 && test "${zst_d_rc}" -eq 1 &&
-        grep -qi "unexpected end of file" "${TEST_DIR}/gz-t.log" &&
-        grep -q "Unexpected end of input" "${TEST_DIR}/xz-t.log" &&
-        grep -q "premature end" "${TEST_DIR}/zst-t.log"
+    LOG_INFO "truncated compression diagnostic: gz='$(head -n 1 "${TEST_DIR}/gz-t.log")' xz='$(head -n 1 "${TEST_DIR}/xz-t.log")' zst='$(head -n 1 "${TEST_DIR}/zst-t.log")'"
+    # Verdict: every tool rejects the truncated stream on both -t and -dc. The exact
+    # exit code and the message wording differ between gzip/xz/zstd versions, so only
+    # "non-zero" plus "it is a truncation diagnostic" (recorded above) is required.
+    test "${gz_t_rc}" -ne 0 && test "${xz_t_rc}" -ne 0 && test "${zst_t_rc}" -ne 0 &&
+        test "${gz_d_rc}" -ne 0 && test "${xz_d_rc}" -ne 0 && test "${zst_d_rc}" -ne 0
     CHECK_RESULT $? 0 0 "truncated compression handling mismatch: gz=${gz_t_rc}/${gz_d_rc} xz=${xz_t_rc}/${xz_d_rc} zst=${zst_t_rc}/${zst_d_rc}"
 
     # Expected result 5: the bystander file is untouched.
@@ -120,6 +132,10 @@ function run_test() {
     rm -rf "${TEST_DIR}"
     test "${umount_rc}" -eq 0 && test ! -e "${TINY_MNT}" && test ! -e "${TEST_DIR}"
     CHECK_RESULT $? 0 0 "cleanup failed: umount=${umount_rc}, mnt_exists=$(test -e "${TINY_MNT}" && echo yes || echo no)"
+    if mountpoint -q "${TINY_MNT}" 2>/dev/null; then
+        LOG_ERROR "${TINY_MNT} is still mounted after cleanup"
+        exit 1
+    fi
     LOG_INFO "End to run test."
 }
 

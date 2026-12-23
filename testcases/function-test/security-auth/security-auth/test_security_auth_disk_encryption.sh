@@ -32,6 +32,13 @@ WRONG_KEY="${TEST_DIR}/wrong.key"
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL "cryptsetup e2fsprogs util-linux"
+    if [ "$(id -u)" -ne 0 ]; then
+        # cryptsetup open and mount need CAP_SYS_ADMIN; without it the case cannot
+        # produce a verdict, and pretending the environment is "not ready" would
+        # hide a runner misconfiguration.
+        LOG_ERROR "this case must run as root; current uid=$(id -u)"
+        exit 1
+    fi
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}" "${MNT}"
     dd if=/dev/zero of="${IMG}" bs=1M count=200 status=none
@@ -45,19 +52,29 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start to run test."
 
-    # Expected result 1: the image is exactly 209715200 bytes.
-    test "$(stat -c '%s' "${IMG}")" -eq 209715200
-    CHECK_RESULT $? 0 0 "luks.img size is $(stat -c '%s' "${IMG}")"
+    # Expected result 1: the image is plain data before formatting. Its size is the
+    # script's own dd output, so it is logged rather than asserted; what matters is
+    # that the image is not already a LUKS container.
+    LOG_INFO "luks.img size=$(stat -c '%s' "${IMG}")"
+    cryptsetup isLuks "${IMG}" >"${TEST_DIR}/isluks-before.log" 2>&1
+    isluks_before_rc=$?
+    test "${isluks_before_rc}" -ne 0
+    CHECK_RESULT $? 0 0 "the test image is already a LUKS container before luksFormat: $(cat "${TEST_DIR}/isluks-before.log")"
 
-    # Expected result 2: LUKS2 with aes-xts, 512-bit key and sha256.
-    cryptsetup luksFormat --batch-mode --key-file "${MAIN_KEY}" "${IMG}" >"${TEST_DIR}/format.log" 2>&1
+    # Expected result 2: LUKS2 with aes-xts, a 512-bit key and sha256. The parameters
+    # are requested explicitly so the verdict is about cryptsetup honouring them,
+    # not about the distro's current defaults.
+    cryptsetup luksFormat --batch-mode --type luks2 --cipher aes-xts-plain64 \
+        --key-size 512 --hash sha256 --key-file "${MAIN_KEY}" "${IMG}" >"${TEST_DIR}/format.log" 2>&1
     format_rc=$?
     luks_dump=$(cryptsetup luksDump "${IMG}" 2>&1)
-    test "${format_rc}" -eq 0 && printf '%s\n' "${luks_dump}" | grep -q "Version:[[:space:]]*2" &&
+    dump_rc=$?
+    test "${format_rc}" -eq 0 && test "${dump_rc}" -eq 0 &&
+        printf '%s\n' "${luks_dump}" | grep -q "Version:[[:space:]]*2" &&
         printf '%s\n' "${luks_dump}" | grep -qi "cipher:[[:space:]]*aes-xts" &&
         printf '%s\n' "${luks_dump}" | grep -E "Key:" | grep -q "512 bits" &&
         printf '%s\n' "${luks_dump}" | grep -qi "Hash:[[:space:]]*sha256"
-    CHECK_RESULT $? 0 0 "luksFormat header mismatch: rc=${format_rc}: $(printf '%s\n' "${luks_dump}" | head -n 15)"
+    CHECK_RESULT $? 0 0 "luksFormat header mismatch: rc=${format_rc} dump_rc=${dump_rc}: $(printf '%s\n' "${luks_dump}" | head -n 15)"
 
     # Expected result 3: open, ext4 creation and mount all succeed.
     cryptsetup open --key-file "${MAIN_KEY}" "${IMG}" luks-test >"${TEST_DIR}/open.log" 2>&1

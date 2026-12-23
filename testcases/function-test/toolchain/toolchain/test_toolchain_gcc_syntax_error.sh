@@ -44,18 +44,26 @@ function run_test() {
     # Expected result 1: non-zero exit code, an error: diagnostic and the location.
     gcc -c "${TEST_DIR}/broken.c" -o "${TEST_DIR}/broken.o" >"${TEST_DIR}/build.log" 2>&1
     build_rc=$?
-    test "${build_rc}" -ne 0 && grep -q "error:" "${TEST_DIR}/build.log" &&
+    # The diagnostic location (file:line:column: error:) is gcc's stable contract and
+    # is the test point; the rest of the wording is only logged.
+    LOG_INFO "gcc syntax diagnostic: $(grep -m1 'error:' "${TEST_DIR}/build.log")"
+    test "${build_rc}" -ne 0 &&
         grep -qE "broken\.c:[0-9]+:[0-9]+: error:" "${TEST_DIR}/build.log"
     CHECK_RESULT $? 0 0 "syntax error was not reported as expected, rc=${build_rc}: $(tail -n 5 "${TEST_DIR}/build.log")"
 
     # Expected result 2: gcc still prints version information and exits 0.
-    gcc --version >"${TEST_DIR}/version.log" 2>&1 && grep -q "gcc" "${TEST_DIR}/version.log"
-    CHECK_RESULT $? 0 0 "gcc crashed or failed to print version after the syntax error."
+    gcc --version >"${TEST_DIR}/version.log" 2>&1
+    gcc_version_rc=$?
+    LOG_INFO "gcc --version: $(head -n 1 "${TEST_DIR}/version.log")"
+    test "${gcc_version_rc}" -eq 0
+    CHECK_RESULT $? 0 0 "gcc crashed or failed to print version after the syntax error, rc=${gcc_version_rc}."
 
     # Expected result 3: the broken source file is removed.
-    rm -f "${TEST_DIR}/broken.c" "${TEST_DIR}/broken.o" "${TEST_DIR}/build.log" "${TEST_DIR}/version.log"
-    test ! -e "${TEST_DIR}/broken.c"
+    test -f "${TEST_DIR}/broken.c" &&
+        rm -f "${TEST_DIR}/broken.c" "${TEST_DIR}/broken.o" "${TEST_DIR}/build.log" "${TEST_DIR}/version.log" &&
+        test ! -e "${TEST_DIR}/broken.c"
     CHECK_RESULT $? 0 0 "broken source file was not removed."
+
     LOG_INFO "End to run test."
 }
 

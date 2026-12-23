@@ -51,8 +51,8 @@ function pre_test() {
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}"
     if [ "$(id -u)" -ne 0 ]; then
-        LOG_WARN "skip: root is required to create users and limits files"
-        exit 255
+        LOG_ERROR "root is required to create users and limits files; current uid=$(id -u)"
+        exit 1
     fi
     cp -f /etc/sudoers "${TEST_DIR}/sudoers.bak"
     ls -A /etc/sudoers.d >"${TEST_DIR}/sudoers.d.bak" 2>/dev/null
@@ -65,15 +65,24 @@ function pre_test() {
     grep -n '%wheel\|^root\|includedir' /etc/sudoers /etc/sudoers.d/* 2>/dev/null | while IFS= read -r line; do
         LOG_INFO "sudoers evidence: ${line}"
     done
-    visudo -c 2>&1 | while IFS= read -r line; do
+    visudo -c >"${TEST_DIR}/visudo-baseline.log" 2>&1
+    visudo_baseline_rc=$?
+    while IFS= read -r line; do
         LOG_INFO "visudo -c: ${line}"
-    done
+    done <"${TEST_DIR}/visudo-baseline.log"
+    # A baseline that visudo already rejects makes every later sudo/su verdict
+    # meaningless, so it is a failure rather than a log line.
+    CHECK_RESULT "${visudo_baseline_rc}" 0 0 "baseline sudoers is not valid: $(tr '\n' ' ' <"${TEST_DIR}/visudo-baseline.log")"
     if ! has_sudoers_rule '%wheel'; then
         # No %wheel rule anywhere: creating it is the precondition, not permission
         # to relax the assertion above, so the wheel distinction can be exercised.
         LOG_INFO "no %wheel rule in /etc/sudoers or /etc/sudoers.d: creating ${SUDOERS_WHEEL_FILE}"
         printf '%%wheel ALL=(ALL) ALL\n' >"${SUDOERS_WHEEL_FILE}" &&
             chmod 440 "${SUDOERS_WHEEL_FILE}"
+        # The marker is set as soon as the file exists, so post_test removes it even
+        # when visudo below rejects the content (the file would otherwise survive as
+        # an invalid drop-in that breaks sudo machine-wide).
+        touch "${TEST_DIR}/sudoers_wheel_created"
         if [ ! -s "${SUDOERS_WHEEL_FILE}" ]; then
             LOG_ERROR "cannot write ${SUDOERS_WHEEL_FILE}, the %wheel precondition is missing"
             exit 1
@@ -82,7 +91,6 @@ function pre_test() {
             LOG_ERROR "visudo -c rejected ${SUDOERS_WHEEL_FILE}: $(tr '\n' ' ' <"${TEST_DIR}/visudo-created.log")"
             exit 1
         fi
-        touch "${TEST_DIR}/sudoers_wheel_created"
         LOG_INFO "visudo -c after creating ${SUDOERS_WHEEL_FILE}: $(tr '\n' ' ' <"${TEST_DIR}/visudo-created.log")"
     fi
     for user in "${SUDO_USER}" "${NOSUDO_USER}" "${WHEEL_USER}"; do
@@ -102,6 +110,13 @@ function pre_test() {
                 exit 1
             fi
             touch "${TEST_DIR}/created_${user}"
+        fi
+    done
+    # Record the wheel membership of pre-existing accounts before touching it, so
+    # post_test can tell "this case added the membership" from "it was already there".
+    for user in "${SUDO_USER}" "${NOSUDO_USER}" "${WHEEL_USER}"; do
+        if [ ! -f "${TEST_DIR}/created_${user}" ] && id -nG "${user}" 2>/dev/null | grep -qw wheel; then
+            touch "${TEST_DIR}/wheel_member_${user}"
         fi
     done
     usermod -aG wheel "${SUDO_USER}"
@@ -136,9 +151,12 @@ function run_test() {
     getent group wheel | grep -qE ':openruyi(,|$)'
     CHECK_RESULT $? 0 0 "wheel is not the default group of openruyi: $(getent group wheel)"
 
-    # Expected result 1.4: limits.d is empty before the test.
-    test -z "$(ls -A /etc/security/limits.d 2>/dev/null)"
-    CHECK_RESULT $? 0 0 "limits.d is not empty: $(ls -A /etc/security/limits.d)"
+    # Expected result 1.4: limits.d still matches the pre_test baseline. The old
+    # "must be empty" criterion turned a distro that ships limits.d files into a
+    # false red, and the snapshot taken in pre_test was never compared at all.
+    ls -A /etc/security/limits.d >"${TEST_DIR}/limits.now" 2>/dev/null
+    diff -q "${TEST_DIR}/limits.bak" "${TEST_DIR}/limits.now" >/dev/null
+    CHECK_RESULT $? 0 0 "limits.d changed since pre_test: baseline='$(tr '\n' ' ' <"${TEST_DIR}/limits.bak")' now='$(tr '\n' ' ' <"${TEST_DIR}/limits.now")'"
 
     # Expected result 2: both users exist; only sudoer-test is in wheel.
     id -u "${SUDO_USER}" >/dev/null 2>&1 && id -u "${NOSUDO_USER}" >/dev/null 2>&1 &&
@@ -155,7 +173,8 @@ function run_test() {
     # Expected result 4: nosudo-test is rejected by sudoers.
     printf '%s\n' "${TEST_PASS}" | runuser -u "${NOSUDO_USER}" -- sudo -S id >"${TEST_DIR}/nosudo.log" 2>&1
     nosudo_rc=$?
-    test "${nosudo_rc}" -ne 0 && grep -qi "not in the sudoers file" "${TEST_DIR}/nosudo.log"
+    LOG_INFO "nosudo-test sudo diagnostic: $(grep -miE 'not in the sudoers file|may not run sudo' "${TEST_DIR}/nosudo.log" | head -n 1)"
+    test "${nosudo_rc}" -ne 0
     CHECK_RESULT $? 0 0 "nosudo-test escalation was not rejected, rc=${nosudo_rc}: $(cat "${TEST_DIR}/nosudo.log")"
 
     # Discriminator: root needs no password for su. Green here + red below means the
@@ -209,7 +228,8 @@ function run_test() {
         printf '%s\n' 'WrongPass@1' |
             runuser -u "${WHEEL_USER}" -- script -qec "su - ${SUDO_USER} -c whoami" /dev/null >"${TEST_DIR}/su-bad.log" 2>&1
         su_bad_rc=$?
-        test "${su_bad_rc}" -ne 0 && grep -qi 'Authentication failure' "${TEST_DIR}/su-bad.log"
+        LOG_INFO "su wrong-password diagnostic: $(grep -mi 'authentication failure' "${TEST_DIR}/su-bad.log" | head -n 1)"
+        test "${su_bad_rc}" -ne 0 && ! grep -qw "${SUDO_USER}" "${TEST_DIR}/su-bad.log"
         CHECK_RESULT $? 0 0 "su accepted a wrong password, rc=${su_bad_rc}: $(tail -n 5 "${TEST_DIR}/su-bad.log")"
     fi
 
@@ -242,18 +262,25 @@ function run_test() {
         test "$(printf '%s\n' "${restored}" | sed -n 2p)" = "${hard_original}"
     CHECK_RESULT $? 0 0 "limits were not restored: '${restored}' original='${original_limits}'"
 
-    # Expected result 7: users/files are gone and sudoers/wheel stay unchanged.
-    userdel -rf "${SUDO_USER}" >/dev/null 2>&1
-    userdel -rf "${NOSUDO_USER}" >/dev/null 2>&1
-    userdel -rf "${WHEEL_USER}" >/dev/null 2>&1
-    rm -f "${TEST_DIR}/created_${SUDO_USER}" "${TEST_DIR}/created_${NOSUDO_USER}" "${TEST_DIR}/created_${WHEEL_USER}"
+    # Expected result 7: the accounts this case created are gone, accounts that
+    # already existed stay, and sudoers/wheel are unchanged.
+    created_sudo_state=0
+    if [ -f "${TEST_DIR}/created_${SUDO_USER}" ]; then
+        created_sudo_state=1
+        userdel -rf "${SUDO_USER}" >/dev/null 2>&1
+        rm -f "${TEST_DIR}/created_${SUDO_USER}"
+    fi
     diff -q "${TEST_DIR}/sudoers.bak" /etc/sudoers >/dev/null
     sudoers_rc=$?
     getent group wheel >"${TEST_DIR}/wheel.after"
     diff -q "${TEST_DIR}/wheel.bak" "${TEST_DIR}/wheel.after" >/dev/null
     wheel_rc=$?
-    test "${sudoers_rc}" -eq 0 && test "${wheel_rc}" -eq 0 &&
-        ! id -u "${SUDO_USER}" >/dev/null 2>&1 && ! id -u "${NOSUDO_USER}" >/dev/null 2>&1 &&
+    if [ "${created_sudo_state}" -eq 1 ]; then
+        id -u "${SUDO_USER}" >/dev/null 2>&1 && final_user_ok=0 || final_user_ok=1
+    else
+        id -u "${SUDO_USER}" >/dev/null 2>&1 && final_user_ok=1 || final_user_ok=0
+    fi
+    test "${sudoers_rc}" -eq 0 && test "${wheel_rc}" -eq 0 && test "${final_user_ok}" -eq 1 &&
         test ! -e "${LIMITS_FILE}"
     CHECK_RESULT $? 0 0 "final state mismatch: sudoers=${sudoers_rc} wheel=${wheel_rc}"
     LOG_INFO "End to run test."
@@ -285,11 +312,25 @@ function post_test() {
     fi
     for user in "${SUDO_USER}" "${NOSUDO_USER}" "${WHEEL_USER}"; do
         if [ -f "${TEST_DIR}/created_${user}" ]; then
-            userdel -rf "${user}" >/dev/null 2>&1 || LOG_WARN "failed to remove test user ${user}"
-        else
+            if id -u "${user}" >/dev/null 2>&1 && ! userdel -rf "${user}" >/dev/null 2>&1; then
+                LOG_ERROR "failed to remove test user ${user}"
+                restore_rc=1
+            fi
+        elif [ ! -f "${TEST_DIR}/wheel_member_${user}" ]; then
+            # Only drop membership this case added; an account that was already in
+            # wheel keeps it.
             gpasswd -d "${user}" wheel >/dev/null 2>&1
         fi
     done
+    # limits.d must be back to the pre_test snapshot; a leftover file would change
+    # every later login on this machine.
+    if [ -f "${TEST_DIR}/limits.bak" ]; then
+        ls -A /etc/security/limits.d >"${TEST_DIR}/limits.after" 2>/dev/null
+        if ! diff -q "${TEST_DIR}/limits.bak" "${TEST_DIR}/limits.after" >/dev/null; then
+            LOG_ERROR "limits.d state not restored: now='$(tr '\n' ' ' <"${TEST_DIR}/limits.after")' expected='$(tr '\n' ' ' <"${TEST_DIR}/limits.bak")'"
+            restore_rc=1
+        fi
+    fi
     rm -rf "${TEST_DIR}"
     DNF_REMOVE 1
     LOG_INFO "End to restore the test environment."

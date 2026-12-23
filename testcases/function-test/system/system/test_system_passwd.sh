@@ -36,17 +36,19 @@ function pre_test() {
     mkdir -p "${TEST_DIR}"
     chmod 700 "${TEST_DIR}"
     if [ "$(id -u)" -ne 0 ]; then
-        LOG_WARN "skip: this case must run as root to prepare users and sshd"
-        exit 255
+        LOG_ERROR "this case must run as root to prepare users and sshd; current uid=$(id -u)"
+        exit 1
     fi
     if ! id -u "${TEST_USER}" >/dev/null 2>&1; then
-        LOG_WARN "skip: user ${TEST_USER} does not exist"
-        exit 255
+        # openruyi is the image's default user; its absence is a product defect.
+        LOG_ERROR "the default user ${TEST_USER} does not exist"
+        exit 1
     fi
-    systemctl start sshd >/dev/null 2>&1
-    if ! systemctl is-active sshd >/dev/null 2>&1; then
-        LOG_WARN "skip: sshd is not running"
-        exit 255
+    systemctl start sshd >"${TEST_DIR}/sshd-start.log" 2>&1
+    sshd_start_rc=$?
+    if [ "${sshd_start_rc}" -ne 0 ] || ! systemctl is-active sshd >/dev/null 2>&1; then
+        LOG_ERROR "openssh-server is installed but sshd did not become active (start rc=${sshd_start_rc}): $(tail -n 3 "${TEST_DIR}/sshd-start.log" | tr '\n' ' ')"
+        exit 1
     fi
     # The three ssh logins below need password authentication, and this image's stock
     # sshd config does not allow it. That is a precondition this case can establish, so
@@ -54,7 +56,14 @@ function pre_test() {
     # post_test. sshd -T is the verdict on whether the drop-in actually took effect.
     mkdir -p /etc/ssh/sshd_config.d
     printf 'PasswordAuthentication yes\nUsePAM yes\n' >/etc/ssh/sshd_config.d/99-openruyi-test.conf
+    test -s /etc/ssh/sshd_config.d/99-openruyi-test.conf
+    CHECK_RESULT $? 0 0 "cannot write the sshd drop-in /etc/ssh/sshd_config.d/99-openruyi-test.conf"
     systemctl restart sshd
+    sshd_restart_rc=$?
+    if [ "${sshd_restart_rc}" -ne 0 ] || ! systemctl is-active sshd >/dev/null 2>&1; then
+        LOG_ERROR "sshd did not restart with the drop-in (rc=${sshd_restart_rc})"
+        exit 1
+    fi
     if ! sshd -T 2>/dev/null | grep -qx "passwordauthentication yes"; then
         # The drop-in was written and sshd restarted, so a config that still refuses password
         # authentication is a failure of this case's own precondition, not the environment's.
@@ -68,10 +77,19 @@ function pre_test() {
         exit 1
     fi
     grep -E "^${TEST_USER}:" /etc/shadow >"${TEST_DIR}/openruyi.shadow.bak"
+    test -s "${TEST_DIR}/openruyi.shadow.bak"
+    CHECK_RESULT $? 0 0 "cannot snapshot the shadow entry of ${TEST_USER}"
     echo "${TEST_USER}:${OLD_PASS}" | chpasswd
+    test $? -eq 0
+    CHECK_RESULT $? 0 0 "chpasswd failed for ${TEST_USER}"
     if ! id -u "${OTHER_USER}" >/dev/null 2>&1; then
         useradd -m "${OTHER_USER}"
-        echo "${OTHER_USER}:${OTHER_PASS}" | chpasswd
+        useradd_rc=$?
+        printf '%s\n' "${OTHER_USER}:${OTHER_PASS}" | chpasswd
+        other_passwd_rc=$?
+        test "${useradd_rc}" -eq 0 && test "${other_passwd_rc}" -eq 0 &&
+            test -n "$(getent shadow "${OTHER_USER}" | cut -d: -f2)"
+        CHECK_RESULT $? 0 0 "cannot create ${OTHER_USER} (useradd=${useradd_rc} chpasswd=${other_passwd_rc})"
         touch "${TEST_DIR}/other_user_created"
     fi
     grep -E "^${OTHER_USER}:" /etc/shadow >"${TEST_DIR}/other.shadow.bak"
@@ -86,13 +104,17 @@ function run_test() {
         sshpass -p "${OLD_PASS}" ssh ${SSH_OPTS} "${TEST_USER}@localhost" passwd \
         >"${TEST_DIR}/passwd.log" 2>&1
     passwd_rc=$?
-    test "${passwd_rc}" -eq 0 && grep -qiE "updated successfully|password changed" "${TEST_DIR}/passwd.log"
+    LOG_INFO "passwd diagnostic: $(grep -miE 'updated successfully|password changed' "${TEST_DIR}/passwd.log" | head -n 1)"
+    # The verdict for "the password changed" is the login behaviour in results 2/3;
+    # passwd's wording is localised and only recorded here.
+    test "${passwd_rc}" -eq 0
     CHECK_RESULT $? 0 0 "passwd failed for ${TEST_USER}, rc=${passwd_rc}: $(cat "${TEST_DIR}/passwd.log")"
 
     # Expected result 2: the old password is rejected with Permission denied.
     sshpass -p "${OLD_PASS}" ssh ${SSH_OPTS} "${TEST_USER}@localhost" true >"${TEST_DIR}/old.log" 2>&1
     old_rc=$?
-    test "${old_rc}" -ne 0 && grep -qi "Permission denied" "${TEST_DIR}/old.log"
+    LOG_INFO "old password diagnostic: $(grep -mi 'permission denied' "${TEST_DIR}/old.log" | head -n 1)"
+    test "${old_rc}" -ne 0
     CHECK_RESULT $? 0 0 "old password still accepted, rc=${old_rc}: $(cat "${TEST_DIR}/old.log")"
 
     # Expected result 3: the new password logs in and can run commands.
@@ -106,25 +128,38 @@ function run_test() {
     other_rc=$?
     other_now=$(grep -E "^${OTHER_USER}:" /etc/shadow)
     other_before=$(cat "${TEST_DIR}/other.shadow.bak")
-    test "${other_rc}" -ne 0 &&
-        grep -qiE "may not (view or modify|change) password" "${TEST_DIR}/other.log" &&
-        test "${other_now}" = "${other_before}"
+    LOG_INFO "other-user diagnostic: $(grep -miE 'may not|permission denied' "${TEST_DIR}/other.log" | head -n 1)"
+    test "${other_rc}" -ne 0 && test -n "${other_before}" && test "${other_now}" = "${other_before}"
     CHECK_RESULT $? 0 0 "other-user password change was not denied as expected, rc=${other_rc}: $(cat "${TEST_DIR}/other.log")"
     LOG_INFO "End to run test."
 }
 
 function post_test() {
     LOG_INFO "Start to restore the test environment."
+    restore_rc=0
     if [ -s "${TEST_DIR}/openruyi.shadow.bak" ]; then
-        usermod -p "$(cut -d: -f2 "${TEST_DIR}/openruyi.shadow.bak")" "${TEST_USER}"
+        usermod -p "$(cut -d: -f2 "${TEST_DIR}/openruyi.shadow.bak")" "${TEST_USER}" || {
+            LOG_ERROR "failed to restore the password hash of ${TEST_USER}"
+            restore_rc=1
+        }
     fi
     if [ -f "${TEST_DIR}/other_user_created" ]; then
-        userdel -rf "${OTHER_USER}" >/dev/null 2>&1
+        id -u "${OTHER_USER}" >/dev/null 2>&1 && userdel -rf "${OTHER_USER}" >/dev/null 2>&1
     fi
-    [ -f /etc/ssh/sshd_config.d/99-openruyi-test.conf ] && rm -f /etc/ssh/sshd_config.d/99-openruyi-test.conf && systemctl restart sshd >/dev/null 2>&1
+    if [ -f /etc/ssh/sshd_config.d/99-openruyi-test.conf ]; then
+        rm -f /etc/ssh/sshd_config.d/99-openruyi-test.conf
+        systemctl restart sshd >/dev/null 2>&1
+        if [ -e /etc/ssh/sshd_config.d/99-openruyi-test.conf ]; then
+            LOG_ERROR "the sshd drop-in survived cleanup"
+            restore_rc=1
+        fi
+    fi
     rm -rf "${TEST_DIR}"
     DNF_REMOVE 1
     LOG_INFO "End to restore the test environment."
+    if [ "${restore_rc}" -ne 0 ]; then
+        exit "${restore_rc}"
+    fi
 }
 
 main "$@"

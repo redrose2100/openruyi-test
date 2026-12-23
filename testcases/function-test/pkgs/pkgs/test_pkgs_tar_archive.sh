@@ -48,7 +48,10 @@ function pre_test() {
     chmod 600 "${SRC_DIR}/plain.txt"
     touch -t 202001010101 "${SRC_DIR}/plain.txt" "${SRC_DIR}/script.sh"
     (cd "${SRC_DIR}" && find . -type f -exec md5sum {} + | sort) >"${TEST_DIR}/baseline.md5"
-    (cd "${SRC_DIR}" && find . \( -type d -o -type f -o -type l \) -printf '%p|%y|%m|%u|%i|%l|%T@\n' | sort) \
+    # Attributes that must survive archive/ extract: type, mode, owner, symlink
+    # target and mtime. The inode is excluded on purpose (it cannot be preserved
+    # across extraction; hard-link identity is asserted separately by inode equality).
+    (cd "${SRC_DIR}" && find . \( -type d -o -type f -o -type l \) -printf '%p|%y|%m|%u|%l|%T@\n' | sort) \
         >"${TEST_DIR}/baseline.attr"
     LOG_INFO "End to prepare the test environment."
 }
@@ -69,12 +72,14 @@ function run_test() {
     CHECK_RESULT $? 0 0 "tar -cvf failed, rc=${create_rc}: $(tail -n 5 "${TEST_DIR}/tar-create.log")"
 
     # Expected result 3: the member list contains every expected member.
-    tar -tvf "${TEST_DIR}/test.tar" >"${TEST_DIR}/tar-list.log" 2>&1
+    tar -tf "${TEST_DIR}/test.tar" >"${TEST_DIR}/tar-list.log" 2>&1
     list_rc=$?
     members_ok=0
     for member in plain.txt 中文.txt empty.txt "file with space.txt" binary.bin sub/deep/nested.txt \
         link.txt broken.link hard.txt script.sh; do
-        grep -qF "src/${member}" "${TEST_DIR}/tar-list.log" || members_ok=1
+        # -x: the member list is data, so an exact whole-line match; -v would add
+        # mode/owner columns and make this a match against formatted output.
+        grep -qxF "src/${member}" "${TEST_DIR}/tar-list.log" || members_ok=1
     done
     test "${list_rc}" -eq 0 && test "${members_ok}" -eq 0
     CHECK_RESULT $? 0 0 "tar member list is incomplete, rc=${list_rc}: $(cat "${TEST_DIR}/tar-list.log")"
@@ -95,6 +100,16 @@ function run_test() {
     dir_diff_rc=$?
     test "${md5_diff_rc}" -eq 0 && test "${dir_diff_rc}" -eq 0
     CHECK_RESULT $? 0 0 "content/structure mismatch: md5_diff=${md5_diff_rc} dir_diff=${dir_diff_rc}: $(tail -n 10 "${TEST_DIR}/md5.diff" "${TEST_DIR}/dir.diff")"
+
+    # Expected result 5b: the attribute baseline taken in pre_test is reproduced by
+    # the extracted tree (type mode owner symlink-target mtime), so the "attributes
+    # are preserved" claim is actually compared instead of only counted.
+    (cd "${DEST_DIR}/src" && find . \( -type d -o -type f -o -type l \) -printf '%p|%y|%m|%u|%l|%T@\n' | sort) \
+        >"${TEST_DIR}/after.attr"
+    diff -u "${TEST_DIR}/baseline.attr" "${TEST_DIR}/after.attr" >"${TEST_DIR}/attr.diff" 2>&1
+    attr_diff_rc=$?
+    test "${attr_diff_rc}" -eq 0
+    CHECK_RESULT $? 0 0 "attribute mismatch after extraction: $(tail -n 15 "${TEST_DIR}/attr.diff")"
 
     # Expected result 6: symlink and broken symlink targets are preserved.
     link_target=$(readlink "${DEST_DIR}/src/link.txt")
@@ -120,8 +135,8 @@ function run_test() {
     CHECK_RESULT $? 0 0 "permission/mtime mismatch: plain=${plain_mode}/${plain_mtime} script=${script_mode}/${script_mtime}"
 
     # Expected result 9: the test directory is removed.
-    rm -rf "${TEST_DIR}"
-    test ! -e "${TEST_DIR}"
+    test -d "${TEST_DIR}" && rm -rf "${TEST_DIR}" && test ! -e "${TEST_DIR}"
+
     CHECK_RESULT $? 0 0 "test directory ${TEST_DIR} was not removed."
     LOG_INFO "End to run test."
 }

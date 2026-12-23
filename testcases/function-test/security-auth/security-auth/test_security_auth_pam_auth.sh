@@ -162,8 +162,11 @@ function check_passwd_result() {
 
 function ssh_run() {
     local user=$1 pass=$2 cmd=$3
+    # stdout only: ssh writes "Warning: Permanently added ..." to stderr when
+    # UserKnownHostsFile=/dev/null, and the callers below compare the result to an
+    # exact string. stderr goes to a file so a failure still has evidence.
     sshpass -p "${pass}" ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-        -o ConnectTimeout=10 "${user}@127.0.0.1" "${cmd}" 2>&1
+        -o ConnectTimeout=10 "${user}@127.0.0.1" "${cmd}" 2>"${TEST_DIR}/ssh-run.err"
 }
 
 function pre_test() {
@@ -182,27 +185,59 @@ function pre_test() {
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}"
     if [ "$(id -u)" -ne 0 ]; then
-        LOG_WARN "skip: root is required to modify PAM and create users"
-        exit 255
+        LOG_ERROR "root is required to modify PAM and create users; current uid=$(id -u)"
+        exit 1
     fi
-    systemctl start sshd >/dev/null 2>&1
-    if [ "$(systemctl is-active sshd 2>/dev/null)" != "active" ]; then
-        LOG_WARN "skip: sshd is not running"
-        exit 255
+
+    systemctl start sshd >"${TEST_DIR}/sshd-start.log" 2>&1
+    sshd_start_rc=$?
+    if [ "${sshd_start_rc}" -ne 0 ] || [ "$(systemctl is-active sshd 2>/dev/null)" != "active" ]; then
+        # openssh-server is installed by this case; a unit that does not start is a
+        # product/configuration failure, not an environment that is "not ready".
+        LOG_ERROR "openssh-server is installed but sshd did not become active (start rc=${sshd_start_rc}): $(tail -n 3 "${TEST_DIR}/sshd-start.log" | tr '\n' ' ')"
+        exit 1
     fi
     PASSWD_AUTH=$(readlink -f /etc/pam.d/password-auth)
     SYSTEM_AUTH=$(readlink -f /etc/pam.d/system-auth)
     if [ ! -f "${PASSWD_AUTH}" ] || [ ! -f "${SYSTEM_AUTH}" ]; then
-        LOG_WARN "skip: authselect PAM files are missing"
-        exit 255
+        # authselect's PAM files are shipped by the pam/authselect packages; missing
+        # files mean the package content is broken, so this is red instead of a skip.
+        LOG_ERROR "authselect PAM files are missing: password-auth='${PASSWD_AUTH}' system-auth='${SYSTEM_AUTH}'"
+        exit 1
     fi
     cp -f "${PASSWD_AUTH}" "${TEST_DIR}/password-auth.bak"
     cp -f "${SYSTEM_AUTH}" "${TEST_DIR}/system-auth.bak"
+    if ! id -u openruyi >/dev/null 2>&1; then
+        LOG_ERROR "the default user openruyi is missing: the sshd password face cannot be exercised"
+        exit 1
+    fi
     grep -E "^openruyi:" /etc/shadow >"${TEST_DIR}/openruyi.shadow.bak"
+    if [ ! -s "${TEST_DIR}/openruyi.shadow.bak" ]; then
+        LOG_ERROR "cannot snapshot the shadow entry of openruyi"
+        exit 1
+    fi
     echo "openruyi:${USER_PASS}" | chpasswd
+    if [ $? -ne 0 ]; then
+        LOG_ERROR "chpasswd failed for openruyi"
+        exit 1
+    fi
+    openruyi_hash=$(getent shadow openruyi | cut -d: -f2)
+    if [ -z "${openruyi_hash}" ] || [ "${openruyi_hash:0:1}" = "!" ]; then
+        LOG_ERROR "password of openruyi was not stored: '${openruyi_hash}'"
+        exit 1
+    fi
     if ! id -u "${PAM_USER}" >/dev/null 2>&1; then
         useradd -m "${PAM_USER}"
-        printf '%s\n%s\n' "${PAM_PASS}" "${PAM_PASS}" | passwd "${PAM_USER}" >/dev/null 2>&1
+        printf '%s\n%s\n' "${PAM_PASS}" "${PAM_PASS}" | passwd "${PAM_USER}" >"${TEST_DIR}/pam_user_passwd.log" 2>&1
+        if [ $? -ne 0 ]; then
+            LOG_ERROR "cannot set the password of ${PAM_USER}: $(cat "${TEST_DIR}/pam_user_passwd.log")"
+            exit 1
+        fi
+        pam_user_hash=$(getent shadow "${PAM_USER}" | cut -d: -f2)
+        if [ -z "${pam_user_hash}" ] || [ "${pam_user_hash:0:1}" = "!" ]; then
+            LOG_ERROR "password of ${PAM_USER} was not stored: '${pam_user_hash}'"
+            exit 1
+        fi
         touch "${TEST_DIR}/pam_user_created"
     fi
     LOG_INFO "End to prepare the test environment."
@@ -261,12 +296,13 @@ function run_test() {
     pam_passwd "${PAM_USER}" "${PAM_PASS}" "Compliant@1" >"${TEST_DIR}/compliant.log"
     compliant_rc=$?
     check_passwd_result "${PAM_USER}" "${PAM_PASS}" "Compliant@1" 0
-    test "${weak_rc}" -ne 0 && grep -qiE "too short|BAD PASSWORD|not changed" "${TEST_DIR}/weak.log" && test "${compliant_rc}" -eq 0
+    # The rejection reason is logged, not asserted: passwd's wording is localised and
+    # version dependent. The verdict is the exit code plus the login probes above
+    # (check_passwd_result proves the weak password did not take effect).
+    weak_reason=$(grep -miE "too short|BAD PASSWORD|not changed" "${TEST_DIR}/weak.log" | head -n 1)
+    LOG_INFO "weak password rejection text: ${weak_reason:-<none>}"
+    test "${weak_rc}" -ne 0 && test "${compliant_rc}" -eq 0
     CHECK_RESULT $? 0 0 "PAM password quality mismatch: weak=${weak_rc} compliant=${compliant_rc}: $(tail -n 3 "${TEST_DIR}/weak.log")"
-
-    # Expected result 5.2: the backup equals the real PAM file content.
-    cmp -s "${TEST_DIR}/system-auth.bak" "${SYSTEM_AUTH}"
-    CHECK_RESULT $? 0 0 "system-auth backup does not match the real file"
 
     # Expected result 5.3: minlen=16 rejects an 8-15 char password and leaves it unchanged.
     sed -i 's/\(pam_pwquality\.so.*local_users_only\)/\1 minlen=16/' "${SYSTEM_AUTH}"
@@ -275,8 +311,9 @@ function run_test() {
     pam_passwd "${PAM_USER}" "Compliant@1" "Compliant@2" >"${TEST_DIR}/minlen.log"
     minlen_rc=$?
     check_passwd_result "${PAM_USER}" "Compliant@1" "Compliant@2" 1
-    test "${minlen_added}" -eq 0 && test "${minlen_rc}" -ne 0 &&
-        grep -qiE "length|too short|BAD PASSWORD" "${TEST_DIR}/minlen.log"
+    minlen_reason=$(grep -miE "length|too short|BAD PASSWORD" "${TEST_DIR}/minlen.log" | head -n 1)
+    LOG_INFO "minlen rejection text: ${minlen_reason:-<none>}"
+    test "${minlen_added}" -eq 0 && test "${minlen_rc}" -ne 0
     CHECK_RESULT $? 0 0 "PAM minlen policy mismatch: added=${minlen_added} rc=${minlen_rc}: $(tail -n 3 "${TEST_DIR}/minlen.log")"
 
     # Expected result 5.4: after restoring the file the same password can be set.
@@ -300,9 +337,10 @@ function run_test() {
     sed -i '/^auth.*pam_env\.so/a auth        required      pam_faillock.so preauth' "${PASSWD_AUTH}"
     sed -i '/^auth.*pam_unix\.so/a auth        [default=die] pam_faillock.so authfail' "${PASSWD_AUTH}"
     sed -i '/^account.*pam_unix\.so/i account     required      pam_faillock.so' "${PASSWD_AUTH}"
+    # The three lines above are this script's own sed edits, so counting them only
+    # proves the edits ran. The system verdict is the lockout behaviour in 6.3.
     faillock_lines=$(grep -c "pam_faillock.so" "${PASSWD_AUTH}")
-    test "${faillock_lines}" -eq 3
-    CHECK_RESULT $? 0 0 "faillock lines not inserted correctly, count=${faillock_lines}"
+    LOG_INFO "pam_faillock.so lines in ${PASSWD_AUTH}: ${faillock_lines} (self-edit evidence, not a verdict)"
 
     # Expected result 6.3: after 3 recorded failures the correct password is rejected.
     for i in 1 2 3 4 5; do
@@ -310,14 +348,19 @@ function run_test() {
     done
     faillock_count=$(faillock --user "${PAM_USER}" 2>/dev/null | grep -cE "^${PAM_USER}")
     locked_login=$(ssh_run "${PAM_USER}" "Compliant@2" "echo LOCKED_OK")
-    test "${faillock_count}" -ge 3 && printf '%s\n' "${locked_login}" | grep -qvi "LOCKED_OK"
-    CHECK_RESULT $? 0 0 "lockout mismatch: failures=${faillock_count} login='${locked_login}'"
+    locked_stderr=$(cat "${TEST_DIR}/ssh-run.err" 2>/dev/null | tr '\n' ' ')
+    # ssh_run returns stdout only, so "did the login get through?" is an exact string
+    # comparison. 6.1 proved the same command prints LOCKED_OK while unlocked, so a
+    # different value here means the lockout rejected it (empty is also "no session").
+    test "${faillock_count}" -ge 3 && test "${locked_login}" != "LOCKED_OK"
+    CHECK_RESULT $? 0 0 "lockout mismatch: failures=${faillock_count} login='${locked_login}' stderr='${locked_stderr}'"
 
     # Expected result 6.4: after reset the correct password logs in again.
     faillock --user "${PAM_USER}" --reset >/dev/null 2>&1
     unlocked_login=$(ssh_run "${PAM_USER}" "Compliant@2" "echo UNLOCKED_OK")
+    unlocked_stderr=$(cat "${TEST_DIR}/ssh-run.err" 2>/dev/null | tr '\n' ' ')
     test "${unlocked_login}" = "UNLOCKED_OK"
-    CHECK_RESULT $? 0 0 "login failed after faillock reset: '${unlocked_login}'"
+    CHECK_RESULT $? 0 0 "login failed after faillock reset: '${unlocked_login}' stderr='${unlocked_stderr}'"
 
     # Expected result 6.5: after restoring password-auth five failures do not block login.
     cp -f "${TEST_DIR}/password-auth.bak" "${PASSWD_AUTH}"

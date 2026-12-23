@@ -28,8 +28,9 @@ TEST_DIR="/tmp/oe_test_system_service"
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     if ! command -v systemctl >/dev/null 2>&1; then
-        LOG_WARN "skip: systemctl is not available, systemd is required"
-        exit 255
+        # systemd is part of the base image this suite tests; its absence is red.
+        LOG_ERROR "systemctl is not available, systemd is required by this case"
+        exit 1
     fi
     rm -f "${UNIT_FILE}"
     cat >"${UNIT_FILE}" <<'EOF'
@@ -44,6 +45,17 @@ ExecStart=/usr/bin/sleep infinity
 WantedBy=multi-user.target
 EOF
     systemctl daemon-reload
+    if [ $? -ne 0 ]; then
+        LOG_ERROR "systemctl daemon-reload failed while installing ${UNIT_FILE}"
+        exit 1
+    fi
+    # The unit must be known to systemd before the lifecycle steps judge it; a unit
+    # file that systemd cannot read would otherwise look like "start failed".
+    systemctl cat "${SERVICE_NAME}" >/dev/null 2>&1
+    if [ $? -ne 0 ]; then
+        LOG_ERROR "systemd does not know ${SERVICE_NAME} after writing ${UNIT_FILE}: $(systemctl cat "${SERVICE_NAME}" 2>&1 | tail -n 3)"
+        exit 1
+    fi
     LOG_INFO "End to prepare the test environment."
 }
 
@@ -78,10 +90,9 @@ function run_test() {
     test "${disable_rc}" -eq 0 && test "${disabled_state}" = "disabled"
     CHECK_RESULT $? 0 0 "service is not disabled: rc=${disable_rc} state=${disabled_state}"
 
-    # Expected result 5a: the unit file is removed.
-    rm -f "${UNIT_FILE}"
-    test ! -e "${UNIT_FILE}"
-    CHECK_RESULT $? 0 0 "unit file ${UNIT_FILE} still exists after cleanup."
+    # Expected result 5a: the unit file exists now and is removed.
+    test -s "${UNIT_FILE}" && rm -f "${UNIT_FILE}" && test ! -e "${UNIT_FILE}"
+    CHECK_RESULT $? 0 0 "unit file ${UNIT_FILE} was not removed."
 
     # Expected result 5b: daemon-reload succeeds without error.
     reload_log="${TEST_DIR}/system_service_reload.log"
@@ -95,8 +106,13 @@ function run_test() {
     query_log="${TEST_DIR}/system_service_query.log"
     systemctl is-enabled "${SERVICE_NAME}" >"${query_log}" 2>&1
     query_rc=$?
-    test "${query_rc}" -ne 0 && grep -qiE "No such file|not found|Failed to get unit file state|not-found" "${query_log}"
-    CHECK_RESULT $? 0 0 "removed unit is still reported by systemctl, rc=${query_rc}: $(cat "${query_log}")"
+    systemctl cat "${SERVICE_NAME}" >>"${query_log}" 2>&1
+    query_cat_rc=$?
+    LOG_INFO "removed unit diagnostic: $(head -n 1 "${query_log}")"
+    # Both the state query and the unit lookup must now fail; the wording is not
+    # asserted because systemctl's message differs between versions.
+    test "${query_rc}" -ne 0 && test "${query_cat_rc}" -ne 0
+    CHECK_RESULT $? 0 0 "removed unit is still reported by systemctl, rc=${query_rc}/${query_cat_rc}: $(cat "${query_log}")"
     LOG_INFO "End to run test."
 }
 
@@ -105,9 +121,22 @@ function post_test() {
     systemctl disable "${SERVICE_NAME}" >/dev/null 2>&1
     rm -f "${UNIT_FILE}"
     systemctl daemon-reload >/dev/null 2>&1
+    restore_rc=0
+    if systemctl cat "${SERVICE_NAME}" >/dev/null 2>&1; then
+        LOG_ERROR "${SERVICE_NAME} is still known to systemd after cleanup"
+        restore_rc=1
+    fi
+    if systemctl is-active "${SERVICE_NAME}" >/dev/null 2>&1; then
+        LOG_ERROR "${SERVICE_NAME} is still active after cleanup"
+        restore_rc=1
+    fi
     rm -rf "${TEST_DIR}"
     DNF_REMOVE 1
     LOG_INFO "End to restore the test environment."
+    if [ "${restore_rc}" -ne 0 ]; then
+        exit "${restore_rc}"
+    fi
 }
+
 
 main "$@"

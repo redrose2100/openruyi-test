@@ -32,49 +32,73 @@ function pre_test() {
     LOG_INFO "diff: $(command -v diff) $(diff --version | head -n 1)"
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}"
-    if [ -z "$(dnf -q repoquery "${TEST_PKG}" 2>/dev/null)" ]; then
-        LOG_WARN "skip: ${TEST_PKG} is not available in the configured dnf repositories"
+    dnf -q repoquery "${TEST_PKG}" >"${TEST_DIR}/repoquery.log" 2>&1
+    repoquery_rc=$?
+    if [ "${repoquery_rc}" -ne 0 ]; then
+        # A failing repoquery means dnf or its metadata is broken; that is not the
+        # same thing as the package being absent, so it is red, not a skip.
+        LOG_ERROR "dnf repoquery ${TEST_PKG} failed, the repository is not usable: rc=${repoquery_rc}: $(tail -n 3 "${TEST_DIR}/repoquery.log")"
+        exit 1
+    fi
+    if [ ! -s "${TEST_DIR}/repoquery.log" ]; then
+        LOG_WARN "skip[no-such-package]: ${TEST_PKG} is not in the configured repositories"
         exit 255
     fi
     if ! id -u openruyi >/dev/null 2>&1; then
-        LOG_WARN "skip: non-root user openruyi does not exist"
-        exit 255
+        # openruyi is the image's default user; its absence is a product defect.
+        LOG_ERROR "the default user openruyi is missing: the non-root check cannot run"
+        exit 1
     fi
     if rpm -q "${TEST_PKG}" >/dev/null 2>&1; then
         touch "${TEST_DIR}/pkg_was_installed"
         dnf -y remove "${TEST_PKG}" >"${TEST_DIR}/pre_remove.log" 2>&1
     fi
     dnf check --dependencies >"${TEST_DIR}/deps.baseline" 2>&1
-    printf 'baseline dnf check rc=%s\n' "$?" >"${TEST_DIR}/deps.baseline.rc"
+    deps_baseline_rc=$?
+    printf '%s\n' "${deps_baseline_rc}" >"${TEST_DIR}/deps.baseline.rc"
     rpm -Va --nofiles --nodigest >"${TEST_DIR}/va.baseline" 2>&1
-    printf 'baseline rpm -Va rc=%s\n' "$?" >"${TEST_DIR}/va.baseline.rc"
+    va_baseline_rc=$?
+    printf '%s\n' "${va_baseline_rc}" >"${TEST_DIR}/va.baseline.rc"
+    LOG_INFO "baseline rc: dnf check=${deps_baseline_rc} rpm -Va=${va_baseline_rc}"
     LOG_INFO "End to prepare the test environment."
 }
 
 function run_test() {
     LOG_INFO "Start to run test."
 
-    # Expected result 1: both baselines were collected (possibly empty content).
-    test -f "${TEST_DIR}/deps.baseline" && test -f "${TEST_DIR}/va.baseline" &&
-        test -f "${TEST_DIR}/deps.baseline.rc" && test -f "${TEST_DIR}/va.baseline.rc"
-    CHECK_RESULT $? 0 0 "package state baselines were not collected."
+    # Expected result 1: both baseline commands actually ran. dnf check and rpm -Va
+    # exit 0 (clean) or 1 (problems) on a healthy image, anything else means the
+    # command itself failed and the later "unchanged" diff would be a comparison of
+    # two identical failures.
+    deps_baseline_rc=$(cat "${TEST_DIR}/deps.baseline.rc" 2>/dev/null)
+    va_baseline_rc=$(cat "${TEST_DIR}/va.baseline.rc" 2>/dev/null)
+    test -n "${deps_baseline_rc}" && test "${deps_baseline_rc}" -le 1 &&
+        test -n "${va_baseline_rc}" && test "${va_baseline_rc}" -le 1
+    CHECK_RESULT $? 0 0 "package state baselines were not collected correctly: dnf_check_rc='${deps_baseline_rc}' rpm_va_rc='${va_baseline_rc}'"
 
     # Expected result 2: installing a non-existent package fails with No match for argument.
     dnf -y install not-exist-pkg-xyz >"${TEST_DIR}/install-missing.log" 2>&1
     install_missing_rc=$?
-    test "${install_missing_rc}" -ne 0 && grep -q "No match for argument" "${TEST_DIR}/install-missing.log"
+    LOG_INFO "install of an unknown package said: $(grep -m1 -iE 'no match|error' "${TEST_DIR}/install-missing.log" || echo '<no diagnostic>')"
+    # The verdict is the exit code alone; dnf's wording is version/locale dependent.
+    test "${install_missing_rc}" -ne 0
     CHECK_RESULT $? 0 0 "missing-package install mismatch, rc=${install_missing_rc}: $(tail -n 5 "${TEST_DIR}/install-missing.log")"
 
-    # Expected result 3: removing a non-existent package returns 0 with Nothing to do.
+    # Expected result 3: removing a non-existent package is a no-op and succeeds.
     dnf -y remove not-exist-pkg-xyz >"${TEST_DIR}/remove-missing.log" 2>&1
     remove_missing_rc=$?
-    test "${remove_missing_rc}" -eq 0 && grep -q "Nothing to do" "${TEST_DIR}/remove-missing.log"
+    LOG_INFO "remove of an unknown package said: $(grep -m1 -iE 'nothing to do|no match' "${TEST_DIR}/remove-missing.log" || echo '<no diagnostic>')"
+    test "${remove_missing_rc}" -eq 0
     CHECK_RESULT $? 0 0 "missing-package remove mismatch, rc=${remove_missing_rc}: $(tail -n 5 "${TEST_DIR}/remove-missing.log")"
 
     # Expected result 4: a non-root install is refused with a superuser error.
     runuser -u openruyi -- dnf -y install "${TEST_PKG}" >"${TEST_DIR}/nonroot-install.log" 2>&1
     nonroot_rc=$?
-    test "${nonroot_rc}" -ne 0 && grep -qiE "superuser|must be root|root privileges|not root" "${TEST_DIR}/nonroot-install.log"
+    nonroot_reason=$(grep -miE "superuser|must be root|root privileges|not root" "${TEST_DIR}/nonroot-install.log" | head -n 1)
+    LOG_INFO "non-root install diagnostic: ${nonroot_reason:-<none>}"
+    # Refused means a non-zero exit; that it was refused for lack of privilege is
+    # proven by the package still being absent, not by the wording.
+    test "${nonroot_rc}" -ne 0 && ! rpm -q "${TEST_PKG}" >/dev/null 2>&1
     CHECK_RESULT $? 0 0 "non-root install was not refused, rc=${nonroot_rc}: $(tail -n 5 "${TEST_DIR}/nonroot-install.log")"
 
     # Expected result 5: a truncated rpm is rejected and nothing is half-installed.
@@ -89,8 +113,11 @@ function run_test() {
         truncated_rc=$?
         rpm -q "${TEST_PKG}" >"${TEST_DIR}/truncated-state.log" 2>&1
         truncated_state_rc=$?
-        test "${truncated_rc}" -ne 0 && test "${truncated_state_rc}" -ne 0 &&
-            grep -qiE "corrupt|damaged|not an rpm|premature|error" "${TEST_DIR}/truncated-install.log"
+        truncated_reason=$(grep -miE "corrupt|damaged|not an rpm|premature" "${TEST_DIR}/truncated-install.log" | head -n 1)
+        LOG_INFO "truncated rpm diagnostic: ${truncated_reason:-<none>}"
+        # The verdict is "rpm refused and nothing was installed"; the wording only
+        # has to be recorded (the old `|error` alternative matched any error line).
+        test "${truncated_rc}" -ne 0 && test "${truncated_state_rc}" -ne 0
         CHECK_RESULT $? 0 0 "truncated rpm handling mismatch: install=${truncated_rc} rpmq=${truncated_state_rc}: $(tail -n 5 "${TEST_DIR}/truncated-install.log")"
     else
         LOG_ERROR "dnf download failed, rc=${download_rc}: $(tail -n 5 "${TEST_DIR}/download.log")"
@@ -104,20 +131,26 @@ function run_test() {
     assumeno_rc=$?
     rpm -q "${TEST_PKG}" >"${TEST_DIR}/post-assumeno.log" 2>&1
     post_assumeno_rc=$?
-    test "${pre_assumeno_rc}" -ne 0 && test "${assumeno_rc}" -eq 1 &&
-        grep -q "Operation aborted by the user" "${TEST_DIR}/assumeno.log" &&
-        test "${post_assumeno_rc}" -ne 0
+    assumeno_reason=$(grep -miE "operation aborted|aborted" "${TEST_DIR}/assumeno.log" | head -n 1)
+    LOG_INFO "assumeno diagnostic: ${assumeno_reason:-<none>}"
+    # --assumeno must abort: non-zero exit and the package stays absent. The exact
+    # exit code and the English message are diagnostic only.
+    test "${pre_assumeno_rc}" -ne 0 && test "${assumeno_rc}" -ne 0 && test "${post_assumeno_rc}" -ne 0
     CHECK_RESULT $? 0 0 "assumeno mismatch: pre=${pre_assumeno_rc} rc=${assumeno_rc} post=${post_assumeno_rc}: $(tail -n 5 "${TEST_DIR}/assumeno.log")"
 
     # Expected result 7: package state baselines are unchanged after the invalid operations.
     dnf check --dependencies >"${TEST_DIR}/deps.after" 2>&1
+    deps_after_rc=$?
     rpm -Va --nofiles --nodigest >"${TEST_DIR}/va.after" 2>&1
+    va_after_rc=$?
     diff -u "${TEST_DIR}/deps.baseline" "${TEST_DIR}/deps.after" >"${TEST_DIR}/deps.diff" 2>&1
     deps_diff_rc=$?
     diff -u "${TEST_DIR}/va.baseline" "${TEST_DIR}/va.after" >"${TEST_DIR}/va.diff" 2>&1
     va_diff_rc=$?
-    test "${deps_diff_rc}" -eq 0 && test "${va_diff_rc}" -eq 0
-    CHECK_RESULT $? 0 0 "package state changed after invalid operations: deps_diff=${deps_diff_rc} va_diff=${va_diff_rc}: $(tail -n 10 "${TEST_DIR}/deps.diff" "${TEST_DIR}/va.diff")"
+    LOG_INFO "after rc: dnf check=${deps_after_rc} rpm -Va=${va_after_rc}"
+    test "${deps_after_rc}" = "${deps_baseline_rc}" && test "${va_after_rc}" = "${va_baseline_rc}" &&
+        test "${deps_diff_rc}" -eq 0 && test "${va_diff_rc}" -eq 0
+    CHECK_RESULT $? 0 0 "package state changed after invalid operations: rc ${deps_baseline_rc}->${deps_after_rc} ${va_baseline_rc}->${va_after_rc}, diff=${deps_diff_rc}/${va_diff_rc}: $(tail -n 10 "${TEST_DIR}/deps.diff" "${TEST_DIR}/va.diff")"
 
     # Expected result 8: the test directory is removed.
     rm -rf "${TEST_DIR}"

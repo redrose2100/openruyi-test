@@ -32,38 +32,71 @@ function pre_test() {
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}"
     if [ "$(id -u)" -ne 0 ]; then
-        LOG_WARN "skip: root is required for audit rules"
-        exit 255
+        # Loading kernel audit rules needs root; without it the case cannot produce
+        # any verdict, and calling that "not ready" would hide a runner problem.
+        LOG_ERROR "root is required to load audit rules; current uid=$(id -u)"
+        exit 1
     fi
+
     if grep -q "audit=0" /proc/cmdline; then
-        LOG_WARN "skip: kernel audit is disabled by audit=0 on the command line"
-        exit 255
+        # audit=0 is this image's own boot configuration turning the audit subsystem
+        # off; the whole test point is that auditing works, so this is red.
+        LOG_ERROR "kernel audit is disabled by audit=0 on the command line"
+        exit 1
     fi
     systemctl start auditd >"${TEST_DIR}/auditd-start.log" 2>&1
-    if [ "$(systemctl is-active auditd 2>/dev/null)" != "active" ]; then
-        LOG_WARN "skip: auditd is not running: $(cat "${TEST_DIR}/auditd-start.log")"
-        exit 255
+    auditd_start_rc=$?
+    if [ "${auditd_start_rc}" -ne 0 ] || [ "$(systemctl is-active auditd 2>/dev/null)" != "active" ]; then
+        # The audit package is installed by this case; a unit that does not start is a
+        # product/configuration failure, not an environment that is "not ready".
+        LOG_ERROR "auditd did not become active (start rc=${auditd_start_rc}): $(tail -n 3 "${TEST_DIR}/auditd-start.log" | tr '\n' ' ')"
+        exit 1
     fi
-    auditctl -D >/dev/null 2>&1
+    auditctl -D >"${TEST_DIR}/auditctl-clear.log" 2>&1
+    if [ $? -ne 0 ]; then
+        LOG_ERROR "cannot clear the runtime audit rules: $(cat "${TEST_DIR}/auditctl-clear.log")"
+        exit 1
+    fi
     if [ -d /etc/audit/rules.d ]; then
         touch "${TEST_DIR}/rules_dir_existed"
     else
         mkdir -p /etc/audit/rules.d
         touch "${TEST_DIR}/rules_dir_created"
     fi
-    systemctl start sshd >/dev/null 2>&1
+    if ! id -u openruyi >/dev/null 2>&1; then
+        # openruyi is the image's default user; the login_fail_test rule needs it.
+        LOG_ERROR "the default user openruyi is missing: the ssh trigger cannot be exercised"
+        exit 1
+    fi
+    systemctl start sshd >"${TEST_DIR}/sshd-start.log" 2>&1
+    sshd_start_rc=$?
+    if [ "${sshd_start_rc}" -ne 0 ] || [ "$(systemctl is-active sshd 2>/dev/null)" != "active" ]; then
+        LOG_ERROR "openssh-server is installed but sshd did not become active (start rc=${sshd_start_rc}): $(tail -n 3 "${TEST_DIR}/sshd-start.log" | tr '\n' ' ')"
+        exit 1
+    fi
     grep -E "^openruyi:" /etc/shadow >"${TEST_DIR}/shadow.bak"
+    if [ ! -s "${TEST_DIR}/shadow.bak" ]; then
+        LOG_ERROR "cannot snapshot the shadow entry of openruyi"
+        exit 1
+    fi
     echo "openruyi:AuditRuyi@123" | chpasswd
+    if [ $? -ne 0 ]; then
+        LOG_ERROR "chpasswd failed for openruyi"
+        exit 1
+    fi
+    openruyi_hash=$(getent shadow openruyi | cut -d: -f2)
+    if [ -z "${openruyi_hash}" ] || [ "${openruyi_hash:0:1}" = "!" ]; then
+        LOG_ERROR "password of openruyi was not stored: '${openruyi_hash}'"
+        exit 1
+    fi
     LOG_INFO "End to prepare the test environment."
 }
 
 function run_test() {
     LOG_INFO "Start to run test."
 
-    # Expected result 1a: the kernel command line has no audit=0.
-    ! grep -q "audit=0" /proc/cmdline
-    CHECK_RESULT $? 0 0 "kernel command line contains audit=0"
-
+    # Expected result 1a: auditd is running. (audit=0 was already a hard failure in
+    # pre_test, so re-asserting it here could never be false.)
     # Expected result 1b: auditd is running.
     test "$(systemctl is-active auditd 2>/dev/null)" = "active"
     CHECK_RESULT $? 0 0 "auditd is not active"
@@ -79,8 +112,12 @@ function run_test() {
 
     # Expected result 2: no runtime rules are loaded and /etc/audit/rules.d exists.
     auditctl -l >"${TEST_DIR}/rules-before.log" 2>&1
-    grep -qi "No rules" "${TEST_DIR}/rules-before.log" && test -d /etc/audit/rules.d
-    CHECK_RESULT $? 0 0 "runtime rules are not empty or /etc/audit/rules.d is missing: $(cat "${TEST_DIR}/rules-before.log")"
+    rules_before_rc=$?
+    rules_before_count=$(grep -cE '^(-a |-w )' "${TEST_DIR}/rules-before.log")
+    # Counted from the rule lines, not from auditctl's English "No rules" message:
+    # a failing auditctl and an empty rule list must not look the same.
+    test "${rules_before_rc}" -eq 0 && test "${rules_before_count}" -eq 0 && test -d /etc/audit/rules.d
+    CHECK_RESULT $? 0 0 "runtime rules are not empty or /etc/audit/rules.d is missing (rc=${rules_before_rc} rules=${rules_before_count}): $(cat "${TEST_DIR}/rules-before.log")"
 
     # Expected result 3: the five watch rules are loaded with their keys.
     auditctl -w /etc/passwd -p wa -k identity_test >"${TEST_DIR}/rule1.log" 2>&1; rule1_rc=$?
@@ -98,6 +135,11 @@ function run_test() {
     CHECK_RESULT $? 0 0 "audit rules were not loaded: $(cat "${TEST_DIR}/rules-loaded.log")"
 
     # Expected result 4: all four event classes are triggered without command errors.
+    # Positive control for the negative ssh assertion below: a correct password must
+    # open a session, otherwise "the wrong password failed" would also pass on a dead
+    # sshd. The password was set (and verified in shadow) by pre_test.
+    sshpass -p "AuditRuyi@123" ssh ${SSH_OPTS} openruyi@127.0.0.1 true >>"${TEST_DIR}/trigger.log" 2>&1
+    ssh_ok_rc=$?
     useradd audit-tmp >"${TEST_DIR}/trigger.log" 2>&1
     useradd_rc=$?
     userdel -r audit-tmp >>"${TEST_DIR}/trigger.log" 2>&1
@@ -111,8 +153,8 @@ function run_test() {
     rm -f /etc/audit/rules.d/trigger-test.rules >>"${TEST_DIR}/trigger.log" 2>&1
     rm_rc=$?
     test "${useradd_rc}" -eq 0 && test "${userdel_rc}" -eq 0 && test "${sudo_rc}" -eq 0 &&
-        test "${ssh_rc}" -ne 0 && test "${touch_rc}" -eq 0 && test "${rm_rc}" -eq 0
-    CHECK_RESULT $? 0 0 "event trigger failed: useradd=${useradd_rc} userdel=${userdel_rc} sudo=${sudo_rc} ssh=${ssh_rc} touch=${touch_rc} rm=${rm_rc}"
+        test "${ssh_ok_rc}" -eq 0 && test "${ssh_rc}" -ne 0 && test "${touch_rc}" -eq 0 && test "${rm_rc}" -eq 0
+    CHECK_RESULT $? 0 0 "event trigger failed: useradd=${useradd_rc} userdel=${userdel_rc} sudo=${sudo_rc} ssh_ok=${ssh_ok_rc} ssh_wrong=${ssh_rc} touch=${touch_rc} rm=${rm_rc}"
 
     # Expected results 5a-5d: each key has matching records with the expected fields.
     for key in identity_test privilege_test login_fail_test audit_config_test; do
@@ -146,23 +188,31 @@ function run_test() {
         echo "-w /var/log/auth -p wa -k login_fail_test"
         echo "-w /etc/audit/rules.d -p wa -k audit_config_test"
     } >"${RULE_FILE}"
-    test "$(grep -c "^-w " "${RULE_FILE}")" -eq 5
-    CHECK_RESULT $? 0 0 "persistent rule file does not contain five rules"
+    # The five lines above are this script's own write. The real evidence that they
+    # are persistent rules is the auditctl -l count after `augenrules --load` (7d), so
+    # only the write itself is logged here.
+    LOG_INFO "wrote $(grep -c '^-w ' "${RULE_FILE}") watch lines to ${RULE_FILE}"
 
     # Expected result 7b: after auditctl -D the runtime rule list is empty.
     auditctl -D >"${TEST_DIR}/delete.log" 2>&1
     auditctl -l >"${TEST_DIR}/after-delete.log" 2>&1
-    grep -qi "No rules" "${TEST_DIR}/after-delete.log"
-    CHECK_RESULT $? 0 0 "runtime rules were not cleared: $(cat "${TEST_DIR}/after-delete.log")"
+    after_delete_rc=$?
+    after_delete_count=$(grep -cE '^(-a |-w )' "${TEST_DIR}/after-delete.log")
+    test "${after_delete_rc}" -eq 0 && test "${after_delete_count}" -eq 0
+    CHECK_RESULT $? 0 0 "runtime rules were not cleared (rc=${after_delete_rc} rules=${after_delete_count}): $(cat "${TEST_DIR}/after-delete.log")"
 
     # Expected result 7c: augenrules --load succeeds.
     augenrules --load >"${TEST_DIR}/augenrules.log" 2>&1
     CHECK_RESULT $? 0 0 "augenrules --load failed: $(tail -n 10 "${TEST_DIR}/augenrules.log")"
 
-    # Expected result 7d: exactly five rules are active after loading.
-    active_rules=$(auditctl -l 2>/dev/null | grep -c "^-w ")
-    test "${active_rules}" -eq 5
-    CHECK_RESULT $? 0 0 "active rule count is ${active_rules}, expected 5: $(auditctl -l)"
+    # Expected result 7d: the five rules from the persistent file are active. Counting
+    # only the rules carrying this case's keys keeps distro rules in other files in
+    # /etc/audit/rules.d out of the verdict.
+    auditctl -l >"${TEST_DIR}/loaded.log" 2>&1
+    loaded_rc=$?
+    loaded_ours=$(grep -cE -- '-k (identity_test|privilege_test|login_fail_test|audit_config_test)$' "${TEST_DIR}/loaded.log")
+    test "${loaded_rc}" -eq 0 && test "${loaded_ours}" -eq 5
+    CHECK_RESULT $? 0 0 "loaded rule count is ${loaded_ours}, expected 5 (rc=${loaded_rc}): $(cat "${TEST_DIR}/loaded.log")"
 
     # Expected result 8a: the rule file is deleted.
     rm -f "${RULE_FILE}"
@@ -172,8 +222,10 @@ function run_test() {
     # Expected result 8b: auditctl -D leaves no runtime rules.
     auditctl -D >/dev/null 2>&1
     auditctl -l >"${TEST_DIR}/final.log" 2>&1
-    grep -qi "No rules" "${TEST_DIR}/final.log"
-    CHECK_RESULT $? 0 0 "runtime rules are not empty after cleanup: $(cat "${TEST_DIR}/final.log")"
+    final_rc=$?
+    final_count=$(grep -cE '^(-a |-w )' "${TEST_DIR}/final.log")
+    test "${final_rc}" -eq 0 && test "${final_count}" -eq 0
+    CHECK_RESULT $? 0 0 "runtime rules are not empty after cleanup (rc=${final_rc} rules=${final_count}): $(cat "${TEST_DIR}/final.log")"
 
     # Expected result 8c: the rules directory is removed when this case created it.
     if [ -f "${TEST_DIR}/rules_dir_created" ]; then
@@ -189,8 +241,10 @@ function run_test() {
 
     # Expected result 8d: auditctl -l still reports No rules.
     auditctl -l >"${TEST_DIR}/final2.log" 2>&1
-    grep -qi "No rules" "${TEST_DIR}/final2.log"
-    CHECK_RESULT $? 0 0 "unexpected rules remain: $(cat "${TEST_DIR}/final2.log")"
+    final2_rc=$?
+    final2_count=$(grep -cE '^(-a |-w )' "${TEST_DIR}/final2.log")
+    test "${final2_rc}" -eq 0 && test "${final2_count}" -eq 0
+    CHECK_RESULT $? 0 0 "unexpected rules remain (rc=${final2_rc} rules=${final2_count}): $(cat "${TEST_DIR}/final2.log")"
     LOG_INFO "End to run test."
 }
 

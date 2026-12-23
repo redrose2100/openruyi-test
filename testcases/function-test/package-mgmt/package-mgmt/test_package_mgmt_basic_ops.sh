@@ -28,13 +28,26 @@ function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}"
-    if [ -z "$(dnf -q repoquery "${TEST_PKG}" 2>/dev/null)" ]; then
-        LOG_WARN "skip: ${TEST_PKG} is not available in the configured dnf repositories"
+    dnf -q repoquery "${TEST_PKG}" >"${TEST_DIR}/repoquery.log" 2>&1
+    repoquery_rc=$?
+    if [ "${repoquery_rc}" -ne 0 ]; then
+        # dnf/repo failure is not "the package is absent"; only the latter is a skip.
+        LOG_ERROR "dnf repoquery ${TEST_PKG} failed, the repository is not usable: rc=${repoquery_rc}: $(tail -n 3 "${TEST_DIR}/repoquery.log")"
+        exit 1
+    fi
+    if [ ! -s "${TEST_DIR}/repoquery.log" ]; then
+        LOG_WARN "skip[no-such-package]: ${TEST_PKG} is not in the configured repositories"
         exit 255
     fi
-    if [ -z "$(rpm -q --whatrequires glibc 2>/dev/null)" ]; then
-        LOG_WARN "skip: glibc is not required by any installed package, cannot verify dependency refusal"
-        exit 255
+    rpm -q --whatrequires glibc >"${TEST_DIR}/whatrequires.log" 2>&1
+    whatrequires_rc=$?
+    if [ "${whatrequires_rc}" -ne 0 ]; then
+        LOG_ERROR "rpm --whatrequires glibc failed, the rpm database is not usable: rc=${whatrequires_rc}: $(tail -n 3 "${TEST_DIR}/whatrequires.log")"
+        exit 1
+    fi
+    if [ ! -s "${TEST_DIR}/whatrequires.log" ]; then
+        LOG_ERROR "no installed package requires glibc, the dependency-refusal check cannot be exercised"
+        exit 1
     fi
     if rpm -q "${TEST_PKG}" >/dev/null 2>&1; then
         touch "${TEST_DIR}/pkg_was_installed"
@@ -61,7 +74,9 @@ function run_test() {
     # Expected result 2: the original state is recorded and htop is not installed now.
     install_state_rc=0
     rpm -q "${TEST_PKG}" >"${TEST_DIR}/initial_state.log" 2>&1 || install_state_rc=$?
-    test "${install_state_rc}" -ne 0 && grep -q "not installed" "${TEST_DIR}/initial_state.log"
+    # pre_test removed the package when it was present; this asserts that removal
+    # took effect (rc of rpm -q plus the package's absence from the rpm database).
+    test "${install_state_rc}" -ne 0 && ! rpm -q "${TEST_PKG}" >/dev/null 2>&1
     CHECK_RESULT $? 0 0 "${TEST_PKG} is still installed before the install step: $(cat "${TEST_DIR}/initial_state.log")"
 
     # Expected result 3: install succeeds, rpm -q shows name/version and deps are satisfied.
@@ -86,12 +101,14 @@ function run_test() {
     CHECK_RESULT $? 0 0 "htop remove mismatch: remove=${remove_rc} rpmq=${after_remove_rc}"
 
     # Expected result 5: removing glibc is refused and glibc stays installed.
-    rpm -e glibc >"${TEST_DIR}/glibc_remove.log" 2>&1
+    # --test makes rpm run the whole transaction check and stop before it changes
+    # anything: a wrong dependency database can never delete libc from the guest.
+    rpm -e --test glibc >"${TEST_DIR}/glibc_remove.log" 2>&1
     glibc_remove_rc=$?
     rpm -q glibc >"${TEST_DIR}/glibc_state.log" 2>&1
     glibc_state_rc=$?
-    test "${glibc_remove_rc}" -ne 0 && grep -q "Failed dependencies:" "${TEST_DIR}/glibc_remove.log" &&
-        test "${glibc_state_rc}" -eq 0
+    LOG_INFO "glibc refusal diagnostic: $(grep -miE 'failed dependencies|dependent' "${TEST_DIR}/glibc_remove.log" | head -n 1)"
+    test "${glibc_remove_rc}" -ne 0 && test "${glibc_state_rc}" -eq 0
     CHECK_RESULT $? 0 0 "glibc dependency refusal failed: rc=${glibc_remove_rc}, state_rc=${glibc_state_rc}: $(tail -n 5 "${TEST_DIR}/glibc_remove.log")"
 
     # Expected result 6: the original install state of htop is restored.

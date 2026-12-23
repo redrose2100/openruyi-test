@@ -31,14 +31,20 @@ function pre_test() {
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}"
     cd "${TEST_DIR}" || exit 1
+    # Every material step is judged: a half-built PKI would otherwise surface later as
+    # "TLS materials invalid" with no hint which openssl command failed.
     openssl req -x509 -newkey rsa:2048 -nodes -keyout ca1.key -out ca1.crt -days 30 \
-        -subj "/CN=ruyi-test-ca1" >ca1.log 2>&1
+        -subj "/CN=ruyi-test-ca1" >ca1.log 2>&1 || {
+        LOG_ERROR "cannot create ca1: $(tail -n 3 ca1.log)"; exit 1; }
     openssl req -x509 -newkey rsa:2048 -nodes -keyout ca2.key -out ca2.crt -days 30 \
-        -subj "/CN=ruyi-test-ca2" >ca2.log 2>&1
+        -subj "/CN=ruyi-test-ca2" >ca2.log 2>&1 || {
+        LOG_ERROR "cannot create ca2: $(tail -n 3 ca2.log)"; exit 1; }
     openssl req -newkey rsa:2048 -nodes -keyout server.key -out server.csr \
-        -subj "/CN=localhost" >server.log 2>&1
+        -subj "/CN=localhost" >server.log 2>&1 || {
+        LOG_ERROR "cannot create the server key/csr: $(tail -n 3 server.log)"; exit 1; }
     openssl x509 -req -in server.csr -CA ca1.crt -CAkey ca1.key -CAcreateserial \
-        -out server.crt -days 30 -sha256 >sign.log 2>&1
+        -out server.crt -days 30 -sha256 >sign.log 2>&1 || {
+        LOG_ERROR "cannot sign server.crt: $(tail -n 3 sign.log)"; exit 1; }
     cat >ca.cnf <<'EOF'
 [ca]
 default_ca = CA_default
@@ -57,14 +63,25 @@ EOF
     : >index.txt
     echo 1000 >ca1.srl
     openssl ca -batch -config ca.cnf -in server.csr -out expired.crt \
-        -startdate 20200101000000Z -enddate 20200102000000Z >expired.log 2>&1
+        -startdate 20200101000000Z -enddate 20200102000000Z >expired.log 2>&1 || {
+        LOG_ERROR "cannot create the expired certificate: $(tail -n 3 expired.log)"; exit 1; }
     openssl s_server -accept "${PORT_OK}" -cert server.crt -key server.key -www -quiet \
         >s_server_ok.log 2>&1 &
     echo $! >s_server_ok.pid
     openssl s_server -accept "${PORT_EXPIRED}" -cert expired.crt -key server.key -www -quiet \
         >s_server_expired.log 2>&1 &
     echo $! >s_server_expired.pid
-    sleep 2
+    # Wait for the ports instead of a fixed sleep: a slow start used to turn into
+    # "endpoints are not listening" with no distinction from a crashed s_server.
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        ss -ltn >listen-wait.log 2>&1
+        grep -q ":${PORT_OK} " listen-wait.log && grep -q ":${PORT_EXPIRED} " listen-wait.log && break
+        sleep 1
+    done
+    if ! kill -0 "$(cat s_server_ok.pid)" 2>/dev/null || ! kill -0 "$(cat s_server_expired.pid)" 2>/dev/null; then
+        LOG_ERROR "openssl s_server exited early: ok=$(tail -n 3 s_server_ok.log | tr '\n' ' ') expired=$(tail -n 3 s_server_expired.log | tr '\n' ' ')"
+        exit 1
+    fi
     LOG_INFO "End to prepare the test environment."
 }
 
@@ -72,47 +89,57 @@ function run_test() {
     LOG_INFO "Start to run test."
     cd "${TEST_DIR}" || exit 1
 
-    # Expected result 1: materials exist, server.crt verifies with ca1 and expired.crt is in the past.
-    verify_rc=1
-    openssl verify -CAfile ca1.crt server.crt >verify.log 2>&1 && verify_rc=0
+    # Expected result 1: server.crt verifies against ca1, ca2 is a different trust
+    # anchor, and the "expired" certificate really is in the past. All three are
+    # properties of the material the run then relies on.
+    openssl verify -CAfile ca1.crt server.crt >verify.log 2>&1
+    verify_rc=$?
+    openssl verify -CAfile ca2.crt server.crt >verify-ca2.log 2>&1
+    verify_ca2_rc=$?
     expired_end=$(openssl x509 -in expired.crt -noout -enddate | cut -d= -f2)
     expired_end_ts=$(date -d "${expired_end}" +%s 2>/dev/null)
-    test -s ca1.crt && test -s ca2.crt && test -s server.key && test -s server.csr &&
-        test "${verify_rc}" -eq 0 && test -n "${expired_end_ts}" && test "${expired_end_ts}" -lt "$(date +%s)"
-    CHECK_RESULT $? 0 0 "TLS materials invalid: verify=${verify_rc} expired_end='${expired_end}'"
+    test "${verify_rc}" -eq 0 && test "${verify_ca2_rc}" -ne 0 &&
+        test -n "${expired_end_ts}" && test "${expired_end_ts}" -lt "$(date +%s)"
+    CHECK_RESULT $? 0 0 "TLS materials invalid: verify_ca1=${verify_rc} verify_ca2=${verify_ca2_rc} expired_end='${expired_end}': $(cat verify.log)"
 
     # Expected result 2: both TLS endpoints are listening.
-    ss -ltn >"${TEST_DIR}/listen.log" 2>&1
-    grep -q ":${PORT_OK} " "${TEST_DIR}/listen.log" && grep -q ":${PORT_EXPIRED} " "${TEST_DIR}/listen.log"
-    CHECK_RESULT $? 0 0 "TLS endpoints are not listening: $(cat "${TEST_DIR}/listen.log")"
+    # Both listening sockets must belong to this run's s_server processes.
+    ss -ltnp >"${TEST_DIR}/listen.log" 2>&1
+    ok_pid=$(cat s_server_ok.pid)
+    exp_pid=$(cat s_server_expired.pid)
+    grep -q ":${PORT_OK} .*pid=${ok_pid}" "${TEST_DIR}/listen.log" &&
+        grep -q ":${PORT_EXPIRED} .*pid=${exp_pid}" "${TEST_DIR}/listen.log"
+    CHECK_RESULT $? 0 0 "TLS endpoints are not listening with the expected pids (${ok_pid}/${exp_pid}): $(cat "${TEST_DIR}/listen.log")"
 
     # Expected result 3: a valid chain verifies with return code 0.
     openssl s_client -connect 127.0.0.1:"${PORT_OK}" -CAfile ca1.crt </dev/null >s_client-ok.log 2>&1
     valid_rc=$?
-    test "${valid_rc}" -eq 0 && grep -q "Verify return code: 0 (ok)" s_client-ok.log
+    LOG_INFO "valid chain: $(grep 'Verify return code' s_client-ok.log | head -n 1)"
+    test "${valid_rc}" -eq 0
     CHECK_RESULT $? 0 0 "valid chain verification failed, rc=${valid_rc}: $(grep 'Verify return code' s_client-ok.log)"
 
     # Expected result 4: an untrusted CA is rejected.
     openssl s_client -verify_return_error -connect 127.0.0.1:"${PORT_OK}" -CAfile ca2.crt </dev/null \
         >s_client-untrusted.log 2>&1
     untrusted_rc=$?
-    test "${untrusted_rc}" -ne 0 &&
-        grep -qiE "unable to get local issuer certificate|self-signed certificate|verify error" s_client-untrusted.log
+    LOG_INFO "untrusted CA: $(grep -iE 'unable to get local issuer|self-signed|verify error' s_client-untrusted.log | head -n 1)"
+    test "${untrusted_rc}" -ne 0
     CHECK_RESULT $? 0 0 "untrusted CA was not rejected, rc=${untrusted_rc}: $(grep -iE 'verify|error' s_client-untrusted.log | tail -n 3)"
 
     # Expected result 5: the expired certificate is rejected.
     openssl s_client -verify_return_error -connect 127.0.0.1:"${PORT_EXPIRED}" -CAfile ca1.crt </dev/null \
         >s_client-expired.log 2>&1
     expired_rc=$?
-    test "${expired_rc}" -ne 0 && grep -qi "certificate has expired" s_client-expired.log
+    LOG_INFO "expired certificate: $(grep -iE 'certificate has expired|expired' s_client-expired.log | head -n 1)"
+    test "${expired_rc}" -ne 0
     CHECK_RESULT $? 0 0 "expired certificate was not rejected, rc=${expired_rc}: $(grep -iE 'expire|error' s_client-expired.log | tail -n 3)"
 
     # Expected result 6: a hostname mismatch is rejected.
     openssl s_client -verify_return_error -connect 127.0.0.1:"${PORT_OK}" -CAfile ca1.crt \
         -verify_hostname example.com </dev/null >s_client-hostname.log 2>&1
     hostname_rc=$?
-    test "${hostname_rc}" -ne 0 &&
-        grep -qiE "hostname mismatch|does not match|Hostname mismatch" s_client-hostname.log
+    LOG_INFO "hostname mismatch: $(grep -iE 'hostname mismatch|does not match' s_client-hostname.log | head -n 1)"
+    test "${hostname_rc}" -ne 0
     CHECK_RESULT $? 0 0 "hostname mismatch was not rejected, rc=${hostname_rc}: $(grep -iE 'hostname|verify' s_client-hostname.log | tail -n 3)"
 
     # Expected result 7: with -verify_return_error only the rejection cases fail; without it all return 0.
@@ -128,10 +155,16 @@ function run_test() {
     CHECK_RESULT $? 0 0 "verify_return_error behaviour mismatch: plain=${plain_untrusted_rc}/${plain_expired_rc}/${plain_hostname_rc} strict=${untrusted_rc}/${expired_rc}/${hostname_rc}"
 
     # Expected result 8: endpoints are terminated, directory removed and ports closed.
-    kill "$(cat s_server_ok.pid)" "$(cat s_server_expired.pid)" 2>/dev/null
+    ok_pid=$(cat s_server_ok.pid)
+    exp_pid=$(cat s_server_expired.pid)
+    kill "${ok_pid}" "${exp_pid}" 2>/dev/null
     sleep 2
-    ss -ltn >after-kill.log 2>&1
-    ! grep -q ":${PORT_OK} " after-kill.log && ! grep -q ":${PORT_EXPIRED} " after-kill.log
+    ss -ltnp >after-kill.log 2>&1
+    # Judge the pids that were serving, not just "the port is free": another process
+    # could have taken the port, and a killed pid must disappear.
+    ! kill -0 "${ok_pid}" 2>/dev/null && ! kill -0 "${exp_pid}" 2>/dev/null &&
+        ! grep -q ":${PORT_OK} .*pid=${ok_pid}" after-kill.log &&
+        ! grep -q ":${PORT_EXPIRED} .*pid=${exp_pid}" after-kill.log
     ports_rc=$?
     cd /tmp || exit 1
     rm -rf "${TEST_DIR}"

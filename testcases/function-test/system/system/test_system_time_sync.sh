@@ -23,13 +23,18 @@ source "${OET_PATH}/libs/locallibs/common_lib.sh"
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
+    TEST_DIR="/tmp/oe_test_system_time_sync"
+    rm -rf "${TEST_DIR}"
+    mkdir -p "${TEST_DIR}"
     if ! command -v systemctl >/dev/null 2>&1; then
-        LOG_WARN "skip: systemctl is not available, systemd is required"
-        exit 255
+        LOG_ERROR "systemctl is not available, systemd is required by this case"
+        exit 1
     fi
+    # A time-sync service that is installed but not enabled is exactly the
+    # configuration defect this case looks for, so it is red, not a skip.
     if ! systemctl is-enabled systemd-timesyncd >/dev/null 2>&1 && ! systemctl is-enabled chronyd >/dev/null 2>&1; then
-        LOG_WARN "skip: neither systemd-timesyncd nor chronyd is installed/enabled"
-        exit 255
+        LOG_ERROR "neither systemd-timesyncd nor chronyd is installed/enabled: time synchronisation is not configured"
+        exit 1
     fi
     LOG_INFO "End to prepare the test environment."
 }
@@ -59,23 +64,32 @@ function run_test() {
 
     # Expected result 3a: timedatectl reports NTPSynchronized=yes for timesyncd.
     if [ "${timesyncd_on}" -eq 1 ]; then
-        timedatectl_status=$(timedatectl show 2>/dev/null)
-        printf '%s\n' "${timedatectl_status}" | grep -q "^NTPSynchronized=yes$"
-        CHECK_RESULT $? 0 0 "timedatectl show does not report NTPSynchronized=yes: ${timedatectl_status}"
+        timedatectl_status=$(timedatectl show 2>"${TEST_DIR}/timedatectl.err")
+        timedatectl_rc=$?
+        test "${timedatectl_rc}" -eq 0 &&
+            printf '%s\n' "${timedatectl_status}" | grep -q "^NTPSynchronized=yes$"
+        CHECK_RESULT $? 0 0 "timedatectl show does not report NTPSynchronized=yes (rc=${timedatectl_rc}): ${timedatectl_status} $(cat "${TEST_DIR}/timedatectl.err")"
     fi
 
-    # Expected result 3b: chronyc tracking reports Leap status Normal.
+    # Expected result 3b: chronyc reports a synchronised tracking state.
     if [ "${chrony_on}" -eq 1 ]; then
         chronyc_tracking=$(chronyc tracking 2>&1)
+        chronyc_rc=$?
         printf '%s\n' "${chronyc_tracking}" | grep -qE "Leap status[[:space:]]*:[[:space:]]*Normal"
-        CHECK_RESULT $? 0 0 "chronyc tracking does not report Leap status Normal: ${chronyc_tracking}"
+        leap_ok=$?
+        LOG_INFO "chronyc tracking (rc=${chronyc_rc}): $(printf '%s\n' "${chronyc_tracking}" | head -n 4 | tr '\n' '|')"
+        # Verdict: chronyc itself succeeded and it reports a normal leap state.
+        test "${chronyc_rc}" -eq 0 && test "${leap_ok}" -eq 0
+        CHECK_RESULT $? 0 0 "chronyc tracking does not report Leap status Normal (rc=${chronyc_rc}): ${chronyc_tracking}"
     fi
     LOG_INFO "End to run test."
 }
 
 function post_test() {
     LOG_INFO "Start to restore the test environment."
+    rm -rf "${TEST_DIR}"
     DNF_REMOVE 1
+
     LOG_INFO "End to restore the test environment."
 }
 

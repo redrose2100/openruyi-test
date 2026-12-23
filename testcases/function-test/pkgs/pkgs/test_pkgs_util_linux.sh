@@ -36,17 +36,40 @@ function pre_test() {
     CHECK_RESULT "$(command -v column >/dev/null 2>&1; echo $?)" 0 0 "column is not available but this case uses it"
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}" "${MOUNT_TARGET}"
-    if [ -z "$(findmnt -t vfat -n -o TARGET 2>/dev/null)" ]; then
-        dd if=/dev/zero of="${TEST_DIR}/vfat.img" bs=1M count=16 >/dev/null 2>&1
-        mkfs.vfat "${TEST_DIR}/vfat.img" >/dev/null 2>&1
-        mkdir -p "${VFAT_MNT}"
-        VFAT_LOOP=$(losetup --find --show "${TEST_DIR}/vfat.img")
-        mount -t vfat "${VFAT_LOOP}" "${VFAT_MNT}"
-        touch "${TEST_DIR}/vfat_created"
+    # This case must judge vfat handling on a device it created itself. A vfat
+    # filesystem that the image already has mounted (ESP, boot partition, ...) would
+    # satisfy `findmnt -t vfat` without this case mounting anything, so the old
+    # "reuse an existing vfat mount" branch is gone: every step below is checked.
+    dd if=/dev/zero of="${TEST_DIR}/vfat.img" bs=1M count=16 >"${TEST_DIR}/dd.log" 2>&1
+    if [ $? -ne 0 ]; then
+        LOG_ERROR "cannot create the 16M image: $(tail -n 3 "${TEST_DIR}/dd.log")"
+        exit 1
     fi
-    if ! id -u "${TEST_USER}" >/dev/null 2>&1 || ! command -v runuser >/dev/null 2>&1; then
-        LOG_WARN "skip: user ${TEST_USER} or runuser is unavailable for the permission check"
-        exit 255
+    mkfs.vfat "${TEST_DIR}/vfat.img" >"${TEST_DIR}/mkfs-vfat.log" 2>&1
+    if [ $? -ne 0 ]; then
+        LOG_ERROR "mkfs.vfat failed on the test image: $(tail -n 3 "${TEST_DIR}/mkfs-vfat.log")"
+        exit 1
+    fi
+    mkdir -p "${VFAT_MNT}"
+    VFAT_LOOP=$(losetup --find --show "${TEST_DIR}/vfat.img" 2>"${TEST_DIR}/losetup.log")
+    if [ -z "${VFAT_LOOP}" ] || [ ! -b "${VFAT_LOOP}" ]; then
+        LOG_ERROR "losetup did not attach the test image: '${VFAT_LOOP}': $(cat "${TEST_DIR}/losetup.log")"
+        exit 1
+    fi
+    mount -t vfat "${VFAT_LOOP}" "${VFAT_MNT}" >"${TEST_DIR}/mount-vfat.log" 2>&1
+    if [ $? -ne 0 ]; then
+        LOG_ERROR "cannot mount the test vfat device ${VFAT_LOOP} on ${VFAT_MNT}: $(tail -n 3 "${TEST_DIR}/mount-vfat.log")"
+        exit 1
+    fi
+    touch "${TEST_DIR}/vfat_created"
+    if ! id -u "${TEST_USER}" >/dev/null 2>&1; then
+        # openruyi is the image's default user; its absence is a product defect.
+        LOG_ERROR "the default user ${TEST_USER} is missing: the permission check cannot run"
+        exit 1
+    fi
+    if ! command -v runuser >/dev/null 2>&1; then
+        LOG_ERROR "runuser is missing from util-linux, which this case tests"
+        exit 1
     fi
     LOG_INFO "End to prepare the test environment."
 }
@@ -75,11 +98,15 @@ function run_test() {
     CHECK_RESULT $? 0 0 "lscpu/lsblk/findmnt failed: ${lscpu_rc}/${lsblk_rc}/${findmnt_rc}"
 
     # Expected result 3: blkid lists device attributes and findmnt shows the vfat mount.
-    blkid >"${TEST_DIR}/blkid.log" 2>&1; blkid_rc=$?
-    findmnt -t vfat >"${TEST_DIR}/findmnt-vfat.log" 2>&1; vfat_rc=$?
-    test "${blkid_rc}" -eq 0 && grep -q "TYPE=" "${TEST_DIR}/blkid.log" && grep -q "UUID=" "${TEST_DIR}/blkid.log" &&
-        test "${vfat_rc}" -eq 0 && grep -q "vfat" "${TEST_DIR}/findmnt-vfat.log"
-    CHECK_RESULT $? 0 0 "blkid/findmnt vfat failed: ${blkid_rc}/${vfat_rc}"
+    vfat_type=$(blkid -s TYPE -o value "${VFAT_LOOP}" 2>"${TEST_DIR}/blkid.log"); blkid_rc=$?
+    vfat_uuid=$(blkid -s UUID -o value "${VFAT_LOOP}" 2>>"${TEST_DIR}/blkid.log")
+    findmnt -n -S "${VFAT_LOOP}" -o FSTYPE,TARGET >"${TEST_DIR}/findmnt-vfat.log" 2>&1; vfat_rc=$?
+    # findmnt is pinned to the loop device this case created, so a pre-existing
+    # vfat mount elsewhere on the image cannot satisfy this assertion.
+    test "${blkid_rc}" -eq 0 && test "${vfat_type}" = "vfat" && test -n "${vfat_uuid}" &&
+        test "${vfat_rc}" -eq 0 && grep -q "vfat" "${TEST_DIR}/findmnt-vfat.log" &&
+        grep -qF "${VFAT_MNT}" "${TEST_DIR}/findmnt-vfat.log"
+    CHECK_RESULT $? 0 0 "blkid/findmnt vfat failed on ${VFAT_LOOP}: type='${vfat_type}' uuid='${vfat_uuid}' rc=${blkid_rc}/${vfat_rc}: $(cat "${TEST_DIR}/findmnt-vfat.log")"
 
     # Expected result 4: hexdump, column and fallocate produce the expected output/allocation.
     printf 'abc\n' >"${TEST_DIR}/hex.txt"
@@ -95,30 +122,47 @@ function run_test() {
 
     # Expected result 5: the first flock succeeds and a second exclusive lock fails.
     lock_file="${TEST_DIR}/lockfile"
+    holder_ready="${TEST_DIR}/holder-ready"
     touch "${lock_file}"
+    rm -f "${holder_ready}"
     flock -n "${lock_file}" -c true
     first_lock_rc=$?
-    flock "${lock_file}" -c 'sleep 5' &
+    # The holder touches a marker only after it owns the lock, so the second attempt
+    # is not racing a fixed sleep.
+    flock "${lock_file}" -c "touch '${holder_ready}'; sleep 5" &
     holder_pid=$!
-    sleep 1
+    waited=0
+    while [ ! -e "${holder_ready}" ] && [ "${waited}" -lt 5 ]; do
+        sleep 0.2
+        waited=$((waited + 1))
+    done
     flock -n "${lock_file}" -c true
     second_lock_rc=$?
+    holder_started=0
+    [ -e "${holder_ready}" ] && holder_started=1
     wait "${holder_pid}" 2>/dev/null
-    test "${first_lock_rc}" -eq 0 && test "${second_lock_rc}" -ne 0
-    CHECK_RESULT $? 0 0 "flock exclusivity mismatch: first=${first_lock_rc} second=${second_lock_rc}"
+    test "${first_lock_rc}" -eq 0 && test "${holder_started}" -eq 1 && test "${second_lock_rc}" -ne 0
+    CHECK_RESULT $? 0 0 "flock exclusivity mismatch: first=${first_lock_rc} holder_started=${holder_started} second=${second_lock_rc}"
 
     # Expected result 6: the intent is "a non-root user cannot mount or umount".
     # The measured exit codes on this image are mount=32 and umount=1 (not 32 as
     # previously assumed), so the assertion judges rejection by non-zero plus the
     # absence of a mount, not by an exact code; the logs are recorded below.
+    # Positive control: root can mount on this very target, so a later non-zero
+    # mount from the restricted user means "privilege refused", not "bad target".
+    mount -t tmpfs tmpfs "${MOUNT_TARGET}" >"${TEST_DIR}/root-mount.log" 2>&1
+    root_mount_rc=$?
+    if [ "${root_mount_rc}" -eq 0 ]; then
+        umount "${MOUNT_TARGET}" >"${TEST_DIR}/root-umount.log" 2>&1
+    fi
     runuser -u "${TEST_USER}" -- mount -t tmpfs tmpfs "${MOUNT_TARGET}" >"${TEST_DIR}/mount.log" 2>&1
     mount_rc=$?
     runuser -u "${TEST_USER}" -- umount "${MOUNT_TARGET}" >"${TEST_DIR}/umount.log" 2>&1
     umount_rc=$?
     mounted_now=$(findmnt -n "${MOUNT_TARGET}" 2>/dev/null)
-    test -d "${MOUNT_TARGET}" &&
+    test "${root_mount_rc}" -eq 0 && test -d "${MOUNT_TARGET}" &&
         test "${mount_rc}" -ne 0 && test "${umount_rc}" -ne 0 && test -z "${mounted_now}"
-    CHECK_RESULT $? 0 0 "non-root mount/umount was not rejected: mount=${mount_rc} umount=${umount_rc} mounted='${mounted_now}'"
+    CHECK_RESULT $? 0 0 "non-root mount/umount was not rejected (root control rc=${root_mount_rc}): mount=${mount_rc} umount=${umount_rc} mounted='${mounted_now}'"
     LOG_INFO "runuser identity: $(runuser -u "${TEST_USER}" -- id 2>&1)"
     LOG_INFO "mount.log: $(cat "${TEST_DIR}/mount.log" 2>/dev/null)"
     LOG_INFO "umount.log: $(cat "${TEST_DIR}/umount.log" 2>/dev/null)"
@@ -149,9 +193,23 @@ function post_test() {
     fi
     rmdir "${VFAT_MNT}" >/dev/null 2>&1
     rmdir "${MOUNT_TARGET}" >/dev/null 2>&1
+    # Restore failures are failures: a loop device left attached or a mount left
+    # behind changes the machine for every later case.
+    restore_rc=0
+    if [ -n "${VFAT_LOOP:-}" ] && losetup "${VFAT_LOOP}" >/dev/null 2>&1; then
+        LOG_ERROR "loop device ${VFAT_LOOP} is still attached after cleanup"
+        restore_rc=1
+    fi
+    if mountpoint -q "${VFAT_MNT}" 2>/dev/null; then
+        LOG_ERROR "${VFAT_MNT} is still mounted after cleanup"
+        restore_rc=1
+    fi
     rm -rf "${TEST_DIR}" "${VFAT_MNT}" "${MOUNT_TARGET}"
     DNF_REMOVE 1
     LOG_INFO "End to restore the test environment."
+    if [ "${restore_rc}" -ne 0 ]; then
+        exit "${restore_rc}"
+    fi
 }
 
 main "$@"

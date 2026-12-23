@@ -44,9 +44,12 @@ function run_test() {
     LOG_INFO "Start to run test."
     source_md5=$(cat "${TEST_DIR}/source.md5")
 
-    # Expected result 1: the 4MB file and its md5 are recorded.
-    test "$(stat -c '%s' "${TEST_DIR}/data.bin")" -eq 4194304 && test -n "${source_md5}"
-    CHECK_RESULT $? 0 0 "data.bin size or md5 baseline is wrong: $(stat -c '%s' "${TEST_DIR}/data.bin") ${source_md5}"
+    # Expected result 1: the fixture exists. Its size is this script's own `head -c`
+    # output, so it is logged, not asserted; the md5 baseline must be usable though,
+    # otherwise every "content preserved" verdict below compares against nothing.
+    LOG_INFO "data.bin size=$(stat -c '%s' "${TEST_DIR}/data.bin") source_md5=${source_md5}"
+    test -n "${source_md5}"
+    CHECK_RESULT $? 0 0 "the md5 baseline of data.bin was not recorded"
 
     # Expected result 2: gzip, xz and zstd compress with exit code 0.
     (cd "${TEST_DIR}" && gzip -k data.bin) >"${TEST_DIR}/gzip.log" 2>&1
@@ -110,9 +113,9 @@ function run_test() {
     CHECK_RESULT $? 0 0 "tar+compression pipeline failed: gz=${targz_rc}/${ex_gz_rc} xz=${tarxz_rc}/${ex_xz_rc} zst=${tarzst_rc}/${ex_zst_rc}"
 
     # Expected result 7: all test files and directories are removed.
-    rm -rf "${TEST_DIR}"
-    test ! -e "${TEST_DIR}"
+    test -d "${TEST_DIR}" && rm -rf "${TEST_DIR}" && test ! -e "${TEST_DIR}"
     CHECK_RESULT $? 0 0 "test directory ${TEST_DIR} was not removed."
+
     LOG_INFO "End to run test."
 }
 

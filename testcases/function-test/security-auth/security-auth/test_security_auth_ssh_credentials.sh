@@ -35,17 +35,33 @@ function pre_test() {
     LOG_INFO "diff: $(command -v diff) $(diff --version | head -n 1)"
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}"
-    if [ "$(id -u)" -ne 0 ] || ! id -u "${TEST_USER}" >/dev/null 2>&1; then
-        LOG_WARN "skip: root and user ${TEST_USER} are required"
-        exit 255
+    if [ "$(id -u)" -ne 0 ]; then
+        # Non-root cannot prepare users or restart sshd; that is a failure of this
+        # run, not an environment verdict.
+        LOG_ERROR "this case must run as root; current uid=$(id -u)"
+        exit 1
+    fi
+    if ! id -u "${TEST_USER}" >/dev/null 2>&1; then
+        # openruyi is the image's default user; its absence is a product defect.
+        LOG_ERROR "the default user ${TEST_USER} is missing: the ssh credential checks cannot run"
+        exit 1
     fi
     systemctl start sshd >"${TEST_DIR}/sshd-start.log" 2>&1
-    if [ "$(systemctl is-active sshd 2>/dev/null)" != "active" ]; then
-        LOG_WARN "skip: sshd is not running: $(cat "${TEST_DIR}/sshd-start.log")"
-        exit 255
+    sshd_start_rc=$?
+    if [ "${sshd_start_rc}" -ne 0 ] || [ "$(systemctl is-active sshd 2>/dev/null)" != "active" ]; then
+        LOG_ERROR "openssh-server is installed but sshd did not become active (start rc=${sshd_start_rc}): $(tail -n 3 "${TEST_DIR}/sshd-start.log" | tr '\n' ' ')"
+        exit 1
     fi
     grep -E "^${TEST_USER}:" /etc/shadow >"${TEST_DIR}/shadow.bak"
+    if [ ! -s "${TEST_DIR}/shadow.bak" ]; then
+        LOG_ERROR "cannot snapshot the shadow entry of ${TEST_USER}"
+        exit 1
+    fi
     echo "${TEST_USER}:${TEST_PASS}" | chpasswd
+    if [ $? -ne 0 ]; then
+        LOG_ERROR "chpasswd failed for ${TEST_USER}"
+        exit 1
+    fi
     USER_HOME=$(getent passwd "${TEST_USER}" | cut -d: -f6)
     mkdir -p "${USER_HOME}/.ssh"
     touch "${USER_HOME}/.ssh/authorized_keys"
@@ -59,7 +75,8 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start to run test."
     authorized_keys="${USER_HOME}/.ssh/authorized_keys"
-    sshd_config=$(sshd -T 2>/dev/null)
+    sshd_config=$(sshd -T 2>"${TEST_DIR}/sshd-T.err")
+    sshd_t_rc=$?
 
     # Expected result 1: password/pubkey auth enabled, root key-only, MaxAuthTries 6.
     # `sshd -T` prints the keyword in its own CamelCase (179: `MaxAuthTries 6`,
@@ -67,11 +84,12 @@ function run_test() {
     # whole match is case-insensitive, not just the key side. The diagnostic grep
     # gets the same flag: without it the message was an empty `sshd policy
     # mismatch: ` on exactly the run that failed.
-    printf '%s\n' "${sshd_config}" | grep -qxi "passwordauthentication yes" &&
+    test "${sshd_t_rc}" -eq 0 &&
+        printf '%s\n' "${sshd_config}" | grep -qxi "passwordauthentication yes" &&
         printf '%s\n' "${sshd_config}" | grep -qxi "pubkeyauthentication yes" &&
         printf '%s\n' "${sshd_config}" | grep -qxiE "permitrootlogin (prohibit-password|without-password)" &&
         printf '%s\n' "${sshd_config}" | grep -qxi "maxauthtries 6"
-    CHECK_RESULT $? 0 0 "sshd policy mismatch: $(printf '%s\n' "${sshd_config}" | grep -iE 'passwordauthentication|pubkeyauthentication|permitrootlogin|maxauthtries')"
+    CHECK_RESULT $? 0 0 "sshd policy mismatch (sshd -T rc=${sshd_t_rc}): $(printf '%s\n' "${sshd_config}" | grep -iE 'passwordauthentication|pubkeyauthentication|permitrootlogin|maxauthtries')"
 
     # Expected result 2: a valid password logs in and whoami is openruyi.
     login_name=$(sshpass -p "${TEST_PASS}" ssh ${SSH_OPTS} "${TEST_USER}@127.0.0.1" whoami 2>"${TEST_DIR}/valid.log")
@@ -120,9 +138,12 @@ function run_test() {
     # same path with the real host key (keyscan output as known_hosts) proves the
     # failure above is verification, not a dead sshd or a filtered port: it must
     # come back with rc=0.
-    ssh-keyscan 127.0.0.1 >"${TEST_DIR}/keyscan.log" 2>/dev/null
+    ssh-keyscan 127.0.0.1 >"${TEST_DIR}/keyscan.log" 2>"${TEST_DIR}/keyscan.err"
+    keyscan_rc=$?
     host_line=$(awk 'NR==1 {print $1" "$2}' "${TEST_DIR}/keyscan.log")
     host_type=$(awk 'NR==1 {print $2}' "${TEST_DIR}/keyscan.log")
+    test "${keyscan_rc}" -eq 0 && test -n "${host_line}" && test -n "${host_type}"
+    CHECK_RESULT $? 0 0 "ssh-keyscan did not return the host key, the tampered-host-key check has no baseline (rc=${keyscan_rc}): $(cat "${TEST_DIR}/keyscan.err")"
     ssh-keygen -t "${host_type}" -N '' -f "${TEST_DIR}/fakehost" >/dev/null 2>&1
     fake_key=$(awk '{print $2}' "${TEST_DIR}/fakehost.pub")
     printf '%s %s\n' "${host_line}" "${fake_key}" >"${TEST_DIR}/known_hosts_test"

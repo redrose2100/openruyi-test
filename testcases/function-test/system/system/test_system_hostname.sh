@@ -27,12 +27,19 @@ NEW_HOSTNAME="ruyi-hostname-test"
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     if [ "$(id -u)" -ne 0 ]; then
-        LOG_WARN "skip: this case must run as root to modify the hostname"
-        exit 255
+        # Without root hostnamectl can only fail; that is a failure of the run, not
+        # an environment verdict.
+        LOG_ERROR "this case must run as root to modify the hostname; current uid=$(id -u)"
+        exit 1
     fi
     rm -rf /tmp/oe_test_system_hostname
     mkdir -p /tmp/oe_test_system_hostname
     ORIGINAL_HOSTNAME=$(hostname)
+    if [ -z "${ORIGINAL_HOSTNAME}" ]; then
+        LOG_ERROR "cannot read the current hostname, the restore target is unknown"
+        exit 1
+    fi
+
     printf '%s\n' "${ORIGINAL_HOSTNAME}" >/tmp/oe_test_system_hostname/original_hostname
     cp -f "${HOSTNAME_FILE}" /tmp/oe_test_system_hostname/hostname.bak
     LOG_INFO "End to prepare the test environment."

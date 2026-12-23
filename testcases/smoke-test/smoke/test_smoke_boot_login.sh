@@ -47,14 +47,22 @@ function run_test() {
     test -n "${login_name}" && test "$(id -un)" = "${login_name}"
     CHECK_RESULT $? 0 0 "no valid login session was detected."
 
-    # Expected result 3: echo/date/uname/ls/whoami all return expected output and 0.
-    {
-        echo hello | grep -qx hello &&
-            date +%Y >/dev/null &&
-            uname -s | grep -q "Linux" &&
-            ls / >/dev/null &&
-            whoami | grep -qx "${login_name}"
-    } >"${TEST_DIR}/basic.log" 2>&1
+    # Expected result 3: echo/date/uname/ls/whoami all work. Each command is checked
+    # by its exit status and, where it produces data, by the data itself.
+    echo_ok=0
+    [ "$(echo hello)" = "hello" ] && echo_ok=1
+    date_year=$(date +%Y 2>>"${TEST_DIR}/basic.log")
+    date_rc=$?
+    uname_out=$(uname -s 2>>"${TEST_DIR}/basic.log")
+    uname_rc=$?
+    ls_rc=0
+    ls / >/dev/null 2>>"${TEST_DIR}/basic.log" || ls_rc=$?
+    whoami_out=$(whoami 2>>"${TEST_DIR}/basic.log")
+    whoami_rc=$?
+    LOG_INFO "basic commands: echo_ok=${echo_ok} date='${date_year}'(${date_rc}) uname='${uname_out}'(${uname_rc}) ls_rc=${ls_rc} whoami='${whoami_out}'(${whoami_rc})"
+    test "${echo_ok}" -eq 1 && test "${date_rc}" -eq 0 && test -n "${date_year}" &&
+        test "${uname_rc}" -eq 0 && test -n "${uname_out}" &&
+        test "${ls_rc}" -eq 0 && test "${whoami_rc}" -eq 0 && test "${whoami_out}" = "${login_name}"
     CHECK_RESULT $? 0 0 "one of echo/date/uname/ls/whoami failed: $(cat "${TEST_DIR}/basic.log")"
 
     # Expected result 4: journal of this boot is non-empty and its newest entry is current.

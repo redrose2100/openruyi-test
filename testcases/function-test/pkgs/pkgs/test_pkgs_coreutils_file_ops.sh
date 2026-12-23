@@ -30,9 +30,14 @@ function pre_test() {
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}"
     chmod 755 "${TEST_DIR}"
-    if ! id -u "${TEST_USER}" >/dev/null 2>&1 || ! command -v runuser >/dev/null 2>&1; then
-        LOG_WARN "skip: user ${TEST_USER} or runuser is unavailable for the permission check"
-        exit 255
+    if ! id -u "${TEST_USER}" >/dev/null 2>&1; then
+        # openruyi is the image's default user; its absence is a product defect.
+        LOG_ERROR "the default user ${TEST_USER} is missing: the permission check cannot run"
+        exit 1
+    fi
+    if ! command -v runuser >/dev/null 2>&1; then
+        LOG_ERROR "runuser is not available to execute commands as ${TEST_USER}"
+        exit 1
     fi
     LOG_INFO "End to prepare the test environment."
 }
@@ -72,14 +77,17 @@ function run_test() {
     chown "${TEST_USER}" "${TEST_DIR}/userhome"
     runuser -u "${TEST_USER}" -- rm -f "${work}/rootonly/rootfile" >"${TEST_DIR}/rm-denied.log" 2>&1
     rm_rc=$?
-    test "${rm_rc}" -ne 0 && grep -qi "Permission denied" "${TEST_DIR}/rm-denied.log" &&
+    LOG_INFO "rm denial diagnostic: $(grep -mi 'permission denied' "${TEST_DIR}/rm-denied.log" | head -n 1)"
+    # The verdict is "non-zero exit and the file survived"; the wording is recorded
+    # only, because rm's message is localised.
+    test "${rm_rc}" -ne 0 &&
         test -f "${work}/rootonly/rootfile" && test "$(stat -c '%U' "${work}/rootonly/rootfile")" = "root"
     CHECK_RESULT $? 0 0 "root-owned file removal was not denied, rc=${rm_rc}: $(cat "${TEST_DIR}/rm-denied.log")"
 
     # Expected result 4: the test directory is removed without leftovers.
-    rm -rf "${TEST_DIR}"
-    test ! -e "${TEST_DIR}"
+    test -d "${TEST_DIR}" && rm -rf "${TEST_DIR}" && test ! -e "${TEST_DIR}"
     CHECK_RESULT $? 0 0 "test directory ${TEST_DIR} was not removed."
+
     LOG_INFO "End to run test."
 }
 
