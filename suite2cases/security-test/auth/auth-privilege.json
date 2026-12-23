@@ -1,0 +1,31 @@
+{
+    "path": "$OET_PATH/testcases/security-test/auth/auth-privilege",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_auth_privilege_01_sudoers_wide_grants"
+        },
+        {
+            "name": "test_auth_privilege_02_sudoers_mode"
+        },
+        {
+            "name": "test_auth_privilege_03_sudoers_d_mode"
+        },
+        {
+            "name": "test_auth_privilege_04_visudo_syntax"
+        },
+        {
+            "name": "test_auth_privilege_05_su_wheel_restricted"
+        },
+        {
+            "name": "test_auth_privilege_06_pkexec_polkit"
+        },
+        {
+            "name": "test_auth_privilege_07_sudo_logging"
+        },
+        {
+            "name": "test_auth_privilege_08_no_world_writable_etc"
+        }
+    ]
+}

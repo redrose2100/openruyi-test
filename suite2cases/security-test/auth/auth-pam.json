@@ -1,0 +1,37 @@
+{
+    "path": "$OET_PATH/testcases/security-test/auth/auth-pam",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_auth_pam_01_faillock_effective"
+        },
+        {
+            "name": "test_auth_pam_02_pwquality_minlen"
+        },
+        {
+            "name": "test_auth_pam_03_pwquality_minclass"
+        },
+        {
+            "name": "test_auth_pam_04_pwhistory_reuse"
+        },
+        {
+            "name": "test_auth_pam_05_login_defs_encrypt_method"
+        },
+        {
+            "name": "test_auth_pam_06_stack_order"
+        },
+        {
+            "name": "test_auth_pam_07_pam_unix_no_nullok"
+        },
+        {
+            "name": "test_auth_pam_08_pam_limits"
+        },
+        {
+            "name": "test_auth_pam_09_pam_rootok_baseline"
+        },
+        {
+            "name": "test_auth_pam_10_faillock_tally2_exclusive"
+        }
+    ]
+}

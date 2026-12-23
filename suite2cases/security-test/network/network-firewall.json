@@ -1,0 +1,25 @@
+{
+    "path": "$OET_PATH/testcases/security-test/network/network-firewall",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_network_firewall_01_default_deny"
+        },
+        {
+            "name": "test_network_firewall_02_listen_baseline"
+        },
+        {
+            "name": "test_network_firewall_03_no_legacy_cleartext"
+        },
+        {
+            "name": "test_network_firewall_04_ip_forward"
+        },
+        {
+            "name": "test_network_firewall_05_icmp_redirects"
+        },
+        {
+            "name": "test_network_firewall_06_conntrack_max"
+        }
+    ]
+}

@@ -1,0 +1,24 @@
+# pam_rootok.so allowlist baseline for TC-SEC-AP-09 (auth-pam).
+#
+# pam_rootok.so 让 root 免密通过某个 PAM 服务。这本身不是缺陷，但它只允许出现在
+# "只有 root 能做的动作"对应的 root 专属服务里。出现在共用认证栈（system-auth /
+# password-auth）或远程登录服务（sshd / login）里，等于把"root 免密"扩散到了
+# 其他账号的认证路径上，属于滥用。
+#
+# 断言口径：/etc/pam.d/* 的非注释行里出现 pam_rootok.so 的服务名（basename）
+# 必须全部在本文件内 —— 实际 ⊆ 基线。机器上少几项不判红（收紧不是回退），
+# 多出基线外的服务判红。与 SUID / file-capabilities 基线同一口径。
+#
+# 条目是 /etc/pam.d 的服务名，一行一个。本清单是 RHEL 系（含 openRuyi）按设计的
+# root 专属服务集合，不是某次运行的全量清单；换镜像后如需复核，用：
+#   bash test_auth_pam_09_pam_rootok_baseline.sh --collect
+# 采数输出原样替换本文件的数据段，并同步 entries=。
+# image="openRuyi 26.11 riscv64" command="grep -l pam_rootok.so /etc/pam.d/*" entries=8
+chfn
+chsh
+runuser
+runuser-l
+su
+su-l
+sudo
+sudo-i

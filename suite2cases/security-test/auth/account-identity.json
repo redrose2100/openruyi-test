@@ -1,0 +1,37 @@
+{
+    "path": "$OET_PATH/testcases/security-test/auth/account-identity",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_account_identity_01_empty_password"
+        },
+        {
+            "name": "test_account_identity_02_duplicate_uid0"
+        },
+        {
+            "name": "test_account_identity_03_login_shell_listed"
+        },
+        {
+            "name": "test_account_identity_04_pass_max_days"
+        },
+        {
+            "name": "test_account_identity_05_pass_min_days"
+        },
+        {
+            "name": "test_account_identity_06_pass_warn_age"
+        },
+        {
+            "name": "test_account_identity_07_system_account_shell"
+        },
+        {
+            "name": "test_account_identity_08_weak_password_rejected"
+        },
+        {
+            "name": "test_account_identity_09_hash_algorithm"
+        },
+        {
+            "name": "test_account_identity_10_shadow_field_count"
+        }
+    ]
+}

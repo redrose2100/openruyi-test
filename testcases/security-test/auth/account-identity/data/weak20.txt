@@ -1,0 +1,23 @@
+# 弱口令字典：20 条业界最常见的弱口令（Top-1000 列表的高频项 + 厂商默认值形状）。
+# 使用时逐行喂给 `chpasswd`，每一条都必须被口令质量策略拒绝。
+# 约束：不含冒号、空白、反斜杠与引号，避免 chpasswd 的行格式被拆坏。
+123456
+password
+12345678
+qwerty
+123456789
+12345
+111111
+1234567
+sunshine
+qwerty123
+iloveyou
+princess
+admin
+welcome
+666666
+abc123
+password1
+123123
+letmein
+P@ssw0rd

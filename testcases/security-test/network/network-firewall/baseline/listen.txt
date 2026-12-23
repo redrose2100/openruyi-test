@@ -1,0 +1,17 @@
+# 监听面基线 for TC-SEC-NF-02 (network-firewall)。
+#
+# 口径：`ss -lntupH` 的 (proto, local_port) 集合，只比协议与端口、不比绑定地址，
+# 去重后按 LC_ALL=C 排序。归一化在用例脚本里做，采数与运行用同一套。
+# 断言指向：实际 ⊆ 基线（新增端口才红；机器少监听不红，例如静态地址下没有 DHCP 客户端）。
+#
+# image="openRuyi 26.11 riscv64" command="ss -lntupH" entries=6
+# 采数来源：openRuyi 26.11 客户机实机 lsof/ss 观测（sshd:22、systemd-resolved:53/5355、
+# NetworkManager DHCP 客户端 udp/68）。换镜像后用
+#   bash test_network_firewall_02_listen_baseline.sh --collect
+# 输出原样替换数据段，并同步 entries=。
+tcp 22
+tcp 53
+tcp 5355
+udp 53
+udp 68
+udp 5355
