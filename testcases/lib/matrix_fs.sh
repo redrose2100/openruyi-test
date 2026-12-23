@@ -120,7 +120,7 @@ function matrix_fs_prepare() {
     fi
 
     tool=$(matrix_mkfs_cmd "${type}")
-    matrix_require_tools "${tool}" mount umount losetup findmnt truncate
+    matrix_require_tools "${tool}" mount umount losetup findmnt truncate blkid mountpoint md5sum stat df dd sync wc
     matrix_load_loop_module
     tmp_disk "${size}" "${tag}" || {
         LOG_ERROR "Precondition failed: cannot create ${size} image for ${type}"
@@ -155,7 +155,7 @@ function matrix_pick_fs_prepare() {
         LOG_ERROR "Precondition failed: cannot snapshot mount table or loop devices"
         exit 1
     fi
-    matrix_require_tools mount umount losetup findmnt truncate
+    matrix_require_tools mount umount losetup findmnt truncate blkid mountpoint md5sum stat df dd sync wc
     matrix_load_loop_module
     tmp_disk "${size}" "${tag}" || {
         LOG_ERROR "Precondition failed: cannot create ${size} image"

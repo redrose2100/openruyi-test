@@ -57,7 +57,7 @@ function cgroup_require_version() {
 function cgroup_prepare() {
     local name=$1 controller=${2-}
     TEST_DIR=${TEST_DIR:-/tmp/ft_matrix_cgroup}
-    matrix_require_tools lsblk systemctl
+    matrix_require_tools lsblk systemctl awk grep date seq
     mkdir -p "${TEST_DIR}"
     if ! snapshot_cgroup_children "${CGROUP_ROOT}"; then
         LOG_ERROR "Precondition failed: cannot snapshot ${CGROUP_ROOT}"

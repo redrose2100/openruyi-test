@@ -34,7 +34,7 @@ function matrix_pkg_for_tool() {
     mkfs.ext4 | e2fsck | e2label | resize2fs | tune2fs | dumpe2fs | badblocks) printf '%s' e2fsprogs ;;
     mkfs.vfat | fsck.fat | fatlabel) printf '%s' dosfstools ;;
     quotacheck | quotaon | quotaoff | setquota | repquota | quota) printf '%s' quota ;;
-    findmnt | losetup | blkid | lsblk | mount | umount | runuser | wipefs) printf '%s' util-linux ;;
+    findmnt | losetup | blkid | lsblk | mount | umount | mountpoint | runuser | wipefs) printf '%s' util-linux ;;
     modprobe) printf '%s' kmod ;;
     python3) printf '%s' python3 ;;
     systemctl | systemd-run) printf '%s' systemd ;;
@@ -43,7 +43,7 @@ function matrix_pkg_for_tool() {
     sed) printf '%s' sed ;;
     bash) printf '%s' bash ;;
     useradd | userdel | groupadd | groupdel) printf '%s' shadow-utils ;;
-    truncate | sleep | cat | md5sum | dd | stat | date | seq | wc | head | tail | tr | cut | sort | uniq | rm | mkdir | mktemp | ls) printf '%s' coreutils ;;
+    truncate | sleep | cat | md5sum | dd | stat | date | seq | wc | head | tail | tr | cut | sort | uniq | rm | mkdir | mktemp | ls | df | sync | dirname | readlink) printf '%s' coreutils ;;
     *) printf '' ;;
     esac
 }

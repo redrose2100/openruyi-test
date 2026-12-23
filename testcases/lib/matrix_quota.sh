@@ -31,7 +31,7 @@ function quota_prepare() {
     QUOTA_FS=${fs}
     TEST_DIR=${TEST_DIR:-/tmp/ft_matrix_quota_${tag}}
     mkdir -p "${TEST_DIR}"
-    matrix_require_tools mount umount findmnt losetup truncate runuser useradd userdel
+    matrix_require_tools mount umount findmnt losetup truncate mountpoint runuser useradd userdel stat md5sum dd sync awk grep
     if [ "${fs}" = "tmpfs" ]; then
         matrix_require_tools quotaon setquota repquota quota
         MATRIX_TYPE=tmpfs

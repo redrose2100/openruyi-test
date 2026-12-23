@@ -31,7 +31,7 @@ function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     require_root
     cgroup_detect_version >/dev/null
-    cgroup_require_version 2; cgroup_prepare "${CG_NAME}" memory; cgroup_temp_unit_start "ft_matrix_unit_09"
+    cgroup_require_version 2; matrix_require_tools python3; cgroup_prepare "${CG_NAME}" memory; cgroup_temp_unit_start "ft_matrix_unit_09"
     LOG_INFO "End to prepare the test environment."
 }
 
