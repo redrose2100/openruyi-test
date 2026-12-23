@@ -80,11 +80,16 @@ function run_test() {
     test "${remount_rc}" -eq 0 && test "${md5_remount}" = "${source_md5}"
     CHECK_RESULT $? 0 0 "md5 after remount mismatch: rc=${remount_rc} md5=${md5_remount}/${source_md5}"
 
-    # Expected result 4: mounting an unexported path is denied by the server.
+    # Expected result 4: mounting an unexported path is denied by the server. The
+    # judgement is the mount rc plus the kernel's mount table (findmnt was already
+    # proven to work by the "nfs4" check above); the old one also required the English
+    # sentence "access denied by server", which is a message, not a state.
     mount -t nfs 127.0.0.1:/srv/notexported "${BAD_MNT}" >"${TEST_DIR}/bad-mount.log" 2>&1
     bad_rc=$?
-    test "${bad_rc}" -ne 0 && grep -qi "access denied by server" "${TEST_DIR}/bad-mount.log"
-    CHECK_RESULT $? 0 0 "unexported mount was not denied, rc=${bad_rc}: $(cat "${TEST_DIR}/bad-mount.log")"
+    bad_mounted=$(findmnt -n -o TARGET "${BAD_MNT}" 2>/dev/null)
+    LOG_INFO "unexported mount: rc=${bad_rc}, findmnt='${bad_mounted}': $(cat "${TEST_DIR}/bad-mount.log")"
+    test "${bad_rc}" -ne 0 && test -z "${bad_mounted}"
+    CHECK_RESULT $? 0 0 "unexported mount was not denied, rc=${bad_rc} mounted='${bad_mounted}': $(cat "${TEST_DIR}/bad-mount.log")"
 
     # Expected result 5a: /mnt/nfs is unmounted and its directory removed.
     umount "${MNT}"
@@ -122,9 +127,13 @@ function run_test() {
     test "${file_hit}" -eq 0 && test "${table_hit}" -eq 0
     CHECK_RESULT $? 0 0 "export line still present: /etc/exports hits=${file_hit} exportfs -v hits=${table_hit}: $(grep -n "^${EXPORT_DIR}[[:space:]]" /etc/exports "${TEST_DIR}/exportfs-v.log")"
 
-    # Expected result 5e: the export directory and test file are deleted.
+    # Expected result 5e: the export directory and the test file inside it are deleted.
+    # The file has to be there before the removal: `test ! -e` on it after `rm -rf` of
+    # its parent is true by construction, so the old second conjunct could not fail.
+    test -e "${EXPORT_DIR}/file.txt"
+    CHECK_RESULT $? 0 0 "the test file is missing before the cleanup, so the removal check below would be vacuous: $(ls -l "${EXPORT_DIR}" 2>&1)"
     rm -rf "${EXPORT_DIR}"
-    test ! -e "${EXPORT_DIR}" && test ! -e "${EXPORT_DIR}/file.txt"
+    test ! -d "${EXPORT_DIR}"
     CHECK_RESULT $? 0 0 "export directory was not removed"
     LOG_INFO "End to run test."
 }

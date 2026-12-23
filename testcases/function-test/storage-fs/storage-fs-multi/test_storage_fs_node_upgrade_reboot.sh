@@ -196,6 +196,11 @@ function run_test() {
 
     kernel_pkgs_before=$(node_cmd "rpm -q --qf '%{VERSION}-%{RELEASE}\n' linux | sort -V")
     kernel_newest_before=$(newest_kernel "${kernel_pkgs_before}")
+    # The whole installed package set before the upgrade: the "something really moved"
+    # judgement after it needs a baseline to diff against.
+    pkgset_before=$(node_cmd "rpm -qa --qf '%{NAME}-%{VERSION}-%{RELEASE}\n' | LC_ALL=C sort")
+    printf '%s\n' "${pkgset_before}" >"${TEST_DIR}/pkgs-before.txt"
+    pkgs_before=$(awk 'NF' "${TEST_DIR}/pkgs-before.txt" | wc -l)
     boot_id_before=$(node_boot_id)
     test -n "${running_before}" && test -n "${boot_id_before}" && printf '%s' "${kernel_newest_before}" | grep -qE '^[0-9]'
     CHECK_RESULT $? 0 0 "node2 returned no usable kernel package/boot id before the upgrade: rpm_kernel='${kernel_pkgs_before}' uname_r='${running_before}' boot_id='${boot_id_before}'"
@@ -228,16 +233,23 @@ function run_test() {
     kernel_pkgs_after=$(node_cmd "rpm -q --qf '%{VERSION}-%{RELEASE}\n' linux | sort -V")
     kernel_newest_after=$(newest_kernel "${kernel_pkgs_after}")
     LOG_INFO "node2 after upgrade: kernel packages [$(printf '%s' "${kernel_pkgs_after}" | tr '\n' ' ')]"
+    # rc=0 only says dnf was happy: it also returns 0 when the repo has nothing newer,
+    # and the rest of this case then verifies a reboot of a node that was never
+    # upgraded. The installed NEVRA set is diffed instead - every package dnf moved
+    # shows up as a line on one side - so "Nothing to do" can no longer pass silently.
+    pkgset_after=$(node_cmd "rpm -qa --qf '%{NAME}-%{VERSION}-%{RELEASE}\n' | LC_ALL=C sort")
+    printf '%s\n' "${pkgset_after}" >"${TEST_DIR}/pkgs-after.txt"
+    pkgs_after=$(awk 'NF' "${TEST_DIR}/pkgs-after.txt" | wc -l)
+    pkg_delta=$(comm -3 "${TEST_DIR}/pkgs-before.txt" "${TEST_DIR}/pkgs-after.txt" | wc -l)
+    LOG_INFO "node2 package set: ${pkgs_before} packages before, ${pkgs_after} after, ${pkg_delta} differing lines"
+    test "${pkgs_before}" -gt 0 && test "${pkgs_after}" -gt 0 && test "${pkg_delta}" -gt 0
+    CHECK_RESULT $? 0 0 "node2 dnf upgrade returned rc=${upgrade_rc} but the installed package set did not change (before=${pkgs_before} after=${pkgs_after} differing=${pkg_delta}): the upgrade had nothing to do, so the reboot below would verify an un-upgraded node"
     if [ "${kernel_newest_after}" != "${kernel_newest_before}" ]; then
         kernel_upgraded=1
         LOG_INFO "node2 kernel package changed by the upgrade: ${kernel_newest_before} -> ${kernel_newest_after}"
     else
         kernel_upgraded=0
-        if grep -qiE 'Nothing to do|already.*up to date' "${TEST_DIR}/dnf-upgrade.log"; then
-            LOG_INFO "node2 is already up to date: dnf upgrade reported no work to do, kernel stays ${kernel_newest_before}"
-        else
-            LOG_INFO "node2 upgraded other packages but the kernel package did not change, kernel stays ${kernel_newest_before}"
-        fi
+        LOG_INFO "node2 other packages changed but the kernel package did not, kernel stays ${kernel_newest_before}"
     fi
 
     # node2 is rebooted here instead of through REMOTE_REBOOT: remote_reboot.py bounds its
@@ -261,7 +273,10 @@ function run_test() {
     kernel_pkgs_final=$(node_cmd "rpm -q --qf '%{VERSION}-%{RELEASE}\n' linux | sort -V")
     kernel_newest_final=$(newest_kernel "${kernel_pkgs_final}")
     LOG_INFO "node2 after reboot: running '${running_after}', boot_id '${boot_id_before}' -> '${boot_id_after}', kernel packages [$(printf '%s' "${kernel_pkgs_final}" | tr '\n' ' ')]"
-    same_kernel_build "${running_after}" "${kernel_newest_final}"
+    # Both operands must be real strings first: with rpm and uname both answering
+    # nothing, same_kernel_build compared "" with "" and passed.
+    test -n "${running_after}" && test -n "${kernel_newest_final}" &&
+        same_kernel_build "${running_after}" "${kernel_newest_final}"
     CHECK_RESULT $? 0 0 "node2 is not running the newest installed kernel after reboot: uname_r='${running_after}' newest='${kernel_newest_final}'"
 
     if [ "${kernel_upgraded}" -eq 1 ]; then

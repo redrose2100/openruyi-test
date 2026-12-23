@@ -82,14 +82,17 @@ function run_test() {
         test "${fs_m}" -ge $(( lv_i - tol )) && test "${fs_m}" -le $(( lv_i + 2 ))
     CHECK_RESULT $? 0 0 "initial LV filesystem mismatch: mount=${mount_rc} fs=${fs_m}M outside lv=${lv_i}M -${tol} .. +2, content='${content}'"
 
-    # Expected result 4a: lvextend+resize2fs report 1.00g.
+    # Expected result 4a: lvextend+resize2fs report 1024M. Judged in MB without a
+    # unit suffix: `lvs` default units and rounding are not a contract, so the old
+    # `test "${lv_size}" = "1.00g"` was both a unit pin and a formatter pin.
     lvextend -L 1024M "${LV}" >"${TEST_DIR}/lvextend.log" 2>&1
     extend_rc=$?
     resize2fs "${LV}" >"${TEST_DIR}/growfs.log" 2>&1
     growfs_rc=$?
-    lv_size=$(lvs --noheadings -o lv_size "${LV}" | tr -d ' ')
-    test "${extend_rc}" -eq 0 && test "${growfs_rc}" -eq 0 && test "${lv_size}" = "1.00g"
-    CHECK_RESULT $? 0 0 "LV extend mismatch: extend=${extend_rc} resize=${growfs_rc} size='${lv_size}'"
+    lv_size=$(lvs --noheadings -o lv_size --units m --nosuffix "${LV}" | tr -d ' ')
+    test "${extend_rc}" -eq 0 && test "${growfs_rc}" -eq 0 &&
+        awk -v s="${lv_size}" 'BEGIN{exit !(s >= 1022 && s <= 1026)}'
+    CHECK_RESULT $? 0 0 "LV extend mismatch: extend=${extend_rc} resize=${growfs_rc} size='${lv_size}'M, expected 1024M"
 
     # Expected result 4b: resize2fs fills the extended LV, so the baseline is the
     # LV size and df is judged as a range below it.
@@ -110,7 +113,13 @@ function run_test() {
     # read-only consistency check. lvs reports the logical size, which is what
     # lvreduce -L 512M pins, so it is judged against 512M +-2M.
     umount "${MNT}"
+    # The pre-shrink check must have passed: 0 = clean, 1 = errors corrected. The rc
+    # used to be thrown away, which is how a fs that e2fsck could not fix reached the
+    # shrink with only resize2fs' own rc left to speak for it.
     e2fsck -fy "${LV}" >"${TEST_DIR}/fsck.log" 2>&1
+    fsck_rc=$?
+    test "${fsck_rc}" -le 1
+    CHECK_RESULT $? 0 0 "e2fsck -fy before the shrink failed, rc=${fsck_rc}: $(tail -n 10 "${TEST_DIR}/fsck.log")"
     resize2fs "${LV}" "${FS_TARGET_SHRINK}M" >"${TEST_DIR}/shrinkfs.log" 2>&1
     shrinkfs_rc=$?
     lvreduce -L 512M -f "${LV}" >"${TEST_DIR}/lvreduce.log" 2>&1
@@ -153,13 +162,35 @@ function run_test() {
     test -z "${mounted_now}"
     CHECK_RESULT $? 0 0 "mount point ${MNT} is still mounted: ${mounted_now}"
 
-    # Expected result 6b: LV, VG and PV are all removed.
+    # Expected result 6b: LV, VG and PV are all removed. The positive control comes
+    # first: the same queries have to see the objects now, otherwise the empty output
+    # below only proves that pvs/vgs/lvs/dmsetup print nothing (a missing binary and
+    # a clean host look identical), which is exactly what the old one-liner did.
+    lv_seen_before=$(lvs --noheadings -o lv_name "${VG}" 2>/dev/null | tr -d ' ')
+    dm_seen_before=$(dmsetup ls 2>/dev/null | grep -c "${VG}")
+    test "${lv_seen_before}" = "${LV_NAME}" && test "${dm_seen_before}" -gt 0
+    CHECK_RESULT $? 0 0 "lvs/dmsetup do not see ${VG}/${LV_NAME} before the removal (lv='${lv_seen_before}' dm=${dm_seen_before}), so the removal check below would be vacuous"
     lvremove -f "${LV}" >"${TEST_DIR}/lvremove.log" 2>&1
+    lv_rm_rc=$?
     vgremove -f "${VG}" >"${TEST_DIR}/vgremove.log" 2>&1
+    vg_rm_rc=$?
     pvremove -f "${DEV}" >"${TEST_DIR}/pvremove.log" 2>&1
-    leftover="$(pvs --noheadings 2>/dev/null)$(vgs --noheadings 2>/dev/null)$(lvs --noheadings 2>/dev/null)$(dmsetup ls 2>/dev/null | grep "${VG}")"
-    test -z "${leftover}"
-    CHECK_RESULT $? 0 0 "LVM objects remain: '${leftover}'"
+    pv_rm_rc=$?
+    pvs_out=$(pvs --noheadings 2>/dev/null)
+    pvs_rc=$?
+    vgs_out=$(vgs --noheadings 2>/dev/null)
+    vgs_rc=$?
+    lvs_out=$(lvs --noheadings 2>/dev/null)
+    lvs_rc=$?
+    dmout=$(dmsetup ls 2>/dev/null)
+    dm_rc=$?
+    # dmsetup returns 1 on an empty table, which is "nothing left" and not an error;
+    # the positive control above already proved the binary works.
+    test "${lv_rm_rc}" -eq 0 && test "${vg_rm_rc}" -eq 0 && test "${pv_rm_rc}" -eq 0 &&
+        test "${pvs_rc}" -eq 0 && test "${vgs_rc}" -eq 0 && test "${lvs_rc}" -eq 0 &&
+        test "${dm_rc}" -le 1 && test -z "${pvs_out}${vgs_out}${lvs_out}" &&
+        ! printf '%s\n' "${dmout}" | grep -q "${VG}"
+    CHECK_RESULT $? 0 0 "LVM objects remain or an LVM tool failed: rm=${lv_rm_rc}/${vg_rm_rc}/${pv_rm_rc} query_rc=${pvs_rc}/${vgs_rc}/${lvs_rc}/${dm_rc} pvs='${pvs_out}' vgs='${vgs_out}' lvs='${lvs_out}' dm='${dmout}'"
 
     # Expected result 6c: the loop device is released.
     losetup -d "${DEV}"

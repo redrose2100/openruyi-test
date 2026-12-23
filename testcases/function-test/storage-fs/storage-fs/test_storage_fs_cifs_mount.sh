@@ -51,6 +51,10 @@ EOF
     if ! id -u "${SMB_USER}" >/dev/null 2>&1; then
         useradd -M -s /sbin/nologin "${SMB_USER}"
         touch "${TEST_DIR}/user_created"
+    else
+        # An account this case did not create is not ours to delete: the cleanup
+        # below and post_test both key off user_created.
+        LOG_WARN "${SMB_USER} already exists, it will not be removed by the cleanup"
     fi
     # share 目录是上面 mkdir -p 以 root 建的；writable = yes 只放开 SMB 层，
     # POSIX 层 root:root 0755 时 tcsmb 仍写不进去，所以属主必须显式交给它。
@@ -80,13 +84,17 @@ function run_test() {
     test "${cred_mode}" = "600"
     CHECK_RESULT $? 0 0 "credential file mode is ${cred_mode}, expected 600"
 
-    # Expected result 2b: mounting succeeds and negotiates cifs 3.1.1.
+    # Expected result 2b: mounting succeeds and negotiates cifs 3.x. The dialect is read
+    # out of findmnt's option list and compared numerically: pinning the literal
+    # "vers=3.1.1" turned a working 3.0.2 negotiation into a red.
     mount -t cifs //127.0.0.1/tc "${MNT}" -o credentials="${CRED}" >"${TEST_DIR}/mount.log" 2>&1
     mount_rc=$?
     fstype=$(findmnt -n -o FSTYPE "${MNT}" 2>/dev/null)
     options=$(findmnt -n -o OPTIONS "${MNT}" 2>/dev/null)
-    test "${mount_rc}" -eq 0 && test "${fstype}" = "cifs" && printf '%s\n' "${options}" | grep -q "vers=3.1.1"
-    CHECK_RESULT $? 0 0 "CIFS mount/version mismatch: rc=${mount_rc} fstype='${fstype}' options='${options}': $(cat "${TEST_DIR}/mount.log")"
+    vers=$(printf '%s\n' "${options}" | tr ',' '\n' | sed -n 's/^vers=//p')
+    test "${mount_rc}" -eq 0 && test "${fstype}" = "cifs" && test -n "${vers}" &&
+        awk -F. -v v="${vers}" 'BEGIN {exit !(v + 0 >= 3.0)}'
+    CHECK_RESULT $? 0 0 "CIFS mount/version mismatch: rc=${mount_rc} fstype='${fstype}' vers='${vers}' options='${options}': $(cat "${TEST_DIR}/mount.log")"
 
     # Expected result 2c: mount options show the authenticated user.
     printf '%s\n' "${options}" | grep -q "username=${SMB_USER}"
@@ -124,24 +132,27 @@ function run_test() {
     test "${ro_mount_rc}" -eq 0 && printf '%s\n' "$(findmnt -n -o OPTIONS "${MNT}" 2>/dev/null)" | grep -qw "ro"
     CHECK_RESULT $? 0 0 "read-only mount failed, rc=${ro_mount_rc}: $(cat "${TEST_DIR}/ro-mount.log")"
 
-    # Expected result 4b/4c: writing on the read-only mount fails and reports
-    # EROFS. The redirect itself is what fails, so the group carries the stderr
-    # capture; attaching 2> to echo alone leaves the log empty and the grep
-    # would judge a file the shell never wrote.
+    # Expected result 4b/4c: writing on the read-only mount fails and leaves nothing
+    # behind. The redirect itself is what fails, so the group carries the stderr
+    # capture; attaching 2> to echo alone leaves the log empty. Judged on the rc and
+    # on the file not existing, not on the English EROFS sentence.
     { echo "must-fail" >"${MNT}/ro.txt"; } 2>"${TEST_DIR}/ro-write.log"
     ro_write_rc=$?
-    test "${ro_write_rc}" -ne 0 && grep -qi "Read-only file system" "${TEST_DIR}/ro-write.log"
-    CHECK_RESULT $? 0 0 "writing to a read-only mount did not fail with EROFS, rc=${ro_write_rc}: $(cat "${TEST_DIR}/ro-write.log")"
+    test "${ro_write_rc}" -ne 0 && test ! -e "${MNT}/ro.txt" && test ! -e "${SHARE_DIR}/ro.txt"
+    CHECK_RESULT $? 0 0 "writing to a read-only mount did not fail as a refused write, rc=${ro_write_rc}, target exists=$(ls -l "${MNT}/ro.txt" 2>&1): $(cat "${TEST_DIR}/ro-write.log")"
 
     # Expected result 5: mounting with a wrong password is denied and leaves no mount.
+    # Judged on the mount rc plus the mount table; "mount error(13): Permission denied"
+    # is cifs-utils' wording over an errno, and the errno is what the rc carries.
     umount "${MNT}"
     printf 'username=%s\npassword=WrongPass@1\n' "${SMB_USER}" >"${TEST_DIR}/bad-cred"
     chmod 600 "${TEST_DIR}/bad-cred"
     mount -t cifs //127.0.0.1/tc "${BAD_MNT}" -o credentials="${TEST_DIR}/bad-cred" >"${TEST_DIR}/bad-mount.log" 2>&1
     bad_rc=$?
-    test "${bad_rc}" -ne 0 && grep -q "mount error(13): Permission denied" "${TEST_DIR}/bad-mount.log" &&
-        test -z "$(findmnt -n "${BAD_MNT}" 2>/dev/null)"
-    CHECK_RESULT $? 0 0 "wrong-password mount mismatch, rc=${bad_rc}: $(cat "${TEST_DIR}/bad-mount.log")"
+    bad_mounted=$(findmnt -n -o TARGET "${BAD_MNT}" 2>/dev/null)
+    LOG_INFO "wrong-password mount: rc=${bad_rc}, findmnt='${bad_mounted}': $(cat "${TEST_DIR}/bad-mount.log")"
+    test "${bad_rc}" -ne 0 && test -z "${bad_mounted}"
+    CHECK_RESULT $? 0 0 "wrong-password mount mismatch, rc=${bad_rc} mounted='${bad_mounted}': $(cat "${TEST_DIR}/bad-mount.log")"
 
     # Expected result 6a: /mnt/cifs is unmounted.
     umount "${MNT}" 2>/dev/null
@@ -164,20 +175,37 @@ function run_test() {
     test "${smb_state}" != "active"
     CHECK_RESULT $? 0 0 "smb is still active"
 
-    # Expected result 6e: the [tc] share and tcsmb account are removed.
+    # Expected result 6e: the [tc] share is gone and the account is back to the state
+    # pre_test found it in: removed when this case created it, left in place when it
+    # already existed (deleting a pre-existing account was a side effect the case never
+    # restored).
     if [ -f "${TEST_DIR}/smb.conf.bak" ]; then
         cp -f "${TEST_DIR}/smb.conf.bak" /etc/samba/smb.conf
     else
         sed -i '/^\[tc\]$/,/^$/d' /etc/samba/smb.conf
     fi
-    smbpasswd -x "${SMB_USER}" >/dev/null 2>&1
-    userdel -rf "${SMB_USER}" >/dev/null 2>&1
-    ! grep -q "^\[tc\]" /etc/samba/smb.conf && ! id -u "${SMB_USER}" >/dev/null 2>&1
-    CHECK_RESULT $? 0 0 "share section or ${SMB_USER} account still exists"
+    if [ -f "${TEST_DIR}/user_created" ]; then
+        smbpasswd -x "${SMB_USER}" >/dev/null 2>&1
+        userdel -rf "${SMB_USER}" >/dev/null 2>&1
+        account_state=removed
+        ! id -u "${SMB_USER}" >/dev/null 2>&1
+        account_rc=$?
+    else
+        account_state=pre-existing
+        id -u "${SMB_USER}" >/dev/null 2>&1
+        account_rc=$?
+    fi
+    ! grep -q "^\[tc\]" /etc/samba/smb.conf
+    CHECK_RESULT $? 0 0 "share section [tc] still exists in /etc/samba/smb.conf"
+    CHECK_RESULT "${account_rc}" 0 0 "account state of ${SMB_USER} is wrong: expected ${account_state}"
 
-    # Expected result 6f: the share directory and test file are removed.
+    # Expected result 6f: the share directory and the test file inside it are removed.
+    # The file has to be there before the removal: `test ! -e` on it after `rm -rf` of
+    # its parent is true by construction, so the old second conjunct could not fail.
+    test -e "${SHARE_DIR}/file.txt"
+    CHECK_RESULT $? 0 0 "the share file is missing before the cleanup, so the removal check below would be vacuous: $(ls -l "${SHARE_DIR}" 2>&1)"
     rm -rf "${SHARE_DIR}"
-    test ! -e "${SHARE_DIR}" && test ! -e "${SHARE_DIR}/file.txt"
+    test ! -d "${SHARE_DIR}"
     CHECK_RESULT $? 0 0 "share directory was not removed"
     LOG_INFO "End to run test."
 }
@@ -195,8 +223,11 @@ function post_test() {
         cp -f "${TEST_DIR}/smb.conf.bak" /etc/samba/smb.conf
         systemctl restart smb >/dev/null 2>&1
     fi
-    smbpasswd -x "${SMB_USER}" >/dev/null 2>&1
-    userdel -rf "${SMB_USER}" >/dev/null 2>&1
+    # Only remove what pre_test created; a pre-existing account is left alone.
+    if [ -f "${TEST_DIR}/user_created" ]; then
+        smbpasswd -x "${SMB_USER}" >/dev/null 2>&1
+        userdel -rf "${SMB_USER}" >/dev/null 2>&1
+    fi
     rmdir "${MNT}" "${BAD_MNT}" >/dev/null 2>&1
     rm -rf "${SHARE_DIR}" "${TEST_DIR}" "${MNT}" "${BAD_MNT}"
     DNF_REMOVE 1

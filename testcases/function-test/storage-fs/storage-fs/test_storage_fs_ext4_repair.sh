@@ -107,7 +107,10 @@ function run_test() {
     umount "${MNT}"
     e2fsck -fn "${DEV}" >"${TEST_DIR}/fsck-clean.log" 2>&1
     fsck_clean_rc=$?
-    test "${fsck_clean_rc}" -eq 0 && ! grep -q "\?" "${TEST_DIR}/fsck-clean.log"
+    # The rc is the judgement. The second conjunct used to be `! grep -q "\?"`,
+    # where `\?` in a BRE matches a literal '?', a character a clean -n run never
+    # prints: it was true no matter what e2fsck did.
+    test "${fsck_clean_rc}" -eq 0
     CHECK_RESULT $? 0 0 "e2fsck -fn on a clean fs failed, rc=${fsck_clean_rc}: $(tail -n 10 "${TEST_DIR}/fsck-clean.log")"
 
     # Expected result 5: freeing a used block is detected and not repaired by -n.
@@ -126,13 +129,19 @@ function run_test() {
         grep -q -- "${block}" "${TEST_DIR}/fsck-bad.log"
     CHECK_RESULT $? 0 0 "block bitmap fault not detected, rc=${fsck_bad_rc} block='${block}': $(grep -A3 'Block bitmap' "${TEST_DIR}/fsck-bad.log")"
 
-    # Expected result 6a: e2fsck -fy reports FILE SYSTEM WAS MODIFIED.
+    # Expected result 6a: e2fsck -fy corrects the injected fault and reports it through
+    # its exit status: 0 = nothing to fix, 1 = errors corrected, >1 = e2fsck gave up.
+    # The old check grepped the English banner and never judged the rc, so a fsck that
+    # exited 2/4 or 8 on a damaged fs could still turn green off the message alone.
     e2fsck -fy "${DEV}" >"${TEST_DIR}/fsck-fix.log" 2>&1
-    grep -q "FILE SYSTEM WAS MODIFIED" "${TEST_DIR}/fsck-fix.log"
-    CHECK_RESULT $? 0 0 "repair did not report FILE SYSTEM WAS MODIFIED: $(tail -n 10 "${TEST_DIR}/fsck-fix.log")"
+    fsck_fix_rc=$?
+    LOG_INFO "e2fsck -fy rc=${fsck_fix_rc}: $(tail -n 10 "${TEST_DIR}/fsck-fix.log")"
+    test "${fsck_fix_rc}" -eq 1
+    CHECK_RESULT $? 0 0 "e2fsck -fy did not report corrected errors, rc=${fsck_fix_rc} (1 = errors corrected, 0 = nothing to fix, >1 = e2fsck failed): $(tail -n 10 "${TEST_DIR}/fsck-fix.log")"
 
     # Expected result 6b: after repair data and attributes still match the baseline.
-    mount_ext4
+    mount -t ext4 "${DEV}" "${MNT}"
+    repaired_mount_rc=$?
     (cd "${MNT}" && find . -type f -exec md5sum {} + | sort) >"${TEST_DIR}/repaired.md5"
     (cd "${MNT}" && find . \( -type d -o -type f -o -type l \) -printf '%p|%y|%m|%u|%l\n' | sort) >"${TEST_DIR}/repaired.attr"
     diff -q "${BASELINE}.md5" "${TEST_DIR}/repaired.md5" >/dev/null
@@ -140,8 +149,8 @@ function run_test() {
     diff -q "${BASELINE}.attr" "${TEST_DIR}/repaired.attr" >/dev/null
     attr_rc=$?
     umount "${MNT}"
-    test "${md5_rc}" -eq 0 && test "${attr_rc}" -eq 0
-    CHECK_RESULT $? 0 0 "repaired data mismatch: md5=${md5_rc} attr=${attr_rc}"
+    test "${repaired_mount_rc}" -eq 0 && test "${md5_rc}" -eq 0 && test "${attr_rc}" -eq 0
+    CHECK_RESULT $? 0 0 "repaired data mismatch: mount=${repaired_mount_rc} md5=${md5_rc} attr=${attr_rc}"
 
     # Expected result 6c: filesystem state is clean.
     fs_state=$(dumpe2fs -h "${DEV}" 2>/dev/null | grep -i "^Filesystem state" | head -n 1)
@@ -171,10 +180,13 @@ function run_test() {
     test "${detach_rc}" -eq 0 && test "${detached_rc}" -eq 0
     CHECK_RESULT $? 0 0 "loop device ${DEV} is still attached: detach_rc=${detach_rc}: $(grep "${DEV}" "${TEST_DIR}/losetup.log")"
 
-    # Expected result 7c: image, mount point and baseline directory are removed.
+    # Expected result 7c: image, mount point and baseline files are removed. All three
+    # must exist before the removal: `test ! -e` after `rm -rf` of their parents is
+    # true by construction, so the old check could not fail.
+    artifacts_before=$(ls -d "${IMG}" "${BASELINE}.md5" "${MNT}" 2>/dev/null | wc -l)
     rm -rf "${TEST_DIR}" "${MNT}"
-    test ! -e "${IMG}" && test ! -e "${MNT}" && test ! -e "${BASELINE}.md5"
-    CHECK_RESULT $? 0 0 "cleanup left artifacts: image=$(test -e "${IMG}" && echo yes || echo no) mnt=$(test -e "${MNT}" && echo yes || echo no)"
+    test "${artifacts_before}" -eq 3 && test ! -d "${TEST_DIR}" && test ! -d "${MNT}"
+    CHECK_RESULT $? 0 0 "cleanup left artifacts, or they were already missing before it: artifacts_before=${artifacts_before} (image, baseline md5, mount point)"
     LOG_INFO "End to run test."
 }
 

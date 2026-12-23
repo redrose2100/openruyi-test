@@ -101,14 +101,20 @@ function run_test() {
     test "${repair_clean_rc}" -eq 0 && ! grep -qiE "corrupt|bad" "${TEST_DIR}/repair-clean.log"
     CHECK_RESULT $? 0 0 "xfs_repair -n on a clean fs failed, rc=${repair_clean_rc}: $(tail -n 10 "${TEST_DIR}/repair-clean.log")"
 
-    # Expected result 5: the fdblocks fault is detected and not repaired by -n.
+    # Expected result 5: the fdblocks fault is detected and not repaired by -n. The
+    # judgement is the on-disk counter (it really became 0) plus xfs_repair's exit
+    # status; the old check required the exact English sentence "sb_fdblocks 0,
+    # counted N", which xfsprogs is free to reword.
+    fdblocks_before=$(xfs_db -r -c 'sb 0' -c 'print fdblocks' "${DEV}" 2>/dev/null | tr -dc '0-9')
     xfs_db -x -c 'sb 0' -c 'write fdblocks 0' "${DEV}" >"${TEST_DIR}/inject.log" 2>&1
     inject_rc=$?
+    fdblocks_after=$(xfs_db -r -c 'sb 0' -c 'print fdblocks' "${DEV}" 2>/dev/null | tr -dc '0-9')
     xfs_repair -n "${DEV}" >"${TEST_DIR}/repair-bad.log" 2>&1
     repair_bad_rc=$?
-    test "${inject_rc}" -eq 0 && test "${repair_bad_rc}" -ne 0 &&
-        grep -qE "sb_fdblocks 0, counted [0-9]+" "${TEST_DIR}/repair-bad.log"
-    CHECK_RESULT $? 0 0 "fdblocks fault not detected: inject=${inject_rc} repair=${repair_bad_rc}: $(grep -E 'sb_fdblocks|fatal' "${TEST_DIR}/repair-bad.log" | tail -n 3)"
+    LOG_INFO "xfs_repair -n after the fault: rc=${repair_bad_rc}, markers: $(grep -E 'sb_fdblocks|fatal' "${TEST_DIR}/repair-bad.log" | tail -n 3)"
+    test -n "${fdblocks_before}" && test "${fdblocks_before}" -gt 0 &&
+        test "${inject_rc}" -eq 0 && test "${fdblocks_after}" = "0" && test "${repair_bad_rc}" -ne 0
+    CHECK_RESULT $? 0 0 "fdblocks fault not detected: before='${fdblocks_before}' after='${fdblocks_after}' inject=${inject_rc} repair=${repair_bad_rc}: $(grep -E 'sb_fdblocks|fatal' "${TEST_DIR}/repair-bad.log" | tail -n 3)"
 
     # Expected result 6a: xfs_repair fixes the filesystem without error.
     xfs_repair "${DEV}" >"${TEST_DIR}/repair-fix.log" 2>&1
@@ -118,6 +124,7 @@ function run_test() {
 
     # Expected result 6b: after repair data and attributes still match the baseline.
     mount -t xfs "${DEV}" "${MNT}"
+    repaired_mount_rc=$?
     (cd "${MNT}" && find . -type f -exec md5sum {} + | sort) >"${TEST_DIR}/repaired.md5"
     (cd "${MNT}" && find . \( -type d -o -type f -o -type l \) -printf '%p|%y|%m|%u|%l\n' | sort) >"${TEST_DIR}/repaired.attr"
     diff -q "${BASELINE}.md5" "${TEST_DIR}/repaired.md5" >/dev/null
@@ -125,8 +132,8 @@ function run_test() {
     diff -q "${BASELINE}.attr" "${TEST_DIR}/repaired.attr" >/dev/null
     attr_rc=$?
     umount "${MNT}"
-    test "${md5_rc}" -eq 0 && test "${attr_rc}" -eq 0
-    CHECK_RESULT $? 0 0 "repaired data mismatch: md5=${md5_rc} attr=${attr_rc}"
+    test "${repaired_mount_rc}" -eq 0 && test "${md5_rc}" -eq 0 && test "${attr_rc}" -eq 0
+    CHECK_RESULT $? 0 0 "repaired data mismatch: mount=${repaired_mount_rc} md5=${md5_rc} attr=${attr_rc}"
 
     # Expected result 6c: a second repair check finds nothing to repair.
     xfs_repair -n "${DEV}" >"${TEST_DIR}/repair-after.log" 2>&1
@@ -151,10 +158,13 @@ function run_test() {
     test "${detach_rc}" -eq 0 && test "${detached_rc}" -eq 0
     CHECK_RESULT $? 0 0 "loop device ${DEV} is still attached: detach_rc=${detach_rc}: $(grep "${DEV}" "${TEST_DIR}/losetup.log")"
 
-    # Expected result 7c: image, mount point and baseline files are removed.
+    # Expected result 7c: image, mount point and baseline files are removed. All three
+    # must exist before the removal: `test ! -e` after `rm -rf` of their parents is
+    # true by construction, so the old check could not fail.
+    artifacts_before=$(ls -d "${IMG}" "${BASELINE}.md5" "${MNT}" 2>/dev/null | wc -l)
     rm -rf "${TEST_DIR}" "${MNT}"
-    test ! -e "${IMG}" && test ! -e "${MNT}" && test ! -e "${BASELINE}.md5"
-    CHECK_RESULT $? 0 0 "cleanup left artifacts: image=$(test -e "${IMG}" && echo yes || echo no) mnt=$(test -e "${MNT}" && echo yes || echo no)"
+    test "${artifacts_before}" -eq 3 && test ! -d "${TEST_DIR}" && test ! -d "${MNT}"
+    CHECK_RESULT $? 0 0 "cleanup left artifacts, or they were already missing before it: artifacts_before=${artifacts_before} (image, baseline md5, mount point)"
     LOG_INFO "End to run test."
 }
 

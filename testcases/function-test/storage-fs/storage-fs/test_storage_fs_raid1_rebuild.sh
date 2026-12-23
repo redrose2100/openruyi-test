@@ -112,8 +112,11 @@ function run_test() {
     mdadm --stop "${MD}" >"${TEST_DIR}/stop.log" 2>&1
     mdadm --assemble "${MD}" "${L1}" "${L2}" >"${TEST_DIR}/assemble.log" 2>&1
     assemble_rc=$?
-    test "${assemble_rc}" -eq 0 && grep -q "has been started with 2 drives" "${TEST_DIR}/assemble.log"
-    CHECK_RESULT $? 0 0 "reassemble failed, rc=${assemble_rc}: $(cat "${TEST_DIR}/assemble.log")"
+    # Judged on mdadm's structured detail output, not on its English banner.
+    assembled_members=$(mdadm --detail "${MD}" 2>/dev/null |
+        awk -F: '/Active Devices/ {gsub(/[^0-9]/, "", $2); print $2}')
+    test "${assemble_rc}" -eq 0 && test "${assembled_members}" = "2"
+    CHECK_RESULT $? 0 0 "reassemble failed, rc=${assemble_rc} active='${assembled_members}': $(cat "${TEST_DIR}/assemble.log")"
 
     # Expected result 6b: remount succeeds.
     mount -t ext4 "${MD}" "${MNT}"
@@ -133,26 +136,48 @@ function run_test() {
     ! grep -q "md0" /proc/mdstat
     CHECK_RESULT $? 0 0 "md0 is still present in /proc/mdstat: $(cat /proc/mdstat)"
 
-    # Expected result 7b: member superblocks are erased.
-    mdadm --zero-superblock "${L1}" >/dev/null 2>&1
-    mdadm --zero-superblock "${L2}" >/dev/null 2>&1
-    examine1=$(mdadm --examine "${L1}" 2>&1)
-    examine2=$(mdadm --examine "${L2}" 2>&1)
-    printf '%s\n' "${examine1}" | grep -qi "No md superblock detected" &&
-        printf '%s\n' "${examine2}" | grep -qi "No md superblock detected"
-    CHECK_RESULT $? 0 0 "superblock erase failed: '${examine1}' '${examine2}'"
+    # Expected result 7b: member superblocks are erased. The judgement is mdadm's
+    # exit status (0 = superblock read, non-zero = none found); the positive control
+    # is the same probe succeeding before the erase, so "no superblock" cannot also
+    # mean "this probe never worked".
+    mdadm --examine "${L1}" >"${TEST_DIR}/examine-pre1.log" 2>&1
+    presb1_rc=$?
+    mdadm --examine "${L2}" >"${TEST_DIR}/examine-pre2.log" 2>&1
+    presb2_rc=$?
+    mdadm --zero-superblock "${L1}" >"${TEST_DIR}/zero1.log" 2>&1
+    zero1_rc=$?
+    mdadm --zero-superblock "${L2}" >"${TEST_DIR}/zero2.log" 2>&1
+    zero2_rc=$?
+    mdadm --examine "${L1}" >"${TEST_DIR}/examine1.log" 2>&1
+    examine1_rc=$?
+    mdadm --examine "${L2}" >"${TEST_DIR}/examine2.log" 2>&1
+    examine2_rc=$?
+    test "${presb1_rc}" -eq 0 && test "${presb2_rc}" -eq 0 &&
+        test "${zero1_rc}" -eq 0 && test "${zero2_rc}" -eq 0 &&
+        test "${examine1_rc}" -ne 0 && test "${examine2_rc}" -ne 0
+    CHECK_RESULT $? 0 0 "superblock erase failed: pre-examine=${presb1_rc}/${presb2_rc} zero=${zero1_rc}/${zero2_rc} examine=${examine1_rc}/${examine2_rc}: $(cat "${TEST_DIR}/examine1.log" "${TEST_DIR}/examine2.log")"
 
-    # Expected result 7c: both loop devices are released.
+    # Expected result 7c: both loop devices are released. `^${L1}:` matches the name
+    # losetup prints, so /dev/loop1 is no longer satisfied by /dev/loop10.
     losetup -d "${L1}"
+    detach1_rc=$?
     losetup -d "${L2}"
+    detach2_rc=$?
     losetup -a >"${TEST_DIR}/losetup.log" 2>&1
-    ! grep -q "${L1}\|${L2}" "${TEST_DIR}/losetup.log"
-    CHECK_RESULT $? 0 0 "loop devices are still attached"
+    losetup_a_rc=$?
+    ! grep -qE "^${L1}:|^${L2}:" "${TEST_DIR}/losetup.log"
+    detached_rc=$?
+    test "${detach1_rc}" -eq 0 && test "${detach2_rc}" -eq 0 &&
+        test "${losetup_a_rc}" -eq 0 && test "${detached_rc}" -eq 0
+    CHECK_RESULT $? 0 0 "loop devices are still attached: detach=${detach1_rc}/${detach2_rc} losetup-a=${losetup_a_rc}: $(cat "${TEST_DIR}/losetup.log")"
 
-    # Expected result 7d: image files and mount point are removed.
+    # Expected result 7d: image files and mount point are removed. The images must
+    # exist before the removal, otherwise `test ! -e` after `rm -rf` is true by
+    # construction, because the directory holding them is gone as well.
+    imgs_before=$(ls "${TEST_DIR}"/l1.img "${TEST_DIR}"/l2.img 2>/dev/null | wc -l)
     rm -rf "${TEST_DIR}" "${MNT}"
-    test ! -e "${TEST_DIR}/l1.img" && test ! -e "${TEST_DIR}/l2.img" && test ! -e "${MNT}"
-    CHECK_RESULT $? 0 0 "cleanup left artifacts"
+    test "${imgs_before}" -eq 2 && test ! -d "${TEST_DIR}" && test ! -d "${MNT}"
+    CHECK_RESULT $? 0 0 "cleanup left artifacts, or the images were already missing before it: images_before=${imgs_before}"
     LOG_INFO "End to run test."
 }
 
