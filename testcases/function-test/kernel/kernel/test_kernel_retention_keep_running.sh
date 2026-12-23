@@ -23,6 +23,23 @@ source "${OET_PATH}/libs/locallibs/common_lib.sh"
 
 TEST_DIR="/tmp/oe_test_kernel_retention"
 
+# Wall-clock budget, in seconds. Three dnf network steps are each bounded at 600s
+# (check-update in pre_test, check-update and update in run_test: 3 x 600 = 1800),
+# which equals the framework's 30m default exactly - one slow mirror then leaves no
+# room for the retention assertions and the case is killed mid-update. 2400 keeps
+# the same per-step bound and adds 600s for startup, the rpm/loader/ESP checks and
+# the post_test removal.
+EXECUTE_T=2400
+# Must stay equal to the framework timeout above: change both together.
+budget_s=2400
+
+# The installed kernel package set, as NEVRAs. The pre-test baseline names exactly
+# what post_test has to remove, so the running kernel can be excluded from it.
+function kernel_pkg_set() {
+    rpm -qa --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' |
+        grep -E '^linux(-core|-modules|-modules-extra|-dtbs|-headers)?-[0-9]' | sort
+}
+
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL "diffutils"
@@ -31,8 +48,15 @@ function pre_test() {
     LOG_INFO "diff: $(command -v diff) $(diff --version | head -n 1)"
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}"
-    rpm -q --qf '%{version}-%{release}\n' linux | sort -V >"${TEST_DIR}/versions-before.log"
+    # `rpm -q ... | sort >file` reports sort's status, so an unreadable rpm database
+    # looked like an empty inventory and fell into the "need multiple kernels" skip.
+    rpm -q --qf '%{version}-%{release}\n' linux >"${TEST_DIR}/versions-before.raw" 2>"${TEST_DIR}/versions-before.err"
+    rpm_rc=$?
+    sort -V <"${TEST_DIR}/versions-before.raw" >"${TEST_DIR}/versions-before.log"
     kernel_count=$(grep -c . "${TEST_DIR}/versions-before.log")
+    test "${rpm_rc}" -eq 0 && test "${kernel_count}" -gt 0
+    CHECK_RESULT $? 0 0 "cannot read the installed kernel versions from rpm: rpm_rc=${rpm_rc} count=${kernel_count} versions=[$(tr '\n' ' ' <"${TEST_DIR}/versions-before.log")] stderr=[$(tail -n 5 "${TEST_DIR}/versions-before.err" | tr '\n' '|')]"
+    kernel_pkg_set >"${TEST_DIR}/kernel-before-pkgs.log"
     current=$(uname -r)
     oldest=$(head -n 1 "${TEST_DIR}/versions-before.log")
     # A single kernel is a missing precondition for retention pruning, and the repo index
@@ -53,9 +77,15 @@ function pre_test() {
     elif [ "${check_rc}" -eq 143 ]; then
         LOG_ERROR "transport layer killed dnf --refresh check-update linux, rc=143; cannot tell whether the local dnf is still running or whether a kernel update exists: $(tail -n 5 "${TEST_DIR}/check-update.log")"
         exit 1
-    elif [ "${check_rc}" -ne 100 ]; then
-        LOG_WARN "skip: no kernel update is available to trigger retention pruning (rc=${check_rc})"
+    elif [ "${check_rc}" -eq 0 ]; then
+        LOG_WARN "skip[no-update]: no kernel update is available to trigger retention pruning (rc=${check_rc})"
         exit 255
+    elif [ "${check_rc}" -ne 100 ]; then
+        # 1 is "I could not answer", anything else is a dnf/repo error. The old code
+        # skipped on every non-100 rc, which reported a broken repository as "the
+        # environment has nothing to prune".
+        LOG_ERROR "dnf --refresh check-update linux could not query the repositories: rc=${check_rc} (neither 0=no update nor 100=update available): $(tail -n 10 "${TEST_DIR}/check-update.log" | tr '\n' '|')"
+        exit 1
     fi
     LOG_INFO "End to prepare the test environment."
 }
@@ -91,10 +121,24 @@ function run_test() {
     test -n "${newest_added}" && test "$(printf '%s\n%s\n' "${newest_added}" "$(tail -n 1 "${TEST_DIR}/versions-before.log")" | sort -V | tail -n 1)" = "${newest_added}"
     CHECK_RESULT $? 0 0 "no newer kernel was installed: $(diff -u "${TEST_DIR}/versions-before.log" "${TEST_DIR}/versions-after.log")"
 
-    # Expected result 4b: only non-running old kernels were pruned.
+    # Expected result 4b: the running kernel survived the pruning, and every version
+    # the update removed is a non-running one. The old assertion built `pruned` from a
+    # set difference and only grepped it: an empty difference (nothing pruned) made
+    # the check true by construction, so a retention rule that removed the running
+    # kernel's files while keeping its rpm entry was invisible. Two facts now:
+    #   1. rpm still has the running kernel (retention kept it),
+    #   2. when the dnf transcript shows removals, none of them names the running
+    #      version.
     pruned=$(comm -23 "${TEST_DIR}/versions-before.log" "${TEST_DIR}/versions-after.log")
-    test -z "$(printf '%s\n' "${pruned}" | grep -x "${version}")"
-    CHECK_RESULT $? 0 0 "the running kernel ${version} was pruned: ${pruned}"
+    rpm -q --qf '%{version}-%{release}\n' linux | grep -qxF "${version}"
+    running_retained_rc=$?
+    removed_lines=$(grep -E '^[[:space:]]*(Erasing|Erase|Removing|Remove|Removed)[[:space:]]*:?[[:space:]]*linux(-core|-modules|-modules-extra|-dtbs|-headers)?-[0-9]' "${TEST_DIR}/update.log")
+    removed_running=0
+    if [ -n "${removed_lines}" ] && printf '%s\n' "${removed_lines}" | grep -qF -- "-${version}"; then
+        removed_running=1
+    fi
+    test "${running_retained_rc}" -eq 0 && test "${removed_running}" -eq 0
+    CHECK_RESULT $? 0 0 "the running kernel ${version} was pruned or dropped from rpm: retained_rc=${running_retained_rc} removed_running=${removed_running} pruned=[$(printf '%s ' ${pruned})] removed_lines=[$(printf '%s' "${removed_lines}" | tr '\n' '|')] update_tail=[$(tail -n 10 "${TEST_DIR}/update.log" | tr '\n' '|')]"
 
     # Expected result 4c: the running oldest kernel is still installed.
     rpm -q --qf '%{version}-%{release}\n' linux | grep -qx "${version}"
@@ -111,10 +155,24 @@ function run_test() {
     entries=(/boot/efi/loader/entries/*"${version}"*.conf)
     test "${#entries[@]}" -ge 1
     CHECK_RESULT $? 0 0 "no /boot/efi/loader/entries/*${version}*.conf found"
+    # The entry whose payload paths result 7 resolves; empty when the assertion above
+    # already failed, which result 7 then reports as unresolved instead of guessing.
+    entry_conf="${entries[0]:-}"
 
     # Expected result 7: ESP linux and initrd are present and non-empty.
-    test -s "/boot/efi/${version}/linux" && test -s "/boot/efi/${version}/initrd"
-    CHECK_RESULT $? 0 0 "ESP image or initrd for ${version} is missing/empty"
+    # The payload paths come from the loader entry, not from /boot/efi/<version>/:
+    # this image's entry carries `linux /openruyi/<version>/linux`, and the flat
+    # per-version directory it used to point at does not exist, so the hard-coded
+    # path failed a correctly installed kernel.
+    linux_rel=$(awk '$1 == "linux" {print $2; exit}' "${entry_conf}" 2>/dev/null)
+    initrd_rel=$(awk '$1 == "initrd" {print $2; exit}' "${entry_conf}" 2>/dev/null)
+    esp_linux=""
+    esp_initrd=""
+    [ -n "${linux_rel}" ] && esp_linux="/boot/efi${linux_rel}"
+    [ -n "${initrd_rel}" ] && esp_initrd="/boot/efi${initrd_rel}"
+    test -n "${esp_linux}" && test -s "${esp_linux}" &&
+        test -n "${esp_initrd}" && test -s "${esp_initrd}"
+    CHECK_RESULT $? 0 0 "ESP image or initrd for ${version} is missing/empty: entry='${entry_conf:-<none>}' linux='${esp_linux:-<unresolved>}' initrd='${esp_initrd:-<unresolved>}' ls_linux=[$(ls -l "${esp_linux}" 2>&1)] ls_initrd=[$(ls -l "${esp_initrd}" 2>&1)]"
 
     # Expected result 8: driver modules for the running version exist.
     module_count=$(find "/usr/lib/modules/${version}" -name '*.ko*' 2>/dev/null | wc -l)
@@ -137,9 +195,40 @@ function run_test() {
 function post_test() {
     LOG_INFO "Start to restore the test environment."
     modprobe -r dummy >/dev/null 2>&1
+    # The kernel this case installed is removed by rpm set difference and the running
+    # kernel is excluded by version: retention pruning is what the case tested, not a
+    # reason to leave a second kernel installed for the next case.
+    restore_failed=0
+    before_pkgs=$(cat "${TEST_DIR}/kernel-before-pkgs.log" 2>/dev/null)
+    running_kernel=$(uname -r)
+    if [ -n "${before_pkgs}" ]; then
+        extra_pkgs=$(kernel_pkg_set | grep -vxF "${before_pkgs}" | grep -v -- "-${running_kernel}\\.")
+        attempt=0
+        while [ -n "${extra_pkgs}" ] && [ "${attempt}" -lt 3 ]; do
+            attempt=$((attempt + 1))
+            dnf -y remove ${extra_pkgs} >"${TEST_DIR}/remove-new-kernels-${attempt}.log" 2>&1
+            remove_rc=$?
+            LOG_INFO "removal attempt ${attempt}: rc=${remove_rc}, packages=$(printf '%s ' ${extra_pkgs})"
+            if [ "${remove_rc}" -ne 0 ]; then
+                LOG_WARN "dnf remove failed on attempt ${attempt}: $(tail -n 5 "${TEST_DIR}/remove-new-kernels-${attempt}.log")"
+            fi
+            extra_pkgs=$(kernel_pkg_set | grep -vxF "${before_pkgs}" | grep -v -- "-${running_kernel}\\.")
+        done
+        now_pkgs=$(kernel_pkg_set | grep -v -- "-${running_kernel}\\.")
+        before_without_running=$(printf '%s\n' "${before_pkgs}" | grep -v -- "-${running_kernel}\\.")
+        if [ -n "${extra_pkgs}" ] || [ "${now_pkgs}" != "${before_without_running}" ]; then
+            restore_failed=1
+            CHECK_RESULT "${now_pkgs}" "${before_without_running}" 1 "the kernel packages installed by this case were not removed after ${attempt} attempt(s): extra=[$(printf '%s ' ${extra_pkgs})] now=[$(printf '%s ' ${now_pkgs})] before=[$(printf '%s ' ${before_pkgs})] running=${running_kernel}"
+        fi
+    fi
     rm -rf "${TEST_DIR}"
     DNF_REMOVE 1
     LOG_INFO "End to restore the test environment."
+    if [ "${restore_failed}" -ne 0 ]; then
+        # post_test runs from the framework's EXIT trap after the case's status was
+        # decided; exiting 1 here is what makes a failed restore count as a failure.
+        exit 1
+    fi
 }
 
 main "$@"

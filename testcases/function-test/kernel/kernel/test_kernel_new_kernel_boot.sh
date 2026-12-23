@@ -26,6 +26,15 @@ source "${OET_PATH}/libs/locallibs/common_lib.sh"
 TEST_DIR="/tmp/oe_test_kernel_new_boot"
 NODE=2
 
+# Wall-clock budget, in seconds. Every phase is bounded on its own: pre_test
+# 600 (check-update) + 3 x 120 (repoquery) + 900 (install), run_test 120 (node down)
+# + 600 (REMOTE_REBOOT_WAIT) + 120 (boot_id poll), post_test 3 x 300 (removal) plus a
+# 720 (restore reboot) only when the case's kernel is the running one. The worst
+# chain is ~4200s, above the framework's 30m default, so the budget is declared.
+EXECUTE_T=4200
+# Must stay equal to the framework timeout above: change both together.
+budget_s=4200
+
 function node_cmd() {
     P_SSH_CMD --node "${NODE}" --cmd "$1"
 }
@@ -146,10 +155,20 @@ function pre_test() {
     node_cmd "timeout 600 dnf -q --refresh check-update linux" >"${TEST_DIR}/check-update.log" 2>&1
     check_rc=$?
     LOG_INFO "node2 check-update linux: rc=${check_rc}"
+    # Three states, three verdicts: 100 = an update exists, 0 = none (handled below
+    # together with the query, because an already installed but unbooted kernel still
+    # makes this case runnable), anything else = the repository could not be asked.
+    # The old code read an "Installing ..." line out of the transcript instead, so a
+    # failed query and "nothing to do" looked the same.
+    if [ "${check_rc}" -ne 0 ] && [ "${check_rc}" -ne 100 ]; then
+        log_dnf_tail "check-update" "${TEST_DIR}/check-update.log"
+        LOG_ERROR "node2 dnf check-update linux failed (rc=${check_rc}, neither 0=no update nor 100=update available): check-update=[$(tr '\n' '|' <"${TEST_DIR}/check-update.log")]"
+        exit 1
+    fi
 
     : >"${TEST_DIR}/query.log"
     for _pkg in linux-core linux-modules linux; do
-        node_cmd "dnf -q repoquery --available --latest-limit 1 --qf '%{version}-%{release}' ${_pkg}" \
+        node_cmd "timeout 120 dnf -q repoquery --available --latest-limit 1 --qf '%{version}-%{release}' ${_pkg}" \
             >"${TEST_DIR}/query-${_pkg}.log" 2>&1
         _query_rc=$?
         printf '%s rc=%s: %s\n' "${_pkg}" "${_query_rc}" "$(tr '\n' ' ' <"${TEST_DIR}/query-${_pkg}.log")" >>"${TEST_DIR}/query.log"
@@ -174,17 +193,12 @@ function pre_test() {
         log_dnf_tail "check-update" "${TEST_DIR}/check-update.log"
         if [ "${check_rc}" -eq 0 ]; then
             LOG_WARN "skip[no-update]: check-update rc=0 and repoquery found no available kernel version, so the repository carries only the installed kernel: query=[$(tr '\n' '|' <"${TEST_DIR}/query.log")]"
-        else
-            LOG_WARN "skip[repo-error]: check-update rc=${check_rc} left no kernel version to install (neither 0 with only the installed kernel nor 100 with a candidate); the repository answered but its kernel packages cannot be resolved: query=[$(tr '\n' '|' <"${TEST_DIR}/query.log")] check-update=[$(tr '\n' '|' <"${TEST_DIR}/check-update.log")]"
+            exit 255
         fi
-        exit 255
-    fi
-    if [ "${check_rc}" -ne 0 ] && [ "${check_rc}" -ne 100 ]; then
-        # repoquery resolved a version, so the repository is reachable even though
-        # check-update failed; failing here would mislabel a healthy repo and skip
-        # exactly the boot test this case exists for. Keep going and let the
-        # install result decide.
-        LOG_WARN "node2 check-update rc=${check_rc} (neither 0 nor 100) but repoquery resolved kernel ${cand_vr}; continuing: check-update=[$(tr '\n' '|' <"${TEST_DIR}/check-update.log")]"
+        # rc=100 says an update exists, yet no kernel version can be resolved for it:
+        # the repository answered but its kernel packages are unusable.
+        LOG_ERROR "node2 check-update linux reported an update (rc=${check_rc}) but repoquery resolved no kernel version: query=[$(tr '\n' '|' <"${TEST_DIR}/query.log")] check-update=[$(tr '\n' '|' <"${TEST_DIR}/check-update.log")]"
+        exit 1
     fi
 
     cand_newer=0
@@ -231,6 +245,12 @@ function pre_test() {
     vmlinuz_rc=$?
     installed_count=$(grep -c . "${TEST_DIR}/modules.log")
     vmlinuz_count=$(grep -c . "${TEST_DIR}/vmlinuz.log")
+    # What the install transaction actually added, from the rpm database. It tells a
+    # failed install (nothing was added, environment cannot satisfy the case) apart
+    # from an install that "succeeded" and still left no bootable second kernel.
+    node_kernel_pkg_set >"${TEST_DIR}/kernel-after-pkgs.log" 2>/dev/null
+    install_added=$(awk 'NR == FNR { seen[$0] = 1; next } !($0 in seen)' \
+        "${TEST_DIR}/kernel-before-pkgs.log" "${TEST_DIR}/kernel-after-pkgs.log")
     # The boot target must be a different, strictly newer kernel than the running
     # one: that is the whole point of this case. A kernel that is newest overall but
     # is the running one cannot be booted "for the first time".
@@ -244,6 +264,13 @@ function pre_test() {
     if [ "${modules_rc}" -ne 0 ] || [ "${vmlinuz_rc}" -ne 0 ] ||
         [ "${installed_count}" -lt 2 ] || [ "${vmlinuz_count}" -lt 2 ] ||
         [ "${target_newer}" -ne 1 ] || ! grep -qxF "${target}" "${TEST_DIR}/vmlinuz.log"; then
+        if [ "${install_attempted}" -eq 1 ] && [ "${install_rc}" -eq 0 ] && [ -n "${install_added}" ]; then
+            # dnf installed kernel packages and node2 still cannot boot one of them:
+            # that is the defect this case exists to find, not an environment skip.
+            log_dnf_tail "install" "${TEST_DIR}/install.log"
+            LOG_ERROR "dnf install of kernel ${cand_vr} succeeded and added [$(printf '%s ' ${install_added})], but node2 has no second bootable kernel: modules_rc=${modules_rc} vmlinuz_rc=${vmlinuz_rc} installed=${installed_count} vmlinuz=${vmlinuz_count} target='${target}' modules=[$(tr '\n' ' ' <"${TEST_DIR}/modules.log")] vmlinuz=[$(tr '\n' ' ' <"${TEST_DIR}/vmlinuz.log")]"
+            exit 1
+        fi
         if [ "${cand_newer}" -ne 1 ]; then
             skip_label=no-update
         elif [ "${check_rc}" -eq 0 ]; then
@@ -303,9 +330,12 @@ function run_test() {
     LOG_INFO "Start to run test."
 
     # Expected result 1 (md step 1): the new kernel version is known and consistent.
-    test -n "${target}" && grep -qx "${target}" "${TEST_DIR}/modules.log" &&
-        grep -qx "${target}" "${TEST_DIR}/vmlinuz.log"
-    CHECK_RESULT $? 0 0 "新内核版本不一致：target='${target}' modules=[$(tr '\n' ' ' <"${TEST_DIR}/modules.log")] vmlinuz=[$(tr '\n' ' ' <"${TEST_DIR}/vmlinuz.log")]"
+    # target was picked out of modules.log, so comparing it against that same file is
+    # true by construction. It is cross-checked against the /boot image grub loads and
+    # against the menuentry map read out of grub.cfg instead.
+    test -n "${target}" && grep -qxF "${target}" "${TEST_DIR}/vmlinuz.log" &&
+        awk -F'\t' -v t="${target}" '$1 == t {found = 1} END {exit !found}' "${TEST_DIR}/menu-map.log"
+    CHECK_RESULT $? 0 0 "新内核版本不一致：target='${target}' vmlinuz=[$(tr '\n' ' ' <"${TEST_DIR}/vmlinuz.log")] menu-map=[$(tr '\n' ' ' <"${TEST_DIR}/menu-map.log")]"
 
     # Expected result 2 (md step 2): the new kernel has a grub entry and grub-reboot arms it.
     entry_ref=$(awk -F'\t' -v t="${target}" '$1 == t {if ($2 != "") {print $2} else {print $3}; exit}' "${TEST_DIR}/menu-map.log")
@@ -326,6 +356,10 @@ function run_test() {
 
     # Expected result 3 (md step 3): node2 reboots into the new kernel.
     boot_id_before=$(node_cmd "cat /proc/sys/kernel/random/boot_id")
+    # An empty boot_id_before makes "boot_id_after != boot_id_before" true for any
+    # later read, so the reboot assertion would be decided by the empty value: red.
+    test -n "${boot_id_before}"
+    CHECK_RESULT $? 0 0 "cannot read node2 boot_id before the reboot, the 'boot_id changed' comparison would hold for any later value"
     node_cmd "reboot" >"${TEST_DIR}/reboot.log" 2>&1
     reboot_cmd_rc=$?
     sleep 5
@@ -342,14 +376,18 @@ function run_test() {
     running_after=$(node_cmd "uname -r")
     LOG_INFO "reboot: cmd_rc=${reboot_cmd_rc} down_rc=${down_rc} wait_rc=${wait_rc} boot_id=${boot_id_before}->${boot_id_after} uname_r='${running_after}' target='${target}'"
     test "${down_rc}" -eq 0 && test "${wait_rc}" -eq 0 &&
-        test -n "${boot_id_after}" && test "${boot_id_after}" != "${boot_id_before}" &&
+        test -n "${boot_id_before}" && test -n "${boot_id_after}" &&
+        test "${boot_id_after}" != "${boot_id_before}" &&
         test "${running_after}" = "${target}"
     CHECK_RESULT $? 0 0 "node2 未启动到新内核：target='${target}' uname_r='${running_after}' boot_id=${boot_id_before}->${boot_id_after} down_rc=${down_rc} wait_rc=${wait_rc} reboot_cmd_rc=${reboot_cmd_rc} log=$(tail -n 5 "${TEST_DIR}/reboot.log")"
 
     # Expected result 3 / owner requirement: the one-shot next_entry is consumed by the reboot.
-    editenv_after=$(node_cmd "grub-editenv list" 2>&1)
-    ! printf '%s\n' "${editenv_after}" | grep -q '^next_entry='
-    CHECK_RESULT $? 0 0 "重启后 next_entry 未清空：'${editenv_after}'"
+    # A failed grub-editenv read returns nothing, and `! grep next_entry` on empty
+    # output is true: the marker line forces the read itself to be checked first.
+    editenv_after=$(node_cmd "grub-editenv list; echo __editenv_rc=\$?")
+    printf '%s\n' "${editenv_after}" | grep -qx '__editenv_rc=0' &&
+        ! printf '%s\n' "${editenv_after}" | grep -q '^next_entry='
+    CHECK_RESULT $? 0 0 "无法确认 one-shot next_entry 已被消费：'${editenv_after}'"
 
     # Expected result 4 (md step 4): dummy loads and appears in lsmod.
     node_cmd "modprobe dummy" >"${TEST_DIR}/modprobe.log" 2>&1
@@ -362,14 +400,17 @@ function run_test() {
     node_cmd "modprobe -r dummy" >"${TEST_DIR}/rmmod.log" 2>&1
     rmmod_rc=$?
     lsmod_unloaded=$(node_cmd "lsmod")
-    ! printf '%s\n' "${lsmod_unloaded}" | grep -q '^dummy'
-    CHECK_RESULT $? 0 0 "新内核下 dummy 卸载失败：rmmod_rc=${rmmod_rc} log=$(cat "${TEST_DIR}/rmmod.log")"
+    # Positive control: an empty lsmod (ssh or /proc unreadable) would make the
+    # negative grep below true without proving anything about the module.
+    test -n "${lsmod_unloaded}" && ! printf '%s\n' "${lsmod_unloaded}" | grep -q '^dummy'
+    CHECK_RESULT $? 0 0 "新内核下 dummy 卸载失败或 lsmod 无输出：rmmod_rc=${rmmod_rc} lsmod=[$(printf '%s' "${lsmod_unloaded}" | head -c 400)] log=$(cat "${TEST_DIR}/rmmod.log")"
 
     LOG_INFO "End to run test."
 }
 
 function post_test() {
     LOG_INFO "Start to restore the test environment."
+    restore_failed=0
     restore_node2_boot
     if [ -n "${NODE2_IPV4:-}" ] && [ -s "${TEST_DIR}/kernel-before-pkgs.log" ]; then
         # The removal list is the rpm set difference (before -> now), not the dnf
@@ -377,22 +418,51 @@ function post_test() {
         # failed install must still be undone. Repeating the difference absorbs a
         # partial or blocked removal.
         before_pkgs=$(cat "${TEST_DIR}/kernel-before-pkgs.log")
-        extra_pkgs=$(node_kernel_pkg_set 2>/dev/null | grep -vxF "${before_pkgs}" | grep -v '^$')
+        running_now=$(node_cmd "uname -r" 2>/dev/null)
+        # The kernel this case installed is the one node2 now boots. Removing it while
+        # it runs is not a restore, so the machine is first moved back to the newest
+        # kernel it had before the case (a one-shot grub entry, then a reboot).
+        case_kernel_running=$(node_kernel_pkg_set 2>/dev/null | grep -vxF "${before_pkgs}" | grep -c -- "-${running_now}\\.")
+        if [ "${case_kernel_running:-0}" -gt 0 ]; then
+            prev_kernel=$(grep . "${TEST_DIR}/modules-before.log" 2>/dev/null | sort -V | tail -n 1)
+            prev_ref=$(awk -F'\t' -v t="${prev_kernel}" '$1 == t {if ($2 != "") {print $2} else {print $3}; exit}' "${TEST_DIR}/menu-map.log" 2>/dev/null)
+            if [ -n "${prev_ref}" ]; then
+                LOG_WARN "the kernel this case installed (${running_now}) is the running kernel; rebooting node2 into the pre-case kernel ${prev_kernel} before removing it"
+                node_cmd "grub-reboot '${prev_ref}'" >"${TEST_DIR}/grub-reboot-restore.log" 2>&1
+                node_cmd "reboot" >"${TEST_DIR}/reboot-restore.log" 2>&1
+                sleep 5
+                REMOTE_REBOOT_WAIT "${NODE}" 600
+                restore_wait_rc=$?
+                running_now=$(node_cmd "uname -r" 2>/dev/null)
+                if [ "${restore_wait_rc}" -ne 0 ] || [ "${running_now}" != "${prev_kernel}" ]; then
+                    restore_failed=1
+                    CHECK_RESULT "${running_now}" "${prev_kernel}" 1 "node2 was not returned to the pre-case kernel ${prev_kernel}: running='${running_now}' wait_rc=${restore_wait_rc}"
+                fi
+            else
+                # Recorded rather than guessed: without a menuentry for the pre-case
+                # kernel the machine cannot be moved off the case kernel here, and the
+                # remove below is limited to kernels that are not running.
+                LOG_WARN "no grub menuentry for the pre-case kernel '${prev_kernel}'; the kernel ${running_now} installed by this case stays installed because node2 boots it (restore recorded, removal of a running kernel is never done)"
+            fi
+        fi
+        extra_pkgs=$(node_kernel_pkg_set 2>/dev/null | grep -vxF "${before_pkgs}" | grep -v -- "-${running_now}\\.")
         attempt=0
         while [ -n "${extra_pkgs}" ] && [ "${attempt}" -lt 3 ]; do
             attempt=$((attempt + 1))
-            P_SSH_CMD --node 2 --cmd "dnf -y remove ${extra_pkgs}" \
+            P_SSH_CMD --node 2 --cmd "timeout 300 dnf -y remove ${extra_pkgs}" \
                 >"${TEST_DIR}/remove-case-kernels-${attempt}.log" 2>&1
             remove_rc=$?
             LOG_INFO "removal attempt ${attempt}: rc=${remove_rc}, packages=$(printf '%s ' ${extra_pkgs})"
             if [ "${remove_rc}" -ne 0 ]; then
                 LOG_WARN "dnf remove failed on attempt ${attempt}: $(tail -n 5 "${TEST_DIR}/remove-case-kernels-${attempt}.log")"
             fi
-            extra_pkgs=$(node_kernel_pkg_set 2>/dev/null | grep -vxF "${before_pkgs}" | grep -v '^$')
+            extra_pkgs=$(node_kernel_pkg_set 2>/dev/null | grep -vxF "${before_pkgs}" | grep -v -- "-${running_now}\\.")
         done
-        now_pkgs=$(node_kernel_pkg_set 2>/dev/null)
-        if [ "${now_pkgs}" != "${before_pkgs}" ]; then
-            LOG_ERROR "node2 kernel package set did not return to the pre-case state after ${attempt} removal attempt(s): extra=[$(printf '%s ' ${extra_pkgs})] now=[$(printf '%s ' ${now_pkgs})] before=[$(printf '%s ' ${before_pkgs})]"
+        now_pkgs=$(node_kernel_pkg_set 2>/dev/null | grep -v -- "-${running_now}\\.")
+        before_without_running=$(printf '%s\n' "${before_pkgs}" | grep -v -- "-${running_now}\\.")
+        if [ -n "${extra_pkgs}" ] || [ "${now_pkgs}" != "${before_without_running}" ]; then
+            restore_failed=1
+            CHECK_RESULT "${now_pkgs}" "${before_without_running}" 1 "node2 kernel package set did not return to the pre-case state after ${attempt} removal attempt(s): extra=[$(printf '%s ' ${extra_pkgs})] now=[$(printf '%s ' ${now_pkgs})] before=[$(printf '%s ' ${before_pkgs})] running=${running_now}"
         fi
     fi
     if [ -n "${NODE2_IPV4:-}" ]; then
@@ -400,6 +470,11 @@ function post_test() {
     fi
     rm -rf "${TEST_DIR}"
     LOG_INFO "End to restore the test environment."
+    if [ "${restore_failed}" -ne 0 ]; then
+        # post_test runs from the framework's EXIT trap after the case's status was
+        # decided; exiting 1 here is what makes a failed restore count as a failure.
+        exit 1
+    fi
 }
 
 main "$@"
