@@ -359,6 +359,8 @@ function diag_collect_phase() {
     # 这一处前置（全脚本只此一次），其后所有 syslog 类读数才成立。
     diag_pipe C02.rsyslog.is_active 'systemctl is-active rsyslog'
     diag_syslog_enable
+    # 前置前后成对：enable 之前的现场在上面那条，这条是 enable 之后紧接着的同一读数
+    diag_pipe C02.rsyslog.is_active.after 'systemctl is-active rsyslog'
     diag_stat C02.messages.stat /var/log/messages
     diag_pipe C02.messages.last_line 'if [ -s /var/log/messages ]; then tail -n 1 /var/log/messages; else printf "UNAVAILABLE reason=/var/log/messages-missing-or-empty"; fi'
     diag_count C02.messages.acpid_lines 'acpid' /var/log/messages
@@ -367,6 +369,33 @@ function diag_collect_phase() {
     diag_count C09.messages.lines '.' /var/log/messages
     diag_pipe C07.messages.head3 'if [ -s /var/log/messages ]; then head -n 3 /var/log/messages; else printf "UNAVAILABLE reason=/var/log/messages-missing-or-empty"; fi'
     diag_count C14.messages.timezone_lines '(time zone|timezone|Asia/Shanghai|CST|timedatectl)' /var/log/messages
+
+    # ---------------- SYSLOG 旧形态配置校验（只读：不写 /etc、不 restart） ----------------
+    # 判据只留三档，脚本不据此下结论，只落 rc 与原串：
+    #   rc=0                                 ⇒ 旧形态仍被支持，imjournal 用例可以直接用旧指令；
+    #   rc≠0 且末 5 行点名 imjournalRatelimitInterval 或 StateFile
+    #                                        ⇒ 旧指令已不支持，用例改用现代 imjournal(...) RainerScript；
+    #   rc≠0 但错在别处（module path 等）     ⇒ 本读数无效，不许据此改用例，
+    #                                          标 UNAVAILABLE reason=config-check-inconclusive。
+    # 校验文件必须是 /etc/rsyslog.conf 全文再追加旧指令：只测片段会因缺 module path /
+    # $WorkDirectory 报错，那种 rc≠0 说明不了旧指令是否被支持。
+    diag_pipe SYSLOG.version 'rsyslogd -v 2>&1 | head -n 1'
+    local n1_conf=/tmp/diag218_n1.conf n1_err=/tmp/diag218_n1.err n1_rc n1_tail
+    if [ -r /etc/rsyslog.conf ]; then
+        cat /etc/rsyslog.conf > "${n1_conf}"
+        printf '%s\n' '$ModLoad imjournal' '$imjournalRatelimitInterval 0' '$StateFile="/run/log/imjournal.state"' >> "${n1_conf}"
+        # stdout 与 stderr 合并进同一文件（顺序不能反）：rsyslogd 的校验输出走哪个流
+        # 随版本不保证，只留 stderr 可能拿到空 tail，空 tail 就无法判档；合并后 rc 与
+        # tail 出自同一次运行。
+        rsyslogd -N1 -f "${n1_conf}" >"${n1_err}" 2>&1
+        n1_rc=$?
+        n1_tail=$(tail -n 5 "${n1_err}" 2>/dev/null | paste -sd';' -)
+        diag_emit SYSLOG.legacy_N1 "rc=${n1_rc} tail=${n1_tail}"
+        rm -f "${n1_conf}" "${n1_err}"
+    else
+        diag_emit SYSLOG.legacy_N1 "UNAVAILABLE reason=path-not-found:/etc/rsyslog.conf"
+        rm -f "${n1_conf}" "${n1_err}"
+    fi
 
     # ---------------- C03 dbus 总线实现 ----------------
     diag_pipe_or_none C03.dbus.process 'ps -eo pid,comm | grep -Ei "dbus"'
@@ -395,6 +424,26 @@ function diag_collect_phase() {
     diag_pipe C08.commands 'for c in ld clang lld gcc cc; do printf "%s=%s;" "$c" "$(command -v "$c" 2>/dev/null || printf missing)"; done'
     diag_pipe C08.clang_version 'clang -v 2>&1 | head -n 3'
     diag_pipe C08.ld_version 'ld --version 2>&1 | head -n 2'
+
+    # ---------------- CLANG 链接期取证：posix_spawn 缺的到底是文件还是 PATH ----------------
+    # 全只读：不装包、不启服务，只在 /tmp/diag218_llvm 写一个 x.c，取完 key 立刻删。
+    # 判据（不越出这三条下结论，尤其不许直接写「缺 lld」）：
+    #   1) driver_plan 里出现要 spawn 的绝对路径而该路径不存在 ⇒ 缺文件/打包问题；
+    #   2) 出现裸 ld 而 PATH 里没有 /usr/sbin ⇒ PATH/环境问题；
+    #   3) 两者都不是，才需要再实测链接。
+    local clang_dir=/tmp/diag218_llvm clang_rc clang_err
+    rm -rf "${clang_dir}"
+    mkdir -p "${clang_dir}"
+    printf '%s\n' 'int main(void){return 0;}' > "${clang_dir}/x.c"
+    timeout 60 clang "${clang_dir}/x.c" -o "${clang_dir}/x" 2>"${clang_dir}/err"
+    clang_rc=$?
+    clang_err=$(tail -n 5 "${clang_dir}/err" 2>/dev/null | paste -sd';' -)
+    diag_emit CLANG.link_try "rc=${clang_rc} err=${clang_err}"
+    diag_pipe CLANG.driver_plan "clang -### ${clang_dir}/x.c -o ${clang_dir}/x 2>&1 | tail -n 20"
+    diag_pipe CLANG.path 'printf "%s" "${PATH}"'
+    diag_pipe CLANG.linkers 'for c in ld ld.lld lld gcc; do printf "%s=%s;" "$c" "$(command -v "$c" 2>/dev/null || printf missing)"; done; ls -l /usr/bin/ld /usr/sbin/ld 2>&1'
+    diag_pipe CLANG.verbose_head 'clang -v 2>&1 | head -n 3'
+    rm -rf "${clang_dir}"
 
     # ---------------- C11/C12/C13 rsyslog imjournal 配置与状态文件 ----------------
     diag_pipe C11.rsyslog.version 'rpm -q rsyslog'
@@ -433,7 +482,35 @@ function diag_collect_phase() {
     else
         (cd "${web_dir}" && exec python3 -m http.server "${web_port}" --bind 127.0.0.1 >/tmp/diag218_http.log 2>&1) &
         web_pid=$!
-        sleep 2
+        # 就绪轮询替代固定 sleep：226 上固定等待结束后 curl 仍可能抢在 http.server 的
+        # listen 之前，拿到的是连接失败；同一份代码在 225 上 http_code=200。判据是 ss 里
+        # 真有所选端口的监听行（ss 不可用才退回 curl 探活），C10.listen 落的就是证据。
+        # 端口用 ${web_port} 而非写死 8000：8000 被占时会退到 8001-8005。
+        local ready=no tries=0 listen_line="" listen_ss=""
+        while [ "${tries}" -lt 10 ]; do
+            tries=$((tries + 1))
+            listen_line=$(ss -ltn 2>/dev/null | grep -m1 ":${web_port}")
+            if [ -n "${listen_line}" ]; then
+                ready=yes
+                break
+            fi
+            if ! command -v ss >/dev/null 2>&1 && curl -s -o /dev/null --max-time 1 "http://127.0.0.1:${web_port}/"; then
+                ready=yes
+                break
+            fi
+            sleep 0.3
+        done
+        diag_emit C10.listen "ready=${ready} tries=${tries}"
+        # 紧随其后落命中行的原文，回指 listen=yes 到底看的是哪一行；ready=yes 而
+        # 走的是 curl 回退、或 ss 在但 10 次都没命中时，落 UNAVAILABLE 说明原因。
+        if [ -n "${listen_line}" ]; then
+            listen_ss=${listen_line}
+        elif ! command -v ss >/dev/null 2>&1; then
+            listen_ss="UNAVAILABLE reason=ss-missing:curl-probe=${ready}"
+        else
+            listen_ss="UNAVAILABLE reason=no-listen-line:port=${web_port}:tries=${tries}"
+        fi
+        diag_emit C10.listen_ss "${listen_ss}"
         diag_emit C10.fixture "path=${web_dir}/index.html bytes=$(stat -c %s "${web_dir}/index.html" 2>&1) sha256=$(sha256sum "${web_dir}/index.html" 2>/dev/null | cut -d" " -f1)"
         diag_emit C10.url "url=http://127.0.0.1:${web_port}/index.html source=local-fixture"
         diag_pipe C10.url_response "curl -sS -m 6 -w \" http_code=%{http_code}\" http://127.0.0.1:${web_port}/index.html"
@@ -587,23 +664,44 @@ function diag_collect_phase() {
     diag_pipe C25.timedatectl_show 'timedatectl show -p Timezone -p LocalRTC -p NTP -p NTPSynchronized -p TimeUSec -p RTCTimeUSec'
     diag_pipe C25.hwclock 'printf "hwclock="; hwclock --show 2>&1; printf ";hwclock_utc="; hwclock --show --utc 2>&1'
     diag_pipe C25.date_utc 'date -u "+epoch=%s iso=%Y-%m-%dT%H:%M:%SZ"'
-    local t_us rtc_us rtc_offset rtc_days
-    t_us=$(timedatectl show -p TimeUSec --value 2>/dev/null)
-    rtc_us=$(timedatectl show -p RTCTimeUSec --value 2>/dev/null)
+    # TimeUSec/RTCTimeUSec 是 `Wed 2026-12-23 10:00:00.123456 CST` 这类日期串，不是数字；
+    # 旧实现按纯数字比较，两个串永远不匹配，读数必然落到 rtc-time-unavailable。这里改成
+    # 原串分别过 date -d +%s 取 epoch，再相减（RTC − 系统）。
+    local t_raw rtc_raw t_us rtc_us rtc_s rtc_days rtc_ok=0
+    t_raw=$(timedatectl show -p TimeUSec --value 2>/dev/null)
+    rtc_raw=$(timedatectl show -p RTCTimeUSec --value 2>/dev/null)
+    t_us=""
+    rtc_us=""
+    if [ -n "${t_raw}" ]; then
+        t_us=$(date -d "${t_raw}" +%s 2>/dev/null)
+    fi
+    if [ -n "${rtc_raw}" ]; then
+        rtc_us=$(date -d "${rtc_raw}" +%s 2>/dev/null)
+    fi
     if printf '%s' "${t_us}" | grep -qE '^[0-9]+$' && printf '%s' "${rtc_us}" | grep -qE '^[0-9]+$'; then
-        rtc_offset=$(awk -v t="${t_us}" -v r="${rtc_us}" 'BEGIN { printf "%.0f", (t - r) / 1000000 }')
-        rtc_days=$(awk -v s="${rtc_offset}" 'BEGIN { printf "%.2f", s / 86400 }')
-        diag_emit C25.rtc_offset "local_minus_rtc_s=${rtc_offset} days=${rtc_days} source=timedatectl-show"
+        rtc_ok=1
+        rtc_s=$((rtc_us - t_us))
+        # 四舍五入到天并保留符号：显式取半进位，避免 awk 的 %.0f 在 .5 上按偶数舍入
+        rtc_days=$(awk -v s="${rtc_s}" 'BEGIN { d = s / 86400; printf "%d", (d >= 0 ? int(d + 0.5) : -int(-d + 0.5)) }')
+        diag_emit C25.rtc_offset_s "${rtc_s}"
+        diag_emit C25.rtc_offset_days "${rtc_days}"
+        diag_emit C25.rtc_offset "s=${rtc_s} days=${rtc_days} system=${t_raw} rtc=${rtc_raw}"
     else
-        diag_emit C25.rtc_offset "UNAVAILABLE reason=rtc-time-unavailable:TimeUSec=${t_us:-empty}:RTCTimeUSec=${rtc_us:-empty}"
+        diag_emit C25.rtc_offset_s "UNAVAILABLE reason=parse-failed:TimeUSec=${t_raw:-empty}"
+        diag_emit C25.rtc_offset_days "UNAVAILABLE reason=parse-failed:RTCTimeUSec=${rtc_raw:-empty}"
+        diag_emit C25.rtc_offset "UNAVAILABLE reason=parse-failed:TimeUSec=${t_raw:-empty}:RTCTimeUSec=${rtc_raw:-empty}"
     fi
 
     # ---------------- FACT：两条事实读数（是读数，不是判定） ----------------
     diag_pipe FACT.audit_spec 'printf "package=%s;" "$(rpm -q audit 2>&1)"; printf "rpm_filelist_units=%s;" "$(rpm -ql audit 2>/dev/null | grep -E "/auditd\.(service|socket)$" | tr "\n" ",")"; for f in /usr/lib/systemd/system/auditd.service /usr/lib/systemd/system/auditd.socket; do if [ -e "$f" ]; then printf "%s=present;" "$f"; else printf "%s=absent;" "$f"; fi; done'
-    if printf '%s' "${t_us}" | grep -qE '^[0-9]+$' && printf '%s' "${rtc_us}" | grep -qE '^[0-9]+$'; then
-        diag_emit FACT.rtc_offset "local_minus_rtc_s=${rtc_offset} days=${rtc_days} sign=positive-RTC-behind-Local affects=chronyd,timezone-assertions"
+    if [ "${rtc_ok}" -eq 1 ]; then
+        diag_emit FACT.rtc_offset_s "${rtc_s}"
+        diag_emit FACT.rtc_offset_days "${rtc_days}"
+        diag_emit FACT.rtc_offset "s=${rtc_s} days=${rtc_days} system=${t_raw} rtc=${rtc_raw}"
     else
-        diag_emit FACT.rtc_offset "UNAVAILABLE reason=rtc-time-unavailable"
+        diag_emit FACT.rtc_offset_s "UNAVAILABLE reason=parse-failed:TimeUSec=${t_raw:-empty}"
+        diag_emit FACT.rtc_offset_days "UNAVAILABLE reason=parse-failed:RTCTimeUSec=${rtc_raw:-empty}"
+        diag_emit FACT.rtc_offset "UNAVAILABLE reason=parse-failed:TimeUSec=${t_raw:-empty}:RTCTimeUSec=${rtc_raw:-empty}"
     fi
 }
 
@@ -635,7 +733,7 @@ function diag_lld_phase() {
     else
         diag_emit lld.which "${lld_path}"
     fi
-    diag_emit lld.version "$(lld --version 2>&1 | head -n 1)"
+    diag_emit lld.version "$(rpm -q lld lld23 2>&1 | paste -sd';' -)"
 }
 
 function run_test() {
