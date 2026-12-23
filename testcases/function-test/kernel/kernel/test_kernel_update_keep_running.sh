@@ -78,7 +78,20 @@ function run_test() {
     test "${update_rc}" -eq 0 && ! grep -qiE "^Error|Transaction failed" "${TEST_DIR}/update.log"
     CHECK_RESULT $? 0 0 "kernel update failed, rc=${update_rc}: $(tail -n 10 "${TEST_DIR}/update.log")"
 
-    # Expected result 4: the old kernel package list is unchanged.
+    # Expected result 4: the update installed a kernel NEVRA that was not installed
+    # before. rc=0 plus "no Error/Transaction failed" is not proof of anything: when
+    # there is nothing to upgrade, dnf prints "Nothing to do" and still exits 0, and
+    # every later assertion about the running kernel then passes having tested nothing.
+    # The rpm database is the fact source: /usr/lib/modules can keep a stale directory
+    # from an earlier run, while an installed NEVRA cannot appear without a transaction.
+    kernel_pkg_set >"${TEST_DIR}/kernel-after-pkgs.log"
+    new_pkgs=$(awk 'NR == FNR { seen[$0] = 1; next } !($0 in seen)' \
+        "${TEST_DIR}/kernel-before-pkgs.log" "${TEST_DIR}/kernel-after-pkgs.log")
+    nothing_to_do=$(grep -i "nothing to do" "${TEST_DIR}/update.log" | tail -n 1)
+    test -n "${new_pkgs}"
+    CHECK_RESULT $? 0 0 "dnf update returned rc=0 but installed no new kernel NEVRA${nothing_to_do:+; dnf said: ${nothing_to_do}}; before=[$(tr '\n' ' ' <"${TEST_DIR}/kernel-before-pkgs.log")] after=[$(tr '\n' ' ' <"${TEST_DIR}/kernel-after-pkgs.log")]"
+
+    # Expected result 5: the old kernel package list is unchanged.
     rpm -qa | grep linux | grep "${version}" | sort >"${TEST_DIR}/packages-after.log"
     diff -q "${TEST_DIR}/packages-before.log" "${TEST_DIR}/packages-after.log" >/dev/null
     CHECK_RESULT $? 0 0 "running kernel packages changed: $(diff -u "${TEST_DIR}/packages-before.log" "${TEST_DIR}/packages-after.log")"
@@ -113,24 +126,24 @@ function run_test() {
     [ -n "${initrd_rel}" ] && esp_initrd="/boot/efi${initrd_rel}"
     LOG_INFO "resolved ESP paths: linux='${esp_linux:-<unresolved>}' initrd='${esp_initrd:-<unresolved>}'"
 
-    # Expected result 5: a loader entry for the running version exists.
+    # Expected result 6: a loader entry for the running version exists.
     shopt -s nullglob
     entries=(/boot/efi/loader/entries/*"${version}"*.conf)
     test "${#entries[@]}" -ge 1
     CHECK_RESULT $? 0 0 "no /boot/efi/loader/entries/*${version}*.conf found"
 
-    # Expected result 6: the resolved ESP linux and initrd are present and non-empty.
+    # Expected result 7: the resolved ESP linux and initrd are present and non-empty.
     test -n "${esp_linux}" && test -s "${esp_linux}"
     CHECK_RESULT $? 0 0 "ESP image for ${version} is missing/empty: '${esp_linux}' (entry=${entry_conf:-<none>}, line='linux ${linux_rel:-<missing>}')"
     test -n "${esp_initrd}" && test -s "${esp_initrd}"
     CHECK_RESULT $? 0 0 "ESP initrd for ${version} is missing/empty: '${esp_initrd}' (entry=${entry_conf:-<none>}, line='initrd ${initrd_rel:-<missing>}')"
 
-    # Expected result 7: driver modules for the running version exist.
+    # Expected result 8: driver modules for the running version exist.
     module_count=$(find "/usr/lib/modules/${version}" -name '*.ko*' 2>/dev/null | wc -l)
     test "${module_count}" -gt 0
     CHECK_RESULT $? 0 0 "no module files under /usr/lib/modules/${version}"
 
-    # Expected result 8: dummy loads and unloads with matching lsmod state.
+    # Expected result 9: dummy loads and unloads with matching lsmod state.
     modprobe dummy >"${TEST_DIR}/modprobe.log" 2>&1
     load_rc=$?
     lsmod >"${TEST_DIR}/lsmod-loaded.log" 2>&1

@@ -30,6 +30,44 @@ function node_cmd() {
     P_SSH_CMD --node "${NODE}" --cmd "$1"
 }
 
+# The kernel package set on node2, as NEVRAs. pre_test records it and post_test
+# removes the set difference, so every package this case installed is removed by
+# what the rpm database says appeared, not by parsing a dnf transcript.
+function node_kernel_pkg_set() {
+    node_cmd "rpm -qa --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' | grep -E '^linux(-core|-modules|-modules-extra|-dtbs|-headers)?-[0-9]' | sort"
+}
+
+# Last 20 lines of a node2 dnf transcript, one LOG_INFO per line, so a skip can be
+# told apart from a repo problem in the suite log without guessing.
+function log_dnf_tail() {
+    local _label=$1 _file=$2 _line
+    LOG_INFO "node2 ${_label} output, last 20 lines:"
+    if [ -s "${_file}" ]; then
+        while IFS= read -r _line; do
+            LOG_INFO "  ${_line}"
+        done < <(tail -n 20 "${_file}")
+    else
+        LOG_INFO "  <empty: ${_file}>"
+    fi
+}
+
+# Enabled repositories on node2. Zero means dnf has nowhere to fetch a kernel
+# from (repo-missing), which must not be reported as "the repo has only one
+# kernel". The count tolerates both the table form (header + one row per repo)
+# and the -q id-per-line form; the explicit "No repositories ..." line wins.
+function node_repo_count() {
+    local _rc _count
+    node_cmd "dnf repolist --enabled" >"${TEST_DIR}/repolist.log" 2>&1
+    _rc=$?
+    _count=$(grep -vE '^[[:space:]]*$|^repo id|^Last metadata|^No repositories|^Failed|^Determining' \
+        "${TEST_DIR}/repolist.log" | grep -cE '^[A-Za-z0-9][A-Za-z0-9_.:-]*([[:space:]]|$)')
+    if grep -qiE '^No repositories (are )?enabled' "${TEST_DIR}/repolist.log"; then
+        _count=0
+    fi
+    printf '%s' "${_count}"
+    return "${_rc}"
+}
+
 function wait_node_down() {
     local timeout=${1:-120}
     local waited=0
@@ -69,28 +107,123 @@ function pre_test() {
         exit 255
     fi
 
-    # This case needs a second kernel on node2 and is the only place in the
-    # suite that upgrades it: node1 only issues the command and observes.
-    node_cmd "rpm -qa --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' | grep -E '^linux(-core|-modules|-modules-extra|-dtbs|-headers)?-[0-9]' | sort" \
-        >"${TEST_DIR}/kernel-before-pkgs.log" 2>"${TEST_DIR}/kernel-before-pkgs.err"
+    # The kernel set before any change: post_test removes the rpm set difference,
+    # so it has to be taken before the first dnf command that can install.
+    node_kernel_pkg_set >"${TEST_DIR}/kernel-before-pkgs.log" 2>"${TEST_DIR}/kernel-before-pkgs.err"
     before_rc=$?
     if [ "${before_rc}" -ne 0 ]; then
         LOG_ERROR "cannot list the kernel packages installed on node2: rc=${before_rc}: $(cat "${TEST_DIR}/kernel-before-pkgs.err")"
         exit 1
     fi
-
-    P_SSH_CMD --node 2 --cmd "timeout 600 dnf --refresh -y update linux" >"${TEST_DIR}/update.log" 2>&1
-    update_rc=$?
-    if [ "${update_rc}" -ne 0 ]; then
-        LOG_ERROR "dnf update linux failed on node2, rc=${update_rc}: $(tail -n 10 "${TEST_DIR}/update.log")"
+    node_cmd "ls -1 /usr/lib/modules" >"${TEST_DIR}/modules-before.log" 2>"${TEST_DIR}/modules-before.err"
+    modules_before_rc=$?
+    node_cmd "ls -1 /boot/vmlinuz-* 2>/dev/null | sed 's#^/boot/vmlinuz-##'" >"${TEST_DIR}/vmlinuz-before.log" 2>"${TEST_DIR}/vmlinuz-before.err"
+    vmlinuz_before_rc=$?
+    if [ "${modules_before_rc}" -ne 0 ] || [ "${vmlinuz_before_rc}" -ne 0 ]; then
+        LOG_ERROR "cannot list the kernels installed on node2: modules_rc=${modules_before_rc} vmlinuz_rc=${vmlinuz_before_rc}；modules_err=[$(cat "${TEST_DIR}/modules-before.err")] vmlinuz_err=[$(cat "${TEST_DIR}/vmlinuz-before.err")]"
         exit 1
     fi
-    if ! grep -qE '^[[:space:]]*Installing[[:space:]]*:?[[:space:]]*linux' "${TEST_DIR}/update.log"; then
-        LOG_WARN "skip: no kernel update is available on node2, the boot case needs a second kernel"
+
+    repo_count=$(node_repo_count)
+    repolist_rc=$?
+    LOG_INFO "node2 enabled repositories: ${repo_count} (repolist rc=${repolist_rc}): $(tr '\n' ' ' <"${TEST_DIR}/repolist.log")"
+    if [ "${repolist_rc}" -ne 0 ]; then
+        log_dnf_tail "repolist" "${TEST_DIR}/repolist.log"
+        LOG_WARN "skip[repo-error]: dnf repolist --enabled failed on node2 (rc=${repolist_rc}), so the repository state cannot be read: $(tr '\n' '|' <"${TEST_DIR}/repolist.log")"
         exit 255
     fi
-    sed -nE 's/^[[:space:]]*Installing[[:space:]]*:?[[:space:]]+([^[:space:]]+).*$/\1/p' "${TEST_DIR}/update.log" |
-        grep -E '^linux(-core|-modules|-modules-extra|-dtbs|-headers)?-[0-9]' | sort -u >"${TEST_DIR}/case-installed-pkgs.log"
+    if [ "${repo_count}" -eq 0 ]; then
+        log_dnf_tail "repolist" "${TEST_DIR}/repolist.log"
+        LOG_WARN "skip[repo-missing]: node2 has no enabled dnf repository (repolist rc=${repolist_rc}, count=${repo_count}), so no kernel can be fetched: $(tr '\n' '|' <"${TEST_DIR}/repolist.log")"
+        exit 255
+    fi
+
+    # A mandatory kernel version comes from the repositories, never from an
+    # "Installing ..." line: an earlier case in the suite may already have updated
+    # node2, in which case update prints nothing and still leaves the new kernel
+    # installed and unbooted. check-update classifies the repository; repoquery
+    # names the version to install explicitly.
+    node_cmd "timeout 600 dnf -q --refresh check-update linux" >"${TEST_DIR}/check-update.log" 2>&1
+    check_rc=$?
+    LOG_INFO "node2 check-update linux: rc=${check_rc}"
+
+    : >"${TEST_DIR}/query.log"
+    for _pkg in linux-core linux-modules linux; do
+        node_cmd "dnf -q repoquery --available --latest-limit 1 --qf '%{version}-%{release}' ${_pkg}" \
+            >"${TEST_DIR}/query-${_pkg}.log" 2>&1
+        _query_rc=$?
+        printf '%s rc=%s: %s\n' "${_pkg}" "${_query_rc}" "$(tr '\n' ' ' <"${TEST_DIR}/query-${_pkg}.log")" >>"${TEST_DIR}/query.log"
+    done
+    LOG_INFO "node2 available kernel versions: $(tr '\n' '|' <"${TEST_DIR}/query.log")"
+
+    # The newest version any of the queried kernel package names carries. The
+    # explicit newline keeps a transcript without a trailing newline from gluing
+    # two versions into one string.
+    cand_vr=$(for _pkg in linux-core linux-modules linux; do
+        cat "${TEST_DIR}/query-${_pkg}.log" 2>/dev/null
+        printf '\n'
+    done | grep -E '^[0-9]' | sort -V | tail -n 1)
+
+    running=$(node_cmd "uname -r")
+    if ! printf '%s' "${running}" | grep -qE '^[0-9]+\.[0-9]'; then
+        LOG_ERROR "cannot read a kernel version from node2 uname -r: '${running}'"
+        exit 1
+    fi
+
+    if [ -z "${cand_vr}" ]; then
+        log_dnf_tail "check-update" "${TEST_DIR}/check-update.log"
+        if [ "${check_rc}" -eq 0 ]; then
+            LOG_WARN "skip[no-update]: check-update rc=0 and repoquery found no available kernel version, so the repository carries only the installed kernel: query=[$(tr '\n' '|' <"${TEST_DIR}/query.log")]"
+        else
+            LOG_WARN "skip[repo-error]: check-update rc=${check_rc} left no kernel version to install (neither 0 with only the installed kernel nor 100 with a candidate); the repository answered but its kernel packages cannot be resolved: query=[$(tr '\n' '|' <"${TEST_DIR}/query.log")] check-update=[$(tr '\n' '|' <"${TEST_DIR}/check-update.log")]"
+        fi
+        exit 255
+    fi
+    if [ "${check_rc}" -ne 0 ] && [ "${check_rc}" -ne 100 ]; then
+        # repoquery resolved a version, so the repository is reachable even though
+        # check-update failed; failing here would mislabel a healthy repo and skip
+        # exactly the boot test this case exists for. Keep going and let the
+        # install result decide.
+        LOG_WARN "node2 check-update rc=${check_rc} (neither 0 nor 100) but repoquery resolved kernel ${cand_vr}; continuing: check-update=[$(tr '\n' '|' <"${TEST_DIR}/check-update.log")]"
+    fi
+
+    cand_newer=0
+    if [ "${cand_vr}" != "${running}" ] &&
+        [ "$(printf '%s\n%s\n' "${cand_vr}" "${running}" | sort -V | tail -n 1)" = "${cand_vr}" ]; then
+        cand_newer=1
+    fi
+    install_attempted=0
+    install_rc=0
+    if [ "${cand_newer}" -eq 1 ] && ! grep -qxF "${cand_vr}" "${TEST_DIR}/modules-before.log"; then
+        install_attempted=1
+        # Pin every name the repository actually carries at the queried version.
+        # linux-core/linux-modules/linux is the full set; a name the index does not
+        # carry at that version is logged instead of being pinned to a spec dnf
+        # cannot resolve, so its absence never masquerades as an install failure.
+        install_specs=""
+        for _pkg in linux-core linux-modules linux; do
+            if grep -qxF "${cand_vr}" "${TEST_DIR}/query-${_pkg}.log"; then
+                install_specs="${install_specs} ${_pkg}-${cand_vr}"
+            else
+                LOG_WARN "node2 repository carries no ${_pkg} at ${cand_vr}: $(tr '\n' ' ' <"${TEST_DIR}/query-${_pkg}.log")"
+            fi
+        done
+        if [ -z "${install_specs}" ]; then
+            LOG_WARN "skip[repo-error]: no kernel package name resolved to the queried version ${cand_vr}: query=[$(tr '\n' '|' <"${TEST_DIR}/query.log")]"
+            exit 255
+        fi
+        LOG_INFO "node2 install specs:${install_specs}"
+        node_cmd "timeout 900 dnf -y install${install_specs}" >"${TEST_DIR}/install.log" 2>&1
+        install_rc=$?
+        LOG_INFO "node2 install ${cand_vr}: rc=${install_rc}"
+        if [ "${install_rc}" -ne 0 ]; then
+            log_dnf_tail "install" "${TEST_DIR}/install.log"
+            LOG_WARN "skip[install-failed]: dnf install of kernel ${cand_vr} failed on node2: install_rc=${install_rc} check_rc=${check_rc} query=[$(tr '\n' '|' <"${TEST_DIR}/query.log")] install_tail=[$(tail -n 10 "${TEST_DIR}/install.log" | tr '\n' '|')]"
+            exit 255
+        fi
+    elif [ "${install_attempted}" -eq 0 ]; then
+        LOG_INFO "candidate ${cand_vr} needs no install (already installed); check_rc=${check_rc} running=${running}"
+    fi
 
     node_cmd "ls -1 /usr/lib/modules" >"${TEST_DIR}/modules.log" 2>"${TEST_DIR}/modules.err"
     modules_rc=$?
@@ -98,21 +231,34 @@ function pre_test() {
     vmlinuz_rc=$?
     installed_count=$(grep -c . "${TEST_DIR}/modules.log")
     vmlinuz_count=$(grep -c . "${TEST_DIR}/vmlinuz.log")
-    if [ "${modules_rc}" -ne 0 ] || [ "${vmlinuz_rc}" -ne 0 ] || [ "${installed_count}" -lt 2 ] || [ "${vmlinuz_count}" -lt 2 ]; then
-        LOG_ERROR "node2 未安装两个内核版本：modules_rc=${modules_rc} vmlinuz_rc=${vmlinuz_rc} installed=${installed_count} vmlinuz=${vmlinuz_count}；modules=[$(tr '\n' ' ' <"${TEST_DIR}/modules.log")] vmlinuz=[$(tr '\n' ' ' <"${TEST_DIR}/vmlinuz.log")]"
-        exit 255
+    # The boot target must be a different, strictly newer kernel than the running
+    # one: that is the whole point of this case. A kernel that is newest overall but
+    # is the running one cannot be booted "for the first time".
+    target=$(grep . "${TEST_DIR}/modules.log" | grep -vxF "${running}" | sort -V | tail -n 1)
+    target_newer=0
+    if [ -n "${target}" ] &&
+        [ "$(printf '%s\n%s\n' "${running}" "${target}" | sort -V | tail -n 1)" = "${target}" ]; then
+        target_newer=1
     fi
 
-    running=$(node_cmd "uname -r")
-    target=$(grep . "${TEST_DIR}/modules.log" | sort -V | tail -n 1)
-    if ! printf '%s' "${target}" | grep -qE '^[0-9]+\.[0-9]'; then
-        LOG_ERROR "captured kernel version is not a version string: '${target}' (raw: ${TEST_DIR}/modules.log)"
-        exit 1
+    if [ "${modules_rc}" -ne 0 ] || [ "${vmlinuz_rc}" -ne 0 ] ||
+        [ "${installed_count}" -lt 2 ] || [ "${vmlinuz_count}" -lt 2 ] ||
+        [ "${target_newer}" -ne 1 ] || ! grep -qxF "${target}" "${TEST_DIR}/vmlinuz.log"; then
+        if [ "${cand_newer}" -ne 1 ]; then
+            skip_label=no-update
+        elif [ "${check_rc}" -eq 0 ]; then
+            skip_label=no-update
+        else
+            skip_label=install-failed
+        fi
+        log_dnf_tail "check-update" "${TEST_DIR}/check-update.log"
+        if [ -s "${TEST_DIR}/install.log" ]; then
+            log_dnf_tail "install" "${TEST_DIR}/install.log"
+        fi
+        LOG_WARN "skip[${skip_label}]: node2 has no newer kernel to boot after the install step: running=${running} candidate=${cand_vr} cand_newer=${cand_newer} check_rc=${check_rc} install_rc=${install_rc} install_attempted=${install_attempted} target='${target}' modules=[$(tr '\n' ' ' <"${TEST_DIR}/modules.log")] vmlinuz=[$(tr '\n' ' ' <"${TEST_DIR}/vmlinuz.log")] modules-before=[$(tr '\n' ' ' <"${TEST_DIR}/modules-before.log")] query=[$(tr '\n' '|' <"${TEST_DIR}/query.log")] install_tail=[$(tail -n 10 "${TEST_DIR}/install.log" 2>/dev/null | tr '\n' '|')]"
+        exit 255
     fi
     LOG_INFO "node2 running kernel: ${running}; installed kernels: $(sort -V "${TEST_DIR}/modules.log" | tr '\n' ' '); new kernel target: ${target}"
-    if [ "${running}" = "${target}" ]; then
-        LOG_WARN "node2 已在运行目标新内核 ${target}，md 前置条件（新内核已装但未重启）未满足，启动验证退化为同版本重启。"
-    fi
 
     node_cmd "grep -nE '^menuentry|vmlinuz-' /boot/grub/grub.cfg" >"${TEST_DIR}/grub-index.log" 2>"${TEST_DIR}/grub-index.err"
     if [ ! -s "${TEST_DIR}/grub-index.log" ]; then
@@ -225,17 +371,28 @@ function run_test() {
 function post_test() {
     LOG_INFO "Start to restore the test environment."
     restore_node2_boot
-    if [ -n "${NODE2_IPV4:-}" ] && [ -s "${TEST_DIR}/case-installed-pkgs.log" ]; then
-        before_pkgs=$(cat "${TEST_DIR}/kernel-before-pkgs.log" 2>/dev/null)
-        case_pkgs=$(tr '\n' ' ' <"${TEST_DIR}/case-installed-pkgs.log")
-        P_SSH_CMD --node 2 --cmd "dnf -y remove ${case_pkgs}" >"${TEST_DIR}/remove-case-kernels.log" 2>&1
-        remove_rc=$?
-        if [ "${remove_rc}" -ne 0 ]; then
-            LOG_ERROR "failed to uninstall the kernel installed by this case: ${case_pkgs} (rc=${remove_rc}, log: ${TEST_DIR}/remove-case-kernels.log)"
-        fi
-        now_pkgs=$(node_cmd "rpm -qa --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' | grep -E '^linux(-core|-modules|-modules-extra|-dtbs|-headers)?-[0-9]' | sort" 2>/dev/null)
+    if [ -n "${NODE2_IPV4:-}" ] && [ -s "${TEST_DIR}/kernel-before-pkgs.log" ]; then
+        # The removal list is the rpm set difference (before -> now), not the dnf
+        # transcript: the explicit install names the version, and a partial or
+        # failed install must still be undone. Repeating the difference absorbs a
+        # partial or blocked removal.
+        before_pkgs=$(cat "${TEST_DIR}/kernel-before-pkgs.log")
+        extra_pkgs=$(node_kernel_pkg_set 2>/dev/null | grep -vxF "${before_pkgs}" | grep -v '^$')
+        attempt=0
+        while [ -n "${extra_pkgs}" ] && [ "${attempt}" -lt 3 ]; do
+            attempt=$((attempt + 1))
+            P_SSH_CMD --node 2 --cmd "dnf -y remove ${extra_pkgs}" \
+                >"${TEST_DIR}/remove-case-kernels-${attempt}.log" 2>&1
+            remove_rc=$?
+            LOG_INFO "removal attempt ${attempt}: rc=${remove_rc}, packages=$(printf '%s ' ${extra_pkgs})"
+            if [ "${remove_rc}" -ne 0 ]; then
+                LOG_WARN "dnf remove failed on attempt ${attempt}: $(tail -n 5 "${TEST_DIR}/remove-case-kernels-${attempt}.log")"
+            fi
+            extra_pkgs=$(node_kernel_pkg_set 2>/dev/null | grep -vxF "${before_pkgs}" | grep -v '^$')
+        done
+        now_pkgs=$(node_kernel_pkg_set 2>/dev/null)
         if [ "${now_pkgs}" != "${before_pkgs}" ]; then
-            LOG_ERROR "node2 kernel package set did not return to the pre-case state: ${now_pkgs} != ${before_pkgs}"
+            LOG_ERROR "node2 kernel package set did not return to the pre-case state after ${attempt} removal attempt(s): extra=[$(printf '%s ' ${extra_pkgs})] now=[$(printf '%s ' ${now_pkgs})] before=[$(printf '%s ' ${before_pkgs})]"
         fi
     fi
     if [ -n "${NODE2_IPV4:-}" ]; then
