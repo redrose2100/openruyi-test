@@ -63,7 +63,13 @@ function run_test() {
         LOG_ERROR "前置缺失: 找不到任何 journal 文件 (期望 /var/log/journal 或 /run/log/journal 下有 *.journal, 实测 0 个); journalctl --header: $(timeout 30 journalctl --header 2>&1 | tr '\n' ' ' | head -c 400)"
         exit 1
     fi
-    size=$(timeout 10 stat -c '%s' "${ORIGINAL_JOURNAL}")
+    size=$(timeout 10 stat -c '%s' "${ORIGINAL_JOURNAL}" 2>/dev/null)
+    case "${size}" in
+        '' | *[!0-9]*)
+            LOG_ERROR "前置校验失败: 取不到 ${ORIGINAL_JOURNAL} 的大小 (期望 stat -c %s 输出整数, 实测 '${size}')"
+            exit 1
+            ;;
+    esac
     LOG_INFO "样本 journal: ${ORIGINAL_JOURNAL} size=${size} bytes"
 
     cp -f "${ORIGINAL_JOURNAL}" "${TEST_DIR}/baseline.journal"

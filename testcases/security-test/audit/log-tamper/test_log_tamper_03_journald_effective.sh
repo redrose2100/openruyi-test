@@ -26,7 +26,8 @@ TEST_DIR="/tmp/sec_log_tamper_03_journald_effective"
 
 # 取的是**合并后**的生效配置（journald.conf + journald.conf.d/*.conf），
 # 不是单个文件的文本：`systemd-analyze cat-config systemd/journald.conf` 输出的
-# 就是 daemon 实际会读到的整份配置，同名指令后者覆盖前者，所以取最后一次出现。
+# 就是 daemon 实际会读到的整份配置，同名指令后者覆盖前者，所以取最后一次出现；
+# 打包默认值在该输出里是注释形式（`#Seal=yes`），同样按"最后一次出现"取值。
 #
 # 判定：Seal=yes（有 FSS 封条，篡改可被密码学发现）且 Storage ∈ {persistent, auto}
 # （日志必须落盘，重启后仍可供取证）。ForwardToSyslog 只记录取值：是否同时转发
@@ -40,9 +41,17 @@ function pre_test() {
 }
 
 function effective_value() {
-    local key=$1
-    grep -E "^[[:space:]]*${key}[[:space:]]*=" "${TEST_DIR}/journald.merged" 2>/dev/null |
-        tail -n 1 | cut -d= -f2- | tr -d '[:space:]'
+    local key=$1 value
+    # 先取显式赋值（后出现的 drop-in 覆盖前一处），再退回打包默认值：
+    # journald.conf 把默认值写成注释形式（`#Seal=yes`），cat-config 会原样带出来。
+    # 注释行只在取值是单个字母词时才采信，避免把说明文字误当成取值。
+    value=$(grep -E "^[[:space:]]*${key}[[:space:]]*=" "${TEST_DIR}/journald.merged" 2>/dev/null |
+        tail -n 1 | cut -d= -f2- | tr -d '[:space:]')
+    if [ -z "${value}" ]; then
+        value=$(grep -E "^[[:space:]]*#[[:space:]]*${key}[[:space:]]*=[[:space:]]*[A-Za-z]+[[:space:]]*$" "${TEST_DIR}/journald.merged" 2>/dev/null |
+            tail -n 1 | cut -d= -f2- | tr -d '[:space:]')
+    fi
+    printf '%s' "${value}"
 }
 
 function run_test() {
@@ -63,8 +72,8 @@ function run_test() {
     seal=$(effective_value Seal)
     storage=$(effective_value Storage)
     forward=$(effective_value ForwardToSyslog)
-    # 未显式配置时 journald 的内置默认是 Seal=auto/yes、Storage=auto、ForwardToSyslog=no；
-    # 空值不是"未配置就通过"，而是本用例必须显式看到取值，空值判红并打印整份合并配置。
+    # 显式配置与打包默认都取不到时（例如 cat-config 输出被裁剪），空值判红：
+    # 本用例要求"能判定并记录取值"，取不到就不是通过。
     LOG_INFO "journald 生效值: Seal='${seal}' Storage='${storage}' ForwardToSyslog='${forward}'"
     LOG_INFO "journalctl --header 封条证据: $(timeout 30 journalctl --header 2>/dev/null | grep -iE 'seal|fss' | head -n 5 | tr '\n' '|')"
     LOG_INFO "合并配置相关行: $(grep -nE '^[[:space:]]*(Seal|Storage|ForwardToSyslog)[[:space:]]*=' "${TEST_DIR}/journald.merged" | tr '\n' '|' | head -c 500)"

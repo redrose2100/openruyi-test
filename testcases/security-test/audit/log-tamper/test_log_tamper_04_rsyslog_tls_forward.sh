@@ -57,39 +57,39 @@ function run_test() {
     fi
 
     if [ "${installed}" -eq 1 ]; then
-    : >"${TEST_DIR}/conf.list"
-    [ -f "${CONF_FILES}" ] && printf '%s\n' "${CONF_FILES}" >>"${TEST_DIR}/conf.list"
-    for f in "${CONF_DIR}"/*.conf; do
-        [ -f "${f}" ] && printf '%s\n' "${f}" >>"${TEST_DIR}/conf.list"
-    done
-    conf_count=$(grep -c . "${TEST_DIR}/conf.list")
-    LOG_INFO "扫描 rsyslog 生效配置源 ${conf_count} 个: $(tr '\n' ' ' <"${TEST_DIR}/conf.list")"
-    if [ "${conf_count}" -eq 0 ]; then
-        LOG_ERROR "前置缺失: rsyslog 已安装但既没有 /etc/rsyslog.conf 也没有 /etc/rsyslog.d/*.conf (期望至少一份配置, 实测 0 份); rpm -ql rsyslog: $(timeout 30 rpm -ql rsyslog 2>&1 | grep -E 'rsyslog(\.conf|\.d)' | tr '\n' ' ' | head -c 300)"
-        exit 1
-    fi
-
-    : >"${TEST_DIR}/forward.lines"
-    : >"${TEST_DIR}/insecure.lines"
-    while IFS= read -r f; do
-        # 去掉注释行与行尾注释，再找外发动作。
-        timeout 30 sed -e 's/#.*$//' "${f}" |
-            grep -nE '(@@?[A-Za-z0-9_.]|action[[:space:]]*\(.*omfwd|\bomfwd\b)' |
-            sed -e "s|^|${f}:|" >>"${TEST_DIR}/forward.lines"
-    done <"${TEST_DIR}/conf.list"
-
-    while IFS= read -r line; do
-        [ -n "${line}" ] || continue
-        # TLS 证据：RainerScript 驱动 + 模式，或老式模板里的 gtls/ossl 驱动。
-        if printf '%s\n' "${line}" | grep -qiE 'StreamDriver[[:space:]]*=[[:space:]]*"?(gtls|ossl)"?' &&
-            printf '%s\n' "${line}" | grep -qE 'StreamDriverMode[[:space:]]*=[[:space:]]*"?1"?' ; then
-            continue
+        : >"${TEST_DIR}/conf.list"
+        [ -f "${CONF_FILES}" ] && printf '%s\n' "${CONF_FILES}" >>"${TEST_DIR}/conf.list"
+        for f in "${CONF_DIR}"/*.conf; do
+            [ -f "${f}" ] && printf '%s\n' "${f}" >>"${TEST_DIR}/conf.list"
+        done
+        conf_count=$(grep -c . "${TEST_DIR}/conf.list")
+        LOG_INFO "扫描 rsyslog 生效配置源 ${conf_count} 个: $(tr '\n' ' ' <"${TEST_DIR}/conf.list")"
+        if [ "${conf_count}" -eq 0 ]; then
+            LOG_ERROR "前置缺失: rsyslog 已安装但既没有 /etc/rsyslog.conf 也没有 /etc/rsyslog.d/*.conf (期望至少一份配置, 实测 0 份); rpm -ql rsyslog: $(timeout 30 rpm -ql rsyslog 2>&1 | grep -E 'rsyslog(\.conf|\.d)' | tr '\n' ' ' | head -c 300)"
+            exit 1
         fi
-        printf '%s\n' "${line}" >>"${TEST_DIR}/insecure.lines"
-    done <"${TEST_DIR}/forward.lines"
 
-    forward_count=$(grep -c . "${TEST_DIR}/forward.lines")
-    insecure_count=$(grep -c . "${TEST_DIR}/insecure.lines")
+        : >"${TEST_DIR}/forward.lines"
+        : >"${TEST_DIR}/insecure.lines"
+        while IFS= read -r f; do
+            # 去掉注释行与行尾注释，再找外发动作。
+            timeout 30 sed -e 's/#.*$//' "${f}" |
+                grep -nE '(@@?[A-Za-z0-9_.]|action[[:space:]]*\(.*omfwd|\bomfwd\b)' |
+                sed -e "s|^|${f}:|" >>"${TEST_DIR}/forward.lines"
+        done <"${TEST_DIR}/conf.list"
+
+        while IFS= read -r line; do
+            [ -n "${line}" ] || continue
+            # TLS 证据：RainerScript 驱动 + 模式，或老式模板里的 gtls/ossl 驱动。
+            if printf '%s\n' "${line}" | grep -qiE 'StreamDriver[[:space:]]*=[[:space:]]*"?(gtls|ossl)"?' &&
+                printf '%s\n' "${line}" | grep -qE 'StreamDriverMode[[:space:]]*=[[:space:]]*"?1"?' ; then
+                continue
+            fi
+            printf '%s\n' "${line}" >>"${TEST_DIR}/insecure.lines"
+        done <"${TEST_DIR}/forward.lines"
+
+        forward_count=$(grep -c . "${TEST_DIR}/forward.lines")
+        insecure_count=$(grep -c . "${TEST_DIR}/insecure.lines")
     fi
     LOG_INFO "外发动作 ${forward_count} 条, 未用 TLS ${insecure_count} 条"$'\n'"$(head -n 10 "${TEST_DIR}/forward.lines")"
     LOG_INFO "端口证据: ss -lntup 中 514/6514: $(timeout 20 ss -lntup 2>/dev/null | grep -E ':(514|6514)\b' | tr '\n' '|' | head -c 300)"
