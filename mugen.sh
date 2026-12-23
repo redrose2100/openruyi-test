@@ -551,7 +551,12 @@ function run_test_suite() {
     local test_suite=$1
 
     local suite_json
-    suite_json=$(find_suite_json "$test_suite") || return $?
+    suite_json=$(find_suite_json "$test_suite") || {
+        _find_rc=$?
+        printf '%s\n' "${suite_json}"
+        suite_config_abort "suite configuration error: cannot resolve suite '${test_suite}' (rc=${_find_rc})"
+    }
+    require_suite_dir "$test_suite"
 
     local this_copy=false
     local suite_path=""
@@ -604,9 +609,32 @@ function run_all_cases() {
 
 # 退出码语义（三支 mugen/os/openruyi 同源）：
 #   正常跑完 -> exit "${FAIL_NUM}"，即失败用例数，0 表示全过；
-#   2        -> 套件配置错误（重名 find_suite_json 返回 2、找不到返回 1），
-#               在派发入口就中止，此时不会有 "A total of" 汇总行；
+#   2        -> 套件配置错误（重名 / 找不到 / 套件目录缺失 / suite2cases 为空），
+#               在派发入口就中止；exit 2 之前照打统计行（前置校验时 total 必为 0）；
 #   255      -> 用例级 skip（MULTINODE_SKIP 等），已被 generate_result_file 占用，不要挪用。
+function suite_config_abort() {
+    if [ -n "${1-}" ]; then
+        LOG_ERROR "$1"
+    fi
+    LOG_INFO "A total of ${CASE_NUM} use cases were executed, with ${SUCCESS_NUM} successes ${FAIL_NUM} failures and ${SKIP_NUM} skips."
+    exit 2
+}
+
+# 套件配置正确但目录缺失时，run_test_case 只会 return 1，派发入口曾经据此 exit 0。
+# json 里的 path 只有 suite_case.py 能正确解析（$OET_PATH 展开），所以这里多跑一次，
+# 目录不存在就按配置错误中止。
+function require_suite_dir() {
+    local test_suite=$1
+    local suite_dir
+
+    suite_dir=$(python3 "${OET_PATH}"/libs/locallibs/suite_case.py --suite "$test_suite" --key path) || {
+        suite_config_abort "suite configuration error: cannot resolve suite path for '${test_suite}'"
+    }
+    test -d "$suite_dir" || {
+        suite_config_abort "suite configuration error: suite directory not found: ${suite_dir} (suite: ${test_suite})"
+    }
+}
+
 function statistic_result() {
     LOG_INFO "A total of ${CASE_NUM} use cases were executed, with ${SUCCESS_NUM} successes ${FAIL_NUM} failures and ${SKIP_NUM} skips."
     exit "${FAIL_NUM}"
@@ -722,16 +750,20 @@ while getopts "c:af:r:dxb:s:m" option; do
 
         load_conf
         copy_libs_to_node1
-        # 全量重名预检：run_all_cases 先把 basename 去重再逐个派发，重名套件会被
-        # 静默压成一个名字。这里在派发前把所有冲突逐条打出来并以 2 退出。
-        duplicate_suite_names=$(find "${OET_PATH}"/suite2cases/ -type f -name "*.json" 2>/dev/null |
-            awk -F/ '{print $NF}' | sort | uniq -d)
+        # 全量预检：run_all_cases 先把 basename 去重再逐个派发，重名套件会被静默
+        # 压成一个名字；suite2cases 为空时它也只 return 1。两者都在派发前按配置
+        # 错误中止，exit 2 之前照打统计行。
+        suite_json_files=$(find "${OET_PATH}"/suite2cases/ -type f -name "*.json" 2>/dev/null)
+        if [ -z "${suite_json_files}" ]; then
+            suite_config_abort "suite configuration error: no suite json found under ${OET_PATH}/suite2cases"
+        fi
+        duplicate_suite_names=$(printf '%s\n' "${suite_json_files}" | awk -F/ '{print $NF}' | sort | uniq -d)
         if [ -n "${duplicate_suite_names}" ]; then
             while IFS= read -r duplicate_suite_name; do
                 LOG_ERROR "Duplicate suite name: ${duplicate_suite_name} exists in multiple directories:"
                 find "${OET_PATH}"/suite2cases/ -type f -name "${duplicate_suite_name}" 2>/dev/null | sort | sed -e 's/^/  /'
             done <<< "${duplicate_suite_names}"
-            exit 2
+            suite_config_abort ""
         fi
         run_all_cases
         statistic_result
@@ -788,8 +820,7 @@ while getopts "c:af:r:dxb:s:m" option; do
                 # 命令替换吞掉了；这里原样补打，平台按 "Duplicate suite name" /
                 # "find the file of testsuite" 识别套件级错误。
                 printf '%s\n' "${suite_json}"
-                LOG_ERROR "suite configuration error: cannot resolve suite '${test_suite}' (rc=${_find_rc})"
-                exit 2
+                suite_config_abort "suite configuration error: cannot resolve suite '${test_suite}' (rc=${_find_rc})"
             }
             run_test_suite "$test_suite"
             statistic_result
@@ -823,9 +854,9 @@ while getopts "c:af:r:dxb:s:m" option; do
             _find_rc=$?
             # 同上：把被命令替换吞掉的底层 ERROR 原文补打出来。
             printf '%s\n' "${suite_json}"
-            LOG_ERROR "suite configuration error: cannot resolve suite '${test_suite}' (rc=${_find_rc})"
-            exit 2
+            suite_config_abort "suite configuration error: cannot resolve suite '${test_suite}' (rc=${_find_rc})"
         }
+        require_suite_dir "$test_suite"
         run_test_case "$test_suite" "$test_case"
         statistic_result
         ;;
