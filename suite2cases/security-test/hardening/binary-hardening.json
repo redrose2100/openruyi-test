@@ -26,6 +26,12 @@
         },
         {
             "name": "test_binary_hardening_08_execstack"
+        },
+        {
+            "name": "test_binary_hardening_09_caps_baseline",
+            "description": "Live file-capability inventory must be a subset of the committed baseline (TC-SEC-BH-09)",
+            "machine type": "kvm",
+            "machine num": 1
         }
     ]
 }

@@ -71,6 +71,19 @@ CRCRLF_PATTERN = b"\r\r\n"
 # 单 CRLF 属于正常行尾（仓库使用 core.autocrlf），不视为问题。
 CRLF_PATTERN = b"\r\n"
 
+# 反向检查（孤儿用例）：testcases 下存在、但没有任何 suite json 声明的脚本。
+# 正向检查只保证 json -> .sh 方向，脚本写完忘记登记时平台永远不会跑它，
+# 因此需要 .sh -> json 方向的反向校验兜底。
+# 比对口径与正向检查一致：basename 去扩展名、大小写不敏感。
+TESTCASE_DIR_NAME = "testcases"
+
+# 非用例目录：helper、公共库、基线数据、工具脚本所在目录，其中 .sh 一律不算孤儿
+NON_CASE_DIR_NAMES = {"lib", "libs", "baseline", "utils", "common"}
+
+# 公共库文件名（不是用例，不参与孤儿判定）
+NON_CASE_SCRIPT_NAMES = {"common_lib.sh"}
+NON_CASE_SCRIPT_SUFFIXES = ("_lib.sh",)
+
 # 某个套件目录的用例脚本名索引缓存，避免对每个用例重复遍历目录
 STEM_CACHE = {}
 
@@ -882,6 +895,99 @@ def list_all_suites():
     return sorted(names)
 
 
+def collect_declared_case_names():
+    """收集所有 suite json 中声明的用例名（小写）。
+
+    供反向检查使用：只要某个脚本的 basename 落在该集合里，就算已被声明。
+    比较口径与正向检查一致（大小写不敏感）；固定忽略清单中的套件不参与，
+    因为第 4 条规则要求对它们不做任何处理。
+    """
+    declared = set()
+    for json_path in list_all_suites():
+        if os.path.basename(json_path) in IGNORE_SUITES:
+            continue
+        try:
+            with open(json_path, "r", encoding="utf-8-sig") as handle:
+                data = json.load(handle)
+        except (OSError, ValueError):
+            # json 自身的问题由正向检查报错，这里不重复报
+            continue
+        if not isinstance(data, dict):
+            continue
+        cases = data.get("cases")
+        if not isinstance(cases, list):
+            continue
+        for one_case in cases:
+            if isinstance(one_case, dict) and isinstance(one_case.get("name"), str):
+                declared.add(one_case["name"].strip().lower())
+    return declared
+
+
+def list_testcase_scripts():
+    """列出 testcases 下所有 .sh 脚本（仓库内相对路径，按路径排序）。"""
+    testcase_dir = os.path.join(REPO_ROOT, TESTCASE_DIR_NAME)
+    if not os.path.isdir(testcase_dir):
+        return []
+
+    result = []
+    for root_dir, _, files in os.walk(testcase_dir):
+        for one_file in files:
+            if os.path.splitext(one_file)[1].lower() != CASE_EXT:
+                continue
+            abs_path = os.path.join(root_dir, one_file)
+            result.append(os.path.relpath(abs_path, REPO_ROOT).replace(os.sep, "/"))
+    return sorted(result)
+
+
+def is_under_testcases(rel_path):
+    """判断仓库相对路径是否位于 testcases 子树下。"""
+    return rel_path == TESTCASE_DIR_NAME or rel_path.startswith(TESTCASE_DIR_NAME + "/")
+
+
+def is_non_case_script(rel_path):
+    """判断 testcases 下的脚本是否属于 helper / 公共库 / 基线工具，不算孤儿用例。
+
+    排除三类：
+      1. 位于 lib/ libs/ common/ baseline/ utils/ 等非用例目录下（如 cve/common/）
+      2. 文件名是 common_lib.sh 或以 _lib.sh 结尾的公共库
+      3. 非 .sh 文件（只看 .sh，baseline 下的 json/py 素材与孤儿判定无关）
+    """
+    if not is_under_testcases(rel_path):
+        return True
+    if os.path.splitext(rel_path)[1].lower() != CASE_EXT:
+        return True
+
+    parts = rel_path[len(TESTCASE_DIR_NAME) + 1:].split("/")
+    for one_dir in parts[:-1]:
+        if one_dir.lower() in NON_CASE_DIR_NAMES:
+            return True
+    one_name = parts[-1].lower()
+    if one_name in NON_CASE_SCRIPT_NAMES:
+        return True
+    return one_name.endswith(NON_CASE_SCRIPT_SUFFIXES)
+
+
+def find_orphan_scripts(rel_paths):
+    """返回未被任何 suite json 声明的用例脚本（孤儿用例），已排除 helper 与公共库。
+
+    Args:
+        rel_paths ([list]): 候选脚本的仓库相对路径（.sh 之外的扩展名会被忽略）
+
+    Returns:
+        [list]: 孤儿脚本的仓库相对路径，按路径排序去重
+    """
+    declared = collect_declared_case_names()
+    orphans = []
+    for one_rel in rel_paths:
+        if is_non_case_script(one_rel):
+            continue
+        stem = os.path.splitext(os.path.basename(one_rel))[0].strip().lower()
+        if stem in declared:
+            continue
+        orphans.append(one_rel)
+    return sorted(set(orphans))
+
+
 def is_root_level_suite(rel_path):
     """判断 suite2cases 下的 json 是否直接放在根目录（无分类子目录）。
 
@@ -1159,7 +1265,7 @@ def build_arg_parser():
     parser = argparse.ArgumentParser(
         description="Validate suite2cases JSON files and their case scripts."
     )
-    scope = parser.add_mutually_exclusive_group(required=True)
+    scope = parser.add_mutually_exclusive_group(required=False)
     scope.add_argument("--all", action="store_true", help="check every suite2cases json")
     scope.add_argument("--files", nargs="+", metavar="JSON", help="check the given json files")
     scope.add_argument(
@@ -1185,11 +1291,34 @@ def build_arg_parser():
         action="store_false",
         help="disable GitHub Actions annotations",
     )
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="treat orphan case script warnings as errors",
+    )
+    parser.add_argument(
+        "--list-orphans",
+        dest="list_orphans",
+        action="store_true",
+        help="only print orphan case scripts (not declared by any suite json) and exit",
+    )
     return parser
 
 
 def main(argv=None):
-    args = build_arg_parser().parse_args(argv)
+    parser = build_arg_parser()
+    args = parser.parse_args(argv)
+
+    if not (args.all or args.files or args.changed_from or args.list_orphans):
+        parser.error("one of --all, --files, --changed-from, --list-orphans is required")
+
+    # --list-orphans：只打印孤儿用例清单（便于人工核对），不做任何其它校验
+    if args.list_orphans:
+        orphan_scripts = find_orphan_scripts(list_testcase_scripts())
+        for one_rel in orphan_scripts:
+            print(one_rel)
+        print("orphan case script(s): %d" % len(orphan_scripts))
+        return 0
 
     if args.annotations is None:
         annotations_enabled = os.environ.get("GITHUB_ACTIONS", "").lower() == "true"
@@ -1241,11 +1370,24 @@ def main(argv=None):
     # 检查点 2：CRCRLF 双 CR 行尾检测
     crcrlf_errors = check_crcrlf_line_endings(script_targets)
 
+    # 反向检查：testcases 下存在、但没有任何 suite json 声明的脚本（孤儿用例）。
+    # 全量模式扫描整个 testcases；--files / --changed 模式只看本批脚本，
+    # 这样 PR 阶段只为自己引入的孤儿脚本报警。
+    if args.all:
+        orphan_candidates = list_testcase_scripts()
+    else:
+        orphan_candidates = [
+            os.path.relpath(one_script, REPO_ROOT).replace(os.sep, "/")
+            for one_script in script_targets
+        ]
+    orphan_warnings = find_orphan_scripts(orphan_candidates)
+
     if (
         not targets
         and not uniqueness_errors
         and not root_placement_errors
         and not crcrlf_errors
+        and not orphan_warnings
     ):
         print("No suite2cases json to check (%s), skip." % scope_desc)
         return 0
@@ -1287,6 +1429,14 @@ def main(argv=None):
             )
         )
 
+    # 孤儿用例默认只报 WARNING，不阻断（先让它可见）；--strict 下升级为 error
+    orphan_level = "ERROR" if args.strict else "WARNING"
+    for one_rel in orphan_warnings:
+        print(
+            "%s %s: script is not declared by any %s json, so it is never executed"
+            % (orphan_level, one_rel, SUITE_DIR_NAME)
+        )
+
     if annotations_enabled and all_annotations:
         emit_annotations(all_annotations)
 
@@ -1295,10 +1445,12 @@ def main(argv=None):
         + len(uniqueness_errors)
         + len(root_placement_errors)
         + len(crcrlf_errors)
+        + (len(orphan_warnings) if args.strict else 0)
     )
     print(
-        "checked %d suite(s), %d case(s); skipped %d suite(s); %d error(s)"
-        % (checked_suites, total_cases, skipped_suites, total_errors)
+        "checked %d suite(s), %d case(s); skipped %d suite(s); %d error(s); "
+        "%d orphan warning(s)"
+        % (checked_suites, total_cases, skipped_suites, total_errors, len(orphan_warnings))
     )
 
     return 1 if total_errors else 0

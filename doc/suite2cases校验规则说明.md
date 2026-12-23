@@ -18,6 +18,7 @@
 | 10 | 用例脚本经 disk 库取盘时，生效的 `add disk` 列表长度必须覆盖脚本实际用到的 `local_diskN` 数量 |
 | 11 | 用例脚本自己取非主网卡时（`get_free_eth N` / `ls /sys/class/net/` / `TEST_NIC` / `${NODE1_NIC[i]}`），生效的 `add network interface` 必须足够大 |
 | 12 | 用例脚本依赖物理机独占能力时（`/dev/ipmi*`、`ipmitool`、SR-IOV），生效的 `machine type` 必须是 `physical` |
+| 13 | 反向校验：`testcases/` 下的用例脚本必须被某个 suite json 的 `cases[].name` 声明，否则报孤儿用例（默认 warning，`--strict` 下为 error） |
 
 ## 2 校验规则详解
 
@@ -170,6 +171,26 @@
 > 判定原则：**缺设备会导致用例 fail 才算缺陷；只导致 skip 的不算**。
 > 因此给带跳过保护的用例强制声明 `physical` 只会浪费物理机资源。
 
+### 3.4 孤儿用例检查（规则 13）
+
+规则 3 只保证「json -> .sh」方向：声明的用例必须有脚本。
+反过来「.sh -> json」方向此前没有任何校验，脚本写完忘记登记进 suite json 时，
+平台永远不会调度它，而门禁全绿，这种"孤儿用例"可以一直躺着不报。
+
+规则 13 因此反向扫描 `testcases/` 下的 `.sh`：basename（去扩展名、大小写不敏感）
+不在任何 suite json 的 `cases[].name` 里时，报一条孤儿用例告警。
+
+以下脚本**不算**孤儿，不需要声明：
+
+| 排除项 | 说明 |
+| --- | --- |
+| 位于 `lib/`、`libs/`、`common/`、`baseline/`、`utils/` 目录下 | helper、公共库、基线数据生成器等非用例代码（如 `testcases/security-test/cve/common/cve_ltp_check.sh`） |
+| 文件名为 `common_lib.sh` 或以 `_lib.sh` 结尾 | 公共库 |
+| `.sh` 以外的文件 | 只看 `.sh`；`baseline/` 下的 JSON/Python 素材与孤儿判定无关 |
+
+严重级别：默认 `WARNING`，不影响退出码（先让它可见）；加 `--strict` 后升级为 `ERROR`，
+孤儿用例会直接让门禁失败。`--list-orphans` 只打印孤儿清单，便于人工核对。
+
 ## 4 校验脚本
 
 脚本位置：`.github/scripts/check_suite_cases.py`。
@@ -186,6 +207,13 @@
 
 `--files` 传入的非 JSON 文件、以及不在 `suite2cases/` 目录下的文件会被自动忽略。
 
+另有独立开关（可与上述模式组合）：
+
+| 参数 | 说明 |
+| --- | --- |
+| `--strict` | 把孤儿用例 warning 升级为 error（计入退出码） |
+| `--list-orphans` | 只打印孤儿用例清单并退出，不做其它校验（单独使用时不需要指定执行模式） |
+
 ### 4.2 使用示例
 
 ```bash
@@ -200,6 +228,12 @@ python3 .github/scripts/check_suite_cases.py --changed-from HEAD
 
 # 校验两次提交之间的改动
 python3 .github/scripts/check_suite_cases.py --changed-from v1.0 --changed-to v1.1
+
+# 只打印孤儿用例清单（未被任何 suite json 声明的脚本）
+python3 .github/scripts/check_suite_cases.py --list-orphans
+
+# 全量校验，并把孤儿用例当作错误（有孤儿用例时退出码为 1）
+python3 .github/scripts/check_suite_cases.py --all --strict
 ```
 
 ### 4.3 退出码
@@ -212,9 +246,9 @@ python3 .github/scripts/check_suite_cases.py --changed-from v1.0 --changed-to v1
 
 ### 4.4 输出说明
 
-- 每条错误一行，以 `ERROR ` 开头。
-- 结果汇总行格式：`checked N suite(s), M case(s); skipped K suite(s); E error(s)`。
-- 其中 `skipped` 统计的就是被永久忽略的 `testsuite.json`。
+- 每条错误一行，以 `ERROR ` 开头；孤儿用例默认以 `WARNING ` 开头，`--strict` 下改为 `ERROR `。
+- 结果汇总行格式：`checked N suite(s), M case(s); skipped K suite(s); E error(s); W orphan warning(s)`。
+- 其中 `skipped` 统计的就是被永久忽略的 `testsuite.json`；`E` 在 `--strict` 下包含孤儿用例数。
 
 ### 4.5 GitHub Annotations
 
