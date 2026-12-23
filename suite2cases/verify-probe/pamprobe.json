@@ -1,5 +1,5 @@
 {
-    "path": "$OET_PATH/testcases/verify-probe/pam",
+    "path": "$OET_PATH/testcases/verify-probe/pamprobe",
     "machine num": 1,
     "machine type": "kvm",
     "add network interface": 0,
