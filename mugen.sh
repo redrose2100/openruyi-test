@@ -602,6 +602,11 @@ function run_all_cases() {
     fi
 }
 
+# 退出码语义（三支 mugen/os/openruyi 同源）：
+#   正常跑完 -> exit "${FAIL_NUM}"，即失败用例数，0 表示全过；
+#   2        -> 套件配置错误（重名 find_suite_json 返回 2、找不到返回 1），
+#               在派发入口就中止，此时不会有 "A total of" 汇总行；
+#   255      -> 用例级 skip（MULTINODE_SKIP 等），已被 generate_result_file 占用，不要挪用。
 function statistic_result() {
     LOG_INFO "A total of ${CASE_NUM} use cases were executed, with ${SUCCESS_NUM} successes ${FAIL_NUM} failures and ${SKIP_NUM} skips."
     exit "${FAIL_NUM}"
@@ -717,6 +722,17 @@ while getopts "c:af:r:dxb:s:m" option; do
 
         load_conf
         copy_libs_to_node1
+        # 全量重名预检：run_all_cases 先把 basename 去重再逐个派发，重名套件会被
+        # 静默压成一个名字。这里在派发前把所有冲突逐条打出来并以 2 退出。
+        duplicate_suite_names=$(find "${OET_PATH}"/suite2cases/ -type f -name "*.json" 2>/dev/null |
+            awk -F/ '{print $NF}' | sort | uniq -d)
+        if [ -n "${duplicate_suite_names}" ]; then
+            while IFS= read -r duplicate_suite_name; do
+                LOG_ERROR "Duplicate suite name: ${duplicate_suite_name} exists in multiple directories:"
+                find "${OET_PATH}"/suite2cases/ -type f -name "${duplicate_suite_name}" 2>/dev/null | sort | sed -e 's/^/  /'
+            done <<< "${duplicate_suite_names}"
+            exit 2
+        fi
         run_all_cases
         statistic_result
         ;;
@@ -766,6 +782,15 @@ while getopts "c:af:r:dxb:s:m" option; do
         echo "$@" | grep -q -e ' -r ' || {
             load_conf
             copy_libs_to_node1
+            suite_json=$(find_suite_json "$test_suite") || {
+                _find_rc=$?
+                # find_suite_json 的 ERROR 原文（重名候选 / 找不到）写在 stdout，被上面的
+                # 命令替换吞掉了；这里原样补打，平台按 "Duplicate suite name" /
+                # "find the file of testsuite" 识别套件级错误。
+                printf '%s\n' "${suite_json}"
+                LOG_ERROR "suite configuration error: cannot resolve suite '${test_suite}' (rc=${_find_rc})"
+                exit 2
+            }
             run_test_suite "$test_suite"
             statistic_result
         }
@@ -794,6 +819,13 @@ while getopts "c:af:r:dxb:s:m" option; do
 
         load_conf
         copy_libs_to_node1
+        suite_json=$(find_suite_json "$test_suite") || {
+            _find_rc=$?
+            # 同上：把被命令替换吞掉的底层 ERROR 原文补打出来。
+            printf '%s\n' "${suite_json}"
+            LOG_ERROR "suite configuration error: cannot resolve suite '${test_suite}' (rc=${_find_rc})"
+            exit 2
+        }
         run_test_case "$test_suite" "$test_case"
         statistic_result
         ;;
