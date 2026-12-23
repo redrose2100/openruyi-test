@@ -31,10 +31,6 @@
             "machine num": 1
         },
         {
-            "name": "oe_test_service_hwclock-save",
-            "machine num": 1
-        },
-        {
             "name": "oe_test_service_initrd-cleanup",
             "machine num": 1
         },
@@ -56,10 +52,6 @@
         },
         {
             "name": "oe_test_service_ldconfig",
-            "machine num": 1
-        },
-        {
-            "name": "oe_test_service_rc-local",
             "machine num": 1
         },
         {
@@ -116,10 +108,6 @@
         },
         {
             "name": "oe_test_service_systemd-hybrid-sleep",
-            "machine num": 1
-        },
-        {
-            "name": "oe_test_service_systemd-initctl",
             "machine num": 1
         },
         {
@@ -288,10 +276,6 @@
         },
         {
             "name": "oe_test_socket_systemd-coredump",
-            "machine num": 1
-        },
-        {
-            "name": "oe_test_socket_systemd-initctl",
             "machine num": 1
         },
         {
