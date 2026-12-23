@@ -60,6 +60,7 @@ function run_test() {
     umount /home/client 2>/dev/null || true
     mount -t nfs -o nfsvers=3 ${NODE2_IPV4}:/home/nfs /home/client
     mount_rc=$?
+    exportfs_out=""
     if [ "${mount_rc}" -ne 32 ]; then
         # 配置已写成 vers3=n 但 v3 仍可挂载：把 nfs.conf 的 [nfsd] 段与
         # exportfs -v 原文留下来判红，属真缺陷/plan 问题，不在当地掩盖。
@@ -67,7 +68,7 @@ function run_test() {
         umount /home/client 2>/dev/null || true
         LOG_ERROR "nfsvers=3 mount unexpectedly rc=${mount_rc}; nfs.conf [nfsd] (empty means no such section): ${nfsd_conf}; exportfs -v: ${exportfs_out}"
     fi
-    CHECK_RESULT "${mount_rc}" 32 0 "server still accepts nfsvers=3 (rc=${mount_rc}); nfs.conf [nfsd]: ${nfsd_conf}; exportfs -v: ${exportfs_out}"
+    CHECK_RESULT "${mount_rc}" 32 0 "server still accepts nfsvers=3 (rc=${mount_rc}); nfs.conf [nfsd]: ${nfsd_conf}; exportfs -v: ${exportfs_out:-<not collected>}"
     mount -t nfs -o nfsvers=4 ${NODE2_IPV4}:/home/nfs /home/client
     CHECK_RESULT $?
     df -h | grep ${NODE2_IPV4}
