@@ -51,14 +51,24 @@ DIAGV7_RC=0
 DIAGV7_PARTS=""
 DIAGV7_FAIL=""
 
+# 读数清洗链只此一处：换行/制表压成分号、连续分号合并、按上限截断。
+# emit 与 flatten 共用它，顺序不会再出现两处不一致（只有上限不同）。
+function diag_clean() {
+    local val=$1
+    local max=$2
+    local clean
+    clean=$(printf '%s' "${val}" | tr '\r\n\t' ';;;' | tr -s ';' | cut -c1-"${max}")
+    clean=${clean#;}
+    clean=${clean%;}
+    printf '%s' "${clean}"
+}
+
 # 一条读数一行；多行值用 ; 连接，避免把日志切成多行 key。
 function diag_emit() {
     local key=$1
     local val=$2
     local clean
-    clean=$(printf '%s' "${val}" | tr '\r\n\t' ';;;' | tr -s ';' | cut -c1-1500)
-    clean=${clean#;}
-    clean=${clean%;}
+    clean=$(diag_clean "${val}" 1500)
     if [ -z "${clean}" ]; then
         clean="UNAVAILABLE reason=empty-value"
     fi
@@ -66,12 +76,10 @@ function diag_emit() {
 }
 
 # 多行原文压成一行读数用，保留原文不丢弃。
+# 上限 1300：给单条读数里最长的一项（rpm -qa 'linux*' 这类清单）留到 key 行
+# 1500 上限以内的空间，避免清单先被这一道卡到 1000 就悄悄少了几行。
 function diag_flatten() {
-    local clean
-    clean=$(printf '%s' "$1" | tr '\r\n\t' ';;;' | tr -s ';' | cut -c1-1000)
-    clean=${clean#;}
-    clean=${clean%;}
-    printf '%s' "${clean}"
+    diag_clean "$1" 1300
 }
 
 # 跑一段 shell（允许管道/命令替换），结果放 DIAGV7_OUT / DIAGV7_RC，不改调用者状态。
@@ -253,10 +261,13 @@ function diag_group_vdo() {
         "timeout 180 rpm -qf /lib/modules/$(uname -r)/kernel/drivers/md/dm-vdo/ 2>&1"
 
     LOG_INFO "${DIAGV7_RAW}"
+    DIAGV7_RAW=""
     diag_key_end VDO.owner
 }
 
-# G2 HOST.id：这台机器的身份读数，读数脱离机器就没有意义。
+# G2 HOST.id / HOST.kernelpkg：这台机器的身份读数，读数脱离机器就没有意义。
+# linux 包名清单条数不可预知，与身份三项同处一行会顶到 cut -c1-1500，故单列
+# 一个 key；两组读数都在同一个 [diag218v7 G2 raw] 块里留原文。
 function diag_group_host() {
     DIAGV7_GROUP=G2
     diag_key_begin
@@ -270,8 +281,20 @@ function diag_group_host() {
     diag_sub rpm rpm-q-kernel \
         "timeout 180 rpm -q kernel 2>&1"
 
-    LOG_INFO "${DIAGV7_RAW}"
     diag_key_end HOST.id
+
+    # 补 linux 包名读数（S5）：kernel 与 linux 两套包名并存，只读清单不拼名。
+    diag_key_begin
+    diag_sub rpm rpm-qa-linux \
+        "set -o pipefail; timeout 180 rpm -qa 'linux*' 2>&1 | sort"
+
+    diag_sub rpm rpm-q-linux \
+        "timeout 180 rpm -q linux 2>&1"
+
+    diag_key_end HOST.kernelpkg
+
+    LOG_INFO "${DIAGV7_RAW}"
+    DIAGV7_RAW=""
 }
 
 # G3 SHADOW.owner：235 侧不再为 chpasswd/shadow 归属单起任务，本组是这行读数的
@@ -295,6 +318,7 @@ function diag_group_shadow() {
         "timeout 180 rpm -qf /etc/login.defs 2>&1"
 
     LOG_INFO "${DIAGV7_RAW}"
+    DIAGV7_RAW=""
     diag_key_end SHADOW.owner
 }
 
