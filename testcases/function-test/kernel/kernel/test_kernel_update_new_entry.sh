@@ -78,6 +78,19 @@ function kernel_pkg_set() {
         grep -E '^linux(-core|-modules|-modules-extra|-dtbs|-headers)?-[0-9]' | sort
 }
 
+# Drops the NEVRAs that belong to one kernel version ($1). A NEVRA is spelled
+# NAME-VERSION-RELEASE.ARCH, and uname -r carries VERSION-RELEASE.ARCH, so the
+# version appears either at the end or followed by the arch suffix; a plain suffix
+# grep both misses the arch form and hits a longer version that starts the same way.
+function without_running_kernel() {
+    local rv="-$1"
+    awk -v rv="${rv}" '
+        substr($0, length($0) - length(rv) + 1) == rv {next}
+        index($0, rv ".") > 0 {next}
+        {print}
+    '
+}
+
 function run_test() {
     LOG_INFO "Start to run test."
 
@@ -190,7 +203,7 @@ function post_test() {
     running_kernel=$(uname -r)
     restore_failed=0
     if [ -n "${before_pkgs}" ]; then
-        extra_pkgs=$(kernel_pkg_set | grep -vxF "${before_pkgs}" | grep -v -- "-${running_kernel}\\.")
+        extra_pkgs=$(kernel_pkg_set | grep -vxF "${before_pkgs}" | without_running_kernel "${running_kernel}")
         attempt=0
         while [ -n "${extra_pkgs}" ] && [ "${attempt}" -lt 3 ]; do
             attempt=$((attempt + 1))
@@ -200,10 +213,10 @@ function post_test() {
             if [ "${remove_rc}" -ne 0 ]; then
                 LOG_WARN "dnf remove failed on attempt ${attempt}: $(tail -n 5 "${TEST_DIR}/remove-new-kernels-${attempt}.log")"
             fi
-            extra_pkgs=$(kernel_pkg_set | grep -vxF "${before_pkgs}" | grep -v -- "-${running_kernel}\\.")
+            extra_pkgs=$(kernel_pkg_set | grep -vxF "${before_pkgs}" | without_running_kernel "${running_kernel}")
         done
-        now_pkgs=$(kernel_pkg_set | grep -v -- "-${running_kernel}\\.")
-        before_without_running=$(printf '%s\n' "${before_pkgs}" | grep -v -- "-${running_kernel}\\.")
+        now_pkgs=$(kernel_pkg_set | without_running_kernel "${running_kernel}")
+        before_without_running=$(printf '%s\n' "${before_pkgs}" | without_running_kernel "${running_kernel}")
         if [ -n "${extra_pkgs}" ] || [ "${now_pkgs}" != "${before_without_running}" ]; then
             restore_failed=1
             CHECK_RESULT "${now_pkgs}" "${before_without_running}" 1 "the kernel packages installed by this case were not removed after ${attempt} attempt(s): extra=[$(printf '%s ' ${extra_pkgs})] now=[$(printf '%s ' ${now_pkgs})] before=[$(printf '%s ' ${before_pkgs})] running=${running_kernel}"

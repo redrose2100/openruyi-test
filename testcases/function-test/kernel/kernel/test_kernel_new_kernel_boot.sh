@@ -46,6 +46,18 @@ function node_kernel_pkg_set() {
     node_cmd "rpm -qa --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' | grep -E '^linux(-core|-modules|-modules-extra|-dtbs|-headers)?-[0-9]' | sort"
 }
 
+# Drops the NEVRAs that belong to one kernel version (its argument). A NEVRA is
+# spelled NAME-VERSION-RELEASE.ARCH and uname -r carries VERSION-RELEASE.ARCH, so the
+# version is either the suffix or is followed by the arch suffix.
+function without_running_kernel() {
+    local rv="-$1"
+    awk -v rv="${rv}" '
+        substr($0, length($0) - length(rv) + 1) == rv {next}
+        index($0, rv ".") > 0 {next}
+        {print}
+    '
+}
+
 # Last 20 lines of a node2 dnf transcript, one LOG_INFO per line, so a skip can be
 # told apart from a repo problem in the suite log without guessing.
 function log_dnf_tail() {
@@ -422,7 +434,7 @@ function post_test() {
         # The kernel this case installed is the one node2 now boots. Removing it while
         # it runs is not a restore, so the machine is first moved back to the newest
         # kernel it had before the case (a one-shot grub entry, then a reboot).
-        case_kernel_running=$(node_kernel_pkg_set 2>/dev/null | grep -vxF "${before_pkgs}" | grep -c -- "-${running_now}\\.")
+        case_kernel_running=$(node_kernel_pkg_set 2>/dev/null | grep -vxF "${before_pkgs}" | without_running_kernel "${running_now}" | grep -c .)
         if [ "${case_kernel_running:-0}" -gt 0 ]; then
             prev_kernel=$(grep . "${TEST_DIR}/modules-before.log" 2>/dev/null | sort -V | tail -n 1)
             prev_ref=$(awk -F'\t' -v t="${prev_kernel}" '$1 == t {if ($2 != "") {print $2} else {print $3}; exit}' "${TEST_DIR}/menu-map.log" 2>/dev/null)
@@ -445,7 +457,7 @@ function post_test() {
                 LOG_WARN "no grub menuentry for the pre-case kernel '${prev_kernel}'; the kernel ${running_now} installed by this case stays installed because node2 boots it (restore recorded, removal of a running kernel is never done)"
             fi
         fi
-        extra_pkgs=$(node_kernel_pkg_set 2>/dev/null | grep -vxF "${before_pkgs}" | grep -v -- "-${running_now}\\.")
+        extra_pkgs=$(node_kernel_pkg_set 2>/dev/null | grep -vxF "${before_pkgs}" | without_running_kernel "${running_now}")
         attempt=0
         while [ -n "${extra_pkgs}" ] && [ "${attempt}" -lt 3 ]; do
             attempt=$((attempt + 1))
@@ -456,10 +468,10 @@ function post_test() {
             if [ "${remove_rc}" -ne 0 ]; then
                 LOG_WARN "dnf remove failed on attempt ${attempt}: $(tail -n 5 "${TEST_DIR}/remove-case-kernels-${attempt}.log")"
             fi
-            extra_pkgs=$(node_kernel_pkg_set 2>/dev/null | grep -vxF "${before_pkgs}" | grep -v -- "-${running_now}\\.")
+            extra_pkgs=$(node_kernel_pkg_set 2>/dev/null | grep -vxF "${before_pkgs}" | without_running_kernel "${running_now}")
         done
-        now_pkgs=$(node_kernel_pkg_set 2>/dev/null | grep -v -- "-${running_now}\\.")
-        before_without_running=$(printf '%s\n' "${before_pkgs}" | grep -v -- "-${running_now}\\.")
+        now_pkgs=$(node_kernel_pkg_set 2>/dev/null | without_running_kernel "${running_now}")
+        before_without_running=$(printf '%s\n' "${before_pkgs}" | without_running_kernel "${running_now}")
         if [ -n "${extra_pkgs}" ] || [ "${now_pkgs}" != "${before_without_running}" ]; then
             restore_failed=1
             CHECK_RESULT "${now_pkgs}" "${before_without_running}" 1 "node2 kernel package set did not return to the pre-case state after ${attempt} removal attempt(s): extra=[$(printf '%s ' ${extra_pkgs})] now=[$(printf '%s ' ${now_pkgs})] before=[$(printf '%s ' ${before_pkgs})] running=${running_now}"
