@@ -369,21 +369,31 @@ function DNF_REMOVE() {
         tmpfile=""
     }
 
+    # Accumulate a non-zero rpm_manage.py rc instead of letting the trailing
+    # `[ "$mode" -ne 0 ] && {...}` list decide the function status: one failing
+    # node must not be hidden by later successful ones, and a clean run must
+    # return 0 rather than 1.
+    __dnf_rm_rc=0
     if [ "$node" == 0 ]; then
         node_num=$(python3 "${OET_PATH}"/libs/locallibs/read_conf.py node-num)
 
         for node_id in $(seq 1 "$node_num"); do
             python3 "${OET_PATH}"/libs/locallibs/rpm_manage.py \
                 remove --node "$node_id" --pkgs "$pkg_list" --tempfile "$tmpfile"
+            __rc=$?
+            [ "$__rc" -ne 0 ] && __dnf_rm_rc=$__rc
         done
     else
         python3 "${OET_PATH}"/libs/locallibs/rpm_manage.py \
             remove --node "$node" --pkgs "$pkg_list" --tempfile "$tmpfile"
+        __rc=$?
+        [ "$__rc" -ne 0 ] && __dnf_rm_rc=$__rc
     fi
 
     [ "$mode" -ne 0 ] && {
         tmpfile=$tmpf
     }
+    return "$__dnf_rm_rc"
 }
 
 function GET_FREE_PORT() {

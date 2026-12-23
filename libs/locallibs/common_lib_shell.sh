@@ -352,6 +352,10 @@ function DNF_REMOVE() {
     node=${1-1}
     __pkg_list=${2-""}
     mode=${3-0}
+    # Accumulate a non-zero remove rc; the exit 1 paths below stay as the hard
+    # stop, but a clean run must return 0 instead of the status of the trailing
+    # `[ $mode -ne 0 ] && {...}` list.
+    __dnf_rm_rc=0
 
     if [[ -z "$__installed_pkgs" && -z "$pkg_list" ]]; then
         LOG_WARN "no thing to do."
@@ -369,7 +373,10 @@ function DNF_REMOVE() {
         for node_id in $(seq 1 $node_number); do
             eval "location=\${NODE${node_id}_LOCALTION-}"
             if [[ ${location} == "local" ]]; then
-                if ! dnf -y remove ${__installed_pkgs[*]} ${__pkg_list[*]}; then
+                dnf -y remove ${__installed_pkgs[*]} ${__pkg_list[*]}
+                ret=$?
+                if [ "$ret" -ne 0 ]; then
+                    __dnf_rm_rc=$ret
                     LOG_ERROR "pkg_list:${__installed_pkgs[*]} ${__pkg_list[*]} remove failed."
                     exit 1
                 fi
@@ -385,6 +392,7 @@ function DNF_REMOVE() {
                 ret=$?
 
                 if [ "$ret" -ne 0 ]; then
+                    __dnf_rm_rc=$ret
                     LOG_ERROR "pkg_list:${__pkg_list[*]} remove failed."
                     exit 1
                 fi
@@ -393,7 +401,10 @@ function DNF_REMOVE() {
     else
         eval "location=\${NODE${node}_LOCALTION-}"
         if [[ ${location} == "local" ]]; then
-            if ! dnf -y remove ${__installed_pkgs[*]} ${__pkg_list[*]}; then
+            dnf -y remove ${__installed_pkgs[*]} ${__pkg_list[*]}
+            ret=$?
+            if [ "$ret" -ne 0 ]; then
+                __dnf_rm_rc=$ret
                 LOG_ERROR "pkg_list:${__installed_pkgs[*]} ${__pkg_list[*]} remove failed."
                 exit 1
             fi
@@ -409,6 +420,7 @@ function DNF_REMOVE() {
             ret=$?
 
             if [ "$ret" -ne 0 ]; then
+                __dnf_rm_rc=$ret
                 LOG_ERROR "pkg_list:${__pkg_list[*]} remove failed."
                 exit 1
             fi
@@ -418,6 +430,7 @@ function DNF_REMOVE() {
     [ $mode -ne 0 ] && {
         __installed_pkgs=$tmpf
     }
+    return "$__dnf_rm_rc"
 }
 
 function IS_FREE_PORT() {
