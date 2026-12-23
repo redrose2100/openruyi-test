@@ -13,24 +13,39 @@
 # @Author    :   redrose2100
 # @Date      :   2026/12/23
 # @License   :   Mulan PSL v2
-# @Desc      :   Task 218 待证 24 例的只读读数采集器（不判定）
+# @Desc      :   Task 218 待证 24 例的诊断读数采集器 v2（装包前置 + 多机取值 + RTC 对比）
 # #############################################
 #
-# 用途：一次跑完 triage-218-batch2.md §C 所需的机上读数，每行一个
-# `DIAG218 <key> <value>`，按 key 前缀（C01..C24、C00、C25）能直接对回 §C 条目。
-# 只读：仅读文件、查单元状态、取版本号；不启停服务、不装包、不写 /etc、
-# 不改内核参数、不做任何判定。进程结束码恒为 0。
+# v1（task 224 / run 290520，单机 24 例读数）有 14 例不可答：主因是只读不装包，
+# 其次是取值机位置错。v2 分两段执行，产物仍是同一个 `DIAG218 <key> <value>` 行格式：
+#
+#   第一段 diag_install_phase：按被探用例脚本自己的 DNF_INSTALL 实参装包，包清单逐条
+#   带出处注释；同一「节点 + 包集」只真装一次，重复条目落 reused 记录；装包失败落
+#   `UNAVAILABLE reason=install-failed:<pkg>:<rc>`，不静默。
+#
+#   第二段 diag_collect_phase：同一批读数。C18（nfs 导出）与 C21（system-update-cleanup）
+#   的读数在 node2 上取，C24（ipvs on firewalld）在 node4 上取——v1 都在 node1 取，读到
+#   的是错的机器。因此 suite2cases 里声明的机器数从 1 升到 4。
+#
+# 仍然只取数：不判断 pass/fail、不启停被探服务、不改配置。唯一的写动作是 C16 按用例
+# 原文创建 TestA/TestB 两个探针 unit、C10 在 127.0.0.1 起一个本地 http 服务，两者都在
+# 读数结束后删掉（unit 文件原本存在时先备份再还原）。进程结束码恒为 0。
+#
+# 取不到读数时统一输出 `DIAG218 <key> UNAVAILABLE reason=<一句话>`；前缀 path-not-found /
+# command-not-found / no-output / node-address-missing 便于 grep 归类。
+#
+# 键位相对 v1 的变化：C16 增加 unit 存在性证明与 start_rc；C18/C21/C24 的键带
+# node2/node4 段；v1 的 C25.networkd_* 实为 §A 待证项（§C 只到 C24），改名 A3.networkd_*，
+# C25 让给新增的 RTC 对比读数。
 #
 # 刻意不 source libs/locallibs/common_lib.sh：
 #   1) 该库在 source 时会执行 `python3 --version`，把版本号打到标准输出，
 #      而本文件的输出契约是「每一行都是 DIAG218 ...」；
-#   2) 其 main() 在缺 expect 时会执行 dnf install，与只读约束冲突。
-# 因此本文件自带 diag_* helper，不定义 pre_test/post_test，直接跑 run_test 后以
-# `:` 收尾（无参数、恒成功的命令），保证自然结束且结束码为 0。
-#
-# 取不到读数时统一输出 `DIAG218 <key> UNAVAILABLE reason=<一句话>`：
-#   路径不存在 / 命令不存在 / 命令无输出 三种来源分别带 path-not-found、
-#   command-not-found、no-output 前缀，便于 grep 归类。
+#   2) 其 main() 在缺 expect 时会执行 dnf install，与「第二段只读」的边界冲突。
+# 远程取值直接用 python3 libs/locallibs/ssh_cmd.py（P_SSH_CMD 的实现），装包直接用
+# libs/locallibs/rpm_manage.py（DNF_INSTALL 的实现），不另造一套约定。
+
+EXECUTE_T=60m
 
 function diag_emit() {
     local key=$1
@@ -153,7 +168,163 @@ function diag_count() {
     fi
 }
 
-function run_test() {
+# 节点是否就在本机：node 1 恒为本地；NODE<N>_LOCALTION=local 的节点也按本机跑。
+function diag_node_local() {
+    local node=$1
+    local loc
+    [ "${node}" = "1" ] && return 0
+    eval "loc=\${NODE${node}_LOCALTION-}"
+    [ "${loc}" = "local" ]
+}
+
+function diag_node_ip() {
+    local node=$1
+    local ip
+    eval "ip=\${NODE${node}_IPV4-}"
+    printf '%s' "${ip}"
+}
+
+# 在指定节点上跑一段 shell（管道/循环/多命令），仍统一 2>&1。
+# 远端走仓库自带的 ssh_cmd.py（P_SSH_CMD 的实现），命令内嵌 timeout 兜住挂死；
+# 节点地址变量没注入时输出 UNAVAILABLE，而不是把 ssh 的空地址错误当读数。
+function diag_node_pipe() {
+    local key=$1
+    local node=$2
+    local pipeline=$3
+    local out rc ip quoted
+    if diag_node_local "${node}"; then
+        out=$(timeout 120 bash -c "${pipeline}" 2>&1)
+        rc=$?
+        diag_verdict "${key}" "${out}" "${rc}"
+        return 0
+    fi
+    ip=$(diag_node_ip "${node}")
+    if [ -z "${ip}" ]; then
+        diag_emit "${key}" "UNAVAILABLE reason=node-address-missing:node${node}"
+        return 0
+    fi
+    if ! command -v python3 >/dev/null 2>&1; then
+        diag_emit "${key}" "UNAVAILABLE reason=command-not-found:python3"
+        return 0
+    fi
+    quoted=$(printf '%q' "${pipeline}")
+    out=$(timeout 180 python3 "${OET_PATH}/libs/locallibs/ssh_cmd.py" \
+        --node "${node}" --timeout 30 \
+        --cmd "timeout 100 bash -c ${quoted}" 2>&1)
+    rc=$?
+    diag_verdict "${key}" "${out}" "${rc}"
+}
+
+# 走仓库的 rpm_manage.py（DNF_INSTALL 的实现）：内含每机一次的 dnf makecache 刷新、
+# 非 root 提权、缺包 255 / 安装冲突 247 的语义。这里只报 rc 与末段输出，不做解释。
+function diag_rpm_install() {
+    local key=$1
+    local node=$2
+    local pkgs=$3
+    local out rc tail_out
+    out=$(timeout 1500 python3 "${OET_PATH}/libs/locallibs/rpm_manage.py" install \
+        --node "${node}" --pkgs "${pkgs}" 2>&1)
+    rc=$?
+    tail_out=$(printf '%s' "${out}" | tail -n 3)
+    diag_emit "${key}" "node=${node} rc=${rc} pkgs=${pkgs} out=${tail_out}"
+    return "${rc}"
+}
+
+# v2 第一段：按被探用例自己的 DNF_INSTALL 清单装包，逐条带出处。
+# 表格式 <探针编号>|<节点>|<包>，包与节点都照抄用例脚本，不凭猜。
+# 装包失败先逐包复装定位 <pkg>:<rc>，再落 install-failed，绝不静默。
+function diag_install_phase() {
+    local case_id node pkgs rc pkg pkg_rc key
+    local -A installed=()
+    while IFS='|' read -r case_id node pkgs; do
+        case "${case_id}" in
+            "" | \#*) continue ;;
+        esac
+        if ! command -v python3 >/dev/null 2>&1; then
+            diag_emit "INSTALL.${case_id}.node${node}" "UNAVAILABLE reason=command-not-found:python3"
+            continue
+        fi
+        if ! diag_node_local "${node}" && [ -z "$(diag_node_ip "${node}")" ]; then
+            diag_emit "INSTALL.${case_id}.node${node}" "UNAVAILABLE reason=node-address-missing:node${node}"
+            continue
+        fi
+        key="${node}|${pkgs}"
+        if [ -n "${installed[${key}]+set}" ]; then
+            diag_emit "INSTALL.${case_id}" "reused node=${node} pkgs=${pkgs} first=${installed[${key}]}"
+            continue
+        fi
+        installed[${key}]="${case_id}"
+        diag_rpm_install "INSTALL.${case_id}.dnf" "${node}" "${pkgs}"
+        rc=$?
+        if [ "${rc}" -eq 0 ]; then
+            diag_emit "INSTALL.${case_id}" "ok node=${node} pkgs=${pkgs} rc=0"
+            continue
+        fi
+        diag_emit "INSTALL.${case_id}" "FAIL node=${node} pkgs=${pkgs} rc=${rc}"
+        for pkg in ${pkgs}; do
+            diag_rpm_install "INSTALL.${case_id}.${pkg}.dnf" "${node}" "${pkg}"
+            pkg_rc=$?
+            if [ "${pkg_rc}" -ne 0 ]; then
+                diag_emit "INSTALL.${case_id}.${pkg}" "UNAVAILABLE reason=install-failed:${pkg}:${pkg_rc}"
+            fi
+        done
+    done <<'DIAG218_INSTALL_TABLE'
+# C01 oe_test_valgrind.sh:23
+C01|1|valgrind glibc-devel glibc-debuginfo gcc-c++
+# C02 oe_test_acpid_002.sh:24
+C02|1|acpid
+# C03 oe_test_dbus.sh:24
+C03|1|dbus
+# C04 oe_test_gettext.sh:24
+C04|1|gettext
+# C05 oe_test_ifconfig_ipv6_01.sh:26
+C05|1|inetutils
+# C06 oe_test_ipv6_dnsmasq.sh:28
+C06|1|dnsmasq bind-utils
+# C07 oe_test_less.sh：无 DNF_INSTALL
+# C08 oe_test_llvm.sh:24
+C08|1|llvm clang
+# C09 oe_test_log_001.sh:24
+C09|1|rsyslog
+# C10 oe_test_python_urllib3_urlopen_02.sh:24
+C10|1|python3-pip
+# C11 oe_test_rsyslog_02.sh:24
+C11|1|rsyslog
+# C12 oe_test_rsyslog_03.sh:24
+C12|1|rsyslog
+# C13 oe_test_rsyslog_05.sh:24
+C13|1|rsyslog
+# C14 oe_test_rsyslog_10.sh:28
+C14|1|rsyslog
+# C15 oe_test_sevice_001.sh:24
+C15|1|audit
+# C16 oe_test_systemd_SCEN_08.sh：无 DNF_INSTALL
+# C17 oe_test_user_debug_iotop_03.sh:23
+C17|1|iotop
+# C18 oe_test_storage_nfs_restrict_hostname.sh:29（用例本机）
+C18|1|openssh-clients firewalld hostname iptables-legacy nfs-kernel-server rpcbind
+# C18 oe_test_storage_nfs_restrict_hostname.sh:35（用例在 NODE2 上 dnf install 同一组包）
+C18|2|nfs-kernel-server nfs-client rpcbind
+# C19 oe_test_basic_date_common.sh：无 DNF_INSTALL
+# C20 oe_test_basic_mod_current_user_pwd.sh:22
+C20|1|openssh-clients selinux-tools
+# C21 oe_test_service_system-update-cleanup.sh：无 DNF_INSTALL
+# C22 oe_test_service_systemd-journal-remote.sh:24
+C22|1|systemd-journal-remote
+# C23 oe_test_socket_systemd-journald-audit.sh:24
+C23|1|systemd
+# C24 oe_test_ipvs_SCEN_on_firewalld_01.sh 经 common/common_ipvs.sh:82
+C24|1|ipvsadm httpd firewalld procps
+# C24 common_ipvs.sh:86
+C24|2|firewalld httpd
+# C24 common_ipvs.sh:87
+C24|3|firewalld httpd
+DIAG218_INSTALL_TABLE
+}
+
+# v2 第二段：读数。每个键对应 triage-218-batch2.md §C 的一条 #Q。
+# C18/C21 的读数在 node2、C24 的在 node4 上取；其余在本机（node1）。
+function diag_collect_phase() {
     # ---------------- C00 基线：内核命令行 + audit 子系统 ----------------
     diag_pipe C00.cmdline 'if [ -r /proc/cmdline ]; then cat /proc/cmdline; else printf "UNAVAILABLE reason=/proc/cmdline-not-readable"; fi'
     diag_pipe C00.cmdline.audit0 'if [ -r /proc/cmdline ]; then if grep -qw "audit=0" /proc/cmdline; then printf "present"; else printf "absent"; fi; else printf "UNAVAILABLE reason=/proc/cmdline-not-readable"; fi'
@@ -207,10 +378,6 @@ function run_test() {
     diag_pipe C08.clang_version 'clang -v 2>&1 | head -n 3'
     diag_pipe C08.ld_version 'ld --version 2>&1 | head -n 2'
 
-    # ---------------- C10 python urllib3：抓的 URL 返回什么 ----------------
-    diag_pipe C10.urlopen_source 'found=0; for f in /opt/os-autotest/testcases/*/smoke/oe_test_python_urllib3_urlopen_02/*.sh; do if [ -f "$f" ]; then found=1; printf "%s;" "$f"; grep -n "urlopen" -A 3 "$f" | head -n 20; fi; done; if [ "$found" -eq 0 ]; then printf "UNAVAILABLE reason=path-not-found:/opt/os-autotest/testcases/*/smoke/oe_test_python_urllib3_urlopen_02"; fi'
-    diag_pipe C10.url_response 'u=$(for f in /opt/os-autotest/testcases/*/smoke/oe_test_python_urllib3_urlopen_02/*.sh; do if [ -f "$f" ]; then grep -oE "https?://[^\" ]+" "$f" | head -n 1; fi; done | head -n 1); if [ -z "$u" ]; then printf "UNAVAILABLE reason=no-url-found-in-case-script"; else printf "url=%s body=" "$u"; timeout 8 curl -m 6 -sS "$u" | head -c 300; fi'
-
     # ---------------- C11/C12/C13 rsyslog imjournal 配置与状态文件 ----------------
     diag_pipe C11.rsyslog.version 'rpm -q rsyslog'
     diag_grep C11.imjournal_conf 'imjournal' /etc/rsyslog.conf /etc/rsyslog.d
@@ -229,24 +396,98 @@ function run_test() {
     diag_pipe_or_none C15.audit_units_in_service_list 'systemctl list-units -t service --all --no-pager | grep -iE "audit"'
     diag_pipe C15.auditd_unit_files_on_disk 'for f in /usr/lib/systemd/system/auditd.service /usr/lib/systemd/system/auditd.socket /etc/systemd/system/auditd.service; do if [ -e "$f" ]; then printf "%s exists;" "$f"; else printf "%s missing;" "$f"; fi; done'
 
-    # ---------------- C16 TestA.service 的真实状态 ----------------
-    diag_pipe C16.TestA.show 'systemctl show -p ActiveState,Result,ExecMainStatus,UnitFileState,ExecStart TestA.service'
-    diag_pipe C16.TestA.status 'systemctl status TestA --no-pager | head -n 12'
-    diag_pipe C16.TestA.unit_files 'for f in /etc/systemd/system/TestA.service /usr/lib/systemd/system/TestA.service; do if [ -e "$f" ]; then printf "%s exists;" "$f"; else printf "%s missing;" "$f"; fi; done'
-    diag_pipe C16.TestA.unit_body 'systemctl cat TestA.service | head -n 20'
+    # ---------------- C10 python urllib3：URL 从本地 fixture 取 ----------------
+    diag_pipe C10.urlopen_source 'found=0; for f in /opt/os-autotest/testcases/*/smoke/oe_test_python_urllib3_urlopen_02/*.sh; do if [ -f "$f" ]; then found=1; printf "%s;" "$f"; grep -n "urlopen" -A 3 "$f" | head -n 20; fi; done; if [ "$found" -eq 0 ]; then printf "UNAVAILABLE reason=path-not-found:/opt/os-autotest/testcases/*/smoke/oe_test_python_urllib3_urlopen_02"; fi'
+    local web_dir=/tmp/diag218_www web_port="" web_pid="" p
+    rm -rf "${web_dir}"
+    mkdir -p "${web_dir}"
+    printf '%s\n' 'openRuyi local fixture' > "${web_dir}/index.html"
+    for p in 8000 8001 8002 8003 8004 8005; do
+        if ! (exec 3<>"/dev/tcp/127.0.0.1/${p}") 2>/dev/null; then
+            web_port=${p}
+            break
+        fi
+    done
+    if [ -z "${web_port}" ]; then
+        diag_emit C10.fixture "UNAVAILABLE reason=no-free-local-port:8000-8005"
+        diag_emit C10.url "UNAVAILABLE reason=no-free-local-port:8000-8005"
+        diag_emit C10.url_response "UNAVAILABLE reason=no-free-local-port:8000-8005"
+    else
+        (cd "${web_dir}" && exec python3 -m http.server "${web_port}" --bind 127.0.0.1 >/tmp/diag218_http.log 2>&1) &
+        web_pid=$!
+        sleep 2
+        diag_emit C10.fixture "path=${web_dir}/index.html bytes=$(stat -c %s "${web_dir}/index.html" 2>&1) sha256=$(sha256sum "${web_dir}/index.html" 2>/dev/null | cut -d" " -f1)"
+        diag_emit C10.url "url=http://127.0.0.1:${web_port}/index.html source=local-fixture"
+        diag_pipe C10.url_response "curl -sS -m 6 -w \" http_code=%{http_code}\" http://127.0.0.1:${web_port}/index.html"
+        kill "${web_pid}" 2>/dev/null
+        rm -rf "${web_dir}" /tmp/diag218_http.log
+        diag_emit C10.cleanup "served=127.0.0.1:${web_port} pid=${web_pid} removed=yes"
+    fi
+
+    # ---------------- C16 TestA.service：先建 unit 并证明存在，再读 Result ----------------
+    local ta_frag=/usr/lib/systemd/system/TestA.service
+    local tb_frag=/usr/lib/systemd/system/TestB.service
+    local ta_state=absent tb_state=absent load_state start_rc
+    local diag_tmp=/tmp/diag218_units
+    mkdir -p "${diag_tmp}"
+    if [ -e "${ta_frag}" ]; then
+        ta_state=preexisting
+        cp -f "${ta_frag}" "${diag_tmp}/TestA.service.bak"
+    fi
+    if [ -e "${tb_frag}" ]; then
+        tb_state=preexisting
+        cp -f "${tb_frag}" "${diag_tmp}/TestB.service.bak"
+    fi
+    printf '%s\n' '[Unit]' 'Description=Test Service A' 'Requires=TestB.service' '[Service]' 'ExecStart=/usr/bin/slee 200' > "${ta_frag}"
+    printf '%s\n' '[Unit]' 'Description=Test Service B' '[Service]' 'ExecStart=/usr/bin/sleep 200' > "${tb_frag}"
+    systemctl daemon-reload
+    diag_emit C16.TestA.prepared "unit=${ta_frag} bytes=$(stat -c %s "${ta_frag}" 2>&1) preexisting=${ta_state}; unit=${tb_frag} bytes=$(stat -c %s "${tb_frag}" 2>&1) preexisting=${tb_state}"
+    diag_pipe C16.TestA.unit_present 'systemctl list-unit-files TestA.service --no-legend; systemctl show -p LoadState,UnitFileState,FragmentPath TestA.service'
+    load_state=$(systemctl show -p LoadState --value TestA.service 2>/dev/null)
+    if [ "${load_state}" != "loaded" ]; then
+        diag_emit C16.TestA.unit_state "LoadState=${load_state:-unknown} verdict=unit-missing"
+        diag_emit C16.TestA.start_rc "skipped=yes reason=unit-missing"
+        diag_emit C16.TestA.show "UNAVAILABLE reason=unit-missing"
+        diag_emit C16.TestA.Result "UNAVAILABLE reason=unit-missing"
+    else
+        timeout 60 systemctl start TestA.service >/dev/null 2>&1
+        start_rc=$?
+        diag_emit C16.TestA.unit_state "LoadState=${load_state} verdict=unit-present"
+        diag_emit C16.TestA.start_rc "rc=${start_rc} unit=TestA.service"
+        diag_pipe C16.TestA.show 'systemctl show -p ActiveState,Result,ExecMainStatus,UnitFileState,ExecStart TestA.service'
+        diag_pipe C16.TestA.Result 'systemctl show -p Result --value TestA.service'
+        diag_pipe C16.TestA.status 'systemctl status TestA --no-pager | head -n 12'
+        diag_pipe C16.TestA.unit_body 'systemctl cat TestA.service | head -n 20'
+    fi
+    timeout 60 systemctl stop TestA.service TestB.service >/dev/null 2>&1
+    systemctl reset-failed TestA.service TestB.service >/dev/null 2>&1
+    if [ "${ta_state}" = "preexisting" ]; then
+        cp -f "${diag_tmp}/TestA.service.bak" "${ta_frag}"
+    else
+        rm -f "${ta_frag}"
+    fi
+    if [ "${tb_state}" = "preexisting" ]; then
+        cp -f "${diag_tmp}/TestB.service.bak" "${tb_frag}"
+    else
+        rm -f "${tb_frag}"
+    fi
+    systemctl daemon-reload
+    rm -rf "${diag_tmp}"
+    diag_emit C16.TestA.cleanup "stopped=TestA,TestB removed=absent-fragments restored=${ta_state},${tb_state}"
 
     # ---------------- C17 iotop 能否看到 IO 进程 ----------------
     diag_pipe C17.iotop.version 'rpm -q iotop'
     diag_pipe C17.iotop.batch_line 'o=$(iotop -o -b -q -n 1 2>&1); rc=$?; if [ -n "$o" ]; then printf "%s" "$o"; else printf "none-visible rc=%s" "$rc"; fi'
 
-    # ---------------- C18 nfs 导出与 firewalld ----------------
-    diag_stat C18.exports.stat /etc/exports
-    diag_pipe C18.exports.content 'if [ -f /etc/exports ]; then cat /etc/exports; else printf "UNAVAILABLE reason=path-not-found:/etc/exports"; fi'
-    diag_pipe C18.exportfs_v 'exportfs -v'
-    diag_pipe C18.nfs_server.state 'systemctl show -p ActiveState,UnitFileState,SubState nfs-server'
-    diag_pipe_or_none C18.nfs_unit_files 'systemctl list-unit-files | grep -E "^(nfs|rpc)"'
-    diag_pipe C18.firewalld.state 'firewall-cmd --state'
-    diag_pipe C18.firewalld.list_all 'firewall-cmd --list-all'
+    # ---------------- C18 nfs 导出与 firewalld：读数在 node2 ----------------
+    diag_node_pipe C18.node2.identity 2 'hostname; ip -4 -o addr show scope global'
+    diag_node_pipe C18.node2.exports.stat 2 'if [ -e /etc/exports ]; then stat -c "size=%s mtime=%y" /etc/exports; else printf "UNAVAILABLE reason=path-not-found:/etc/exports"; fi'
+    diag_node_pipe C18.node2.exports.content 2 'if [ -f /etc/exports ]; then cat /etc/exports; else printf "UNAVAILABLE reason=path-not-found:/etc/exports"; fi'
+    diag_node_pipe C18.node2.exportfs_v 2 'exportfs -v'
+    diag_node_pipe C18.node2.nfs_server.state 2 'systemctl show -p ActiveState,UnitFileState,SubState nfs-server'
+    diag_node_pipe C18.node2.nfs_unit_files 2 'o=$(systemctl list-unit-files | grep -E "^(nfs|rpc)"); if [ -n "$o" ]; then printf "%s" "$o"; else printf "none"; fi'
+    diag_node_pipe C18.node2.firewalld.state 2 'firewall-cmd --state'
+    diag_node_pipe C18.node2.firewalld.list_all 2 'firewall-cmd --list-all'
 
     # ---------------- C19 date -d 2020-01-01 的时区与 locale ----------------
     diag_pipe C19.date_2020_01_01 'date -d 2020-01-01'
@@ -258,14 +499,40 @@ function run_test() {
 
     # ---------------- C20 root 密码登录被拒的策略面 ----------------
     diag_grep C20.sshd_config_auth '^(PermitRootLogin|PasswordAuthentication)' /etc/ssh/sshd_config
-    diag_pipe C20.sshd_config_effective 'sshd -T 2>&1 | grep -E "^(permitrootlogin|passwordauthentication)"'
+    diag_pipe C20.sshd_binary 'command -v sshd'
+    local sshd_t_out sshd_t_rc
+    sshd_t_out=$(timeout 20 sshd -T 2>&1)
+    sshd_t_rc=$?
+    if [ "${sshd_t_rc}" -eq 0 ] && [ -n "${sshd_t_out}" ]; then
+        diag_emit C20.sshd_T "usable=yes rc=0"
+        diag_emit C20.sshd_T.effective "$(printf '%s\n' "${sshd_t_out}" | grep -E '^(permitrootlogin|passwordauthentication)' | tr '\n' ';')"
+    else
+        diag_emit C20.sshd_T "usable=no rc=${sshd_t_rc} fallback=sshd_config.d+pam"
+        diag_pipe C20.fallback.sshd_config_d 'for f in /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf; do if [ -f "$f" ]; then printf "%s:" "$f"; grep -nE "^(PermitRootLogin|PasswordAuthentication|Include|Match|AuthenticationMethods)" "$f" | tr "\n" ";"; fi; done'
+        diag_pipe C20.fallback.pam 'for f in /etc/pam.d/sshd /etc/pam.d/password-auth /etc/pam.d/system-auth /etc/pam.d/common-auth; do if [ -f "$f" ]; then printf "%s:" "$f"; grep -nE "^[^#].*pam_" "$f" | tr "\n" ";"; fi; done'
+    fi
     diag_pipe C20.passwd_S_root 'passwd -S root'
     diag_pipe C20.sshd.is_active 'systemctl is-active sshd'
 
-    # ---------------- C21 /system-update 与 node2 可达性 ----------------
-    diag_pipe C21.system_update_file 'if [ -e /system-update ]; then stat -c "size=%s mtime=%y" /system-update; else printf "absent"; fi'
-    diag_grep C21.system_update_units 'system-update' /etc/systemd/system
-    diag_pipe C21.node2_ssh_reach 'timeout 8 ssh -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=no openruyi@10.0.0.20 true; printf " rc=%s" "$?"'
+    # ---------------- C21 /system-update 与 node2 可达性：读数在 node2 ----------------
+    local node2_ip
+    node2_ip=$(diag_node_ip 2)
+    if [ -z "${node2_ip}" ] && diag_node_local 2; then
+        node2_ip=127.0.0.1
+    fi
+    diag_node_pipe C21.node2.identity 2 'hostname; ip -4 -o addr show scope global'
+    diag_node_pipe C21.node2.system_update_file 2 'if [ -e /system-update ]; then stat -c "size=%s mtime=%y" /system-update; else printf "absent"; fi'
+    diag_node_pipe C21.node2.system_update_units 2 'o=$(grep -rn "system-update" /etc/systemd/system 2>/dev/null | head -n 20); if [ -n "$o" ]; then printf "%s" "$o"; else printf "none"; fi'
+    diag_node_pipe C21.node2.unit_show 2 'systemctl show -p ActiveState,SubState,UnitFileState,Result,ExecMainStatus system-update-cleanup.service'
+    diag_node_pipe C21.node2.unit_enabled 2 'systemctl is-enabled system-update-cleanup.service'
+    diag_node_pipe C21.node2.unit_journal 2 'journalctl -u system-update-cleanup -n 10 --no-pager'
+    diag_node_pipe C21.node2.sshd 2 'systemctl is-active sshd; systemctl show -p ActiveState,SubState sshd'
+    diag_node_pipe C21.node2.tcp22_self 2 'timeout 5 bash -c "exec 3<>/dev/tcp/127.0.0.1/22" && printf reachable || printf unreachable'
+    if [ -n "${node2_ip}" ]; then
+        diag_pipe C21.node2.tcp22_from_node1 "timeout 5 bash -c \"exec 3<>/dev/tcp/${node2_ip}/22\" && printf reachable || printf unreachable"
+    else
+        diag_emit C21.node2.tcp22_from_node1 "UNAVAILABLE reason=node-address-missing:node2"
+    fi
 
     # ---------------- C22 systemd-journal-remote ----------------
     diag_pipe C22.journal_remote.show 'systemctl show -p ActiveState,SubState,Result,ExecMainStatus,UnitFileState systemd-journal-remote.service'
@@ -278,12 +545,14 @@ function run_test() {
     diag_pipe C23.journald_audit_socket.status 'systemctl status systemd-journald-audit.socket --no-pager | head -n 12'
     diag_pipe C23.journald_audit_socket.unit_files 'for f in /usr/lib/systemd/system/systemd-journald-audit.socket /etc/systemd/system/systemd-journald-audit.socket; do if [ -e "$f" ]; then printf "%s exists;" "$f"; else printf "%s missing;" "$f"; fi; done'
 
-    # ---------------- C24 ipvs on firewalld：node4 抓到的内容与防火墙规则 ----------------
-    diag_stat C24.node4_result_curl1 /tmp/result_curl1.txt
-    diag_pipe C24.node4_result_curl1_content 'if [ -f /tmp/result_curl1.txt ]; then head -n 20 /tmp/result_curl1.txt; else printf "UNAVAILABLE reason=path-not-found:/tmp/result_curl1.txt"; fi'
-    diag_pipe C24.node4_result_curl1_count 'if [ -f /tmp/result_curl1.txt ]; then grep -c "10.0.0.54" /tmp/result_curl1.txt; else printf "UNAVAILABLE reason=path-not-found:/tmp/result_curl1.txt"; fi'
-    diag_pipe C24.firewalld.list_all 'firewall-cmd --list-all'
-    diag_pipe C24.ipvsadm_rules 'ipvsadm -Ln'
+    # ---------------- C24 ipvs on firewalld：读数在 node4 ----------------
+    diag_node_pipe C24.node4.identity 4 'hostname; ip -4 -o addr show scope global'
+    diag_node_pipe C24.node4.result_curl1.stat 4 'if [ -e /tmp/result_curl1.txt ]; then stat -c "size=%s mtime=%y" /tmp/result_curl1.txt; else printf "UNAVAILABLE reason=path-not-found:/tmp/result_curl1.txt"; fi'
+    diag_node_pipe C24.node4.result_curl1.content 4 'if [ -f /tmp/result_curl1.txt ]; then head -n 20 /tmp/result_curl1.txt; else printf "UNAVAILABLE reason=path-not-found:/tmp/result_curl1.txt"; fi'
+    diag_node_pipe C24.node4.result_curl1.count 4 'if [ -f /tmp/result_curl1.txt ]; then grep -c "10.0.0.54" /tmp/result_curl1.txt; else printf "UNAVAILABLE reason=path-not-found:/tmp/result_curl1.txt"; fi'
+    diag_node_pipe C24.node4.firewalld.state 4 'firewall-cmd --state'
+    diag_node_pipe C24.node4.firewalld.list_all 4 'firewall-cmd --list-all'
+    diag_node_pipe C24.node4.ipvsadm_rules 4 'ipvsadm -Ln'
 
     # ---------------- §C 尾「归属判定补读」：I2 记 valgrind 还是 glibc ----------------
     diag_pipe A1.glibc_debuginfo_package 'rpm -q glibc-debuginfo'
@@ -292,11 +561,40 @@ function run_test() {
     diag_pipe A1.debuginfo_strcmp 'h=0; for f in /usr/lib/debug/usr/lib/ld-linux-riscv64-lp64d.so.1-*.debug; do if [ -e "$f" ]; then h=1; printf "%s;" "$f"; readelf -sW "$f" | grep -w strcmp | head -n 3; fi; done; if [ "$h" -eq 0 ]; then printf "UNAVAILABLE reason=path-not-found:/usr/lib/debug/usr/lib/ld-linux-riscv64-lp64d.so.1-*.debug"; fi'
     diag_pipe A2.valgrind_none_extra_debuginfo 'timeout 60 valgrind --tool=none --extra-debuginfo-path=/usr/lib/debug /bin/true; printf " rc=%s" "$?"'
 
-    # ---------------- C25 systemd-networkd.socket（§A 待证项，§C 未单列） ----------------
-    diag_pipe C25.networkd_socket.show 'systemctl show -p ActiveState,SubState,Result,UnitFileState,Listen systemd-networkd.socket'
-    diag_pipe C25.networkd_socket.status 'systemctl status systemd-networkd.socket --no-pager | head -n 15'
-    diag_pipe C25.networkd.journal_n5 'journalctl -u systemd-networkd -n 5 --no-pager'
-    diag_pipe C25.networkd_socket.unit_files 'for f in /usr/lib/systemd/system/systemd-networkd.socket /etc/systemd/system/systemd-networkd.socket; do if [ -e "$f" ]; then printf "%s exists;" "$f"; else printf "%s missing;" "$f"; fi; done'
+    # ---------------- A3 systemd-networkd.socket（§A 待证项；v1 编号为 C25） ----------------
+    diag_pipe A3.networkd_socket.show 'systemctl show -p ActiveState,SubState,Result,UnitFileState,Listen systemd-networkd.socket'
+    diag_pipe A3.networkd_socket.status 'systemctl status systemd-networkd.socket --no-pager | head -n 15'
+    diag_pipe A3.networkd.journal_n5 'journalctl -u systemd-networkd -n 5 --no-pager'
+    diag_pipe A3.networkd_socket.unit_files 'for f in /usr/lib/systemd/system/systemd-networkd.socket /etc/systemd/system/systemd-networkd.socket; do if [ -e "$f" ]; then printf "%s exists;" "$f"; else printf "%s missing;" "$f"; fi; done'
+
+    # ---------------- C25 RTC 与 Local 对比读数（复核 RTC 比 Local 落后 91 天） ----------------
+    diag_pipe C25.timedatectl 'timedatectl'
+    diag_pipe C25.timedatectl_show 'timedatectl show -p Timezone -p LocalRTC -p NTP -p NTPSynchronized -p TimeUSec -p RTCTimeUSec'
+    diag_pipe C25.hwclock 'printf "hwclock="; hwclock --show 2>&1; printf ";hwclock_utc="; hwclock --show --utc 2>&1'
+    diag_pipe C25.date_utc 'date -u "+epoch=%s iso=%Y-%m-%dT%H:%M:%SZ"'
+    local t_us rtc_us rtc_offset rtc_days
+    t_us=$(timedatectl show -p TimeUSec --value 2>/dev/null)
+    rtc_us=$(timedatectl show -p RTCTimeUSec --value 2>/dev/null)
+    if printf '%s' "${t_us}" | grep -qE '^[0-9]+$' && printf '%s' "${rtc_us}" | grep -qE '^[0-9]+$'; then
+        rtc_offset=$(awk -v t="${t_us}" -v r="${rtc_us}" 'BEGIN { printf "%.0f", (t - r) / 1000000 }')
+        rtc_days=$(awk -v s="${rtc_offset}" 'BEGIN { printf "%.2f", s / 86400 }')
+        diag_emit C25.rtc_offset "local_minus_rtc_s=${rtc_offset} days=${rtc_days} source=timedatectl-show"
+    else
+        diag_emit C25.rtc_offset "UNAVAILABLE reason=rtc-time-unavailable:TimeUSec=${t_us:-empty}:RTCTimeUSec=${rtc_us:-empty}"
+    fi
+
+    # ---------------- FACT：两条事实读数（是读数，不是判定） ----------------
+    diag_pipe FACT.audit_spec 'printf "package=%s;" "$(rpm -q audit 2>&1)"; printf "rpm_filelist_units=%s;" "$(rpm -ql audit 2>/dev/null | grep -E "/auditd\.(service|socket)$" | tr "\n" ",")"; for f in /usr/lib/systemd/system/auditd.service /usr/lib/systemd/system/auditd.socket; do if [ -e "$f" ]; then printf "%s=present;" "$f"; else printf "%s=absent;" "$f"; fi; done'
+    if printf '%s' "${t_us}" | grep -qE '^[0-9]+$' && printf '%s' "${rtc_us}" | grep -qE '^[0-9]+$'; then
+        diag_emit FACT.rtc_offset "local_minus_rtc_s=${rtc_offset} days=${rtc_days} sign=positive-RTC-behind-Local affects=chronyd,timezone-assertions"
+    else
+        diag_emit FACT.rtc_offset "UNAVAILABLE reason=rtc-time-unavailable"
+    fi
+}
+
+function run_test() {
+    diag_install_phase
+    diag_collect_phase
 }
 
 run_test

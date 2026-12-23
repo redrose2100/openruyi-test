@@ -1,6 +1,6 @@
 {
     "path": "$OET_PATH/testcases/verify-probe/diag218",
-    "machine num": 1,
+    "machine num": 4,
     "machine type": "kvm",
     "add network interface": 0,
     "add disk": [],
