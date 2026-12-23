@@ -100,7 +100,7 @@ function init_restore() {
         rm -f /tmp/ftim${nn}.units.after
     fi
     rm -f /tmp/ftim${nn}.units.before /tmp/ftim${nn}.default.before /tmp/ftim${nn}.enable \
-        "${INIT_LOG}"
+        /tmp/ftim${nn}.journal.err /tmp/ftim${nn}.op "${INIT_LOG}"
     if [ "${rc}" -ne 0 ]; then
         LOG_ERROR "init_restore: cleanup incomplete (run_test verdict is unchanged)"
     fi
@@ -195,10 +195,27 @@ function init_case() {
         fi
         ;;
     boot_log_clean)
-        lines=$(journalctl -b --no-pager -p err -u "ftim${nn}.service" -u "${target}" 2>/dev/null | grep -c . || true)
+        # 正对照：先证明 journalctl 可读，且对本用例 unit 真能取到日志行，
+        # 否则“0 行 error”可能只是 journalctl 自己失败造成的恒真。
+        systemctl start "${target}" >/tmp/ftim${nn}.op 2>&1
+        local start_rc=$?
+        journalctl --no-pager -n 1 -q >/dev/null 2>/tmp/ftim${nn}.journal.err
+        local journal_rc=$?
+        local unit_out unit_rc
+        unit_out=$(journalctl -b --no-pager -q -u "ftim${nn}.service" -u "${target}" 2>>/tmp/ftim${nn}.journal.err)
+        unit_rc=$?
+        local unit_lines
+        unit_lines=$(printf '%s' "${unit_out}" | grep -c . || true)
+        local err_out err_rc lines
+        err_out=$(journalctl -b --no-pager -q -p err -u "ftim${nn}.service" -u "${target}" 2>>/tmp/ftim${nn}.journal.err)
+        err_rc=$?
+        lines=$(printf '%s' "${err_out}" | grep -c . || true)
         sysstate=$(systemctl is-system-running 2>&1)
-        INIT_EVIDENCE="error_lines=${lines} system_state='${sysstate}' journal='$(journalctl -b --no-pager -p err -u "ftim${nn}.service" -u "${target}" 2>/dev/null | tail -n 5 | tr '\n' '|')'"
-        [ "${lines}" -eq 0 ] && INIT_VERDICT=ok
+        INIT_EVIDENCE="start_rc=${start_rc} journal_rc=${journal_rc} unit_rc=${unit_rc} unit_lines=${unit_lines} err_rc=${err_rc} error_lines=${lines} system_state='${sysstate}' journal_err='$(tr '\n' '|' </tmp/ftim${nn}.journal.err)' unit_tail='$(printf '%s' "${unit_out}" | tail -n 3 | tr '\n' '|')' err_tail='$(printf '%s' "${err_out}" | tail -n 5 | tr '\n' '|')' op='$(tr '\n' '|' </tmp/ftim${nn}.op)'"
+        if [ "${start_rc}" -eq 0 ] && [ "${journal_rc}" -eq 0 ] && [ "${unit_rc}" -eq 0 ] &&
+            [ "${unit_lines}" -gt 0 ] && [ "${err_rc}" -eq 0 ] && [ "${lines}" -eq 0 ]; then
+            INIT_VERDICT=ok
+        fi
         ;;
     restart_consistency)
         systemctl start "${target}" >/dev/null 2>&1
