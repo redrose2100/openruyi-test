@@ -31,7 +31,7 @@ function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     require_root
     cgroup_detect_version >/dev/null
-    cgroup_require_version 2; require_cmd lsblk; matrix_fs_prepare ext4 64M io12; mount -t ext4 "${MATRIX_DEV}" "${MATRIX_MNT}" >"${TEST_DIR}/fsmount.log" 2>&1 || { LOG_ERROR "Precondition failed: mount ext4 for io case failed: $(matrix_evidence "${TEST_DIR}/fsmount.log")"; exit 1; }; cgroup_prepare "${CG_NAME}" io
+    cgroup_require_version 2; matrix_require_tools lsblk; matrix_fs_prepare ext4 64M io12; mount -t ext4 "${MATRIX_DEV}" "${MATRIX_MNT}" >"${TEST_DIR}/fsmount.log" 2>&1 || { LOG_ERROR "Precondition failed: mount ext4 for io case failed: $(matrix_evidence "${TEST_DIR}/fsmount.log")"; exit 1; }; cgroup_prepare "${CG_NAME}" io
     LOG_INFO "End to prepare the test environment."
 }
 

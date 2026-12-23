@@ -17,12 +17,14 @@
 # @Desc      :   matrix 文件系统套件的公共夹具：镜像、mkfs、挂载点、快照与回收。
 #
 # 用例只负责"本场景的一条可失败判定"，公共步骤走这里，保证 48 例的
-# 创建/清理口径一致。缺工具、mkfs 失败、无 loop 设备都是判红（exit 1），
-# 不降级为 skip：这些都是本发行版仓库/内核应当提供的能力。
+# 创建/清理口径一致。工具缺失先按 tool -> package 预装（见 matrix_tools.sh），
+# 装完仍缺、mkfs 失败才判红。loop 设备属于环境能力：modprobe loop 后仍拿不到
+# 按约定 exit 255 + skip_reason=no-loop-device，并把 losetup/ls 原文带进证据。
 # #############################################
 
 source "${OET_PATH}/testcases/lib/restore.sh"
 source "${OET_PATH}/testcases/lib/fixture.sh"
+source "${OET_PATH}/testcases/lib/matrix_tools.sh"
 
 MATRIX_TYPE=""
 MATRIX_DEV=""
@@ -35,6 +37,55 @@ MATRIX_SELECT_NOTE=""
 # 可用的 mkfs 包装名：mkfs.vfat 对应用 -F 32，其余 -F/-f 由调用点给。
 function matrix_mkfs_cmd() {
     printf 'mkfs.%s' "$1"
+}
+
+
+MATRIX_MODPROBE_RC=0
+MATRIX_MODPROBE_OUT=""
+MATRIX_TRY_REASON=""
+
+function matrix_load_loop_module() {
+    MATRIX_MODPROBE_OUT=$(modprobe loop 2>&1)
+    MATRIX_MODPROBE_RC=$?
+    LOG_INFO "modprobe loop rc=${MATRIX_MODPROBE_RC} output='${MATRIX_MODPROBE_OUT}'"
+    return 0
+}
+
+# 环境无法构造 loop（模块/设备缺失）：按约定只允许 exit 255，并带三份原文。
+function matrix_skip_no_loop() {
+    local loops devices
+    loops=$(losetup -a 2>&1 | tr '\n' '|')
+    devices=$(ls -1 /dev/loop* 2>&1 | tr '\n' '|')
+    LOG_ERROR "Environment cannot construct a loop device: modprobe loop rc=${MATRIX_MODPROBE_RC} output='${MATRIX_MODPROBE_OUT}'; losetup -a='${loops}'; ls /dev/loop*='${devices}'"
+    fixture_skip no-loop-device "modprobe loop rc=${MATRIX_MODPROBE_RC} output='${MATRIX_MODPROBE_OUT}' losetup -a='${loops}' devices='${devices}'"
+}
+
+# 尝试为一个工具装包：0=已可用，1=包不在仓/装完仍缺（原因在 MATRIX_TRY_REASON）。
+function matrix_try_install_tool() {
+    local tool=$1 pkg
+    MATRIX_TRY_REASON=""
+    if command -v "${tool}" >/dev/null 2>&1; then
+        return 0
+    fi
+    pkg=$(matrix_pkg_for_tool "${tool}")
+    if [ -z "${pkg}" ]; then
+        MATRIX_TRY_REASON="${tool}: no package mapping"
+        return 1
+    fi
+    if rpm -q "${pkg}" >/dev/null 2>&1; then
+        MATRIX_TRY_REASON="${tool}: ${pkg} installed but command still missing"
+        return 1
+    fi
+    if ! _matrix_pkg_available "${pkg}"; then
+        MATRIX_TRY_REASON="${tool}: ${pkg} not in repositories (dnf list --available rc=${MATRIX_LIST_RC} output='$(printf '%s' "${MATRIX_LIST_OUT}" | tr '\n' '|' | head -c 400)')"
+        return 1
+    fi
+    matrix_install_package "${pkg}"
+    if command -v "${tool}" >/dev/null 2>&1; then
+        return 0
+    fi
+    MATRIX_TRY_REASON="${tool}: still missing after installing ${pkg}"
+    return 1
 }
 
 # matrix_fs_prepare <fstype> <size> <tag> [mkfs-extra-args]
@@ -61,7 +112,7 @@ function matrix_fs_prepare() {
     fi
 
     if [ "${type}" = "tmpfs" ]; then
-        require_cmd mount umount findmnt
+        matrix_require_tools mount umount findmnt
         MATRIX_DEV="tmpfs"
         : >"${MATRIX_MKFS_LOG}"
         MATRIX_MKFS_RC=0
@@ -69,15 +120,15 @@ function matrix_fs_prepare() {
     fi
 
     tool=$(matrix_mkfs_cmd "${type}")
-    require_cmd "${tool}" mount umount losetup findmnt truncate
+    matrix_require_tools "${tool}" mount umount losetup findmnt truncate
+    matrix_load_loop_module
     tmp_disk "${size}" "${tag}" || {
         LOG_ERROR "Precondition failed: cannot create ${size} image for ${type}"
         exit 1
     }
     MATRIX_IMG=${TMP_DISK_PATH}
     if ! loop_dev "${MATRIX_IMG}"; then
-        LOG_ERROR "Precondition failed: losetup -f ${MATRIX_IMG} returned no block device (losetup -a: $(losetup -a 2>&1 | tr '\n' '|'))"
-        exit 1
+        matrix_skip_no_loop
     fi
     MATRIX_DEV=${LOOP_DEV}
     "${tool}" "${extra[@]}" "${MATRIX_DEV}" >"${MATRIX_MKFS_LOG}" 2>&1
@@ -104,22 +155,24 @@ function matrix_pick_fs_prepare() {
         LOG_ERROR "Precondition failed: cannot snapshot mount table or loop devices"
         exit 1
     fi
-    require_cmd mount umount losetup findmnt truncate
+    matrix_require_tools mount umount losetup findmnt truncate
+    matrix_load_loop_module
     tmp_disk "${size}" "${tag}" || {
         LOG_ERROR "Precondition failed: cannot create ${size} image"
         exit 1
     }
     MATRIX_IMG=${TMP_DISK_PATH}
     if ! loop_dev "${MATRIX_IMG}"; then
-        LOG_ERROR "Precondition failed: losetup -f ${MATRIX_IMG} returned no block device (losetup -a: $(losetup -a 2>&1 | tr '\n' '|'))"
-        exit 1
+        matrix_skip_no_loop
     fi
     MATRIX_DEV=${LOOP_DEV}
     for cand in btrfs vfat; do
         tool=$(matrix_mkfs_cmd "${cand}")
         if ! command -v "${tool}" >/dev/null 2>&1; then
-            tried="${tried}${tool}: not found; "
-            continue
+            if ! matrix_try_install_tool "${tool}"; then
+                tried="${tried}${MATRIX_TRY_REASON}; "
+                continue
+            fi
         fi
         if [ "${cand}" = "vfat" ]; then
             "${tool}" -F 32 "${MATRIX_DEV}" >"${MATRIX_MKFS_LOG}" 2>&1
@@ -199,22 +252,22 @@ function matrix_fs_fsck() {
     local log="${TEST_DIR}/fsck.log"
     case "${MATRIX_TYPE}" in
     ext4)
-        require_cmd e2fsck
+        matrix_require_tools e2fsck
         e2fsck -fn "${MATRIX_DEV}" >"${log}" 2>&1
         _matrix_record "e2fsck -fn" $? "${log}"
         ;;
     xfs)
-        require_cmd xfs_repair
+        matrix_require_tools xfs_repair
         xfs_repair -n "${MATRIX_DEV}" >"${log}" 2>&1
         _matrix_record "xfs_repair -n" $? "${log}"
         ;;
     btrfs)
-        require_cmd btrfs
+        matrix_require_tools btrfs
         btrfs check --readonly "${MATRIX_DEV}" >"${log}" 2>&1
         _matrix_record "btrfs check --readonly" $? "${log}"
         ;;
     vfat)
-        require_cmd fsck.fat
+        matrix_require_tools fsck.fat
         fsck.fat -n "${MATRIX_DEV}" >"${log}" 2>&1
         _matrix_record "fsck.fat -n" $? "${log}"
         ;;
@@ -235,17 +288,17 @@ function matrix_fs_online_resize() {
     MATRIX_BEFORE=$(df -k --output=size "${MATRIX_MNT}" 2>/dev/null | tail -n 1 | tr -d ' ')
     case "${MATRIX_TYPE}" in
     ext4)
-        require_cmd resize2fs
+        matrix_require_tools resize2fs
         resize2fs "${MATRIX_DEV}" >"${log}" 2>&1
         _matrix_record "resize2fs mounted" $? "${log}"
         ;;
     xfs)
-        require_cmd xfs_growfs
+        matrix_require_tools xfs_growfs
         xfs_growfs "${MATRIX_MNT}" >"${log}" 2>&1
         _matrix_record "xfs_growfs" $? "${log}"
         ;;
     btrfs)
-        require_cmd btrfs
+        matrix_require_tools btrfs
         btrfs filesystem resize max "${MATRIX_MNT}" >"${log}" 2>&1
         _matrix_record "btrfs filesystem resize max" $? "${log}"
         ;;
@@ -254,7 +307,7 @@ function matrix_fs_online_resize() {
         _matrix_record "" 127 "${log}"
         ;;
     tmpfs)
-        require_cmd mount
+        matrix_require_tools mount
         mount -o remount,size=$((16 * 1024 * 1024)) "${MATRIX_MNT}" >"${log}" 2>&1
         _matrix_record "mount -o remount,size=16M tmpfs" $? "${log}"
         ;;
@@ -270,7 +323,7 @@ function matrix_fs_offline_resize() {
     matrix_umount >/dev/null 2>&1
     case "${MATRIX_TYPE}" in
     ext4)
-        require_cmd resize2fs
+        matrix_require_tools resize2fs
         resize2fs "${MATRIX_DEV}" >"${log}" 2>&1
         _matrix_record "resize2fs offline" $? "${log}"
         ;;
@@ -304,7 +357,7 @@ function matrix_fs_label_uuid() {
     MATRIX_LABEL=${label}
     case "${MATRIX_TYPE}" in
     ext4)
-        require_cmd e2label blkid
+        matrix_require_tools e2label blkid
         e2label "${MATRIX_DEV}" "${label}" >"${log}" 2>&1
         MATRIX_RC=$?
         MATRIX_LABEL_READBACK=$(e2label "${MATRIX_DEV}" 2>/dev/null)
@@ -312,7 +365,7 @@ function matrix_fs_label_uuid() {
         _matrix_record "e2label" "${MATRIX_RC}" "${log}"
         ;;
     xfs)
-        require_cmd xfs_admin blkid
+        matrix_require_tools xfs_admin blkid
         xfs_admin -L "${label}" "${MATRIX_DEV}" >"${log}" 2>&1
         MATRIX_RC=$?
         MATRIX_LABEL_READBACK=$(xfs_admin -l "${MATRIX_DEV}" 2>/dev/null | sed -n 's/^label = //p')
@@ -320,7 +373,7 @@ function matrix_fs_label_uuid() {
         _matrix_record "xfs_admin -L" "${MATRIX_RC}" "${log}"
         ;;
     btrfs)
-        require_cmd btrfs blkid
+        matrix_require_tools btrfs blkid
         btrfs filesystem label "${MATRIX_DEV}" "${label}" >"${log}" 2>&1
         MATRIX_RC=$?
         MATRIX_LABEL_READBACK=$(btrfs filesystem label "${MATRIX_DEV}" 2>/dev/null)
@@ -328,7 +381,7 @@ function matrix_fs_label_uuid() {
         _matrix_record "btrfs filesystem label" "${MATRIX_RC}" "${log}"
         ;;
     vfat)
-        require_cmd fatlabel blkid
+        matrix_require_tools fatlabel blkid
         fatlabel "${MATRIX_DEV}" "${label}" >"${log}" 2>&1
         MATRIX_RC=$?
         MATRIX_LABEL_READBACK=$(fatlabel "${MATRIX_DEV}" 2>/dev/null)
@@ -357,7 +410,7 @@ function matrix_fs_badblocks() {
         MATRIX_BAD_COUNT=""
         return 0
     fi
-    require_cmd badblocks
+    matrix_require_tools badblocks
     badblocks -s -b 4096 -c 64 -o "${list}" "${MATRIX_DEV}" >"${log}" 2>&1
     MATRIX_RC=$?
     MATRIX_BAD_COUNT=$(wc -l <"${list}" 2>/dev/null)

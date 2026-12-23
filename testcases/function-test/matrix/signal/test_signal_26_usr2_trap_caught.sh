@@ -27,7 +27,7 @@ TEST_DIR="/tmp/ft_matrix_test_signal_26_usr2_trap_caught"
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     require_root
-    require_cmd sleep awk cat grep
+    matrix_require_tools sleep awk cat grep
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}"
     LOG_INFO "End to prepare the test environment."

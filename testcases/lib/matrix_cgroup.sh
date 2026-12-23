@@ -21,6 +21,7 @@
 # #############################################
 
 source "${OET_PATH}/testcases/lib/restore.sh"
+source "${OET_PATH}/testcases/lib/matrix_tools.sh"
 
 CGROUP_ROOT="/sys/fs/cgroup"
 CGROUP_VERSION=""
@@ -56,6 +57,7 @@ function cgroup_require_version() {
 function cgroup_prepare() {
     local name=$1 controller=${2-}
     TEST_DIR=${TEST_DIR:-/tmp/ft_matrix_cgroup}
+    matrix_require_tools lsblk systemctl
     mkdir -p "${TEST_DIR}"
     if ! snapshot_cgroup_children "${CGROUP_ROOT}"; then
         LOG_ERROR "Precondition failed: cannot snapshot ${CGROUP_ROOT}"

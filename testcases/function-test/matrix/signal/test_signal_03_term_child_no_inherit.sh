@@ -27,7 +27,7 @@ TEST_DIR="/tmp/ft_matrix_test_signal_03_term_child_no_inherit"
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     require_root
-    require_cmd sleep awk cat grep
+    matrix_require_tools sleep awk cat grep
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}"
     LOG_INFO "End to prepare the test environment."

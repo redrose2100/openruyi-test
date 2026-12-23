@@ -20,6 +20,8 @@
 # 都保留在 TEST_DIR 里，失败消息直接引用实测值。post 统一回收遗留进程。
 # #############################################
 
+source "${OET_PATH}/testcases/lib/matrix_tools.sh"
+
 SIG_PIDS=()
 SIG_RC=""
 SIG_STATE=""

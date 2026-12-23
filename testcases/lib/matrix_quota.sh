@@ -25,27 +25,15 @@ source "${OET_PATH}/testcases/lib/matrix_fs.sh"
 QUOTA_FS=""
 QUOTA_USER="oeft_matrix_quota"
 
-function quota_install_tools() {
-    local fs=$1
-    if [ "${fs}" = "xfs" ]; then
-        DNF_INSTALL "xfsprogs quota" >"${TEST_DIR}/install.log" 2>&1 ||
-            LOG_WARN "quota_install_tools: DNF_INSTALL xfsprogs quota failed: $(matrix_evidence "${TEST_DIR}/install.log")"
-    else
-        DNF_INSTALL "quota e2fsprogs" >"${TEST_DIR}/install.log" 2>&1 ||
-            LOG_WARN "quota_install_tools: DNF_INSTALL quota e2fsprogs failed: $(matrix_evidence "${TEST_DIR}/install.log")"
-    fi
-}
-
 # quota_prepare <ext4|xfs|tmpfs> <size> <tag>：挂好文件系统并建临时用户。
 function quota_prepare() {
     local fs=$1 size=$2 tag=$3
     QUOTA_FS=${fs}
     TEST_DIR=${TEST_DIR:-/tmp/ft_matrix_quota_${tag}}
     mkdir -p "${TEST_DIR}"
-    quota_install_tools "${fs}"
-    require_cmd mount umount findmnt losetup truncate runuser
+    matrix_require_tools mount umount findmnt losetup truncate runuser useradd userdel
     if [ "${fs}" = "tmpfs" ]; then
-        require_cmd mount
+        matrix_require_tools quotaon setquota repquota quota
         MATRIX_TYPE=tmpfs
         MATRIX_DEV=tmpfs
         MATRIX_MNT="${TEST_DIR}/mnt"
@@ -60,16 +48,16 @@ function quota_prepare() {
             exit 1
         }
     else
-        require_cmd mkfs."${fs}"
+        matrix_require_tools "mkfs.${fs}"
         if [ "${fs}" = "xfs" ]; then
-            require_cmd xfs_quota
+            matrix_require_tools xfs_quota
             matrix_fs_prepare xfs "${size}" "${tag}" -f
             mount -t xfs -o uquota "${MATRIX_DEV}" "${MATRIX_MNT}" >"${TEST_DIR}/mount.log" 2>&1 || {
                 LOG_ERROR "Precondition failed: mount -o uquota xfs failed: $(matrix_evidence "${TEST_DIR}/mount.log")"
                 exit 1
             }
         else
-            require_cmd quotacheck quotaon quotaoff setquota repquota
+            matrix_require_tools quotacheck quotaon quotaoff setquota repquota quota
             matrix_fs_prepare ext4 "${size}" "${tag}" -q -F -O quota
             mount -t ext4 "${MATRIX_DEV}" "${MATRIX_MNT}" >"${TEST_DIR}/mount.log" 2>&1 || {
                 LOG_ERROR "Precondition failed: mount ext4 failed: $(matrix_evidence "${TEST_DIR}/mount.log")"
