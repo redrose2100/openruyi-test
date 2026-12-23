@@ -1,0 +1,37 @@
+{
+    "path": "$OET_PATH/testcases/security-test/crypto/crypto-tls",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_crypto_tls_01_tls10_rejected"
+        },
+        {
+            "name": "test_crypto_tls_02_tls11_rejected"
+        },
+        {
+            "name": "test_crypto_tls_03_sslv3_rejected"
+        },
+        {
+            "name": "test_crypto_tls_04_tls12_accepted"
+        },
+        {
+            "name": "test_crypto_tls_05_tls13_accepted"
+        },
+        {
+            "name": "test_crypto_tls_06_selfsigned_verify_fails"
+        },
+        {
+            "name": "test_crypto_tls_07_system_ca_chain"
+        },
+        {
+            "name": "test_crypto_tls_08_weak_cipher_rejected"
+        },
+        {
+            "name": "test_crypto_tls_09_expired_cert_rejected"
+        },
+        {
+            "name": "test_crypto_tls_10_hostname_mismatch_rejected"
+        }
+    ]
+}
