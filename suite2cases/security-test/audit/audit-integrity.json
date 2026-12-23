@@ -5,6 +5,39 @@
     "cases": [
         {
             "name": "test_audit_integrity_01_rules_produce_events"
+        },
+        {
+            "name": "test_audit_integrity_02_auditd_running"
+        },
+        {
+            "name": "test_audit_integrity_03_rules_count_baseline"
+        },
+        {
+            "name": "test_audit_integrity_04_key_syscall_rules"
+        },
+        {
+            "name": "test_audit_integrity_05_identity_files_watched"
+        },
+        {
+            "name": "test_audit_integrity_06_log_grows"
+        },
+        {
+            "name": "test_audit_integrity_07_logrotate_config"
+        },
+        {
+            "name": "test_audit_integrity_08_log_mode"
+        },
+        {
+            "name": "test_audit_integrity_09_sudo_su_events"
+        },
+        {
+            "name": "test_audit_integrity_10_policy_immutable"
+        },
+        {
+            "name": "test_audit_integrity_11_pam_tty_audit"
+        },
+        {
+            "name": "test_audit_integrity_12_aureport_summary"
         }
     ]
 }
