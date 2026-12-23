@@ -549,14 +549,26 @@ function run_test_case() {
 
 function run_test_suite() {
     local test_suite=$1
+    local on_error=${2-abort}
 
     local suite_json
     suite_json=$(find_suite_json "$test_suite") || {
         _find_rc=$?
-        printf '%s\n' "${suite_json}"
-        suite_config_abort "suite configuration error: cannot resolve suite '${test_suite}' (rc=${_find_rc})"
+        # python 日志层把 ERROR 写 stderr，只有候选路径在 stdout；shell 回退层整条都走
+        # stdout。命令替换只会吞 stdout，所以有内容就原样补打，空则不打空行。
+        if [ -n "${suite_json}" ]; then
+            printf '%s\n' "${suite_json}"
+        fi
+        # -a 的坏套件记录统一用 "suite configuration error:" 前缀，重名单独点名，
+        # 平台按这一个前缀即可归到套件级错误；-f/-r 文案保持不变。
+        local _suite_err="suite configuration error: cannot resolve suite '${test_suite}' (rc=${_find_rc})"
+        if [ "${on_error}" = "continue" ] && [ "${_find_rc}" -eq 2 ]; then
+            _suite_err="suite configuration error: duplicate suite name (suite: ${test_suite})"
+        fi
+        suite_config_fail "${_suite_err}" "$on_error"
+        return 1
     }
-    require_suite_dir "$test_suite"
+    require_suite_dir "$test_suite" "$on_error" || return 1
 
     local this_copy=false
     local suite_path=""
@@ -574,7 +586,15 @@ function run_test_suite() {
         this_copy=true
     fi
 
-    for test_case in $(python3 "${OET_PATH}"/libs/locallibs/suite_case.py --suite "$test_suite" --key cases-name); do
+    local suite_cases
+    suite_cases=$(python3 "${OET_PATH}"/libs/locallibs/suite_case.py --suite "$test_suite" --key cases-name) || {
+        if [ -n "${suite_cases}" ]; then
+            printf '%s\n' "${suite_cases}"
+        fi
+        suite_config_fail "suite configuration error: cannot read cases for '${test_suite}' (suite: ${test_suite})" "$on_error"
+        return 1
+    }
+    for test_case in ${suite_cases}; do
         run_test_case "$test_suite" "$test_case"
     done
 
@@ -597,7 +617,7 @@ function run_all_cases() {
     fi
 
     for test_suite in "${test_suites[@]}"; do
-        run_test_suite "$test_suite"
+        run_test_suite "$test_suite" continue
         COPY_DONE="no"
         local this_copy=true
     done
@@ -609,8 +629,9 @@ function run_all_cases() {
 
 # 退出码语义（三支 mugen/os/openruyi 同源）：
 #   正常跑完 -> exit "${FAIL_NUM}"，即失败用例数，0 表示全过；
-#   2        -> 套件配置错误（重名 / 找不到 / 套件目录缺失 / suite2cases 为空），
-#               在派发入口就中止；exit 2 之前照打统计行（前置校验时 total 必为 0）；
+#   2        -> 套件配置错误（重名 / 找不到 / 套件目录缺失 / suite2cases 为空）。
+#               -f/-r 立即中止；-a 跳过坏套件、跑完好套件后统一退出。
+#               exit 2 之前照打统计行（-a 用已执行数，前置校验时 total 为 0）；
 #   255      -> 用例级 skip（MULTINODE_SKIP 等），已被 generate_result_file 占用，不要挪用。
 function suite_config_abort() {
     if [ -n "${1-}" ]; then
@@ -620,18 +641,40 @@ function suite_config_abort() {
     exit 2
 }
 
+# -a 遍历时单个套件配置错误只记录并跳过，跑完后统一 exit 2；-f/-r 单目标仍立即中止。
+SUITE_CONFIG_ERRORS=0
+
+function suite_config_error_record() {
+    LOG_ERROR "$1"
+    SUITE_CONFIG_ERRORS=$((SUITE_CONFIG_ERRORS + 1))
+}
+
+# 两种模式二选一：continue 记录后返回 1（跳过该套件），abort 立即统计后退出。
+function suite_config_fail() {
+    if [ "${2-abort}" = "continue" ]; then
+        suite_config_error_record "$1"
+        return 1
+    fi
+    suite_config_abort "$1"
+}
+
 # 套件配置正确但目录缺失时，run_test_case 只会 return 1，派发入口曾经据此 exit 0。
-# json 里的 path 只有 suite_case.py 能正确解析（$OET_PATH 展开），所以这里多跑一次，
-# 目录不存在就按配置错误中止。
+# json 里的 path 只有 suite_case.py 能正确解析（$OET_PATH 展开），所以这里多跑一次。
 function require_suite_dir() {
     local test_suite=$1
+    local on_error=${2-abort}
     local suite_dir
 
     suite_dir=$(python3 "${OET_PATH}"/libs/locallibs/suite_case.py --suite "$test_suite" --key path) || {
-        suite_config_abort "suite configuration error: cannot resolve suite path for '${test_suite}'"
+        if [ -n "${suite_dir}" ]; then
+            printf '%s\n' "${suite_dir}"
+        fi
+        suite_config_fail "suite configuration error: cannot resolve suite path for '${test_suite}'" "$on_error"
+        return 1
     }
     test -d "$suite_dir" || {
-        suite_config_abort "suite configuration error: suite directory not found: ${suite_dir} (suite: ${test_suite})"
+        suite_config_fail "suite configuration error: suite directory not found: ${suite_dir} (suite: ${test_suite})" "$on_error"
+        return 1
     }
 }
 
@@ -750,22 +793,17 @@ while getopts "c:af:r:dxb:s:m" option; do
 
         load_conf
         copy_libs_to_node1
-        # 全量预检：run_all_cases 先把 basename 去重再逐个派发，重名套件会被静默
-        # 压成一个名字；suite2cases 为空时它也只 return 1。两者都在派发前按配置
-        # 错误中止，exit 2 之前照打统计行。
+        # suite2cases 下一个 json 都没有时没有可遍历的套件，直接按配置错误中止。
         suite_json_files=$(find "${OET_PATH}"/suite2cases/ -type f -name "*.json" 2>/dev/null)
         if [ -z "${suite_json_files}" ]; then
             suite_config_abort "suite configuration error: no suite json found under ${OET_PATH}/suite2cases"
         fi
-        duplicate_suite_names=$(printf '%s\n' "${suite_json_files}" | awk -F/ '{print $NF}' | sort | uniq -d)
-        if [ -n "${duplicate_suite_names}" ]; then
-            while IFS= read -r duplicate_suite_name; do
-                LOG_ERROR "Duplicate suite name: ${duplicate_suite_name} exists in multiple directories:"
-                find "${OET_PATH}"/suite2cases/ -type f -name "${duplicate_suite_name}" 2>/dev/null | sort | sed -e 's/^/  /'
-            done <<< "${duplicate_suite_names}"
+        # 单个套件的配置错误（重名 / 目录缺失 / json 解析失败）由 run_test_suite 逐条
+        # LOG_ERROR 后跳过，好套件照常跑完；收尾按配置错误统一 exit 2，统计行用已执行数。
+        run_all_cases
+        if [ "${SUITE_CONFIG_ERRORS}" -gt 0 ]; then
             suite_config_abort ""
         fi
-        run_all_cases
         statistic_result
         ;;
     b)
@@ -816,10 +854,12 @@ while getopts "c:af:r:dxb:s:m" option; do
             copy_libs_to_node1
             suite_json=$(find_suite_json "$test_suite") || {
                 _find_rc=$?
-                # find_suite_json 的 ERROR 原文（重名候选 / 找不到）写在 stdout，被上面的
-                # 命令替换吞掉了；这里原样补打，平台按 "Duplicate suite name" /
-                # "find the file of testsuite" 识别套件级错误。
-                printf '%s\n' "${suite_json}"
+                # 命令替换只吞 stdout：python 日志层的 ERROR 在 stderr、候选路径在 stdout；
+                # shell 回退层整条都在 stdout。有内容就补打，平台按 "Duplicate suite
+                # name" / "find the file of testsuite" 识别套件级错误。
+                if [ -n "${suite_json}" ]; then
+                    printf '%s\n' "${suite_json}"
+                fi
                 suite_config_abort "suite configuration error: cannot resolve suite '${test_suite}' (rc=${_find_rc})"
             }
             run_test_suite "$test_suite"
@@ -852,8 +892,10 @@ while getopts "c:af:r:dxb:s:m" option; do
         copy_libs_to_node1
         suite_json=$(find_suite_json "$test_suite") || {
             _find_rc=$?
-            # 同上：把被命令替换吞掉的底层 ERROR 原文补打出来。
-            printf '%s\n' "${suite_json}"
+            # 同上：命令替换只吞 stdout，有内容就补打底层 ERROR/候选路径。
+            if [ -n "${suite_json}" ]; then
+                printf '%s\n' "${suite_json}"
+            fi
             suite_config_abort "suite configuration error: cannot resolve suite '${test_suite}' (rc=${_find_rc})"
         }
         require_suite_dir "$test_suite"
