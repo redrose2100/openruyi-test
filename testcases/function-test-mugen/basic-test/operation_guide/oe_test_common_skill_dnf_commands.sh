@@ -102,33 +102,72 @@ EOF
     # time: the candidates are fixed here and each one is verified with
     # repoquery first. When none of them is visible the case fails with the raw
     # repoquery output; a missing package is never a pass.
+    #
+    # The owning repo also differs per image (227: the hardcoded "everything"
+    # produced "No matching repositories for everything."), so dnf names it with
+    # --queryformat '%{repoid}' instead of parsing repolist columns. Picking the
+    # package and picking its repo are one step: demanding that a candidate be
+    # visible in "the first enabled repo" would red a package that lives in
+    # another enabled repo. dnf5 also rejects a package argument for autoremove
+    # (227: "Unknown argument \"net-tools\" for command \"autoremove\""), so it
+    # is called without one and each step below is asserted separately.
+    dnf repolist --all 2>&1 | head -20
     candidate_pkgs="bzip2 tree cronie zip unzip which"
     pkg_name=""
+    repo_id=""
+    cand_in_repo=""
+    rq_rc=0
     for candidate in ${candidate_pkgs}; do
-        repoquery_out=$(dnf -q repoquery --available "${candidate}" 2>&1)
-        repoquery_rc=$?
-        LOG_INFO "dnf -q repoquery --available ${candidate} (rc=${repoquery_rc}): ${repoquery_out}"
-        if [ "${repoquery_rc}" -eq 0 ] && [ -n "${repoquery_out}" ]; then
+        # A candidate is taken as soon as repoquery prints anything; rc=0 is
+        # checked below, so "query failed but printed an error line" is caught
+        # instead of being accepted by a non-empty test.
+        cand_in_repo=$(dnf -q repoquery --available --queryformat '%{repoid}' "${candidate}" 2>&1)
+        rq_rc=$?
+        repo_id=$(printf '%s\n' "${cand_in_repo}" | head -1)
+        LOG_INFO "dnf -q repoquery --available --queryformat '%{repoid}' ${candidate} (rc=${rq_rc}): ${cand_in_repo}"
+        if [ -n "${cand_in_repo}" ]; then
             pkg_name=${candidate}
             break
         fi
     done
-    [ -n "${pkg_name}" ]
-    CHECK_RESULT $? 0 0 "none of '${candidate_pkgs}' is available in the enabled dnf repositories"
-    if [ -n "${pkg_name}" ]; then
-        # Start from the not-installed state, otherwise install reports
-        # "Nothing to do" and the grep below could not tell a real install
-        # from a no-op.
-        if rpm -q "${pkg_name}" &> /dev/null; then
-            dnf remove -y "${pkg_name}" >/dev/null 2>&1
-        fi
-        rpm -q "${pkg_name}" &>/dev/null
-        CHECK_RESULT $? 1 0 "candidate ${pkg_name} is still installed after dnf remove -y; the install check below would not run a transaction"
-        dnf install "${pkg_name}" --repo="everything" -y | grep "Installed"
-        CHECK_RESULT $? 0 0 "Failed to specify the specific repo repository to install the RPM pkg"
-        dnf autoremove "${pkg_name}" -y | grep "Removed"
-        CHECK_RESULT $? 0 0 "Failed to automatically removes pkgs installed because of dependencies the RPM pkg"
+    if [ -z "${pkg_name}" ]; then
+        LOG_ERROR "none of '${candidate_pkgs}' is available in the enabled dnf repositories"
+        ((exec_result++))
+        LOG_ERROR "${BASH_SOURCE[0]} line ${LINENO}"
+        return 1
     fi
+    printf '%s\n' "${cand_in_repo}" | sed 's/^/    /'
+    CHECK_RESULT "${rq_rc}" 0 0 "repoquery failed for ${candidate} (rc=${rq_rc}), raw output above"
+    printf '%s\n' "${repo_id}" | grep -Eq '^[A-Za-z0-9._@:/-]+$'
+    CHECK_RESULT $? 0 0 "repoid for ${candidate} is not a plain repo id: '${repo_id}' (raw output above)"
+    # Start from the not-installed state, otherwise install reports
+    # "Nothing to do" and the grep below could not tell a real install
+    # from a no-op.
+    if rpm -q "${pkg_name}" &> /dev/null; then
+        dnf remove -y "${pkg_name}" >/dev/null 2>&1
+    fi
+    rpm -q "${pkg_name}" &>/dev/null
+    CHECK_RESULT $? 1 0 "candidate ${pkg_name} is still installed after dnf remove -y; the install check below would not run a transaction"
+    install_out=$(dnf -y install "${pkg_name}" --repo="${repo_id}" 2>&1)
+    install_rc=$?
+    LOG_INFO "dnf -y install ${pkg_name} --repo=${repo_id} (rc=${install_rc}):"
+    printf '%s\n' "${install_out}" | sed 's/^/    /'
+    printf '%s\n' "${install_out}" | grep "Installed"
+    CHECK_RESULT $? 0 0 "Failed to install ${pkg_name} from repo ${repo_id} (rc=${install_rc})"
+    printf '%s\n' "${install_out}" | grep -q "No matching repositories for"
+    CHECK_RESULT $? 1 0 "dnf reported 'No matching repositories for' with repo '${repo_id}': the repo id resolved from repoid is not usable by install"
+    # dnf5 autoremove takes no package name. Three independent judgments:
+    # an "Unknown argument" line means a package name was passed again,
+    # rc != 0 means the command failed, and the package installed by this
+    # case must still be there afterwards.
+    autoremove_out=$(dnf autoremove -y 2>&1)
+    autoremove_rc=$?
+    LOG_INFO "dnf autoremove -y (rc=${autoremove_rc}) raw output: ${autoremove_out}"
+    printf '%s\n' "${autoremove_out}" | grep "Unknown argument" >/dev/null
+    CHECK_RESULT $? 1 0 "dnf autoremove -y was called with an argument, raw output: ${autoremove_out}"
+    CHECK_RESULT "${autoremove_rc}" 0 0 "dnf autoremove -y failed"
+    rpm -q "${pkg_name}" >/dev/null 2>&1
+    CHECK_RESULT $? 0 0 "dnf autoremove -y removed ${pkg_name}, which was installed explicitly by this case"
     pkg_name=$(dnf5 list --upgrades | grep "x86_64\|arch" | awk '{print $1}' | awk -F"." '{print $1}' | shuf -n1)
     if [ "$pkg_name"x == x ]; then
         echo "There are no upgradable pkgs"
