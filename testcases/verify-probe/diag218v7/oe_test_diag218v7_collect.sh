@@ -286,8 +286,10 @@ function diag_group_host() {
     # 补 linux 包名读数（S5）：kernel 与 linux 两套包名并存，只读清单不拼名。
     # 先落总数再落清单：清单会被单子项 1300 上限截断，总数在才判得出“截断、不全”。
     diag_key_begin
+    # pipefail 必须写在 bash -c 里面：管道在子 shell 里，写在外面管不到它，
+    # rpm 一失败 wc 仍打 0、rc 仍 0，读数就变成假“0 个包”。
     diag_sub rpm linux-pkgs-total \
-        "timeout 180 bash -c \"rpm -qa 'linux*' | wc -l\" 2>&1"
+        "timeout 180 bash -c \"set -o pipefail; rpm -qa 'linux*' | wc -l\" 2>&1"
 
     diag_sub rpm rpm-qa-linux \
         "set -o pipefail; timeout 180 rpm -qa 'linux*' 2>&1 | sort"
