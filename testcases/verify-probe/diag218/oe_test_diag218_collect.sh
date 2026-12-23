@@ -23,9 +23,14 @@
 #   带出处注释；同一「节点 + 包集」只真装一次，重复条目落 reused 记录；装包失败落
 #   `UNAVAILABLE reason=install-failed:<pkg>:<rc>`，不静默。
 #
-#   第二段 diag_collect_phase：同一批读数。C18（nfs 导出）与 C21（system-update-cleanup）
-#   的读数在 node2 上取，C24（ipvs on firewalld）在 node4 上取——v1 都在 node1 取，读到
-#   的是错的机器。因此 suite2cases 里声明的机器数从 1 升到 4。
+#   第二段 diag_collect_phase：同一批读数。C18/C21 的读数在 node2 上取，C24 的在 node4
+#   上取——v1 都在 node1 取，读到的是错的机器。因此 suite2cases 里声明的机器数从 1 升到 4。
+#
+#   C18（nfs 导出）与 C24（ipvs on firewalld）的现场——/etc/exports 的允许列表、
+#   /tmp/result_curl1.txt 与 10.0.0.54 所在的第二张网卡——都是被探用例运行时自己写出来的。
+#   新机上这些必然为空 / path-not-found，读出来不构成证据。v2 不再假装能取，这两例只落
+#   一条 `C18.unsupported` / `C24.unsupported` `reason=case-produced-state`，现场改由 218
+#   复跑在 case 的 post_test 里抓。
 #
 # 仍然只取数：不判断 pass/fail、不启停被探服务、不改配置。唯一的写动作是 C16 按用例
 # 原文创建 TestA/TestB 两个探针 unit、C10 在 127.0.0.1 起一个本地 http 服务，两者都在
@@ -34,9 +39,9 @@
 # 取不到读数时统一输出 `DIAG218 <key> UNAVAILABLE reason=<一句话>`；前缀 path-not-found /
 # command-not-found / no-output / node-address-missing 便于 grep 归类。
 #
-# 键位相对 v1 的变化：C16 增加 unit 存在性证明与 start_rc；C18/C21/C24 的键带
-# node2/node4 段；v1 的 C25.networkd_* 实为 §A 待证项（§C 只到 C24），改名 A3.networkd_*，
-# C25 让给新增的 RTC 对比读数。
+# 键位相对 v1 的变化：C16 增加 unit 存在性证明与 start_rc；C21 的键带 node2 段，C18/C24
+# 只留 node2/node4 的 identity 并各加一条 unsupported；v1 的 C25.networkd_* 实为 §A 待证项
+# （§C 只到 C24），改名 A3.networkd_*，C25 让给新增的 RTC 对比读数。
 #
 # 刻意不 source libs/locallibs/common_lib.sh：
 #   1) 该库在 source 时会执行 `python3 --version`，把版本号打到标准输出，
@@ -301,10 +306,8 @@ C15|1|audit
 # C16 oe_test_systemd_SCEN_08.sh：无 DNF_INSTALL
 # C17 oe_test_user_debug_iotop_03.sh:23
 C17|1|iotop
-# C18 oe_test_storage_nfs_restrict_hostname.sh:29（用例本机）
-C18|1|openssh-clients firewalld hostname iptables-legacy nfs-kernel-server rpcbind
-# C18 oe_test_storage_nfs_restrict_hostname.sh:35（用例在 NODE2 上 dnf install 同一组包）
-C18|2|nfs-kernel-server nfs-client rpcbind
+# C18：v2 只取 node2 的 identity，不再读 /etc/exports、exportfs、nfs-server/firewalld，
+# 装包已无消费者，node1/node2 两组条目删除（复跑现场由 case 自己的 post_test 抓）
 # C19 oe_test_basic_date_common.sh：无 DNF_INSTALL
 # C20 oe_test_basic_mod_current_user_pwd.sh:22
 C20|1|openssh-clients selinux-tools
@@ -313,17 +316,13 @@ C20|1|openssh-clients selinux-tools
 C22|1|systemd-journal-remote
 # C23 oe_test_socket_systemd-journald-audit.sh:24
 C23|1|systemd
-# C24 oe_test_ipvs_SCEN_on_firewalld_01.sh 经 common/common_ipvs.sh:82
-C24|1|ipvsadm httpd firewalld procps
-# C24 common_ipvs.sh:86
-C24|2|firewalld httpd
-# C24 common_ipvs.sh:87
-C24|3|firewalld httpd
+# C24：v2 只取 node4 的 identity，curl 结果与 IPVS 规则都是 case 运行时自己产生的，
+# 装包已无消费者，node1/node2/node3 三组条目删除（复跑现场由 case 自己的 post_test 抓）
 DIAG218_INSTALL_TABLE
 }
 
 # v2 第二段：读数。每个键对应 triage-218-batch2.md §C 的一条 #Q。
-# C18/C21 的读数在 node2、C24 的在 node4 上取；其余在本机（node1）。
+# C18/C21 的读数在 node2、C24 的 identity 在 node4 上取；其余在本机（node1）。
 function diag_collect_phase() {
     # ---------------- C00 基线：内核命令行 + audit 子系统 ----------------
     diag_pipe C00.cmdline 'if [ -r /proc/cmdline ]; then cat /proc/cmdline; else printf "UNAVAILABLE reason=/proc/cmdline-not-readable"; fi'
@@ -479,15 +478,11 @@ function diag_collect_phase() {
     diag_pipe C17.iotop.version 'rpm -q iotop'
     diag_pipe C17.iotop.batch_line 'o=$(iotop -o -b -q -n 1 2>&1); rc=$?; if [ -n "$o" ]; then printf "%s" "$o"; else printf "none-visible rc=%s" "$rc"; fi'
 
-    # ---------------- C18 nfs 导出与 firewalld：读数在 node2 ----------------
+    # ---------------- C18 nfs 导出：node2 identity + 现场标为 case-produced ----------------
     diag_node_pipe C18.node2.identity 2 'hostname; ip -4 -o addr show scope global'
-    diag_node_pipe C18.node2.exports.stat 2 'if [ -e /etc/exports ]; then stat -c "size=%s mtime=%y" /etc/exports; else printf "UNAVAILABLE reason=path-not-found:/etc/exports"; fi'
-    diag_node_pipe C18.node2.exports.content 2 'if [ -f /etc/exports ]; then cat /etc/exports; else printf "UNAVAILABLE reason=path-not-found:/etc/exports"; fi'
-    diag_node_pipe C18.node2.exportfs_v 2 'exportfs -v'
-    diag_node_pipe C18.node2.nfs_server.state 2 'systemctl show -p ActiveState,UnitFileState,SubState nfs-server'
-    diag_node_pipe C18.node2.nfs_unit_files 2 'o=$(systemctl list-unit-files | grep -E "^(nfs|rpc)"); if [ -n "$o" ]; then printf "%s" "$o"; else printf "none"; fi'
-    diag_node_pipe C18.node2.firewalld.state 2 'firewall-cmd --state'
-    diag_node_pipe C18.node2.firewalld.list_all 2 'firewall-cmd --list-all'
+    # /etc/exports 的允许列表、exportfs 输出、nfs-server/firewalld 状态都要等被探用例跑起来
+    # 才存在，只读机上读到的是空 / not-found，不是证据；现场由 218 复跑在 post_test 抓。
+    diag_emit C18.unsupported "reason=case-produced-state"
 
     # ---------------- C19 date -d 2020-01-01 的时区与 locale ----------------
     diag_pipe C19.date_2020_01_01 'date -d 2020-01-01'
@@ -545,14 +540,11 @@ function diag_collect_phase() {
     diag_pipe C23.journald_audit_socket.status 'systemctl status systemd-journald-audit.socket --no-pager | head -n 12'
     diag_pipe C23.journald_audit_socket.unit_files 'for f in /usr/lib/systemd/system/systemd-journald-audit.socket /etc/systemd/system/systemd-journald-audit.socket; do if [ -e "$f" ]; then printf "%s exists;" "$f"; else printf "%s missing;" "$f"; fi; done'
 
-    # ---------------- C24 ipvs on firewalld：读数在 node4 ----------------
+    # ---------------- C24 ipvs on firewalld：node4 identity + 现场标为 case-produced ----------------
     diag_node_pipe C24.node4.identity 4 'hostname; ip -4 -o addr show scope global'
-    diag_node_pipe C24.node4.result_curl1.stat 4 'if [ -e /tmp/result_curl1.txt ]; then stat -c "size=%s mtime=%y" /tmp/result_curl1.txt; else printf "UNAVAILABLE reason=path-not-found:/tmp/result_curl1.txt"; fi'
-    diag_node_pipe C24.node4.result_curl1.content 4 'if [ -f /tmp/result_curl1.txt ]; then head -n 20 /tmp/result_curl1.txt; else printf "UNAVAILABLE reason=path-not-found:/tmp/result_curl1.txt"; fi'
-    diag_node_pipe C24.node4.result_curl1.count 4 'if [ -f /tmp/result_curl1.txt ]; then grep -c "10.0.0.54" /tmp/result_curl1.txt; else printf "UNAVAILABLE reason=path-not-found:/tmp/result_curl1.txt"; fi'
-    diag_node_pipe C24.node4.firewalld.state 4 'firewall-cmd --state'
-    diag_node_pipe C24.node4.firewalld.list_all 4 'firewall-cmd --list-all'
-    diag_node_pipe C24.node4.ipvsadm_rules 4 'ipvsadm -Ln'
+    # /tmp/result_curl1.txt、VIP 10.0.0.54 的第二张网卡、ipvsadm 规则都是 case 自己在 node4
+    # 上建出来的，新机上必然是空 / not-found；现场由 218 复跑在 post_test 抓。
+    diag_emit C24.unsupported "reason=case-produced-state"
 
     # ---------------- §C 尾「归属判定补读」：I2 记 valgrind 还是 glibc ----------------
     diag_pipe A1.glibc_debuginfo_package 'rpm -q glibc-debuginfo'
