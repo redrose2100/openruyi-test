@@ -136,8 +136,8 @@ function clean_env() {
     rm -rf /etc/sysconfig/ipvsadm ./result_*
     ip addr del "$ipvs_vip"/24 dev "${NODE1_NIC}"
     DNF_REMOVE "$@"
-    DNF_REMOVE "$@" 2
-    DNF_REMOVE "$@" 3
+    DNF_REMOVE 2 "firewalld httpd" || LOG_WARN "cleanup: DNF_REMOVE 2 firewalld httpd failed, rc=$?"
+    DNF_REMOVE 3 "firewalld httpd" || LOG_WARN "cleanup: DNF_REMOVE 3 firewalld httpd failed, rc=$?"
     P_SSH_CMD --node 2 --cmd "
     bash -x /tmp/LVS_DR_RIP_config.sh stop;
     ip addr del $ipvs_ip2/24 dev ${eth_use2};"

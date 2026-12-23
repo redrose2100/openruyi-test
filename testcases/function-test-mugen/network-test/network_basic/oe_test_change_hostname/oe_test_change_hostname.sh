@@ -38,7 +38,7 @@ function run_test() {
 
 function post_test(){
     LOG_INFO "Start to restore the test environment."
-    DNF_REMOVE "$@" 2
+    DNF_REMOVE 2 "hostname" || LOG_WARN "cleanup: DNF_REMOVE 2 hostname failed, rc=$?"
     LOG_INFO "Start to restore the test environment."
 }
 

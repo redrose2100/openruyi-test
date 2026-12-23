@@ -178,7 +178,8 @@ function clean_nvwa() {
     #REMOTE_REBOOT_WAIT 2 60
     wait_ssh "${NODE2_IPV4}" "300"
     CHECK_RESULT $?
-    DNF_REMOVE "$@" 2
+    DNF_REMOVE 2 "nvwa" || LOG_WARN "cleanup: DNF_REMOVE 2 nvwa failed, rc=$?"
+    return 0
 }
 
 function clean_redis() {
