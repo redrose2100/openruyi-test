@@ -48,8 +48,11 @@ function run_test() {
 
     limit_ok=0
     case "${core_limit}" in
-        '' | *[!0-9]*)
-            LOG_ERROR "取不到 ulimit -c: '${core_limit}' (期望整数, stderr: $(tr '\n' '|' <"${TEST_DIR}/ulimit.err" | head -c 300))"
+        '' )
+            LOG_ERROR "取不到 ulimit -c: '${core_limit}' (期望整数或 unlimited, stderr: $(tr '\n' '|' <"${TEST_DIR}/ulimit.err" | head -c 300))"
+            ;;
+        unlimited | *[!0-9]*)
+            LOG_ERROR "core dump 未关闭: ulimit -c='${core_limit}' (期望 0; unlimited = 不限大小, 整块内存镜像可能落盘); fs.suid_dumpable='${suid_dumpable}'"
             ;;
         0) limit_ok=1 ;;
         *)

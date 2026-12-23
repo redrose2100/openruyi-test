@@ -44,7 +44,7 @@ function run_test() {
     root_fstype=$(timeout 20 findmnt -no FSTYPE / 2>/dev/null | head -n 1)
     root_opts=$(timeout 20 findmnt -no OPTIONS / 2>/dev/null | head -n 1)
     LOG_INFO "根分区: target='${root_target}' source='${root_source}' fstype='${root_fstype}' options='${root_opts}'"
-    LOG_INFO "ALL 选项原文: $(timeout 20 findmnt -no OPTIONS -o TARGET,OPTIONS / 2>&1 | tr '\n' '|')"
+    LOG_INFO "全部挂载点与选项: $(timeout 20 findmnt -no TARGET,OPTIONS 2>&1 | tr '\n' '|' | head -c 600)"
 
     errors_opt=""
     for opt in errors=remount-ro errors=panic; do
