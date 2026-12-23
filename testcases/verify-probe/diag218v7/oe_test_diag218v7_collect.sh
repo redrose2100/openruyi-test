@@ -284,7 +284,11 @@ function diag_group_host() {
     diag_key_end HOST.id
 
     # 补 linux 包名读数（S5）：kernel 与 linux 两套包名并存，只读清单不拼名。
+    # 先落总数再落清单：清单会被单子项 1300 上限截断，总数在才判得出“截断、不全”。
     diag_key_begin
+    diag_sub rpm linux-pkgs-total \
+        "timeout 180 bash -c \"rpm -qa 'linux*' | wc -l\" 2>&1"
+
     diag_sub rpm rpm-qa-linux \
         "set -o pipefail; timeout 180 rpm -qa 'linux*' 2>&1 | sort"
 
