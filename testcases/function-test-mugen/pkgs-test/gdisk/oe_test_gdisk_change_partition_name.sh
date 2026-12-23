@@ -52,7 +52,8 @@ function run_test() {
 
 function post_test() {
 	rm -rf gdisk_info
-	DNF_REMOVE gdisk
+	DNF_REMOVE 1 "gptfdisk" || LOG_WARN "cleanup: DNF_REMOVE 1 gptfdisk failed, rc=$?"
+	return 0
 }
 
 main "$@"

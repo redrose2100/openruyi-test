@@ -43,7 +43,7 @@ function run_test() {
 function post_test() {
   LOG_INFO "start environment cleanup."
   ipset destroy blacklist
-  DNF_REMOVE ipset
+  DNF_REMOVE 1 "ipset" || LOG_WARN "cleanup: DNF_REMOVE 1 ipset failed, rc=$?"
   rm -rf blacklist.txt
   LOG_INFO "Finish environment cleanup!"
 }

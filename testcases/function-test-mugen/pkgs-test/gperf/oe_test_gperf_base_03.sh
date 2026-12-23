@@ -54,7 +54,7 @@ function run_test() {
 function post_test() {
     LOG_INFO "Start to restore the test environment."
     rm -rf tmp
-    DNF_REMOVE gperf
+    DNF_REMOVE 1 "gperf" || LOG_WARN "cleanup: DNF_REMOVE 1 gperf failed, rc=$?"
     LOG_INFO "End to restore the test environment."
 }
 

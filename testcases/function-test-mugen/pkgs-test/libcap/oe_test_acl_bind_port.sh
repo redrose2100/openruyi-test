@@ -47,7 +47,7 @@ function post_test() {
     LOG_INFO "start environment cleanup."
     setcap -r /bin/ncat
     userdel -rf example
-    DNF_REMOVE nc
+    DNF_REMOVE 1 "nc libcap-progs procps nmap" || LOG_WARN "cleanup: DNF_REMOVE 1 nc libcap-progs procps nmap failed, rc=$?"
     LOG_INFO "Finish environment cleanup!"
 }
 main "$@"
