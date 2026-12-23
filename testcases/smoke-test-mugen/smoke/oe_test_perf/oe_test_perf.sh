@@ -21,12 +21,16 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 
 function pre_test() {
     LOG_INFO "Start environment preparation."
-    DNF_INSTALL "perf file"
+    # perf 不是包名，是 linux-tools 提供的 /usr/sbin/perf；
+    # 传二进制名会让 dnf 找不到包，用例在"什么都没装"的状态下继续跑。
+    DNF_INSTALL "linux-tools file"
     LOG_INFO "End of environmental preparation!"
 }
 
 function run_test() {
     LOG_INFO "Start testing..."
+    command -v perf
+    CHECK_RESULT $? 0 0 "perf is not installed after DNF_INSTALL linux-tools"
     perf list >/tmp/perf_list.out 2>&1
     CHECK_RESULT $? 0 0 "perf list failed: $(tr '\n' ' ' < /tmp/perf_list.out)"
     test -s /tmp/perf_list.out
