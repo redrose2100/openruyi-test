@@ -31,8 +31,9 @@ NODE=2
 # 8s of startup and pre_test, then a dnf upgrade on node 2 that moved 268 packages and
 # took 1063s (18:12:47 -> 18:30:30), then the reboot. That 1063s is one observation, not
 # a ceiling - it is the time 268 packages take - so the upgrade itself is bounded at 1800s
-# below. The wait for node2 to answer ssh again is bounded at 900s by wait_node_return.
-# 8 + 1800 + 900 = 2708s, and 3000s leaves ~290s for the boot-id and kernel checks, so
+# below. The wait for node2 to answer ssh again is bounded at 900s by wait_node_return, and
+# the `dnf check-update` probe that decides skip/run is bounded at 90s.
+# 8 + 90 + 1800 + 900 + 120 = 2918s, and 3000s leaves ~80s for the remaining checks, so
 # every phase inside this shell timeout has a bound of its own.
 EXECUTE_T=3000
 # Must stay equal to the framework timeout above: change both together.
@@ -206,6 +207,19 @@ function run_test() {
     CHECK_RESULT $? 0 0 "node2 returned no usable kernel package/boot id before the upgrade: rpm_kernel='${kernel_pkgs_before}' uname_r='${running_before}' boot_id='${boot_id_before}'"
 
     LOG_INFO "node2 before upgrade: kernel packages [$(printf '%s' "${kernel_pkgs_before}" | tr '\n' ' ')] running '${running_before}'"
+    # "Nothing newer in the repo" is an environment answer, not a defect, and it has to be
+    # told apart from "dnf was asked to upgrade and moved nothing" (a real empty run) and
+    # from "the repo/metadata could not be read" (a real failure). dnf's own exit codes
+    # carry that: 100 = updates available, 0 = none, anything else = error.
+    timeout 90 python3 "${OET_PATH}/libs/locallibs/ssh_cmd.py" --node "${NODE}" --cmd "dnf check-update" >"${TEST_DIR}/check-update.log" 2>&1
+    check_update_rc=$?
+    LOG_INFO "node2 dnf check-update: rc=${check_update_rc}, tail: $(tail -n 5 "${TEST_DIR}/check-update.log" | tr '\n' '|')"
+    if [ "${check_update_rc}" -eq 0 ]; then
+        LOG_WARN "skip[no-upgrade-candidate] node2 dnf check-update rc=0, the repo has nothing newer, so there is no upgrade to verify: $(tail -n 5 "${TEST_DIR}/check-update.log" | tr '\n' '|')"
+        exit 255
+    fi
+    test "${check_update_rc}" -eq 100
+    CHECK_RESULT $? 0 0 "node2 dnf check-update failed with rc=${check_update_rc} (100 = updates available, 0 = none, other = repo-error): $(tail -n 10 "${TEST_DIR}/check-update.log" | tr '\n' '|')"
     upgrade_start=$(date +%s)
     LOG_INFO "node2 dnf upgrade starting: $(date '+%F %T'), budget ${budget_s}s, upgrade limit 1800s, reboot wait 900s"
     LOG_INFO "node2 dnf upgrade anchor start: epoch=$(date +%s) at $(date '+%F %T')"
@@ -233,17 +247,17 @@ function run_test() {
     kernel_pkgs_after=$(node_cmd "rpm -q --qf '%{VERSION}-%{RELEASE}\n' linux | sort -V")
     kernel_newest_after=$(newest_kernel "${kernel_pkgs_after}")
     LOG_INFO "node2 after upgrade: kernel packages [$(printf '%s' "${kernel_pkgs_after}" | tr '\n' ' ')]"
-    # rc=0 only says dnf was happy: it also returns 0 when the repo has nothing newer,
-    # and the rest of this case then verifies a reboot of a node that was never
-    # upgraded. The installed NEVRA set is diffed instead - every package dnf moved
-    # shows up as a line on one side - so "Nothing to do" can no longer pass silently.
+    # check-update above said rc=100, i.e. the repo does have newer packages, so an
+    # unchanged installed NEVRA set here means dnf ran and moved nothing: that is the
+    # empty run this case must not pass. Every package dnf moved shows up as a line on
+    # one side of the diff; "nothing newer exists" was already handled as a skip.
     pkgset_after=$(node_cmd "rpm -qa --qf '%{NAME}-%{VERSION}-%{RELEASE}\n' | LC_ALL=C sort")
     printf '%s\n' "${pkgset_after}" >"${TEST_DIR}/pkgs-after.txt"
     pkgs_after=$(awk 'NF' "${TEST_DIR}/pkgs-after.txt" | wc -l)
     pkg_delta=$(comm -3 "${TEST_DIR}/pkgs-before.txt" "${TEST_DIR}/pkgs-after.txt" | wc -l)
     LOG_INFO "node2 package set: ${pkgs_before} packages before, ${pkgs_after} after, ${pkg_delta} differing lines"
     test "${pkgs_before}" -gt 0 && test "${pkgs_after}" -gt 0 && test "${pkg_delta}" -gt 0
-    CHECK_RESULT $? 0 0 "node2 dnf upgrade returned rc=${upgrade_rc} but the installed package set did not change (before=${pkgs_before} after=${pkgs_after} differing=${pkg_delta}): the upgrade had nothing to do, so the reboot below would verify an un-upgraded node"
+    CHECK_RESULT $? 0 0 "node2 dnf upgrade returned rc=${upgrade_rc} while dnf check-update had rc=100 (updates available) but no installed package NEVRA changed (before=${pkgs_before} after=${pkgs_after} differing=${pkg_delta}): the upgrade ran and moved nothing"
     if [ "${kernel_newest_after}" != "${kernel_newest_before}" ]; then
         kernel_upgraded=1
         LOG_INFO "node2 kernel package changed by the upgrade: ${kernel_newest_before} -> ${kernel_newest_after}"
