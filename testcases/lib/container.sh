@@ -82,7 +82,7 @@ function ctr_make_tar() {
     CTR_TAR=""
     dir=$(mktemp -d "${TMPDIR:-/tmp}/ftctr.XXXXXX") || return 1
     _ctr_register dir "${dir}"
-    for binary in /bin/true /bin/false /bin/sleep /bin/echo /bin/cat; do
+    for binary in /bin/true /bin/false /bin/sleep /bin/echo /bin/cat /bin/sh /bin/dd; do
         _ctr_copy_with_libs "${binary}" "${dir}" || {
             LOG_ERROR "ctr_make_tar: cannot copy ${binary} and its libraries"
             return 1

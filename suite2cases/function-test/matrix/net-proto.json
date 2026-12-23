@@ -1,0 +1,79 @@
+{
+    "path": "$OET_PATH/testcases/function-test/matrix/net-proto",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_net_proto_01_tcp_listen_connect"
+        },
+        {
+            "name": "test_net_proto_02_tcp_port_conflict"
+        },
+        {
+            "name": "test_net_proto_03_tcp_firewall_block"
+        },
+        {
+            "name": "test_net_proto_04_tcp_reuseaddr"
+        },
+        {
+            "name": "test_net_proto_05_tcp_halfclose"
+        },
+        {
+            "name": "test_net_proto_06_tcp_big_packet_mtu"
+        },
+        {
+            "name": "test_net_proto_07_udp_listen_connect"
+        },
+        {
+            "name": "test_net_proto_08_udp_port_conflict"
+        },
+        {
+            "name": "test_net_proto_09_udp_firewall_block"
+        },
+        {
+            "name": "test_net_proto_10_udp_reuseaddr"
+        },
+        {
+            "name": "test_net_proto_11_udp_halfclose"
+        },
+        {
+            "name": "test_net_proto_12_udp_big_packet_mtu"
+        },
+        {
+            "name": "test_net_proto_13_icmp_listen_connect"
+        },
+        {
+            "name": "test_net_proto_14_icmp_port_conflict"
+        },
+        {
+            "name": "test_net_proto_15_icmp_firewall_block"
+        },
+        {
+            "name": "test_net_proto_16_icmp_reuseaddr"
+        },
+        {
+            "name": "test_net_proto_17_icmp_halfclose"
+        },
+        {
+            "name": "test_net_proto_18_icmp_big_packet_mtu"
+        },
+        {
+            "name": "test_net_proto_19_raw_listen_connect"
+        },
+        {
+            "name": "test_net_proto_20_raw_port_conflict"
+        },
+        {
+            "name": "test_net_proto_21_raw_firewall_block"
+        },
+        {
+            "name": "test_net_proto_22_raw_reuseaddr"
+        },
+        {
+            "name": "test_net_proto_23_raw_halfclose"
+        },
+        {
+            "name": "test_net_proto_24_raw_big_packet_mtu"
+        }
+    ]
+}

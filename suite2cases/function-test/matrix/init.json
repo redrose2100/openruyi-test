@@ -1,0 +1,97 @@
+{
+    "path": "$OET_PATH/testcases/function-test/matrix/init",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_init_01_multi_user_target_reached"
+        },
+        {
+            "name": "test_init_02_multi_user_unit_state"
+        },
+        {
+            "name": "test_init_03_multi_user_dependency_order"
+        },
+        {
+            "name": "test_init_04_multi_user_failure_propagation"
+        },
+        {
+            "name": "test_init_05_multi_user_boot_log_clean"
+        },
+        {
+            "name": "test_init_06_multi_user_restart_consistency"
+        },
+        {
+            "name": "test_init_07_rescue_target_reached"
+        },
+        {
+            "name": "test_init_08_rescue_unit_state"
+        },
+        {
+            "name": "test_init_09_rescue_dependency_order"
+        },
+        {
+            "name": "test_init_10_rescue_failure_propagation"
+        },
+        {
+            "name": "test_init_11_rescue_boot_log_clean"
+        },
+        {
+            "name": "test_init_12_rescue_restart_consistency"
+        },
+        {
+            "name": "test_init_13_emergency_target_reached"
+        },
+        {
+            "name": "test_init_14_emergency_unit_state"
+        },
+        {
+            "name": "test_init_15_emergency_dependency_order"
+        },
+        {
+            "name": "test_init_16_emergency_failure_propagation"
+        },
+        {
+            "name": "test_init_17_emergency_boot_log_clean"
+        },
+        {
+            "name": "test_init_18_emergency_restart_consistency"
+        },
+        {
+            "name": "test_init_19_single_service_target_reached"
+        },
+        {
+            "name": "test_init_20_single_service_unit_state"
+        },
+        {
+            "name": "test_init_21_single_service_dependency_order"
+        },
+        {
+            "name": "test_init_22_single_service_failure_propagation"
+        },
+        {
+            "name": "test_init_23_single_service_boot_log_clean"
+        },
+        {
+            "name": "test_init_24_single_service_restart_consistency"
+        },
+        {
+            "name": "test_init_25_dependency_target_reached"
+        },
+        {
+            "name": "test_init_26_dependency_unit_state"
+        },
+        {
+            "name": "test_init_27_dependency_dependency_order"
+        },
+        {
+            "name": "test_init_28_dependency_failure_propagation"
+        },
+        {
+            "name": "test_init_29_dependency_boot_log_clean"
+        },
+        {
+            "name": "test_init_30_dependency_restart_consistency"
+        }
+    ]
+}

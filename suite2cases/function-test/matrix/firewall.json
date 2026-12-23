@@ -1,0 +1,103 @@
+{
+    "path": "$OET_PATH/testcases/function-test/matrix/firewall",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_firewall_01_filter_input_add"
+        },
+        {
+            "name": "test_firewall_02_filter_input_delete"
+        },
+        {
+            "name": "test_firewall_03_filter_input_insert"
+        },
+        {
+            "name": "test_firewall_04_filter_input_replace"
+        },
+        {
+            "name": "test_firewall_05_filter_input_flush"
+        },
+        {
+            "name": "test_firewall_06_filter_input_policy"
+        },
+        {
+            "name": "test_firewall_07_filter_input_persist"
+        },
+        {
+            "name": "test_firewall_08_filter_input_counter"
+        },
+        {
+            "name": "test_firewall_09_filter_output_add"
+        },
+        {
+            "name": "test_firewall_10_filter_output_delete"
+        },
+        {
+            "name": "test_firewall_11_filter_output_insert"
+        },
+        {
+            "name": "test_firewall_12_filter_output_replace"
+        },
+        {
+            "name": "test_firewall_13_filter_output_flush"
+        },
+        {
+            "name": "test_firewall_14_filter_output_policy"
+        },
+        {
+            "name": "test_firewall_15_filter_output_persist"
+        },
+        {
+            "name": "test_firewall_16_filter_output_counter"
+        },
+        {
+            "name": "test_firewall_17_nat_add"
+        },
+        {
+            "name": "test_firewall_18_nat_delete"
+        },
+        {
+            "name": "test_firewall_19_nat_insert"
+        },
+        {
+            "name": "test_firewall_20_nat_replace"
+        },
+        {
+            "name": "test_firewall_21_nat_flush"
+        },
+        {
+            "name": "test_firewall_22_nat_policy"
+        },
+        {
+            "name": "test_firewall_23_nat_persist"
+        },
+        {
+            "name": "test_firewall_24_nat_counter"
+        },
+        {
+            "name": "test_firewall_25_mangle_add"
+        },
+        {
+            "name": "test_firewall_26_mangle_delete"
+        },
+        {
+            "name": "test_firewall_27_mangle_insert"
+        },
+        {
+            "name": "test_firewall_28_mangle_replace"
+        },
+        {
+            "name": "test_firewall_29_mangle_flush"
+        },
+        {
+            "name": "test_firewall_30_mangle_policy"
+        },
+        {
+            "name": "test_firewall_31_mangle_persist"
+        },
+        {
+            "name": "test_firewall_32_mangle_counter"
+        }
+    ]
+}

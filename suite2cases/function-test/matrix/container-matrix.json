@@ -1,0 +1,67 @@
+{
+    "path": "$OET_PATH/testcases/function-test/matrix/container-matrix",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_container_matrix_01_overlayfs_image_present"
+        },
+        {
+            "name": "test_container_matrix_02_overlayfs_run_exit_code"
+        },
+        {
+            "name": "test_container_matrix_03_overlayfs_writable_layer"
+        },
+        {
+            "name": "test_container_matrix_04_overlayfs_delete_reclaim"
+        },
+        {
+            "name": "test_container_matrix_05_overlayfs_concurrent_start"
+        },
+        {
+            "name": "test_container_matrix_06_vfs_image_present"
+        },
+        {
+            "name": "test_container_matrix_07_vfs_run_exit_code"
+        },
+        {
+            "name": "test_container_matrix_08_vfs_writable_layer"
+        },
+        {
+            "name": "test_container_matrix_09_vfs_delete_reclaim"
+        },
+        {
+            "name": "test_container_matrix_10_vfs_concurrent_start"
+        },
+        {
+            "name": "test_container_matrix_11_btrfs_image_present"
+        },
+        {
+            "name": "test_container_matrix_12_btrfs_run_exit_code"
+        },
+        {
+            "name": "test_container_matrix_13_btrfs_writable_layer"
+        },
+        {
+            "name": "test_container_matrix_14_btrfs_delete_reclaim"
+        },
+        {
+            "name": "test_container_matrix_15_btrfs_concurrent_start"
+        },
+        {
+            "name": "test_container_matrix_16_fuse_overlayfs_image_present"
+        },
+        {
+            "name": "test_container_matrix_17_fuse_overlayfs_run_exit_code"
+        },
+        {
+            "name": "test_container_matrix_18_fuse_overlayfs_writable_layer"
+        },
+        {
+            "name": "test_container_matrix_19_fuse_overlayfs_delete_reclaim"
+        },
+        {
+            "name": "test_container_matrix_20_fuse_overlayfs_concurrent_start"
+        }
+    ]
+}
