@@ -20,18 +20,19 @@
 
 source "${OET_PATH}/libs/locallibs/common_lib.sh"
 
-EXECUTE_T=120
+EXECUTE_T=300
 TEST_DIR="/tmp/sec_dataprotect_09_tpm2_tools"
 
 # 本用例是「能力存在性」探针：判定发行版是否具备用户侧 TPM 2.0 命令能力。
 #   - `command -v tpm2_getrandom` 成功：tpm2_* 命令已经可用；
 #   - 或 `rpm -q --whatprovides tpm2-tools` rc=0：某个已装包提供了该能力。
-# 任一成立即绿，两者皆不成立即红。红是**设计预期**的缺口报告，不允许改成
-# 「取不到就通过」。只读查询、不装包：判定的是系统当前状态；失败消息必须带
-# `dnf list --available tpm2-tools` 原文，用来区分「仓里没有该包」与
-# 「仓里有但没装」。
-# 反例自测（另用临时 harness 跑，不入库）：把 provides 查询强制成 rc=1 且
-# tpm2_getrandom 不在 PATH 上时本条必须转红；强制 rc=0 时必须转绿。
+# 能力缺失时**先装再判**（契约：工具缺失先装再判）：缺了不装就判红，会把
+# 「仓里有包但默认没装」误报成打包缺口。
+# 红 = 「装也装不上 / 装了也没有」= 真缺口，不允许改成「取不到就通过」。
+# 失败消息必须带 install_rc、安装输出末 3 行、`dnf list --available tpm2-tools`
+# 原文前 5 行与本地事实，用来区分「仓里没有该包」「装了仍不可用」。
+# 反例自测（另用临时 harness 跑，不入库）：装包失败或装完能力仍缺失时必须转红；
+# 已装 / 装完可用时必须转绿。
 # 不要求 /dev/tpm0 存在：没有 TPM 硬件的机器上命令能力同样应具备，硬件只打印。
 
 # rpm 查询封装：rc 与输出都落盘，调用方只接 rc。
@@ -91,27 +92,61 @@ function run_test() {
     [ -z "${tpm_devs}" ] && tpm_devs="<无>"
     LOG_INFO "fact5 /dev/tpm*: ${tpm_devs}"
 
-    # 证据：仓里到底有没有这个包。
-    timeout 60 dnf list --available tpm2-tools >"${TEST_DIR}/dnf_list.out" 2>&1
-    dnf_list_rc=$?
-    dnf_list_out=$(head -n 5 "${TEST_DIR}/dnf_list.out" | tr '\n' '|' | head -c 600)
-
     result=1
     if tpm2_user_tools_present "${cmd_found}" "${whatprovides_rc}"; then
         result=0
     fi
+    LOG_INFO "首次判定: result=${result} (0=具备, 1=缺失)"
+
+    # 能力缺失先装再判。DNF_INSTALL 内部 exit 1/255，必须放子 shell；输出落盘
+    # 以便把安装输出末 3 行写进失败消息。装完不卸载（见 post_test 注释）。
+    install_rc="<未尝试>"
+    install_out="<未尝试>"
+    if [ "${result}" -ne 0 ]; then
+        install_rc=0
+        ( DNF_INSTALL "tpm2-tools" >"${TEST_DIR}/install.log" 2>&1 ) || install_rc=$?
+        install_out=$(tail -n 3 "${TEST_DIR}/install.log" 2>/dev/null | tr '\n' '|' | head -c 400)
+        LOG_INFO "安装尝试: DNF_INSTALL tpm2-tools rc=${install_rc} 输出末 3 行='${install_out}'"
+
+        # 装完重新取证再判，判定口径与首次一致。
+        tpm2_getrandom_path=$(command -v tpm2_getrandom 2>/dev/null)
+        if [ -n "${tpm2_getrandom_path}" ]; then
+            cmd_found=1
+        else
+            cmd_found=0
+        fi
+        rpm_whatprovides "tpm2-tools" "${TEST_DIR}/whatprovides.out"
+        whatprovides_rc=$?
+        whatprovides_out=$(tr '\n' '|' <"${TEST_DIR}/whatprovides.out" | head -c 300)
+        timeout 30 rpm -q tpm2-tss >"${TEST_DIR}/tss.out" 2>&1
+        tss_rc=$?
+        tss_out=$(tr '\n' '|' <"${TEST_DIR}/tss.out" | head -c 300)
+        result=1
+        if tpm2_user_tools_present "${cmd_found}" "${whatprovides_rc}"; then
+            result=0
+        fi
+        LOG_INFO "安装后判定: cmd 存在=${cmd_found} whatprovides rc=${whatprovides_rc} tpm2-tss rc=${tss_rc} result=${result}"
+    fi
+
+    # 证据：仓里到底有没有这个包（安装尝试之后再取，反映最终状态）。
+    timeout 60 dnf list --available tpm2-tools >"${TEST_DIR}/dnf_list.out" 2>&1
+    dnf_list_rc=$?
+    dnf_list_out=$(head -n 5 "${TEST_DIR}/dnf_list.out" | tr '\n' '|' | head -c 600)
+
     LOG_INFO "判定结果: result=${result} (0=具备, 1=缺失)"
 
-    echo "object=tpm2-user-tools expected=available actual-cmd-found=${cmd_found} actual-whatprovides-rc=${whatprovides_rc} actual-swtpm='${swtpm_path:-<无>}' actual-devs='${tpm_devs}' result=${result}" \
+    echo "object=tpm2-user-tools expected=available actual-cmd-found=${cmd_found} actual-whatprovides-rc=${whatprovides_rc} actual-swtpm='${swtpm_path:-<无>}' actual-devs='${tpm_devs}' install-rc=${install_rc} result=${result}" \
         >"${TEST_DIR}/evidence.log"
 
-    CHECK_RESULT "${result}" 0 0 "期望发行版具备用户侧 TPM 2.0 命令能力 (command -v tpm2_getrandom 成功 或 rpm -q --whatprovides tpm2-tools rc=0), 实测 result=${result} (1=缺失); 事实: command -v tpm2_getrandom 存在=${cmd_found} 路径='${tpm2_getrandom_path:-<无>}'; rpm -q --whatprovides tpm2-tools rc=${whatprovides_rc} 输出='${whatprovides_out}'; rpm -q tpm2-tss rc=${tss_rc} 输出='${tss_out}'; command -v swtpm 路径='${swtpm_path:-<无>}'; /dev/tpm*: ${tpm_devs}; dnf list --available tpm2-tools rc=${dnf_list_rc} 原文前 5 行: ${dnf_list_out}"
+    CHECK_RESULT "${result}" 0 0 "期望发行版具备用户侧 TPM 2.0 命令能力 (command -v tpm2_getrandom 成功 或 rpm -q --whatprovides tpm2-tools rc=0), 实测 result=${result} (1=缺失); 事实: command -v tpm2_getrandom 存在=${cmd_found} 路径='${tpm2_getrandom_path:-<无>}'; rpm -q --whatprovides tpm2-tools rc=${whatprovides_rc} 输出='${whatprovides_out}'; rpm -q tpm2-tss rc=${tss_rc} 输出='${tss_out}'; command -v swtpm 路径='${swtpm_path:-<无>}'; /dev/tpm*: ${tpm_devs}; 安装: DNF_INSTALL tpm2-tools install_rc=${install_rc} 输出末 3 行='${install_out}'; dnf list --available tpm2-tools rc=${dnf_list_rc} 原文前 5 行: ${dnf_list_out}"
 
     LOG_INFO "End to run test."
 }
 
 function post_test() {
     LOG_INFO "Start to restore the test environment."
+    # 只清临时目录，不卸载本次装进来的包：tpm2-tools/tpm2-tss 保留无害，且
+    # 保留它正是「命令能力可用」的证据；卸载会覆盖安装前的原始状态。
     timeout 10 rm -rf "${TEST_DIR}"
     LOG_INFO "End to restore the test environment."
 }
