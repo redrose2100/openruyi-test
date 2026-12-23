@@ -1,0 +1,22 @@
+{
+    "path": "$OET_PATH/testcases/security-test/audit/log-tamper",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_log_tamper_01_journal_verify"
+        },
+        {
+            "name": "test_log_tamper_02_journal_tamper_detected"
+        },
+        {
+            "name": "test_log_tamper_03_journald_effective"
+        },
+        {
+            "name": "test_log_tamper_04_rsyslog_tls_forward"
+        },
+        {
+            "name": "test_log_tamper_05_audit_rules_immutable"
+        }
+    ]
+}
