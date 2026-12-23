@@ -21,7 +21,7 @@ source "${OET_PATH}"/libs/locallibs/common_lib.sh
 source "${OET_PATH}"/testcases/function-test-mugen/pkgs-test/gdisk/common_lib.sh
 
 function pre_test() {
-    DNF_INSTALL gdisk
+    DNF_INSTALL gptfdisk
     require_unused_disk
 }
 

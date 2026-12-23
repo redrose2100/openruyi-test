@@ -20,8 +20,8 @@ source "${OET_PATH}"/libs/locallibs/common_lib.sh
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    DNF_INSTALL iperf3
-    DNF_INSTALL iperf3 2
+    DNF_INSTALL iperf
+    DNF_INSTALL iperf 2
     P_SSH_CMD --node 2 --cmd "systemctl stop firewalld"
     LOG_INFO "End to prepare the test environment."
 }

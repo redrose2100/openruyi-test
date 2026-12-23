@@ -21,7 +21,7 @@ source "${OET_PATH}/testcases/function-test-mugen/pkgs-test/common/common_lib.sh
 
 function pre_test() {
     LOG_INFO "Start environmental preparation."
-    DNF_INSTALL "clamav* clamd procps"
+    DNF_INSTALL "clamav* clamav procps"
     # 原脚本写 /etc/clamd.d/scan.conf，该文件在 openRuyi 不存在
     # （clamav.spec:164 只有 /etc/clamav/clamd.conf）。
     cp -f /etc/clamav/clamd.conf /etc/clamav/clamd.conf.bak

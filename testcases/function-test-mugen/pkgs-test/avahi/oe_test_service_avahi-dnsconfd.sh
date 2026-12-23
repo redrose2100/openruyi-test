@@ -21,7 +21,7 @@ source "../common/common_lib.sh"
 
 function pre_test() {
     LOG_INFO "Start environmental preparation."
-    DNF_INSTALL avahi-dnsconfd
+    DNF_INSTALL avahi
     LOG_INFO "End of environmental preparation!"
 }
 

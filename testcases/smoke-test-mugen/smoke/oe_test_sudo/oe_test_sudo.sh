@@ -21,7 +21,7 @@ source "${OET_PATH}"/libs/locallibs/common_lib.sh
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    DNF_INSTALL sendmail
+    DNF_INSTALL msmtp
     cp /etc/nsswitch.conf /etc/nsswitch.conf.bak
     echo 'sudoers: files sss' >>/etc/nsswitch.conf
     cp /etc/sudoers /etc/sudoers.bak

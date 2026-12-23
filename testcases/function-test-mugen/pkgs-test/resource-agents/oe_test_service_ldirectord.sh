@@ -21,7 +21,7 @@ source "../common/common_lib.sh"
 
 function pre_test() {
     LOG_INFO "Start environmental preparation."
-    DNF_INSTALL "ldirectord resource-agents-ldirectord"
+    DNF_INSTALL "resource-agents-ldirectord"
     # ldirectord.cf 由 resource-agents.spec:123 的 %doc ldirectord/ldirectord.cf 提供，
     # 缺它的原因是没装 :121 的 ldirectord 子包，这里把它变成可失败断言。
     [ -f /usr/share/doc/ldirectord/ldirectord.cf ]

@@ -21,7 +21,7 @@ source "${OET_PATH}/testcases/function-test-mugen/pkgs-test/common/common_lib.sh
 
 function pre_test() {
     LOG_INFO "Start environmental preparation."
-    DNF_INSTALL tidy
+    DNF_INSTALL tidy-html5
     OLD_LANG=$LANG
     export LANG="en_US.UTF-8"
     LOG_INFO "End of environmental preparation!"

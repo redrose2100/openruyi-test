@@ -45,7 +45,7 @@ function run_test() {
     if [ -z "$ADMIN_UNIT" ]; then
         LOG_INFO "krb5 admin service unit not installed, fallback install krb5-server krb5-kdc"
         # DNF_INSTALL 失败时内部 exit 1，用子 shell 隔离，装包失败只告警；成功后补记录供 DNF_REMOVE 清理。
-        if ( DNF_INSTALL "krb5-server krb5-kdc" ); then
+        if ( DNF_INSTALL "krb5" ); then
             __installed_pkgs+=" krb5-server krb5-kdc"
         else
             LOG_WARN "fallback install krb5-server krb5-kdc failed, continue"

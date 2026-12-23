@@ -29,7 +29,7 @@ function mysql_pre() {
     chown -R mysql:mysql /data
     cd - || exit
     rm -rf /var/lib/mysql/*
-    DNF_INSTALL mysql
+    DNF_INSTALL mariadb
     CHECK_RESULT $?
     rpm -qa | grep mysql
     CHECK_RESULT $?

@@ -22,7 +22,7 @@ source ${OET_PATH}/libs/locallibs/common_lib.sh
 
 function pre_test() {
     LOG_INFO "Start environmental preparation."
-    DNF_INSTALL "ninja-build gcc gcc-c++"
+    DNF_INSTALL "ninja gcc gcc-c++"
     cp ./common/dome.cpp ./
     cp ./common/build.ninja ./
     LOG_INFO "End of environmental preparation!"

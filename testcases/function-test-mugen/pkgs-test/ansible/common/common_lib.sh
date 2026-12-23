@@ -19,7 +19,7 @@
 source "${OET_PATH}"/libs/locallibs/common_lib.sh
 
 function Pre_Test() {
-    DNF_INSTALL ansible
+    DNF_INSTALL python-ansible-core
     sed -i '1i\'"${NODE2_IPV4}" /etc/ansible/hosts
     expect <<-END
     spawn ssh-keygen

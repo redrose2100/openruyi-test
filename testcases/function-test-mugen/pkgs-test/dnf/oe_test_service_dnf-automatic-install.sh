@@ -22,7 +22,7 @@ source "../common/common_lib.sh"
 
 function pre_test() {
     LOG_INFO "Start environmental preparation."
-    DNF_INSTALL "dnf-automatic"
+    DNF_INSTALL "dnf5"
     service=dnf-automatic-install.service
     systemctl restart dbus
     systemctl start "${service}"

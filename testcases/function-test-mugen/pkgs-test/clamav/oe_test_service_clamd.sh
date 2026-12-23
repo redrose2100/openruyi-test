@@ -21,7 +21,7 @@ source "${OET_PATH}/testcases/function-test-mugen/pkgs-test/common/common_lib.sh
 
 function pre_test() {
     LOG_INFO "Start environmental preparation."
-    DNF_INSTALL "clamav clamd"
+    DNF_INSTALL "clamav"
     LOG_INFO "End of environmental preparation!"
 }
 

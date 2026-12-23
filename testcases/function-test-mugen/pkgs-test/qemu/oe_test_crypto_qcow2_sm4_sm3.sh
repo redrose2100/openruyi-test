@@ -26,7 +26,7 @@ function pre_test() {
     filename=$(basename "${img_url}")
     volume=${filename%.xz}
     enc_volume=${volume%.qcow2}_sm4_sm3.qcow2
-    DNF_INSTALL "curl xz socat expect libvirt qemu-img"
+    DNF_INSTALL "curl xz socat expect libvirt qemu-tools"
     systemctl start libvirtd
     SLEEP_WAIT 3
     # firewalld is only stopped for the duration of this run;
