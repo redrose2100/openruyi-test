@@ -1,0 +1,17 @@
+# vuln-management TC-SEC-VM-01 的计数基线（随用例入库，禁止现场生成后再比较）
+#
+# 口径：
+#   avail = dnf repoquery --available 去重后的包名数（仓库 repodata 声明的可安装包）
+#   inst  = rpm -qa 的行数（本机 rpmdb 里的包）
+#   delta = avail - inst
+#
+# 参考取数：doc/os/安全测试设计.md 的 2026-12-23 设计取数，repodata 共 31,044 个包。
+# 语义：下限型阈值，只许不下降（不是精确基线值）。
+#   - 仓库可用包跌破 20,000：repodata 缺失/未同步（按 31,044 留约 35% 余量）
+#   - 已安装包跌破 600：rpmdb 被清或镜像不是完整发行版
+#   - delta 不得超过仓库声明规模的 31,044：inst 被清空时 delta 会暴涨到 avail
+# 未定性：inst 的真实值没有 openRuyi 机器可采，当前下限按"最小安装约 1,300 包"的一半
+# 取 600（与 supply-chain TC-SEC-SC-14 同口径）。真机首轮采到实测值后只许上调。
+repo_pkgs_min=20000
+installed_min=600
+delta_max=31044

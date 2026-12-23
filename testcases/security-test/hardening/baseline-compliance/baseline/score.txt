@@ -1,0 +1,25 @@
+# baseline-compliance 的评分基线（随用例入库，禁止现场生成后再比较）
+#
+# 取值来源与口径：
+#   rules_min  profile 规则数下限。设计文档 §1.1 的实测口径：自带 profile
+#              （std_openruyi:all:l2_server，实测 oscap info 给的是 content_profile_standard）
+#              共 256 条规则。规则数跌破 256 = profile 被替换或规则被砍。
+#   families_min  评估里出现的规则 family 数下限。family = 规则 id 去掉 content_rule_
+#              前缀后的第一段（sysctl / sshd / audit / kernel / ...；auditd 归入 audit）。
+#              交付环境没有 openRuyi 机器，先取 12 作"profile 被替换/整族被砍"的下限，
+#              真机首轮实测后只许上调。
+#   score_min  默认打分模型（urn:xccdf:scoring:default）的分数下限，单位百分比。
+#              首轮按下限型阈值 20：低于 20 说明绝大多数规则失败或几乎全是 notapplicable
+#              （profile 换掉、评估环境坏），不是"基线需要调优"的量级。
+#   family_*_pass_pct_min  三个关键 family 的通过率下限（百分比整数，分母 = pass+fail）。
+#              同样是下限型阈值，真机首轮实测后只许上调，不许为变绿下调。
+# 语义：全部是"只许不下降"的下限，不是精确值比对；数值随用例入库，不现场生成。
+#
+# 边界提醒：oscap 通过 ≠ CIS 达标（见 doc/os/安全测试设计.md §1.1）。本文件里的分数
+# 只对"发行版自带 profile"成立，不代表任何外部合规体系。
+rules_min=256
+families_min=12
+score_min=20
+family_sysctl_pass_pct_min=20
+family_audit_pass_pct_min=20
+family_sshd_pass_pct_min=20

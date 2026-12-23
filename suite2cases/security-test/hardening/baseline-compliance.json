@@ -1,0 +1,31 @@
+{
+    "path": "$OET_PATH/testcases/security-test/hardening/baseline-compliance",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_baseline_compliance_01_eval_completes"
+        },
+        {
+            "name": "test_baseline_compliance_02_score_baseline"
+        },
+        {
+            "name": "test_baseline_compliance_03_rules_families"
+        },
+        {
+            "name": "test_baseline_compliance_04_sysctl_family"
+        },
+        {
+            "name": "test_baseline_compliance_05_audit_family"
+        },
+        {
+            "name": "test_baseline_compliance_06_sshd_family"
+        },
+        {
+            "name": "test_baseline_compliance_07_xml_parseable"
+        },
+        {
+            "name": "test_baseline_compliance_08_datastream_version"
+        }
+    ]
+}

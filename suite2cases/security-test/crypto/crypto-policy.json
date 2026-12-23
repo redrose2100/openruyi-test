@@ -1,0 +1,25 @@
+{
+    "path": "$OET_PATH/testcases/security-test/crypto/crypto-policy",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_crypto_policy_01_mechanism_present"
+        },
+        {
+            "name": "test_crypto_policy_02_tls_floor"
+        },
+        {
+            "name": "test_crypto_policy_03_sha1_signing"
+        },
+        {
+            "name": "test_crypto_policy_04_state_consistency"
+        },
+        {
+            "name": "test_crypto_policy_05_dh_params"
+        },
+        {
+            "name": "test_crypto_policy_06_openssl_cnf_consistent"
+        }
+    ]
+}
