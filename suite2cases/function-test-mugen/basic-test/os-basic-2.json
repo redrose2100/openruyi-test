@@ -11,7 +11,151 @@
     ],
     "cases": [
         {
-            "name": "oe_test_disk_tuned_install",
+            "name": "oe_test_enable_hugepage",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_cht_client_mode",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_expand",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_catman",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_cal",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_sdiff",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_auditctl",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_cksum",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_chgrp",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_bsdcat",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_versioninfo",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_server_mariadb_stop",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_server_mariadb_dumpMulDB",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_server_mariadb_backuptable",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_server_httpd_recover",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_power_powertop_startup",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_power_powertop2tuned_optimize",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_power_measurement_internal",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_password_blank",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_nmcli_macsec",
+            "machine num": 1,
+            "add network interface": 2,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_nmcli_device",
+            "machine num": 1,
+            "add network interface": 2,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_nmcli_config_gw",
+            "machine num": 1,
+            "add network interface": 2,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_ProcMgmt_vmstat",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_ProcMgmt_crontab_cmd",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_disk_tuned_new",
             "machine num": 1,
             "add network interface": 0,
             "add disk": [
@@ -20,12 +164,6 @@
                 2,
                 2
             ]
-        },
-        {
-            "name": "oe_test_date",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
         },
         {
             "name": "oe_test_cmd_su_user",
@@ -34,96 +172,8 @@
             "add disk": []
         },
         {
-            "name": "oe_test_disk_tuned_modify",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": [
-                2,
-                2,
-                2,
-                2
-            ]
-        },
-        {
-            "name": "oe_test_disk_tuned_disable",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": [
-                2,
-                2,
-                2,
-                2
-            ]
-        },
-        {
-            "name": "oe_test_basic_create_group",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_basic_modify_group",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_basic_modify_user",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_chrony_chronyc_cmd",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_chrony_chronyd",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_cmd_id",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_cmd_sudo",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_hwclock",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_IOaccess_500Mfile",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
             "name": "oe_test_group_access",
             "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_kernel_sysctl",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_hostnamectl",
-            "machine num": 2,
             "add network interface": 0,
             "add disk": []
         },
@@ -140,67 +190,13 @@
             "add disk": []
         },
         {
-            "name": "oe_test_IOaccess_1Gfile",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_kernel_module_operation",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
             "name": "oe_test_kernel_cgroup",
             "machine num": 1,
             "add network interface": 0,
             "add disk": []
         },
         {
-            "name": "oe_test_home_directory",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_groupdel",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_net_IPVLAN",
-            "machine num": 1,
-            "add network interface": 2,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_net_setmode",
-            "machine num": 1,
-            "add network interface": 2,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_net_cmd_ifconfig",
-            "machine num": 1,
-            "add network interface": 2,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_net_VRF",
-            "machine num": 1,
-            "add network interface": 2,
-            "add disk": []
-        },
-        {
             "name": "oe_test_localectl",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_man",
             "machine num": 1,
             "add network interface": 0,
             "add disk": []
@@ -212,54 +208,10 @@
             "add disk": []
         },
         {
-            "name": "oe_test_net_cmd_ping",
-            "machine num": 1,
-            "add network interface": 2,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_net_conninfo_lsof",
-            "machine num": 1,
-            "add network interface": 2,
-            "add disk": []
-        },
-        {
             "name": "oe_test_net_config",
             "machine num": 2,
             "add network interface": 2,
             "add disk": []
-        },
-        {
-            "name": "oe_test_net_cmd_telnet",
-            "machine num": 2,
-            "add network interface": 2,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_net_ncat",
-            "machine num": 2,
-            "add network interface": 2,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_nmcli_set_bond",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_basic_UserMgmt_permission",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_system_monitor_share_total",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": [
-                2
-            ]
         },
         {
             "name": "oe_test_disk_graphics_card",
@@ -268,25 +220,7 @@
             "add disk": []
         },
         {
-            "name": "oe_test_basic_set_account_expiration_time",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
             "name": "oe_test_basic_set_permissions",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_patch",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_exiv2",
             "machine num": 1,
             "add network interface": 0,
             "add disk": []
@@ -304,24 +238,6 @@
             "add disk": []
         },
         {
-            "name": "oe_test_lz4",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_zlib",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_brotli",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
             "name": "oe_test_net_mtr",
             "machine num": 1,
             "add network interface": 0,
@@ -334,92 +250,8 @@
             "add disk": []
         },
         {
-            "name": "oe_test_ACL_dir",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_du",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_ar",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_vim",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_vim_001",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_basename",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_groff",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_whatis",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_auditc_01",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_gmp",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_libffi",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_libunistring",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_shred",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
             "name": "oe_test_expect",
             "machine num": 2,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_xmlsec",
-            "machine num": 1,
             "add network interface": 0,
             "add disk": []
         },
@@ -442,43 +274,7 @@
             "add disk": []
         },
         {
-            "name": "oe_test_last",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_lastb",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_aureport",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
             "name": "oe_test_chsh",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_lua",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_server_fontconfig",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_server_libtasn1",
             "machine num": 1,
             "add network interface": 0,
             "add disk": []
@@ -490,61 +286,7 @@
             "add disk": []
         },
         {
-            "name": "oe_test_split",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
             "name": "oe_test_popd_001",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_glibc",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_cairo",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_c_stat",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_chroot",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_history",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_virt-what",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_gcc_01",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_locate_001",
             "machine num": 1,
             "add network interface": 0,
             "add disk": []
@@ -556,61 +298,7 @@
             "add disk": []
         },
         {
-            "name": "oe_test_unlink",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
             "name": "oe_test_xzcmp",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_zgrep",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_bunzip2",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_zipdetails",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_zcat",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_namei",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_rev",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_uid_old_uid",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
-            "name": "oe_test_lsscsi_1",
             "machine num": 1,
             "add network interface": 0,
             "add disk": []
@@ -634,40 +322,178 @@
             "add disk": []
         },
         {
-            "name": "oe_test_lsscsi_3",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
             "name": "oe_test_uniq",
             "machine num": 1,
             "add network interface": 0,
             "add disk": []
         },
         {
-            "name": "oe_test_lsattr",
+            "name": "oe_test_brotli_003",
             "machine num": 1,
             "add network interface": 0,
             "add disk": []
         },
         {
-            "name": "oe_test_indent",
+            "name": "oe_test_libidn",
             "machine num": 1,
             "add network interface": 0,
             "add disk": []
         },
         {
-            "name": "oe_test_xzmore",
+            "name": "oe_test_tty",
             "machine num": 1,
             "add network interface": 0,
             "add disk": []
         },
         {
-            "name": "oe_test_bzless",
+            "name": "oe_test_zramctl",
             "machine num": 1,
             "add network interface": 0,
             "add disk": []
+        },
+        {
+            "name": "oe_test_zipnote",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_zfgrep",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_nl",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_readlink",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_gunzip",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_fincore",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_udisksctl",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_lslocks",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_lslogins_2",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_lslogins_4",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_lssubsys",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_ab_3",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_zcmp",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_certtool_2",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_certtool_3",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_type",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_libstdc++",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_disown",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_getopts",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_getconf",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_getfattr",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_zmore",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_unexpand",
+            "machine num": 1,
+            "add network interface": 0,
+            "add disk": []
+        },
+        {
+            "name": "oe_test_renice"
+        },
+        {
+            "name": "oe_test_realpath"
         }
     ]
 }
