@@ -461,14 +461,18 @@ def rpm_install(pkgs, node=1, tmpfile=""):
         return 1, "dnf makecache --refresh failed"
 
     result = func(conn=conn, cmd="dnf --assumeno install " + pkgs)[1]
-    if "is already installed" in result and "Nothing to do" in result:
-        mugen_log.logging("info", "pkgs:(%s) is already installed" % pkgs)
-        return 0, None
 
     # === 新增逻辑1：处理软件包不存在，导致安装失败的问题 ===
+    # 先于 “already installed” 判定：多包参数里部分包缺失时，dnf 输出同时含
+    # "No match for argument" 与 "Package ... is already installed." / "Nothing to do."，
+    # 若先判已安装会把缺失的包静默吞掉。
     if is_missing_package(result):
         mugen_log.logging("error", "pkgs:(%s) does not exist. Installation failed exit script." % pkgs)
         return 1, "package not exists"
+
+    if "is already installed" in result and "Nothing to do" in result:
+        mugen_log.logging("info", "pkgs:(%s) is already installed" % pkgs)
+        return 0, None
 
     # === 新增逻辑2：处理软件包安装冲突问题 ===
     if "conflicts" in result and "cannot install the best candidate for the job" in result or "冲突" in result and "无法为该任务安装最佳候选" in result:
