@@ -1,0 +1,25 @@
+{
+    "path": "$OET_PATH/testcases/security-test/crypto/pki-ca",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_pki_ca_01_sign_verify"
+        },
+        {
+            "name": "test_pki_ca_02_expired_rejected"
+        },
+        {
+            "name": "test_pki_ca_03_missing_basic_constraints_rejected"
+        },
+        {
+            "name": "test_pki_ca_04_crl_revoked"
+        },
+        {
+            "name": "test_pki_ca_05_trust_store_clean"
+        },
+        {
+            "name": "test_pki_ca_06_update_ca_trust"
+        }
+    ]
+}

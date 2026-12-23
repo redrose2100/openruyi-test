@@ -1,0 +1,19 @@
+{
+    "path": "$OET_PATH/testcases/security-test/supply/vuln-management",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_vuln_management_01_repodata_counts"
+        },
+        {
+            "name": "test_vuln_management_02_updateinfo_metadata"
+        },
+        {
+            "name": "test_vuln_management_03_cve_coverage"
+        },
+        {
+            "name": "test_vuln_management_04_security_advisories"
+        }
+    ]
+}
