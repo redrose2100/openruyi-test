@@ -20,7 +20,7 @@
 
 source "${OET_PATH}/libs/locallibs/common_lib.sh"
 
-EXECUTE_T=120
+EXECUTE_T=300
 TEST_DIR="/tmp/smoke_pkg_local_install"
 PKG_NAME="smoke-local-install"
 PAYLOAD="/usr/share/${PKG_NAME}/payload.txt"

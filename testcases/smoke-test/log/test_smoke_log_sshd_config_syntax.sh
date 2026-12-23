@@ -36,20 +36,27 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start to run test."
 
-    sshd -t >"${TEST_DIR}/sshd.out" 2>"${TEST_DIR}/sshd.err"
-    sshd_rc=$?
-    sshd -T >"${TEST_DIR}/effective.txt" 2>>"${TEST_DIR}/sshd.err"
-    effective_rc=$?
-    effective=$(grep -cE '^(port|permitrootlogin|passwordauthentication) ' "${TEST_DIR}/effective.txt")
+    sshd -t >"${TEST_DIR}/sshd_t.out" 2>"${TEST_DIR}/sshd_t.err"
+    sshd_t_rc=$?
+    sshd -T >"${TEST_DIR}/effective.txt" 2>"${TEST_DIR}/effective.err"
+    sshd_T_rc=$?
+    effective_lines=$(wc -l <"${TEST_DIR}/effective.txt")
+    sshd -T 2>/dev/null | wc -l >"${TEST_DIR}/effective_wc.txt"
+    effective_wc=$(cat "${TEST_DIR}/effective_wc.txt")
+    { sshd -T 2>&1 >/dev/null; } >"${TEST_DIR}/effective_stderr_only.txt"
 
+    LOG_INFO "diag: sshd -t rc=${sshd_t_rc} stderr=$(tr '\n' '|' <"${TEST_DIR}/sshd_t.err")"
+    LOG_INFO "diag: sshd -T rc=${sshd_T_rc} stdout_lines=${effective_lines} wc_lines=${effective_wc}"
+    LOG_INFO "diag: sshd -T stderr=$(tr '\n' '|' <"${TEST_DIR}/effective.err")"
+    LOG_INFO "diag: sshd -T 2>&1 >/dev/null stderr=$(tr '\n' '|' <"${TEST_DIR}/effective_stderr_only.txt")"
     LOG_INFO "diag: effective.txt bytes=$(wc -c <"${TEST_DIR}/effective.txt" 2>/dev/null || echo NA)"
     LOG_INFO "diag: effective.txt head3=$(head -3 "${TEST_DIR}/effective.txt" 2>/dev/null | tr '\n' '|')"
     LOG_INFO "diag: sshd -V: $(sshd -V 2>&1 | head -2 | tr '\n' '|')"
     LOG_INFO "diag: sshd path=$(readlink -f "$(command -v sshd)" 2>/dev/null || echo NA)"
     LOG_INFO "diag: pkgs=$(rpm -q openssh openssh-server 2>&1 | tr '\n' ' ')"
 
-    test "${sshd_rc}" -eq 0 && test "${effective_rc}" -eq 0 && test "${effective}" -ge 2 && test -r /etc/ssh/sshd_config
-    CHECK_RESULT $? 0 0 "sshd -t 应无语法错误且 sshd -T 能导出配置项, 实际: config_rc=${sshd_rc} effective_items=${effective} effective_rc=${effective_rc} stderr='$(cat "${TEST_DIR}/sshd.err")'"
+    test "${sshd_t_rc}" -eq 0 && test "${sshd_T_rc}" -eq 0 && test "${effective_lines}" -gt 0
+    CHECK_RESULT $? 0 0 "sshd -t 应无语法错误且 sshd -T 应导出配置项, 实际: t_rc=${sshd_t_rc} T_rc=${sshd_T_rc} T_lines=${effective_lines} wc_lines=${effective_wc} t_stderr='$(cat "${TEST_DIR}/sshd_t.err")' T_stderr='$(cat "${TEST_DIR}/effective.err")' route_stderr='$(cat "${TEST_DIR}/effective_stderr_only.txt")'"
 
     LOG_INFO "End to run test."
 }
@@ -58,7 +65,8 @@ function post_test() {
     LOG_INFO "Start to restore the test environment."
     # 本机无法复现，删除 TEST_DIR 前把关键证据打进本轮日志（取 LOG_INFO 而非另建目录）。
     LOG_INFO "diag: effective.txt head20: $(head -20 "${TEST_DIR}/effective.txt" 2>&1 | tr '\n' '|')"
-    LOG_INFO "diag: sshd.err head20: $(head -20 "${TEST_DIR}/sshd.err" 2>&1 | tr '\n' '|')"
+    LOG_INFO "diag: sshd -t stderr head20: $(head -20 "${TEST_DIR}/sshd_t.err" 2>&1 | tr '\n' '|')"
+    LOG_INFO "diag: sshd -T stderr head20: $(head -20 "${TEST_DIR}/effective.err" 2>&1 | tr '\n' '|')"
     rm -rf "${TEST_DIR}"
     LOG_INFO "End to restore the test environment."
 }

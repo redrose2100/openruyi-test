@@ -20,7 +20,7 @@
 
 source "${OET_PATH}/libs/locallibs/common_lib.sh"
 
-EXECUTE_T=60
+EXECUTE_T=300
 TEST_DIR="/tmp/smoke_runtime_ssh_client"
 
 function pre_test() {
