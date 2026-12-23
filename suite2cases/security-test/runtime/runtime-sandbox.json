@@ -1,0 +1,25 @@
+{
+    "path": "$OET_PATH/testcases/security-test/runtime/runtime-sandbox",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_runtime_sandbox_01_syscall_filter_effective"
+        },
+        {
+            "name": "test_runtime_sandbox_02_protect_system"
+        },
+        {
+            "name": "test_runtime_sandbox_03_private_tmp"
+        },
+        {
+            "name": "test_runtime_sandbox_04_no_new_privileges"
+        },
+        {
+            "name": "test_runtime_sandbox_05_analyze_security_score"
+        },
+        {
+            "name": "test_runtime_sandbox_06_capability_bounding_set"
+        }
+    ]
+}

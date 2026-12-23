@@ -11,6 +11,21 @@
         },
         {
             "name": "test_dataprotect_03_ima_measurement"
+        },
+        {
+            "name": "test_dataprotect_04_swap_encrypted"
+        },
+        {
+            "name": "test_dataprotect_05_tmp_mount_options"
+        },
+        {
+            "name": "test_dataprotect_06_core_dump_disabled"
+        },
+        {
+            "name": "test_dataprotect_07_ssh_host_key_modes"
+        },
+        {
+            "name": "test_dataprotect_08_fstrim_status"
         }
     ]
 }

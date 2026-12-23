@@ -1,0 +1,31 @@
+{
+    "path": "$OET_PATH/testcases/security-test/runtime/container-virt",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_container_virt_01_default_userns"
+        },
+        {
+            "name": "test_container_virt_02_seccomp_profile"
+        },
+        {
+            "name": "test_container_virt_03_capabilities"
+        },
+        {
+            "name": "test_container_virt_04_no_new_privileges"
+        },
+        {
+            "name": "test_container_virt_05_policy_json"
+        },
+        {
+            "name": "test_container_virt_06_crun_runtime"
+        },
+        {
+            "name": "test_container_virt_07_host_root_invisible"
+        },
+        {
+            "name": "test_container_virt_08_kvm_device"
+        }
+    ]
+}

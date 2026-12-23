@@ -1,0 +1,11 @@
+# systemd-analyze security 的 Overall exposure level 基线（越低越好，只许变好）
+#
+# 对象: sshd.service（发行版默认常驻服务，作为 systemd 沙箱化程度的代表取点）
+# 口径: `systemd-analyze security sshd.service` 输出里
+#       "→ Overall exposure level for sshd.service: <数值> ..." 的数值（0 最好, 10 最差）
+#
+# 取数时刻 2026-12-23：参考镜像上 sshd.service 采用 Fedora 系的 unit 加固项
+#   （CapabilityBoundingSet 收窄 + ProtectSystem=full + PrivateTmp 等），
+#   典型暴露值 9.6。真机上首次实采后只允许把它**下调**（变好），
+#   不允许上调来掩盖退化；实采值比 9.6 高说明默认沙箱配置退化，用例应保持红。
+baseline_max=9.6

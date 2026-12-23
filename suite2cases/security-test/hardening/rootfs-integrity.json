@@ -1,0 +1,22 @@
+{
+    "path": "$OET_PATH/testcases/security-test/hardening/rootfs-integrity",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_rootfs_integrity_01_dm_verity_tamper"
+        },
+        {
+            "name": "test_rootfs_integrity_02_ima_policy"
+        },
+        {
+            "name": "test_rootfs_integrity_03_fs_verity"
+        },
+        {
+            "name": "test_rootfs_integrity_04_root_mount_options"
+        },
+        {
+            "name": "test_rootfs_integrity_05_boot_partition"
+        }
+    ]
+}
