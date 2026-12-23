@@ -25,8 +25,42 @@ function pre_test(){
     LOG_INFO "End of environmental preparation!"
 }
 
+# 管理服务单元名由发行版决定：RHEL 系 kadmin.service，Debian 系 krb5-admin-server.service，
+# 本发行版 kadmind.service。命令名 kadmin 不是单元名，必须按 unit 是否存在来解析。
+function resolve_admin_unit() {
+    local unit
+    for unit in kadmin.service kadmind.service; do
+        if systemctl cat "$unit" >/dev/null 2>&1; then
+            ADMIN_UNIT="$unit"
+            return 0
+        fi
+    done
+    return 1
+}
+
 function run_test() {
     LOG_INFO "Start testing..."
+    ADMIN_UNIT=""
+    resolve_admin_unit
+    if [ -z "$ADMIN_UNIT" ]; then
+        LOG_INFO "krb5 admin service unit not installed, fallback install krb5-server krb5-kdc"
+        # DNF_INSTALL 失败时内部 exit 1，用子 shell 隔离，装包失败只告警；成功后补记录供 DNF_REMOVE 清理。
+        if ( DNF_INSTALL "krb5-server krb5-kdc" ); then
+            __installed_pkgs+=" krb5-server krb5-kdc"
+        else
+            LOG_WARN "fallback install krb5-server krb5-kdc failed, continue"
+        fi
+        resolve_admin_unit
+    fi
+    if [ -z "$ADMIN_UNIT" ]; then
+        admin_unit_files=$(systemctl list-unit-files | grep -i kadmin)
+        LOG_ERROR "krb5 admin service unit missing; tried kadmin.service and kadmind.service"
+        LOG_ERROR "systemctl list-unit-files | grep -i kadmin output: [${admin_unit_files}]"
+        CHECK_RESULT 1 0 0 "krb5 admin service unit missing; tried kadmin.service and kadmind.service; systemctl list-unit-files | grep -i kadmin output: [${admin_unit_files}]"
+        return 1
+    fi
+    LOG_INFO "krb5 admin service unit: ${ADMIN_UNIT}"
+
     systemctl status krb5kdc  | grep "inactive"
     CHECK_RESULT $? 0 0 "krbekdc status abnormal"
 
@@ -43,8 +77,8 @@ EOF
     systemctl status krb5kdc | grep "running"
     CHECK_RESULT $? 0 0 "krb5kdc start success"
 
-    systemctl start kadmin
-    systemctl status kadmin | grep "running"
+    systemctl start "$ADMIN_UNIT"
+    systemctl status "$ADMIN_UNIT" | grep "running"
     CHECK_RESULT $? 0 0 "kadmin start success"
 
     kadmin.local << EOF
@@ -57,7 +91,9 @@ EOF
 function post_test(){
     LOG_INFO "start environment cleanup."
     systemctl stop krb5kdc
-    systemctl stop kadmin
+    if [ -n "$ADMIN_UNIT" ]; then
+        systemctl stop "$ADMIN_UNIT"
+    fi
     DNF_REMOVE
     LOG_INFO "Finish environment cleanup!"
 }
