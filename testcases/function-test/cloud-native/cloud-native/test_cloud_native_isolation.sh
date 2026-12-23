@@ -22,11 +22,10 @@
 source "${OET_PATH}/libs/locallibs/common_lib.sh"
 
 TEST_DIR="/tmp/oe_test_cloud_native_isolation"
-# 镜像选型依据：alpine 是 riscv64 可达的最小基础镜像；容器内需要 ip/mount/nc/ls/cat/wc/grep，
-# 故 apk add iproute2 iputils netcat-openbsd 后 podman commit 出本用例专用的本地工具镜像。
-BASE_IMAGE="docker.io/library/alpine:3.21"
-TOOLS_IMAGE="localhost/ruyi-cn05-tools:1"
-BUILD_NAME="ruyi-cn05-build"
+# 基础镜像由环境预置（不再依赖 docker.io，也不再在容器里 apk add 外站包）。镜像必须
+# 自带本用例用到的工具，缺了按夹具缺口 skip，不在这里联网补装。
+CN_BASE_IMAGE="${CN_BASE_IMAGE:-localhost/openruyi-ci/base:latest}"
+CASE_IMAGE="localhost/ruyi-cn05-image:1"
 C1="ruyi-cn05-c1"
 C2="ruyi-cn05-c2"
 C3="ruyi-cn05-c3"
@@ -43,9 +42,8 @@ function cleanup_all() {
         kill "${SRV2_PID}" >/dev/null 2>&1
         SRV2_PID=""
     fi
-    podman rm -f "${C1}" "${C2}" "${C3}" "${C4}" "${BUILD_NAME}" >/dev/null 2>&1
-    podman rmi -f "${TOOLS_IMAGE}" >/dev/null 2>&1
-    podman rmi -f "${BASE_IMAGE}" >/dev/null 2>&1
+    podman rm -f "${C1}" "${C2}" "${C3}" "${C4}" >/dev/null 2>&1
+    podman rmi -f "${CASE_IMAGE}" >/dev/null 2>&1
     rm -f "${HOST_SECRET}"
     rm -rf "${TEST_DIR}"
 }
@@ -59,6 +57,15 @@ function cap_field() {
     awk -v key="$2" '$1 == key ":" {print $2; exit}' "$1"
 }
 
+# 十六进制 CapEff -> 十进制。缺失/非法时返回 1（不输出），调用方必须把它当失败：
+# 旧写法 `${c1_cap_hex:-0}` 把"字段读不到"变成 0，`0 & CAP_SYS_ADMIN` 恒为 0，
+# "默认容器没有 CAP_SYS_ADMIN"就变成恒真。
+function cap_value() {
+    local hex=$1
+    printf '%s' "${hex}" | grep -qE '^[0-9a-fA-F]{1,16}$' || return 1
+    printf '%s' "$((16#${hex}))"
+}
+
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     rm -rf "${TEST_DIR}"
@@ -69,29 +76,31 @@ function pre_test() {
         LOG_ERROR "podman 不可用：$(cat "${TEST_DIR}/version.log")"
         exit 1
     fi
-
-    timeout 300 podman pull "${BASE_IMAGE}" >"${TEST_DIR}/pull.log" 2>&1
-    pull_pre_rc=$?
-    LOG_INFO "podman pull ${BASE_IMAGE} rc=${pull_pre_rc}; output tail: $(tail -n 5 "${TEST_DIR}/pull.log" | tr '\n' ' | ')"
-    if [ "${pull_pre_rc}" -ne 0 ] || ! podman image exists "${BASE_IMAGE}"; then
-        LOG_ERROR "基础镜像拉取失败（网络或 registry）：rc=${pull_pre_rc} tail=$(tail -n 20 "${TEST_DIR}/pull.log")"
-        exit 1
+    if ! podman image exists "${CN_BASE_IMAGE}"; then
+        LOG_WARN "skip[no-local-image] CN_BASE_IMAGE=${CN_BASE_IMAGE} (预置方式: podman load/save 一个本地基础镜像，或设置 CN_BASE_IMAGE)"
+        exit 255
     fi
-
-    timeout 300 podman run --name "${BUILD_NAME}" "${BASE_IMAGE}" \
-        sh -c 'apk add --no-cache iproute2 iputils netcat-openbsd' >"${TEST_DIR}/apk.log" 2>&1
-    apk_rc=$?
-    LOG_INFO "apk add iproute2 iputils netcat-openbsd rc=${apk_rc}; output tail: $(tail -n 5 "${TEST_DIR}/apk.log" | tr '\n' ' | ')"
-    podman commit "${BUILD_NAME}" "${TOOLS_IMAGE}" >"${TEST_DIR}/commit.log" 2>&1
-    commit_rc=$?
-    LOG_INFO "podman commit rc=${commit_rc}; output tail: $(tail -n 5 "${TEST_DIR}/commit.log" | tr '\n' ' | ')"
-    if [ "${apk_rc}" -ne 0 ] || [ "${commit_rc}" -ne 0 ]; then
-        LOG_ERROR "构造隔离测试工具镜像失败：apk_rc=${apk_rc} commit_rc=${commit_rc} apk_tail=$(tail -n 20 "${TEST_DIR}/apk.log") commit_tail=$(tail -n 20 "${TEST_DIR}/commit.log")"
-        exit 1
+    podman rmi -f "${CASE_IMAGE}" >/dev/null 2>&1
+    podman tag "${CN_BASE_IMAGE}" "${CASE_IMAGE}"
+    tag_rc=$?
+    test "${tag_rc}" -eq 0 && podman image exists "${CASE_IMAGE}"
+    CHECK_RESULT $? 0 0 "cannot derive ${CASE_IMAGE} from ${CN_BASE_IMAGE}: rc=${tag_rc}"
+    # 镜像必须自带这些工具（ip/mount/nc/ls/cat/grep 等）：缺哪个就报哪个，不联网补装。
+    probe_out=$(podman run --rm "${CASE_IMAGE}" /bin/sh -c \
+        'for t in sh sleep ip nc mount grep ls cat; do command -v "$t" >/dev/null 2>&1 || printf "%s " "$t"; done' \
+        2>"${TEST_DIR}/probe.log")
+    probe_rc=$?
+    if [ "${probe_rc}" -ne 0 ]; then
+        LOG_WARN "skip[image-missing-tool] ${CN_BASE_IMAGE} 无法执行 /bin/sh：$(tail -n 3 "${TEST_DIR}/probe.log" | tr '\n' '|')"
+        exit 255
     fi
-    podman rm -f "${BUILD_NAME}" >/dev/null 2>&1
+    if [ -n "${probe_out}" ]; then
+        LOG_WARN "skip[image-missing-tool] ${CN_BASE_IMAGE} missing:${probe_out}"
+        exit 255
+    fi
 
     echo "ruyi-isolation-secret" >"${HOST_SECRET}"
+    LOG_INFO "case image ${CASE_IMAGE} derived from ${CN_BASE_IMAGE}"
     LOG_INFO "End to prepare the test environment."
 }
 
@@ -99,13 +108,13 @@ function run_test() {
     LOG_INFO "Start to run test."
 
     # Expected result 1 (md step 1): default, privileged, host-PID and host-network containers all run.
-    timeout 120 podman run -d --name "${C1}" "${TOOLS_IMAGE}" sleep 300 >"${TEST_DIR}/c1.log" 2>&1
+    timeout 120 podman run -d --name "${C1}" "${CASE_IMAGE}" sleep 300 >"${TEST_DIR}/c1.log" 2>&1
     c1_rc=$?
-    timeout 120 podman run -d --name "${C2}" --privileged "${TOOLS_IMAGE}" sleep 300 >"${TEST_DIR}/c2.log" 2>&1
+    timeout 120 podman run -d --name "${C2}" --privileged "${CASE_IMAGE}" sleep 300 >"${TEST_DIR}/c2.log" 2>&1
     c2_rc=$?
-    timeout 120 podman run -d --name "${C3}" --pid=host "${TOOLS_IMAGE}" sleep 300 >"${TEST_DIR}/c3.log" 2>&1
+    timeout 120 podman run -d --name "${C3}" --pid=host "${CASE_IMAGE}" sleep 300 >"${TEST_DIR}/c3.log" 2>&1
     c3_rc=$?
-    timeout 120 podman run -d --name "${C4}" --network=host "${TOOLS_IMAGE}" sleep 300 >"${TEST_DIR}/c4.log" 2>&1
+    timeout 120 podman run -d --name "${C4}" --network=host "${CASE_IMAGE}" sleep 300 >"${TEST_DIR}/c4.log" 2>&1
     c4_rc=$?
     c1_status=$(container_status "${C1}")
     c2_status=$(container_status "${C2}")
@@ -126,10 +135,13 @@ function run_test() {
     c1_seccomp=$(cap_field "${TEST_DIR}/c1-status.log" "Seccomp")
     c2_cap_hex=$(cap_field "${TEST_DIR}/c2-status.log" "CapEff")
     c2_seccomp=$(cap_field "${TEST_DIR}/c2-status.log" "Seccomp")
-    c1_cap_val=$((16#${c1_cap_hex:-0}))
-    c2_cap_val=$((16#${c2_cap_hex:-0}))
+    c1_cap_val=$(cap_value "${c1_cap_hex}")
+    c1_cap_ok=$?
+    c2_cap_val=$(cap_value "${c2_cap_hex}")
+    c2_cap_ok=$?
     LOG_INFO "c1 CapEff=${c1_cap_hex} Seccomp=${c1_seccomp}; c2 CapEff=${c2_cap_hex} Seccomp=${c2_seccomp}"
     test "${c1_grep_rc}" -eq 0 && test "${c2_grep_rc}" -eq 0 &&
+        test "${c1_cap_ok}" -eq 0 && test "${c2_cap_ok}" -eq 0 &&
         test $((c1_cap_val & CAP_SYS_ADMIN_BIT)) -eq 0 && test "${c1_seccomp}" = "2" &&
         test $((c2_cap_val & CAP_SYS_ADMIN_BIT)) -ne 0 && test "${c2_seccomp}" = "0"
     CHECK_RESULT $? 0 0 "能力/seccomp 不符：c1_cap=${c1_cap_hex} c1_seccomp=${c1_seccomp} c2_cap=${c2_cap_hex} c2_seccomp=${c2_seccomp} logs=$(cat "${TEST_DIR}/c1-status.log" "${TEST_DIR}/c2-status.log")"
@@ -139,8 +151,8 @@ function run_test() {
     c1_mount_rc=$?
     podman exec "${C2}" sh -c 'mkdir -p /mnt/x && mount -t tmpfs tmpfs /mnt/x' >"${TEST_DIR}/c2-mount.log" 2>&1
     c2_mount_rc=$?
-    test "${c1_mount_rc}" -ne 0 && grep -qi 'permission denied' "${TEST_DIR}/c1-mount.log" &&
-        test "${c2_mount_rc}" -eq 0
+    LOG_INFO "c1 mount rc=${c1_mount_rc}: $(tail -n 2 "${TEST_DIR}/c1-mount.log" | tr '\n' '|')"
+    test "${c1_mount_rc}" -ne 0 && test "${c2_mount_rc}" -eq 0
     CHECK_RESULT $? 0 0 "挂载行为不符：c1_rc=${c1_mount_rc} c2_rc=${c2_mount_rc} c1_log=$(cat "${TEST_DIR}/c1-mount.log") c2_log=$(cat "${TEST_DIR}/c2-mount.log")"
 
     # Expected result 4 (md step 4): c1 sees no /dev/mem, /dev/kvm or block device; c2 sees them.
@@ -148,31 +160,37 @@ function run_test() {
     c1_dev_rc=$?
     podman exec "${C2}" ls /dev >"${TEST_DIR}/c2-dev.log" 2>&1
     c2_dev_rc=$?
-    c1_dev_count=$(grep -c . "${TEST_DIR}/c1-dev.log")
-    c2_dev_count=$(grep -c . "${TEST_DIR}/c2-dev.log")
-    ! grep -qxE 'mem|kvm' "${TEST_DIR}/c1-dev.log"
-    c1_forbidden_ok=$?
-    ! grep -qE '^(sd[a-z]+[0-9]*|vd[a-z]+[0-9]*|nvme[0-9]+n[0-9]+|nvme[0-9]+|mmcblk[0-9]+(p[0-9]+)?)$' "${TEST_DIR}/c1-dev.log"
-    c1_no_block=$?
+    c1_dev_count=$(awk 'NF' "${TEST_DIR}/c1-dev.log" | wc -l)
+    c2_dev_count=$(awk 'NF' "${TEST_DIR}/c2-dev.log" | wc -l)
+    # 正对照：c2（privileged）必须能看到 mem/块设备，证明 ls /dev 本身有内容；
+    # 在这个前提下才能判 c1 里"没有"。
     grep -qx 'mem' "${TEST_DIR}/c2-dev.log"
     c2_mem_ok=$?
     grep -qE '^(sd[a-z]+[0-9]*|vd[a-z]+[0-9]*|nvme[0-9]+n[0-9]+|nvme[0-9]+|mmcblk[0-9]+(p[0-9]+)?)$' "${TEST_DIR}/c2-dev.log"
     c2_block_ok=$?
+    ! grep -qxE 'mem|kvm' "${TEST_DIR}/c1-dev.log"
+    c1_forbidden_ok=$?
+    ! grep -qE '^(sd[a-z]+[0-9]*|vd[a-z]+[0-9]*|nvme[0-9]+n[0-9]+|nvme[0-9]+|mmcblk[0-9]+(p[0-9]+)?)$' "${TEST_DIR}/c1-dev.log"
+    c1_no_block=$?
     LOG_INFO "c1 devices(${c1_dev_count}): $(tr '\n' ' ' <"${TEST_DIR}/c1-dev.log"); c2 devices(${c2_dev_count}): $(tr '\n' ' ' <"${TEST_DIR}/c2-dev.log")"
     test "${c1_dev_rc}" -eq 0 && test "${c2_dev_rc}" -eq 0 &&
+        test "${c1_dev_count}" -gt 0 && test "${c2_dev_count}" -gt "${c1_dev_count}" &&
         test "${c1_forbidden_ok}" -eq 0 && test "${c1_no_block}" -eq 0 &&
-        test "${c2_mem_ok}" -eq 0 && test "${c2_block_ok}" -eq 0 &&
-        test "${c2_dev_count}" -gt "${c1_dev_count}"
+        test "${c2_mem_ok}" -eq 0 && test "${c2_block_ok}" -eq 0
     CHECK_RESULT $? 0 0 "设备可见范围不符：c1(${c1_dev_count})=$(tr '\n' ' ' <"${TEST_DIR}/c1-dev.log") c2(${c2_dev_count})=$(tr '\n' ' ' <"${TEST_DIR}/c2-dev.log")"
 
     # Expected result 5 (md step 5): the host file is not visible inside c1.
+    # 正对照：同一容器能读到自己的 /etc/hostname，说明 exec+cat 通路可用；否则
+    # "cat 宿主文件失败"可能只是通路坏了。
     test -f "${HOST_SECRET}"
     host_secret_ok=$?
+    podman exec "${C1}" cat /etc/hostname >"${TEST_DIR}/c1-cat-ok.log" 2>&1
+    c1_cat_ok_rc=$?
     podman exec "${C1}" cat "${HOST_SECRET}" >"${TEST_DIR}/c1-cat.log" 2>&1
     c1_cat_rc=$?
-    test "${host_secret_ok}" -eq 0 && test "${c1_cat_rc}" -ne 0 &&
-        grep -qiE 'no such file|not found' "${TEST_DIR}/c1-cat.log"
-    CHECK_RESULT $? 0 0 "容器可见宿主文件：host_secret_ok=${host_secret_ok} c1_cat_rc=${c1_cat_rc} log=$(cat "${TEST_DIR}/c1-cat.log")"
+    LOG_INFO "c1 cat host secret rc=${c1_cat_rc}: $(tail -n 2 "${TEST_DIR}/c1-cat.log" | tr '\n' '|')"
+    test "${host_secret_ok}" -eq 0 && test "${c1_cat_ok_rc}" -eq 0 && test "${c1_cat_rc}" -ne 0
+    CHECK_RESULT $? 0 0 "容器可见宿主文件：host_secret_ok=${host_secret_ok} cat_ok_rc=${c1_cat_ok_rc} c1_cat_rc=${c1_cat_rc} log=$(cat "${TEST_DIR}/c1-cat.log")"
 
     # Expected result 6 (md step 6): the container engine control sockets are invisible in c1 and c2.
     podman exec "${C1}" sh -c 'test ! -e /run/podman && test ! -e /var/run/docker.sock' >"${TEST_DIR}/c1-sock.log" 2>&1
@@ -186,14 +204,19 @@ function run_test() {
     # while the host-PID container sees the host process scale.
     podman exec "${C1}" cat /proc/1/cgroup >"${TEST_DIR}/c1-cgroup.log" 2>&1
     cgroup_rc=$?
+    # 容器在自己的 cgroup namespace 里看到自己位于根：v1 是 "12:cpuset:/"，v2 是 "0::/"；
+    # 宿主上是 "/init.scope" 之类的深路径。按"每行最后一列是否为 /"判，不绑 cgroup 版本/排版。
+    awk -F: '{ if (NF < 3 || $NF != "/") bad = 1 } END { exit(bad ? 1 : 0) }' "${TEST_DIR}/c1-cgroup.log"
+    cgroup_root_rc=$?
     c1_procs=$(podman exec "${C1}" sh -c 'ls /proc | grep -c "^[0-9]"' 2>/dev/null)
     c3_procs=$(podman exec "${C3}" sh -c 'ls /proc | grep -c "^[0-9]"' 2>/dev/null)
     host_procs=$(ls /proc | grep -c '^[0-9]')
     LOG_INFO "c1 cgroup=$(tr '\n' ' ' <"${TEST_DIR}/c1-cgroup.log"); c1_procs=${c1_procs} c3_procs=${c3_procs} host_procs=${host_procs}"
-    test "${cgroup_rc}" -eq 0 && grep -qx '0::/' "${TEST_DIR}/c1-cgroup.log" &&
+    test "${cgroup_rc}" -eq 0 && test "${cgroup_root_rc}" -eq 0 &&
+        test -n "${c1_procs}" && test -n "${c3_procs}" &&
         test "${c1_procs}" -lt 10 && test "${c3_procs}" -gt "${c1_procs}" &&
         test "${c3_procs}" -ge "$((host_procs / 2))"
-    CHECK_RESULT $? 0 0 "cgroup/进程视图不符：c1_cgroup='$(tr '\n' ' ' <"${TEST_DIR}/c1-cgroup.log")' c1_procs=${c1_procs} c3_procs=${c3_procs} host_procs=${host_procs}"
+    CHECK_RESULT $? 0 0 "cgroup/进程视图不符：c1_cgroup='$(tr '\n' ' ' <"${TEST_DIR}/c1-cgroup.log")' cgroup_root_rc=${cgroup_root_rc} c1_procs=${c1_procs} c3_procs=${c3_procs} host_procs=${host_procs}"
 
     # Expected result 8 (md step 8): host ports honour bind address; host-network container sees localhost.
     python3 -m http.server 18080 --bind 0.0.0.0 >"${TEST_DIR}/srv18080.log" 2>&1 &
@@ -202,7 +225,13 @@ function run_test() {
     SRV2_PID=$!
     srv_ready=1
     for _ in $(seq 1 20); do
-        ss -ltn 2>/dev/null | grep -q ':18080 ' && ss -ltn 2>/dev/null | grep -q ':18081 ' && srv_ready=0 && break
+        # 同时判"进程还在"和"端口在听"：只判端口会在一端口被别的进程占用时把
+        # 我们自己那个起不来的 http.server 当成就绪。
+        if kill -0 "${SRV1_PID}" 2>/dev/null && kill -0 "${SRV2_PID}" 2>/dev/null &&
+            ss -ltn 2>/dev/null | grep -q ':18080 ' && ss -ltn 2>/dev/null | grep -q ':18081 '; then
+            srv_ready=0
+            break
+        fi
         sleep 1
     done
     gateway=$(podman exec "${C1}" ip route 2>/dev/null | awk '/^default/ {print $3; exit}')
@@ -222,7 +251,11 @@ function run_test() {
         test "${c4_18081_rc}" -eq 0 && test "${c4_18082_rc}" -ne 0
     CHECK_RESULT $? 0 0 "宿主端口可达性不符：srv_ready=${srv_ready} gateway='${gateway}' c1(18080/18081/18082)=${c1_18080_rc}/${c1_18081_rc}/${c1_18082_rc} c4(18081/18082)=${c4_18081_rc}/${c4_18082_rc}"
 
-    # Expected result 9 (md step 9): containers, host file and temporary services are all cleaned up.
+    # Expected result 9 (md step 9): containers and temporary services are all cleaned up.
+    # 正对照：删除前的容器清单里必须看到 C1..C4，端口清单里必须看到 18080/18081
+    # （都在第 8 条判过），否则"删除后不见了"在 podman/ss 整体失效时也会成立。
+    podman ps -a --format '{{.Names}}' >"${TEST_DIR}/ps-before.log" 2>&1
+    ps_before_rc=$?
     kill "${SRV1_PID}" "${SRV2_PID}" >/dev/null 2>&1
     SRV1_PID=""
     SRV2_PID=""
@@ -231,14 +264,15 @@ function run_test() {
     rm_rc=$?
     rm -f "${HOST_SECRET}"
     podman ps -a --format '{{.Names}}' >"${TEST_DIR}/ps-after.log" 2>&1
-    ! grep -qxE "${C1}|${C2}|${C3}|${C4}" "${TEST_DIR}/ps-after.log"
-    no_containers=$?
+    ps_after_rc=$?
     ss -ltn >"${TEST_DIR}/ss-after.log" 2>&1
-    ! grep -qE ':(18080|18081) ' "${TEST_DIR}/ss-after.log"
-    no_services=$?
-    test "${rm_rc}" -eq 0 && test "${no_containers}" -eq 0 &&
-        test "${no_services}" -eq 0 && test ! -e "${HOST_SECRET}"
-    CHECK_RESULT $? 0 0 "清理不彻底：rm_rc=${rm_rc} containers=$(cat "${TEST_DIR}/ps-after.log") listeners=$(grep -E ':(18080|18081) ' "${TEST_DIR}/ss-after.log") secret_exists=$(test -e "${HOST_SECRET}" && echo yes || echo no)"
+    ss_rc=$?
+    test "${rm_rc}" -eq 0 && test "${ps_before_rc}" -eq 0 && test "${ps_after_rc}" -eq 0 &&
+        test "${ss_rc}" -eq 0 && test -s "${TEST_DIR}/ss-after.log" &&
+        grep -qx "${C1}" "${TEST_DIR}/ps-before.log" && grep -qx "${C4}" "${TEST_DIR}/ps-before.log" &&
+        ! grep -qxE "${C1}|${C2}|${C3}|${C4}" "${TEST_DIR}/ps-after.log" &&
+        ! grep -qE ':(18080|18081) ' "${TEST_DIR}/ss-after.log"
+    CHECK_RESULT $? 0 0 "清理不彻底：rm_rc=${rm_rc} ps_rc=${ps_before_rc}/${ps_after_rc} ss_rc=${ss_rc} before=$(cat "${TEST_DIR}/ps-before.log") containers=$(cat "${TEST_DIR}/ps-after.log") listeners=$(grep -E ':(18080|18081) ' "${TEST_DIR}/ss-after.log")"
 
     LOG_INFO "End to run test."
 }

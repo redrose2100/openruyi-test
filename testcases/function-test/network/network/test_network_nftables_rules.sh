@@ -42,6 +42,20 @@ except Exception:
 PY
 }
 
+# 只判"该端口在本 netns 里处于 LISTEN"。按 ss 的 Local Address:Port 列取最后一段端口号
+# 精确比较，不依赖列宽/空格排版：旧的 `grep ":PORT "` 在 ss 列宽或输出格式变化时恒假。
+function port_listening() {
+    local port=$1
+    ip netns exec "${NS}" ss -ltn >"${TEST_DIR}/listen.log" 2>&1
+    awk -v port="${port}" '
+        {
+            n = split($4, a, ":")
+            if (n > 1 && a[n] == port) { found = 1; exit }
+        }
+        END { exit(found ? 0 : 1) }
+    ' "${TEST_DIR}/listen.log"
+}
+
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL "nftables iproute2 python3"
@@ -63,8 +77,9 @@ function run_test() {
     version_rc=$?
     nft list ruleset >"${TEST_DIR}/baseline.rules" 2>&1
     baseline_rc=$?
+    # `-s`（非 `-f`）：重定向会无条件建出空文件，只有非空才说明这次 listing 真的有内容。
     test "${version_rc}" -eq 0 && grep -qi "nftables" "${TEST_DIR}/version.log" &&
-        test "${baseline_rc}" -eq 0 && test -f "${TEST_DIR}/baseline.rules"
+        test "${baseline_rc}" -eq 0 && test -s "${TEST_DIR}/baseline.rules"
     CHECK_RESULT $? 0 0 "nft/baseline failed: version=${version_rc} baseline=${baseline_rc}: $(cat "${TEST_DIR}/version.log")"
 
     # Expected result 2: the namespace/veth pair is up and both HTTP ports listen.
@@ -83,40 +98,34 @@ function run_test() {
     ip netns exec "${NS}" python3 -m http.server "${PORT_CLOSED}" --bind "${IP_NS}" \
         >"${TEST_DIR}/http-closed.log" 2>&1 &
     closed_pid=$!
-    # Bounded poll instead of one ss after a fixed sleep. 179 sampled `ss -ltn`
-    # before python had bound the ports, saw a header-only table, and recorded
-    # listen=1 while the HTTP requests right after it returned 200/200. Two local
-    # `python3 -m http.server` listeners are up in under 3 seconds, so 60
-    # one-second attempts is a generous ceiling, and the attempt count in the log
-    # separates "the listener is slow" from "the listener never started".
+    # 有界轮询而不是"睡固定时长再 ss 一次"：179 曾在 python 绑定端口前采样到只有表头的
+    # ss 输出，记下 listen=1，而紧接着的 HTTP 请求返回 200/200。两个本地 http.server
+    # 3 秒内就起来，60 次 1 秒尝试是宽裕上限，尝试次数把"起得慢"和"根本没起来"分开。
     listen_rc=1
     attempt=0
-    elapsed=0
     if [ "${setup_rc}" -eq 0 ]; then
         listening=0
         while [ "${attempt}" -lt 60 ]; do
             attempt=$((attempt + 1))
-            elapsed=$((attempt - 1))
-            ip netns exec "${NS}" ss -ltn >"${TEST_DIR}/listen.log" 2>&1
             listening=0
-            grep -q ":${PORT_OPEN} " "${TEST_DIR}/listen.log" && listening=$((listening + 1))
-            grep -q ":${PORT_CLOSED} " "${TEST_DIR}/listen.log" && listening=$((listening + 1))
-            LOG_INFO "attempt=${attempt} elapsed=${elapsed}s listening=${listening}/2"
+            port_listening "${PORT_OPEN}" && listening=$((listening + 1))
+            port_listening "${PORT_CLOSED}" && listening=$((listening + 1))
+            LOG_INFO "attempt=${attempt} listening=${listening}/2"
             [ "${listening}" -eq 2 ] && break
             sleep 1
         done
         [ "${listening}" -eq 2 ] && listen_rc=0
     fi
     if [ "${listen_rc}" -eq 0 ]; then
-        LOG_INFO "listeners ready after ${attempt} attempt(s), elapsed=${elapsed}s"
+        LOG_INFO "listeners ready after ${attempt} attempt(s)"
     else
-        LOG_INFO "listeners not ready after ${attempt} attempt(s), elapsed=${elapsed}s"
+        LOG_INFO "listeners not ready after ${attempt} attempt(s)"
         LOG_ERROR "ss -ltn: $(cat "${TEST_DIR}/listen.log")"
         LOG_ERROR "http-open.log: $(cat "${TEST_DIR}/http-open.log")"
         LOG_ERROR "http-closed.log: $(cat "${TEST_DIR}/http-closed.log")"
     fi
     test "${setup_rc}" -eq 0 && test "${listen_rc}" -eq 0
-    CHECK_RESULT $? 0 0 "namespace/setup failed: setup=${setup_rc} listen=${listen_rc} attempts=${attempt} elapsed=${elapsed}s listen.log=$(cat "${TEST_DIR}/listen.log") http-open.log=$(cat "${TEST_DIR}/http-open.log") http-closed.log=$(cat "${TEST_DIR}/http-closed.log")"
+    CHECK_RESULT $? 0 0 "namespace/setup failed: setup=${setup_rc} listen=${listen_rc} attempts=${attempt} listen.log=$(cat "${TEST_DIR}/listen.log") http-open.log=$(cat "${TEST_DIR}/http-open.log") http-closed.log=$(cat "${TEST_DIR}/http-closed.log")"
 
     # Expected result 3: without rules both ports return 200.
     code_open=$(http_code "http://${IP_NS}:${PORT_OPEN}/")
@@ -159,11 +168,15 @@ function run_test() {
     ip netns del "${NS}"
     ip link show "${VETH_HOST}" >"${TEST_DIR}/veth-after.log" 2>&1
     veth_rc=$?
+    # after 的 listing 同样要判 rc 与非空：nft 整体失效时 before/after 是同一段报错文本，
+    # 只比 diff 会让"宿主 ruleset 未变"恒真。
     nft list ruleset >"${TEST_DIR}/after.rules" 2>&1
-    diff -q "${TEST_DIR}/baseline.rules" "${TEST_DIR}/after.rules" >"${TEST_DIR}/rules.diff" 2>&1
+    after_rules_rc=$?
+    test -s "${TEST_DIR}/after.rules" &&
+        diff -q "${TEST_DIR}/baseline.rules" "${TEST_DIR}/after.rules" >"${TEST_DIR}/rules.diff" 2>&1
     rules_rc=$?
-    test "${veth_rc}" -ne 0 && test "${rules_rc}" -eq 0
-    CHECK_RESULT $? 0 0 "cleanup mismatch: veth_rc=${veth_rc} rules_diff=${rules_rc}: $(cat "${TEST_DIR}/rules.diff")"
+    test "${veth_rc}" -ne 0 && test "${after_rules_rc}" -eq 0 && test "${rules_rc}" -eq 0
+    CHECK_RESULT $? 0 0 "cleanup mismatch: veth_rc=${veth_rc} after_rules_rc=${after_rules_rc} rules_diff=${rules_rc}: $(cat "${TEST_DIR}/rules.diff")"
     LOG_INFO "End to run test."
 }
 

@@ -24,6 +24,7 @@ source "${OET_PATH}/libs/locallibs/common_lib.sh"
 # node 1 runs this case and hosts the "external peer" (a throwaway HTTP server);
 # node 2 is the rebooted client. Both assertions (before and after the reboot)
 # talk to node 1 over the network, which is what the case is about.
+EXECUTE_T=20m
 TEST_DIR="/tmp/oe_test_network_external_peer"
 NODE=2
 PEER_MARKER="openruyi external peer marker"
@@ -37,35 +38,60 @@ function node_boot_id() {
     node_cmd "cat /proc/sys/kernel/random/boot_id"
 }
 
+# 用例剩余预算（秒）。mugen.sh 由用例声明的时长归一后导出绝对 deadline；没有该变量时返回 1。
+function remaining_budget() {
+    local deadline=${_MUGEN_CASE_DEADLINE_EPOCH:-} left
+    printf '%s' "${deadline}" | grep -qE '^[0-9]+$' || return 1
+    left=$((deadline - $(date +%s)))
+    [ "${left}" -lt 0 ] && left=0
+    printf '%s' "${left}"
+}
+
+# 把一步等待夹到剩余预算里，并给收尾动作/断言留出 reserve 秒。
+function clamp_wait() {
+    local want=$1 reserve=${2:-120} left
+    if ! left=$(remaining_budget); then
+        printf '%s' "${want}"
+        return 0
+    fi
+    left=$((left - reserve))
+    [ "${left}" -lt 1 ] && left=1
+    [ "${want}" -gt "${left}" ] && want=${left}
+    printf '%s' "${want}"
+}
+
 # Prints the new boot id once node 2 reports one that differs from $1, returns 1 on timeout.
+# 按墙钟判超时：旧实现的"waited += 2"计数在 node2 不可达时每轮要花 30s 建连超时。
 function wait_boot_id_change() {
     local before=$1
     local timeout=${2:-120}
-    local waited=0
+    local end
     local after=""
 
-    while [ "${waited}" -lt "${timeout}" ]; do
+    end=$(($(date +%s) + timeout))
+    while [ "$(date +%s)" -lt "${end}" ]; do
         after=$(node_boot_id 2>/dev/null)
         if [ -n "${after}" ] && [ "${after}" != "${before}" ]; then
             printf '%s' "${after}"
             return 0
         fi
         sleep 2
-        waited=$((waited + 2))
     done
     return 1
 }
 
+# node 是否已经不可 ssh。用 ssh 探活而不是 ping：ping 失败可能只是 icmp 被禁/本机无
+# 到 node2 的路由，那会把"从没重启"误判成"已下电"（reboot 前已证明 ssh 可用）。
 function wait_node_down() {
     local timeout=${1:-300}
-    local waited=0
+    local end
 
-    while [ "${waited}" -lt "${timeout}" ]; do
-        ping -c 1 -w 1 "${NODE2_IPV4}" >/dev/null 2>&1 || return 0
-        sleep 1
-        waited=$((waited + 1))
+    end=$(($(date +%s) + timeout))
+    while [ "$(date +%s)" -lt "${end}" ]; do
+        node_cmd "true" >/dev/null 2>&1 || return 0
+        sleep 2
     done
-    LOG_ERROR "node2 (${NODE2_IPV4}) was still answering ping ${timeout}s after the reboot was issued"
+    LOG_ERROR "node2 (${NODE2_IPV4}) still answered ssh ${timeout}s after the reboot was issued"
     return 1
 }
 
@@ -112,7 +138,7 @@ function pre_test() {
     printf '%s\n' "${PEER_MARKER}" >"${TEST_DIR}/peer/index.html"
     nohup python3 -m http.server "${PEER_PORT}" --bind 0.0.0.0 --directory "${TEST_DIR}/peer" >"${TEST_DIR}/peer.log" 2>&1 &
     PEER_PID=$!
-    LOG_INFO "peer server pid ${PEER_PID} on ${NODE1_ADDR}:${PEER_PORT} (node2 = ${NODE2_IPV4})"
+    LOG_INFO "peer server pid ${PEER_PID} on ${NODE1_ADDR}:${PEER_PORT} (node2 = ${NODE2_IPV4}); remaining budget $(remaining_budget || echo unknown)s"
     LOG_INFO "End to prepare the test environment."
 }
 
@@ -121,14 +147,16 @@ function run_test() {
 
     LISTENING=0
     for _ in $(seq 1 20); do
-        if ss -ltn 2>/dev/null | grep -q ":${PEER_PORT} "; then
+        # 同时判"进程还在"和"端口在听"：只判端口会在一端口被别的进程占用时把
+        # 我们自己那个起不来的 peer server 当成就绪。
+        if kill -0 "${PEER_PID}" 2>/dev/null && ss -ltn 2>/dev/null | grep -q ":${PEER_PORT} "; then
             LISTENING=1
             break
         fi
         sleep 1
     done
     test "${LISTENING}" -eq 1
-    CHECK_RESULT $? 0 0 "the peer server on node1 (${NODE1_ADDR}:${PEER_PORT}) never started listening: $(tail -n 5 "${TEST_DIR}/peer.log" | tr '\n' '|')"
+    CHECK_RESULT $? 0 0 "the peer server on node1 (${NODE1_ADDR}:${PEER_PORT}, pid ${PEER_PID}) never started listening: $(tail -n 5 "${TEST_DIR}/peer.log" | tr '\n' '|')"
 
     node_cmd "true" >/dev/null 2>&1
     CHECK_RESULT $? 0 0 "node2 (${NODE2_IPV4}) does not answer ssh before the reboot"
@@ -143,16 +171,23 @@ function run_test() {
     CHECK_RESULT $? 0 0 "node2 returned no boot id before the reboot"
 
     node_cmd "reboot" >"${TEST_DIR}/reboot.log" 2>&1
+    reboot_rc=$?
+    LOG_INFO "reboot rc=${reboot_rc} (non-zero is normal when the connection drops): $(tail -n 3 "${TEST_DIR}/reboot.log" | tr '\n' '|')"
     sleep 5
-    wait_node_down 300
+    # 三条等待按剩余预算夹紧：固定 300+600+120 会超过用例声明的时长，用例被外层 SIGTERM
+    # 杀掉，失败原因被记成超时而不是"node2 没重启/没回来"。
+    down_timeout=$(clamp_wait 180 240)
+    wait_node_down "${down_timeout}"
     down_rc=$?
-    REMOTE_REBOOT_WAIT "${NODE}" 600
+    wait_timeout=$(clamp_wait 300 150)
+    REMOTE_REBOOT_WAIT "${NODE}" "${wait_timeout}"
     wait_rc=$?
     test "${down_rc}" -eq 0 && test "${wait_rc}" -eq 0
-    CHECK_RESULT $? 0 0 "node2 never went down or never came back after the reboot: down_rc=${down_rc} wait_rc=${wait_rc}"
+    CHECK_RESULT $? 0 0 "node2 never went down or never came back after the reboot: down_rc=${down_rc} wait_rc=${wait_rc} timeouts=${down_timeout}s/${wait_timeout}s"
 
-    boot_id_after=$(wait_boot_id_change "${boot_id_before}" 120)
-    CHECK_RESULT $? 0 0 "node2 boot id did not change (still '${boot_id_before}'), the reboot command did not take effect"
+    boot_timeout=$(clamp_wait 120 90)
+    boot_id_after=$(wait_boot_id_change "${boot_id_before}" "${boot_timeout}")
+    CHECK_RESULT $? 0 0 "node2 boot id did not change within ${boot_timeout}s (still '${boot_id_before}'), the reboot command did not take effect"
 
     code_after=""
     body_after=""

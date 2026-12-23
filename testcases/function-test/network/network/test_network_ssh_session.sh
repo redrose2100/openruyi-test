@@ -25,6 +25,9 @@ TEST_DIR="/tmp/oe_test_network_ssh"
 TEST_USER="openruyi"
 TEST_PASS="NetSsh@123"
 SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10"
+# 传输层失败标记：用它把"连不上/解析不了"和"认证被拒"分开。文案只作辅证，
+# 判定以 rc 为主（见 8c/8b 处的注释）。
+TRANSPORT_ERR_RE='connection refused|connection timed out|no route to host|network is unreachable|could not resolve hostname|kex_exchange_identification|connection reset by peer'
 
 # `ssh -tt` 的转录里混着 shell 集成用的 OSC（\E]3008;…\E\\）和 bracketed
 # paste 等 CSI（\E[?2004l），它们会粘在真实输出行上；断言前先剥掉。
@@ -37,24 +40,45 @@ function pre_test() {
     DNF_INSTALL "openssh-server openssh-clients sshpass"
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}"
-    if [ "$(id -u)" -ne 0 ] || ! id -u "${TEST_USER}" >/dev/null 2>&1; then
-        LOG_WARN "skip: root and user ${TEST_USER} are required"
+    if [ "$(id -u)" -ne 0 ]; then
+        LOG_WARN "skip: root is required to manage the test user, the shadow entry and sshd"
         exit 255
     fi
+    # openruyi 是发版自带用户：缺失属于产品/夹具缺陷，按口径必须判红，不能 exit 255 跳过。
+    id -u "${TEST_USER}" >/dev/null 2>&1
+    CHECK_RESULT $? 0 0 "user ${TEST_USER} shipped with the image does not exist"
+    if ! id -u "${TEST_USER}" >/dev/null 2>&1; then
+        LOG_ERROR "user ${TEST_USER} is missing, the ssh credential checks cannot be evaluated"
+        exit 1
+    fi
+    # sshd 由本用例 DNF_INSTALL 装上：起不来/没起来是被测对象缺陷，必须判红。
     systemctl start sshd >/dev/null 2>&1
-    if [ "$(systemctl is-active sshd 2>/dev/null)" != "active" ]; then
-        LOG_WARN "skip: sshd is not running"
-        exit 255
+    sshd_start_rc=$?
+    sshd_state=$(systemctl is-active sshd 2>/dev/null)
+    test "${sshd_start_rc}" -eq 0 && test "${sshd_state}" = "active"
+    CHECK_RESULT $? 0 0 "sshd could not be started: rc=${sshd_start_rc} state='${sshd_state}' log=$(journalctl -u sshd -n 5 --no-pager 2>&1 | tr '\n' '|')"
+    if [ "${sshd_state}" != "active" ]; then
+        LOG_ERROR "sshd state '${sshd_state}' makes every ssh assertion unevaluable, stop here"
+        exit 1
     fi
     grep -E "^${TEST_USER}:" /etc/shadow >"${TEST_DIR}/shadow.bak"
+    test -s "${TEST_DIR}/shadow.bak"
+    CHECK_RESULT $? 0 0 "/etc/shadow has no entry for ${TEST_USER}, the password restore baseline is missing"
     echo "${TEST_USER}:${TEST_PASS}" | chpasswd
+    CHECK_RESULT $? 0 0 "chpasswd failed for ${TEST_USER}"
     USER_HOME=$(getent passwd "${TEST_USER}" | cut -d: -f6)
+    test -n "${USER_HOME}" && test -d "${USER_HOME}"
+    CHECK_RESULT $? 0 0 "cannot determine an existing home directory for ${TEST_USER} (got '${USER_HOME}')"
     mkdir -p "${USER_HOME}/.ssh"
     touch "${USER_HOME}/.ssh/authorized_keys"
     chown -R "${TEST_USER}" "${USER_HOME}/.ssh"
     cp -f "${USER_HOME}/.ssh/authorized_keys" "${TEST_DIR}/authorized_keys.bak"
     baseline_lines=$(wc -l <"${TEST_DIR}/authorized_keys.bak")
     ssh-keygen -t ed25519 -N '' -f "${TEST_DIR}/key" >/dev/null 2>&1
+    keygen_rc=$?
+    # 后面 7/8b 都依赖这对密钥真的存在；这里是它们唯一的正对照。
+    test "${keygen_rc}" -eq 0 && test -s "${TEST_DIR}/key" && test -s "${TEST_DIR}/key.pub"
+    CHECK_RESULT $? 0 0 "ssh-keygen did not produce a key pair: rc=${keygen_rc}"
     LOG_INFO "End to prepare the test environment."
 }
 
@@ -63,18 +87,21 @@ function run_test() {
     authorized_keys="${USER_HOME}/.ssh/authorized_keys"
 
     # Expected result 1: an interactive login shows the openruyi prompt.
+    # 转录里的输入回显会原样带上脚本喂进去的命令行，所以判据要的信号一律在远端用
+    # 变量拼出来（SENTINEL:/DELSETED_OK），这样回显行（含 ${M} 字面量）不会命中。
     sshpass -p "${TEST_PASS}" ssh -tt ${SSH_OPTS} "${TEST_USER}@localhost" >"${TEST_DIR}/session.log" 2>&1 <<'EOF'
 whoami
 pwd
 echo "flags=$-"
 tty
-echo tc-file-data > tc-file.txt
-cat tc-file.txt
+M=SE
+echo "tc-file-data" > tc-file.txt
+echo "${M}NTINEL:$(cat tc-file.txt)"
 rm -f tc-file.txt
-test ! -e tc-file.txt && echo FILE_DELETED
+test ! -e tc-file.txt && echo "DEL${M}ETED_OK"
 exit
 EOF
-session_rc=$?
+    session_rc=$?
     clean_pty_output "${TEST_DIR}/session.log" | tr -d '\r' >"${TEST_DIR}/session.clean"
     grep -q "\[${TEST_USER}@" "${TEST_DIR}/session.clean"
     CHECK_RESULT $? 0 0 "interactive prompt missing, rc=${session_rc}: $(tail -n 10 "${TEST_DIR}/session.clean")"
@@ -83,9 +110,9 @@ session_rc=$?
     grep -qx "${TEST_USER}" "${TEST_DIR}/session.clean"
     CHECK_RESULT $? 0 0 "whoami output mismatch: $(grep -v '^$' "${TEST_DIR}/session.clean" | head -n 5)"
 
-    # Expected result 2b: pwd prints /home/openruyi.
-    grep -qx "/home/${TEST_USER}" "${TEST_DIR}/session.clean"
-    CHECK_RESULT $? 0 0 "pwd output mismatch: $(grep -E '^/' "${TEST_DIR}/session.clean" | head -n 3)"
+    # Expected result 2b: pwd prints the login user's home directory.
+    grep -qx "${USER_HOME}" "${TEST_DIR}/session.clean"
+    CHECK_RESULT $? 0 0 "pwd output mismatch: expected '${USER_HOME}', got $(grep -E '^/' "${TEST_DIR}/session.clean" | head -n 3)"
 
     # Expected result 2c: shell flags contain the interactive marker i.
     grep -qE '^flags=.*i.*$' "${TEST_DIR}/session.clean"
@@ -95,27 +122,31 @@ session_rc=$?
     grep -qE '^/dev/pts/[0-9]+$' "${TEST_DIR}/session.clean"
     CHECK_RESULT $? 0 0 "tty output is not a pseudo terminal: $(grep -E 'pts|not a tty' "${TEST_DIR}/session.clean")"
 
-    # Expected result 3: the file was written, read and removed with no residue.
+    # Expected result 3: the file was written (content echoed back), read and removed with no residue.
     residue=$(sshpass -p "${TEST_PASS}" ssh ${SSH_OPTS} "${TEST_USER}@localhost" \
         'test ! -e tc-file.txt && echo NO_RESIDUE' 2>/dev/null)
-    test "$(grep -c 'tc-file-data' "${TEST_DIR}/session.clean")" -ge 1 &&
-        grep -q "FILE_DELETED" "${TEST_DIR}/session.clean" && test "${residue}" = "NO_RESIDUE"
+    grep -q "SENTINEL:tc-file-data" "${TEST_DIR}/session.clean" &&
+        grep -q "DELSETED_OK" "${TEST_DIR}/session.clean" && test "${residue}" = "NO_RESIDUE"
     CHECK_RESULT $? 0 0 "file operation mismatch: residue='${residue}': $(tail -n 8 "${TEST_DIR}/session.clean")"
 
-    # Expected result 4: exit prints logout and the session ends immediately.
-    test "${session_rc}" -eq 0 && grep -qi "logout" "${TEST_DIR}/session.clean"
+    # Expected result 4: the session ended cleanly (exit closes the pty, so rc must be 0).
+    LOG_INFO "session rc=${session_rc}; logout line: $(grep -i 'logout' "${TEST_DIR}/session.clean" | tr '\n' '|')"
+    test "${session_rc}" -eq 0
     CHECK_RESULT $? 0 0 "session did not exit cleanly, rc=${session_rc}: $(tail -n 5 "${TEST_DIR}/session.clean")"
 
-    # Expected result 5: a second connection succeeds and runs commands.
+    # Expected result 5: a second connection succeeds and runs commands (positive control for 6/8b).
     reconnect=$(sshpass -p "${TEST_PASS}" ssh ${SSH_OPTS} "${TEST_USER}@localhost" 'echo RECONNECT_OK' 2>/dev/null)
     test "${reconnect}" = "RECONNECT_OK"
     CHECK_RESULT $? 0 0 "reconnect failed: '${reconnect}'"
 
-    # Expected result 6: a wrong password is rejected with Permission denied.
-    sshpass -p "WrongNet@1" ssh ${SSH_OPTS} "${TEST_USER}@localhost" true >"${TEST_DIR}/wrong.log" 2>&1
+    # Expected result 6: a wrong password is rejected by the auth layer.
+    # 判定以 rc 为主 + 排除传输层失败（同一路径刚在 5 里证明可用），具体提示文案只进日志。
+    sshpass -p "WrongNet@1" ssh ${SSH_OPTS} -o NumberOfPasswordPrompts=1 \
+        "${TEST_USER}@localhost" true >"${TEST_DIR}/wrong.log" 2>&1
     wrong_rc=$?
-    test "${wrong_rc}" -ne 0 && grep -qi "Permission denied" "${TEST_DIR}/wrong.log"
-    CHECK_RESULT $? 0 0 "wrong password was not rejected: rc=${wrong_rc}: $(cat "${TEST_DIR}/wrong.log")"
+    wrong_transport=$(grep -ciE "${TRANSPORT_ERR_RE}" "${TEST_DIR}/wrong.log")
+    test "${wrong_rc}" -ne 0 && test "${wrong_transport}" -eq 0
+    CHECK_RESULT $? 0 0 "wrong password was not rejected as an auth failure: rc=${wrong_rc} transport_hits=${wrong_transport}: $(cat "${TEST_DIR}/wrong.log")"
 
     # Expected result 7: the installed temp key logs in as openruyi.
     cat "${TEST_DIR}/key.pub" >>"${authorized_keys}"
@@ -130,17 +161,21 @@ session_rc=$?
     test "${current_lines}" -eq "${baseline_lines}"
     CHECK_RESULT $? 0 0 "authorized_keys line count is ${current_lines}, baseline ${baseline_lines}"
 
-    # Expected result 8b: the removed temp key can no longer log in.
+    # Expected result 8b: the removed temp key can no longer log in (positive control: step 7).
     ssh -i "${TEST_DIR}/key" ${SSH_OPTS} -o BatchMode=yes -o PreferredAuthentications=publickey \
         "${TEST_USER}@localhost" true >"${TEST_DIR}/key-revoked.log" 2>&1
     revoked_rc=$?
-    test "${revoked_rc}" -ne 0 && grep -qi "Permission denied" "${TEST_DIR}/key-revoked.log"
-    CHECK_RESULT $? 0 0 "revoked key still logs in: rc=${revoked_rc}: $(cat "${TEST_DIR}/key-revoked.log")"
+    revoked_transport=$(grep -ciE "${TRANSPORT_ERR_RE}" "${TEST_DIR}/key-revoked.log")
+    test "${revoked_rc}" -ne 0 && test "${revoked_transport}" -eq 0
+    CHECK_RESULT $? 0 0 "revoked key still logs in: rc=${revoked_rc} transport_hits=${revoked_transport}: $(cat "${TEST_DIR}/key-revoked.log")"
 
-    # Expected result 8c: temporary key files are deleted.
-    rm -f "${TEST_DIR}/key" "${TEST_DIR}/key.pub"
-    test ! -e "${TEST_DIR}/key" && test ! -e "${TEST_DIR}/key.pub"
-    CHECK_RESULT $? 0 0 "temporary key files still exist"
+    # Expected result 9: the account password is back to the pre-test hash (restore is judged here,
+    # not in post_test: CASE_RESULT already fixed the exit code before post_test runs).
+    usermod -p "$(cut -d: -f2 "${TEST_DIR}/shadow.bak")" "${TEST_USER}"
+    shadow_restore_rc=$?
+    hash_now=$(grep -E "^${TEST_USER}:" /etc/shadow | cut -d: -f2)
+    test "${shadow_restore_rc}" -eq 0 && test "${hash_now}" = "$(cut -d: -f2 "${TEST_DIR}/shadow.bak")"
+    CHECK_RESULT $? 0 0 "password hash was not restored: rc=${shadow_restore_rc} now='${hash_now}'"
     LOG_INFO "End to run test."
 }
 

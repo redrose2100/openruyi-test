@@ -41,9 +41,14 @@ function pre_test() {
     LOG_INFO "diff: $(command -v diff) $(diff --version | head -n 1)"
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}"
-    if [ "$(systemctl is-active NetworkManager 2>/dev/null)" != "active" ]; then
-        LOG_WARN "skip: NetworkManager is not active, the service-state check cannot be evaluated"
-        exit 255
+    # NetworkManager 是发版自带服务：起不来/没启用属于产品缺陷，必须判红，
+    # 不能按"环境不具备"跳过（本用例第 5 条断言正是判它在测试期间没有重启）。
+    nm_state=$(systemctl is-active NetworkManager 2>/dev/null)
+    test "${nm_state}" = "active"
+    CHECK_RESULT $? 0 0 "NetworkManager is not active (state='${nm_state}'), expected 'active'"
+    if [ "${nm_state}" != "active" ]; then
+        LOG_ERROR "NetworkManager state '${nm_state}' makes the service-state check unevaluable, stop here"
+        exit 1
     fi
     GATEWAY=$(ip route | awk '/^default/ {print $3; exit}')
     if [ -z "${GATEWAY}" ]; then
@@ -56,6 +61,10 @@ function pre_test() {
         exit 255
     fi
     systemctl show -p MainPID -p ActiveEnterTimestamp NetworkManager >"${TEST_DIR}/nm.before" 2>/dev/null
+    nm_show_rc=$?
+    # 空文件（或只有报错）会让第 5 条断言的 diff 变成"空 == 空"而恒真，先证明基线采到了。
+    test "${nm_show_rc}" -eq 0 && test -s "${TEST_DIR}/nm.before" && grep -q '^MainPID=' "${TEST_DIR}/nm.before"
+    CHECK_RESULT $? 0 0 "cannot record the NetworkManager baseline: rc=${nm_show_rc} content='$(cat "${TEST_DIR}/nm.before" 2>/dev/null)'"
     LOG_INFO "gateway=${GATEWAY} peer=${PEER}"
     LOG_INFO "End to prepare the test environment."
 }
@@ -99,8 +108,10 @@ function run_test() {
 
     # Expected result 5: NetworkManager state is unchanged, i.e. it did not restart.
     systemctl show -p MainPID -p ActiveEnterTimestamp NetworkManager >"${TEST_DIR}/nm.after" 2>/dev/null
-    diff -q "${TEST_DIR}/nm.before" "${TEST_DIR}/nm.after" >/dev/null
-    CHECK_RESULT $? 0 0 "NetworkManager restarted during the test: $(diff -u "${TEST_DIR}/nm.before" "${TEST_DIR}/nm.after")"
+    nm_after_rc=$?
+    test "${nm_after_rc}" -eq 0 && test -s "${TEST_DIR}/nm.after" &&
+        diff -q "${TEST_DIR}/nm.before" "${TEST_DIR}/nm.after" >/dev/null
+    CHECK_RESULT $? 0 0 "NetworkManager state could not be compared (rc=${nm_after_rc}), or it restarted during the test: $(diff -u "${TEST_DIR}/nm.before" "${TEST_DIR}/nm.after" 2>&1)"
 
     # Expected result 6: namespace/veth are gone, the default route exists and the gateway is reachable.
     ip netns del "${NS}"
