@@ -26,7 +26,20 @@ function build_env() {
         echo "BMC_IP not configurable in this environment, Skipping test."
         exit 255
     fi
-    DNF_INSTALL "ipmitool OpenIPMI net-tools"
+    DNF_INSTALL "ipmitool OpenIPMI"
+    # ifconfig is used for the virtual address below. openRuyi ships it in
+    # inetutils, not in net-tools, so assert it here and fail the case instead
+    # of installing a package that does not exist or letting the setup silently
+    # do nothing. Nothing is installed for it on purpose.
+    ifconfig_path=$(command -v ifconfig)
+    inetutils_rpmq=$(rpm -q inetutils)
+    LOG_INFO "command -v ifconfig: '${ifconfig_path}'"
+    LOG_INFO "rpm -q inetutils: ${inetutils_rpmq}"
+    if [ -z "${ifconfig_path}" ]; then
+        LOG_ERROR "ifconfig not found; the ipmi virtual NIC setup cannot run"
+        ((exec_result++))
+        LOG_ERROR "${BASH_SOURCE[0]} line ${LINENO}"
+    fi
     test_ip=$(echo "$NODE2_BMC_IP" | sed 's/\.[^.]*$//')
     ifconfig "${NODE1_NIC}":1 "${test_ip}".200/24 broadcast 255.255.255.0 up
     modprobe ipmi_watchdog

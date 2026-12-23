@@ -98,14 +98,37 @@ EOF
     dnf remove tree --setopt=reposdir=/etc/yum.repos.d/ -y | grep "Removed"
     CHECK_RESULT $? 0 0 "Failed to specify the specific repo repository to uninstall the RPM pkg"
     SLEEP_WAIT 5
-    # 判断软件包是否已安装，若已安装先卸载
-    if rpm -q net-tools &> /dev/null; then
-      dnf remove -y net-tools
+    # net-tools does not exist in openRuyi, so the package is picked at run
+    # time: the candidates are fixed here and each one is verified with
+    # repoquery first. When none of them is visible the case fails with the raw
+    # repoquery output; a missing package is never a pass.
+    candidate_pkgs="bzip2 tree cronie zip unzip which"
+    pkg_name=""
+    for candidate in ${candidate_pkgs}; do
+        repoquery_out=$(dnf -q repoquery --available "${candidate}" 2>&1)
+        repoquery_rc=$?
+        LOG_INFO "dnf -q repoquery --available ${candidate} (rc=${repoquery_rc}): ${repoquery_out}"
+        if [ "${repoquery_rc}" -eq 0 ] && [ -n "${repoquery_out}" ]; then
+            pkg_name=${candidate}
+            break
+        fi
+    done
+    [ -n "${pkg_name}" ]
+    CHECK_RESULT $? 0 0 "none of '${candidate_pkgs}' is available in the enabled dnf repositories"
+    if [ -n "${pkg_name}" ]; then
+        # Start from the not-installed state, otherwise install reports
+        # "Nothing to do" and the grep below could not tell a real install
+        # from a no-op.
+        if rpm -q "${pkg_name}" &> /dev/null; then
+            dnf remove -y "${pkg_name}" >/dev/null 2>&1
+        fi
+        rpm -q "${pkg_name}" &>/dev/null
+        CHECK_RESULT $? 1 0 "candidate ${pkg_name} is still installed after dnf remove -y; the install check below would not run a transaction"
+        dnf install "${pkg_name}" --repo="everything" -y | grep "Installed"
+        CHECK_RESULT $? 0 0 "Failed to specify the specific repo repository to install the RPM pkg"
+        dnf autoremove "${pkg_name}" -y | grep "Removed"
+        CHECK_RESULT $? 0 0 "Failed to automatically removes pkgs installed because of dependencies the RPM pkg"
     fi
-    dnf install net-tools --repo="everything" -y | grep "Installed"
-    CHECK_RESULT $? 0 0 "Failed to specify the specific repo repository to install the RPM pkg"
-    dnf autoremove net-tools -y | grep "Removed"
-    CHECK_RESULT $? 0 0 "Failed to automatically removes pkgs installed because of dependencies the RPM pkg"
     pkg_name=$(dnf5 list --upgrades | grep "x86_64\|arch" | awk '{print $1}' | awk -F"." '{print $1}' | shuf -n1)
     if [ "$pkg_name"x == x ]; then
         echo "There are no upgradable pkgs"

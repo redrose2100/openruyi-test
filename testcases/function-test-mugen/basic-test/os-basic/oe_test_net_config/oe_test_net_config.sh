@@ -28,7 +28,21 @@ function config_params() {
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    DNF_INSTALL net-tools 2
+    # openRuyi has no net-tools package; ifconfig comes from inetutils
+    # (SPECS/inetutils/inetutils.spec). run_test drives ifconfig on node 2, so
+    # assert the tool there and fail the case when it is absent: a package name
+    # that does not exist must never turn this case into a pass. Nothing is
+    # installed here on purpose.
+    ifconfig_path=$(P_SSH_CMD --node 2 --cmd "command -v ifconfig")
+    ifconfig_rc=$?
+    inetutils_rpmq=$(P_SSH_CMD --node 2 --cmd "rpm -q inetutils")
+    LOG_INFO "node 2 command -v ifconfig (rc=${ifconfig_rc}): '${ifconfig_path}'"
+    LOG_INFO "node 2 rpm -q inetutils: ${inetutils_rpmq}"
+    if [ "${ifconfig_rc}" -ne 0 ] || [ -z "${ifconfig_path}" ]; then
+        LOG_ERROR "ifconfig not found on node 2; the virtual NIC checks cannot run"
+        ((exec_result++))
+        LOG_ERROR "${BASH_SOURCE[0]} line ${LINENO}"
+    fi
     LOG_INFO "End to prepare the test environment."
 }
 
@@ -48,7 +62,7 @@ function run_test() {
 
 function post_test() {
     LOG_INFO "Start to restore the test environment."
-    DNF_REMOVE "$@" 2
+    DNF_REMOVE "$@"
     LOG_INFO "End to restore the test environment."
 }
 

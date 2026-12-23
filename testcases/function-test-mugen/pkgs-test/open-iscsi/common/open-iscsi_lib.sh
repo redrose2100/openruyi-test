@@ -21,8 +21,20 @@ function TARGET_CONF() {
     unused_disk=$(echo "$unused_disk" | cut -d " " -f 1)
     test_disk=/dev/"$unused_disk"1
     LOCAL_MAC=$(cat /sys/class/net/"${NODE1_NIC}"/address)
+    # The old line was `dnf install targetcli net-tools -y;` inside this ';'
+    # chain: net-tools does not exist in openRuyi and the install rc was
+    # swallowed, so a failed install still looked green. Install targetcli on
+    # its own and assert its rc with the raw output.
+    targetcli_out=$(SSH_CMD "dnf install targetcli -y" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}" 2>&1)
+    targetcli_rc=$?
+    LOG_INFO "dnf install targetcli on node 2 (rc=${targetcli_rc}):"
+    printf '%s\n' "${targetcli_out}" | sed 's/^/    /'
+    CHECK_RESULT "${targetcli_rc}" 0 0 "Failed to install targetcli on node 2"
+    # The install rc alone cannot tell "Nothing to do" from a real install: the
+    # case needs the binary on node 2, not a successful dnf run.
+    SSH_CMD "command -v targetcli" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}" >/dev/null 2>&1
+    CHECK_RESULT $? 0 0 "targetcli not present on node 2 after dnf install"
     SSH_CMD "
-    dnf install targetcli net-tools -y;
     systemctl stop firewalld;
     systemctl start target;
     " "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
