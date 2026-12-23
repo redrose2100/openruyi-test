@@ -137,6 +137,137 @@ function restore_service() {
     return 0
 }
 
+# 挂载 / loop / cgroup 子目录快照：matrix 套件会临时改这三类系统状态，
+# pre_test 里快照、post_test 里只回收"快照之后新增"的条目，避免误动既有对象。
+# 只回收 /tmp 下的挂载与回环、以及调用方指定父目录下的 cgroup 子目录。
+SNAPSHOT_MOUNTS_FILE=""
+SNAPSHOT_LOOPS_FILE=""
+
+function snapshot_mounts() {
+    SNAPSHOT_MOUNTS_FILE=$(mktemp "${TMPDIR:-/tmp}/ftsnap_mounts.XXXXXX") || {
+        LOG_ERROR "snapshot_mounts: mktemp failed"
+        return 1
+    }
+    if ! findmnt -rno TARGET,SOURCE,FSTYPE >"${SNAPSHOT_MOUNTS_FILE}" 2>/dev/null; then
+        LOG_ERROR "snapshot_mounts: findmnt failed, cannot snapshot mount table"
+        return 1
+    fi
+    LOG_INFO "snapshot_mounts: $(wc -l <"${SNAPSHOT_MOUNTS_FILE}") entries"
+    return 0
+}
+
+function restore_mounts() {
+    local target source fstype entry rc=0
+    if [ -z "${SNAPSHOT_MOUNTS_FILE}" ] || [ ! -r "${SNAPSHOT_MOUNTS_FILE}" ]; then
+        LOG_WARN "restore_mounts: no snapshot, nothing restored"
+        return 0
+    fi
+    while read -r target source fstype; do
+        [ -n "${target}" ] || continue
+        case "${target}" in
+        /tmp/*) ;;
+        *) continue ;;
+        esac
+        entry="${target} ${source} ${fstype}"
+        grep -Fxq -- "${entry}" "${SNAPSHOT_MOUNTS_FILE}" && continue
+        if mountpoint -q "${target}" 2>/dev/null; then
+            umount -f "${target}" >/dev/null 2>&1 || umount -l "${target}" >/dev/null 2>&1
+            if mountpoint -q "${target}" 2>/dev/null; then
+                LOG_WARN "restore_mounts: ${target} is still mounted after umount"
+                rc=1
+            fi
+        fi
+    done < <(findmnt -rno TARGET,SOURCE,FSTYPE 2>/dev/null)
+    rm -f "${SNAPSHOT_MOUNTS_FILE}"
+    SNAPSHOT_MOUNTS_FILE=""
+    return "${rc}"
+}
+
+function snapshot_loops() {
+    SNAPSHOT_LOOPS_FILE=$(mktemp "${TMPDIR:-/tmp}/ftsnap_loops.XXXXXX") || {
+        LOG_ERROR "snapshot_loops: mktemp failed"
+        return 1
+    }
+    losetup -a >"${SNAPSHOT_LOOPS_FILE}" 2>/dev/null
+    LOG_INFO "snapshot_loops: $(wc -l <"${SNAPSHOT_LOOPS_FILE}") entries"
+    return 0
+}
+
+function restore_loops() {
+    local line dev backing rc=0
+    if [ -z "${SNAPSHOT_LOOPS_FILE}" ] || [ ! -r "${SNAPSHOT_LOOPS_FILE}" ]; then
+        LOG_WARN "restore_loops: no snapshot, nothing restored"
+        return 0
+    fi
+    while read -r line; do
+        dev=${line%%:*}
+        backing=${line#*\(}
+        backing=${backing%\)}
+        case "${backing}" in
+        /tmp/*) ;;
+        *) continue ;;
+        esac
+        grep -Fxq -- "${line}" "${SNAPSHOT_LOOPS_FILE}" && continue
+        if [ -b "${dev}" ]; then
+            losetup -d "${dev}" >/dev/null 2>&1
+            if [ -b "${dev}" ]; then
+                LOG_WARN "restore_loops: ${dev} (${backing}) is still attached"
+                rc=1
+            fi
+        fi
+    done < <(losetup -a 2>/dev/null)
+    rm -f "${SNAPSHOT_LOOPS_FILE}"
+    SNAPSHOT_LOOPS_FILE=""
+    return "${rc}"
+}
+
+SNAPSHOT_CGROUP_PARENT=""
+SNAPSHOT_CGROUP_CHILDREN=""
+
+# 快照 parent 下的一级子目录；post_test 里删掉新增的那些（递归，仅空目录可删）。
+function snapshot_cgroup_children() {
+    local parent=$1
+    SNAPSHOT_CGROUP_PARENT="${parent}"
+    if [ ! -d "${parent}" ]; then
+        LOG_WARN "snapshot_cgroup_children: ${parent} is not a directory"
+        SNAPSHOT_CGROUP_PARENT=""
+        return 1
+    fi
+    SNAPSHOT_CGROUP_CHILDREN=$(ls -1 "${parent}" 2>/dev/null | tr '\n' ' ')
+    LOG_INFO "snapshot_cgroup_children: ${parent} -> ${SNAPSHOT_CGROUP_CHILDREN:-<empty>}"
+    return 0
+}
+
+function _restore_cgroup_remove_tree() {
+    local path=$1 child
+    for child in "${path}"/*; do
+        [ -d "${child}" ] && _restore_cgroup_remove_tree "${child}"
+    done
+    rmdir "${path}" >/dev/null 2>&1
+    return 0
+}
+
+function restore_cgroup_children() {
+    local parent=${SNAPSHOT_CGROUP_PARENT} entry
+    if [ -z "${parent}" ] || [ ! -d "${parent}" ]; then
+        LOG_WARN "restore_cgroup_children: no valid parent snapshot, nothing restored"
+        return 0
+    fi
+    while read -r entry; do
+        [ -n "${entry}" ] || continue
+        case " ${SNAPSHOT_CGROUP_CHILDREN} " in
+        *" ${entry} "*) continue ;;
+        esac
+        _restore_cgroup_remove_tree "${parent}/${entry}"
+        if [ -d "${parent}/${entry}" ]; then
+            LOG_WARN "restore_cgroup_children: ${parent}/${entry} still exists (tasks may be attached)"
+        fi
+    done < <(ls -1 "${parent}" 2>/dev/null)
+    SNAPSHOT_CGROUP_PARENT=""
+    SNAPSHOT_CGROUP_CHILDREN=""
+    return 0
+}
+
 # 临时 unit 的统一清理：停止、禁用、删文件、daemon-reload，幂等。
 function remove_temp_unit() {
     local unit=$1

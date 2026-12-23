@@ -1,0 +1,151 @@
+{
+    "path": "$OET_PATH/testcases/function-test/matrix/fs",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_fs_01_ext4_mkfs"
+        },
+        {
+            "name": "test_fs_02_ext4_mount"
+        },
+        {
+            "name": "test_fs_03_ext4_remount_ro"
+        },
+        {
+            "name": "test_fs_04_ext4_ro_write_denied"
+        },
+        {
+            "name": "test_fs_05_ext4_disk_full"
+        },
+        {
+            "name": "test_fs_06_ext4_fsck"
+        },
+        {
+            "name": "test_fs_07_ext4_resize_offline"
+        },
+        {
+            "name": "test_fs_08_ext4_resize_online"
+        },
+        {
+            "name": "test_fs_09_ext4_quota_mount_option"
+        },
+        {
+            "name": "test_fs_10_ext4_badblocks"
+        },
+        {
+            "name": "test_fs_11_ext4_label_uuid"
+        },
+        {
+            "name": "test_fs_12_ext4_umount_remount"
+        },
+        {
+            "name": "test_fs_13_xfs_mkfs"
+        },
+        {
+            "name": "test_fs_14_xfs_mount"
+        },
+        {
+            "name": "test_fs_15_xfs_remount_ro"
+        },
+        {
+            "name": "test_fs_16_xfs_ro_write_denied"
+        },
+        {
+            "name": "test_fs_17_xfs_disk_full"
+        },
+        {
+            "name": "test_fs_18_xfs_fsck"
+        },
+        {
+            "name": "test_fs_19_xfs_resize_offline"
+        },
+        {
+            "name": "test_fs_20_xfs_resize_online"
+        },
+        {
+            "name": "test_fs_21_xfs_quota_mount_option"
+        },
+        {
+            "name": "test_fs_22_xfs_badblocks"
+        },
+        {
+            "name": "test_fs_23_xfs_label_uuid"
+        },
+        {
+            "name": "test_fs_24_xfs_umount_remount"
+        },
+        {
+            "name": "test_fs_25_btrfs_or_vfat_mkfs"
+        },
+        {
+            "name": "test_fs_26_btrfs_or_vfat_mount"
+        },
+        {
+            "name": "test_fs_27_btrfs_or_vfat_remount_ro"
+        },
+        {
+            "name": "test_fs_28_btrfs_or_vfat_ro_write_denied"
+        },
+        {
+            "name": "test_fs_29_btrfs_or_vfat_disk_full"
+        },
+        {
+            "name": "test_fs_30_btrfs_or_vfat_fsck"
+        },
+        {
+            "name": "test_fs_31_btrfs_or_vfat_resize_offline"
+        },
+        {
+            "name": "test_fs_32_btrfs_or_vfat_resize_online"
+        },
+        {
+            "name": "test_fs_33_btrfs_or_vfat_quota_mount_option"
+        },
+        {
+            "name": "test_fs_34_btrfs_or_vfat_badblocks"
+        },
+        {
+            "name": "test_fs_35_btrfs_or_vfat_label_uuid"
+        },
+        {
+            "name": "test_fs_36_btrfs_or_vfat_umount_remount"
+        },
+        {
+            "name": "test_fs_37_tmpfs_mkfs"
+        },
+        {
+            "name": "test_fs_38_tmpfs_mount"
+        },
+        {
+            "name": "test_fs_39_tmpfs_remount_ro"
+        },
+        {
+            "name": "test_fs_40_tmpfs_ro_write_denied"
+        },
+        {
+            "name": "test_fs_41_tmpfs_disk_full"
+        },
+        {
+            "name": "test_fs_42_tmpfs_fsck"
+        },
+        {
+            "name": "test_fs_43_tmpfs_resize_offline"
+        },
+        {
+            "name": "test_fs_44_tmpfs_resize_online"
+        },
+        {
+            "name": "test_fs_45_tmpfs_quota_mount_option"
+        },
+        {
+            "name": "test_fs_46_tmpfs_badblocks"
+        },
+        {
+            "name": "test_fs_47_tmpfs_label_uuid"
+        },
+        {
+            "name": "test_fs_48_tmpfs_umount_remount"
+        }
+    ]
+}

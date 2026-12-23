@@ -1,0 +1,43 @@
+{
+    "path": "$OET_PATH/testcases/function-test/matrix/quota",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_quota_01_ext4_set_limit"
+        },
+        {
+            "name": "test_quota_02_ext4_over_hard_write_fails"
+        },
+        {
+            "name": "test_quota_03_ext4_soft_limit_grace"
+        },
+        {
+            "name": "test_quota_04_ext4_report"
+        },
+        {
+            "name": "test_quota_05_xfs_set_limit"
+        },
+        {
+            "name": "test_quota_06_xfs_over_hard_write_fails"
+        },
+        {
+            "name": "test_quota_07_xfs_soft_limit_grace"
+        },
+        {
+            "name": "test_quota_08_xfs_report"
+        },
+        {
+            "name": "test_quota_09_tmpfs_unsupported_set_limit"
+        },
+        {
+            "name": "test_quota_10_tmpfs_unsupported_over_hard_write_fails"
+        },
+        {
+            "name": "test_quota_11_tmpfs_unsupported_soft_limit_grace"
+        },
+        {
+            "name": "test_quota_12_tmpfs_unsupported_report"
+        }
+    ]
+}

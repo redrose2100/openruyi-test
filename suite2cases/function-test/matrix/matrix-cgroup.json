@@ -1,0 +1,82 @@
+{
+    "path": "$OET_PATH/testcases/function-test/matrix/cgroup",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_cgroup_01_cpu_limit_effective"
+        },
+        {
+            "name": "test_cgroup_02_cpu_over_limit_handled"
+        },
+        {
+            "name": "test_cgroup_03_cpu_hierarchy_nested"
+        },
+        {
+            "name": "test_cgroup_04_cpu_systemd_unit_attribution"
+        },
+        {
+            "name": "test_cgroup_05_cpu_v1_legacy_unsupported"
+        },
+        {
+            "name": "test_cgroup_06_memory_limit_effective"
+        },
+        {
+            "name": "test_cgroup_07_memory_over_limit_handled"
+        },
+        {
+            "name": "test_cgroup_08_memory_hierarchy_nested"
+        },
+        {
+            "name": "test_cgroup_09_memory_systemd_unit_attribution"
+        },
+        {
+            "name": "test_cgroup_10_memory_v1_legacy_unsupported"
+        },
+        {
+            "name": "test_cgroup_11_io_limit_effective"
+        },
+        {
+            "name": "test_cgroup_12_io_over_limit_handled"
+        },
+        {
+            "name": "test_cgroup_13_io_hierarchy_nested"
+        },
+        {
+            "name": "test_cgroup_14_io_systemd_unit_attribution"
+        },
+        {
+            "name": "test_cgroup_15_io_v1_legacy_unsupported"
+        },
+        {
+            "name": "test_cgroup_16_pids_limit_effective"
+        },
+        {
+            "name": "test_cgroup_17_pids_over_limit_handled"
+        },
+        {
+            "name": "test_cgroup_18_pids_hierarchy_nested"
+        },
+        {
+            "name": "test_cgroup_19_pids_systemd_unit_attribution"
+        },
+        {
+            "name": "test_cgroup_20_pids_v1_legacy_unsupported"
+        },
+        {
+            "name": "test_cgroup_21_cpuset_limit_effective"
+        },
+        {
+            "name": "test_cgroup_22_cpuset_over_limit_handled"
+        },
+        {
+            "name": "test_cgroup_23_cpuset_hierarchy_nested"
+        },
+        {
+            "name": "test_cgroup_24_cpuset_systemd_unit_attribution"
+        },
+        {
+            "name": "test_cgroup_25_cpuset_v1_legacy_unsupported"
+        }
+    ]
+}

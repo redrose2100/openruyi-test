@@ -1,0 +1,103 @@
+{
+    "path": "$OET_PATH/testcases/function-test/matrix/signal",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_signal_01_term_default_action"
+        },
+        {
+            "name": "test_signal_02_term_trap_caught"
+        },
+        {
+            "name": "test_signal_03_term_child_no_inherit"
+        },
+        {
+            "name": "test_signal_04_term_uncatchable_class"
+        },
+        {
+            "name": "test_signal_05_int_default_action"
+        },
+        {
+            "name": "test_signal_06_int_trap_caught"
+        },
+        {
+            "name": "test_signal_07_int_child_no_inherit"
+        },
+        {
+            "name": "test_signal_08_int_uncatchable_class"
+        },
+        {
+            "name": "test_signal_09_hup_default_action"
+        },
+        {
+            "name": "test_signal_10_hup_trap_caught"
+        },
+        {
+            "name": "test_signal_11_hup_child_no_inherit"
+        },
+        {
+            "name": "test_signal_12_hup_uncatchable_class"
+        },
+        {
+            "name": "test_signal_13_quit_default_action"
+        },
+        {
+            "name": "test_signal_14_quit_trap_caught"
+        },
+        {
+            "name": "test_signal_15_quit_child_no_inherit"
+        },
+        {
+            "name": "test_signal_16_quit_uncatchable_class"
+        },
+        {
+            "name": "test_signal_17_kill_default_action"
+        },
+        {
+            "name": "test_signal_18_kill_trap_caught"
+        },
+        {
+            "name": "test_signal_19_kill_child_no_inherit"
+        },
+        {
+            "name": "test_signal_20_kill_uncatchable_class"
+        },
+        {
+            "name": "test_signal_21_usr1_default_action"
+        },
+        {
+            "name": "test_signal_22_usr1_trap_caught"
+        },
+        {
+            "name": "test_signal_23_usr1_child_no_inherit"
+        },
+        {
+            "name": "test_signal_24_usr1_uncatchable_class"
+        },
+        {
+            "name": "test_signal_25_usr2_default_action"
+        },
+        {
+            "name": "test_signal_26_usr2_trap_caught"
+        },
+        {
+            "name": "test_signal_27_usr2_child_no_inherit"
+        },
+        {
+            "name": "test_signal_28_usr2_uncatchable_class"
+        },
+        {
+            "name": "test_signal_29_stop_default_action"
+        },
+        {
+            "name": "test_signal_30_stop_trap_caught"
+        },
+        {
+            "name": "test_signal_31_stop_child_no_inherit"
+        },
+        {
+            "name": "test_signal_32_stop_uncatchable_class"
+        }
+    ]
+}
