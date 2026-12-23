@@ -1,0 +1,10 @@
+{
+    "path": "$OET_PATH/testcases/security-test/hardening/selinux",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_selinux_01_policy_available"
+        }
+    ]
+}

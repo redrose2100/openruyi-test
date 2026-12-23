@@ -26,6 +26,9 @@
         },
         {
             "name": "test_dataprotect_08_fstrim_status"
+        },
+        {
+            "name": "test_dataprotect_09_tpm2_tools"
         }
     ]
 }
