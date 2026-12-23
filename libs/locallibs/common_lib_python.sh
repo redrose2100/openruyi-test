@@ -319,8 +319,8 @@ function DNF_INSTALL() {
 
     # 安装调用返回 0 不代表包真的装上了：174 批实测 DNF_INSTALL 返回 0 后
     # rpm -q 仍报 "package ... is not installed"，用例随后 exit 255 被记为
-    # skipped。这里只做可见性复核：rc=0 且目标节点是本地节点时逐包 rpm -q，
-    # 缺失则打一行 LOG_ERROR。返回码保持原样，把“假成功”改成失败需要单独决策。
+    # skipped。这里做可见性复核：rc=0 且目标节点是本地节点时逐包 rpm -q，
+    # 缺失即判红。缺包已在 rc=0 路径判红；缺包本身在 rpm_manage 侧已改为 255。
     # 远端节点的包不在本机 rpmdb，不用本地 rpm -q 复核（否则必然误报）。
     eval "__dnf_location=\${NODE${node}_LOCALTION-}"
     if [ "$__dnf_location" != "local" ]; then
@@ -336,7 +336,7 @@ function DNF_INSTALL() {
                 LOG_INFO "$__dnf_pkg is provided by $__dnf_provider"
             else
                 LOG_ERROR "[DNF_INSTALL] $pkgs NOT installed after attempt (dnf rc=$__dnf_rc, package missing)"
-                break
+                exit 1
             fi
         done
     fi
