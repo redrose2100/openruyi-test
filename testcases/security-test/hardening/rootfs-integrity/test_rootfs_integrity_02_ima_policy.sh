@@ -56,12 +56,29 @@ function run_test() {
         evmctl_version=$(timeout 20 evmctl --version 2>&1 | head -n 1)
         LOG_INFO "evmctl: ${evmctl_path} ${evmctl_version}"
     else
-        LOG_ERROR "前置缺失: evmctl 不可用 (期望 ima-evm-utils 提供, 实测 command -v evmctl 为空); rpm -q --whatprovides evmctl: $(timeout 30 rpm -q --whatprovides evmctl 2>&1 | tr '\n' '|'); dnf list --available ima-evm-utils: $(timeout 60 dnf list --available ima-evm-utils 2>&1 | tail -n 5 | tr '\n' '|')"
+        LOG_ERROR "前置缺失: evmctl 不可用 (期望 ima-evm-utils 提供, 实测 command -v evmctl 为空); rpm -q --whatprovides evmctl 原文: $(timeout 30 rpm -q --whatprovides evmctl 2>&1 | tr '\n' '|'); dnf list --available ima-evm-utils 原文: $(timeout 60 dnf list --available ima-evm-utils 2>&1 | tr '\n' '|')"
     fi
 
     etc_policy="/etc/ima/ima-policy"
     sys_policy="/sys/kernel/security/ima/policy"
-    etc_state=$([ -e "${etc_policy}" ] && echo present || echo absent)
+    # "文件存在" 不等于 "取到策略值"：存在但读不出来按 unreadable 判红，
+    # 读出来才记字节数，字节数原样进日志。
+    etc_state="absent"
+    etc_policy_bytes=0
+    etc_read_rc=1
+    if [ -e "${etc_policy}" ]; then
+        timeout 10 cat "${etc_policy}" >"${TEST_DIR}/etc_policy.txt" 2>"${TEST_DIR}/etc_policy.err"
+        etc_read_rc=$?
+        if [ "${etc_read_rc}" -eq 0 ]; then
+            etc_state="present"
+        else
+            etc_state="unreadable"
+        fi
+        etc_policy_bytes=$(timeout 10 stat -c '%s' "${TEST_DIR}/etc_policy.txt" 2>/dev/null)
+        case "${etc_policy_bytes}" in
+            '' | *[!0-9]*) etc_policy_bytes=0 ;;
+        esac
+    fi
     sys_state="absent"
     sys_policy_bytes=0
     if [ -e "${sys_policy}" ]; then
@@ -83,19 +100,23 @@ function run_test() {
         measure_lines=$(timeout 20 wc -l < /sys/kernel/security/ima/ascii_runtime_measurements 2>/dev/null | tr -d '[:space:]')
     fi
     securityfs=$(timeout 10 mount 2>/dev/null | grep -c 'securityfs')
-    LOG_INFO "IMA 策略面: ${etc_policy}=${etc_state}; ${sys_policy}=${sys_state} (${sys_policy_bytes} 字节); measurements 行数=${measure_lines}; securityfs 挂载数=${securityfs}"
-    LOG_INFO "sys_policy 内容: $(tr '\n' '|' <"${TEST_DIR}/sys_policy.txt" 2>/dev/null | head -c 500)"
+    LOG_INFO "IMA 策略面: ${etc_policy}=${etc_state} (${etc_policy_bytes} 字节, cat rc=${etc_read_rc}); ${sys_policy}=${sys_state} (${sys_policy_bytes} 字节); measurements 行数=${measure_lines}; securityfs 挂载数=${securityfs}"
+    # 读不到的文件不打印 "No such file" 噪声：head 按文件名读，缺失时静默。
+    LOG_INFO "etc_policy 内容: $(head -c 500 "${TEST_DIR}/etc_policy.txt" 2>/dev/null | tr '\n' '|')"
+    LOG_INFO "sys_policy 内容: $(head -c 500 "${TEST_DIR}/sys_policy.txt" 2>/dev/null | tr '\n' '|')"
 
     policy_ok=0
     if [ "${etc_state}" = "present" ] || { [ "${sys_state}" = "present" ] && [ "${sys_policy_bytes}" -gt 0 ]; }; then
         policy_ok=1
+    elif [ "${etc_state}" = "unreadable" ]; then
+        LOG_ERROR "取不到值: ${etc_policy} 存在但读取失败 (期望可读, 实测 cat rc=${etc_read_rc} stderr: $(head -c 300 "${TEST_DIR}/etc_policy.err" 2>/dev/null | tr '\n' '|')); ${sys_policy}=${sys_state} (${sys_policy_bytes} 字节)"
     else
         LOG_ERROR "IMA 测量策略缺失: 期望 ${etc_policy} 存在或 ${sys_policy} 可读且非空 (实测 etc=${etc_state} sys=${sys_state} bytes=${sys_policy_bytes}); /sys/kernel/security/ima 目录: $(timeout 10 ls -1 /sys/kernel/security/ima 2>&1 | tr '\n' '|' | head -c 400); securityfs 挂载数=${securityfs}"
     fi
 
     [ -n "${evmctl_path}" ] && [ "${policy_ok}" -eq 1 ]
     result=$?
-    CHECK_RESULT "${result}" 0 0 "object=IMA/EVM 工具与测量策略 expected evmctl 可用且 IMA 策略存在 actual evmctl='${evmctl_path}' version='${evmctl_version}' etc_policy=${etc_state} sys_policy=${sys_state}(${sys_policy_bytes}B) measurements=${measure_lines}" 1
+    CHECK_RESULT "${result}" 0 0 "object=IMA/EVM 工具与测量策略 expected evmctl 可用且 IMA 策略存在 actual evmctl='${evmctl_path}' version='${evmctl_version}' etc_policy=${etc_state}(${etc_policy_bytes}B) sys_policy=${sys_state}(${sys_policy_bytes}B) measurements=${measure_lines}" 1
 
     LOG_INFO "End to run test."
 }

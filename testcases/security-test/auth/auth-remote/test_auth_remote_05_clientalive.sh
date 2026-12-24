@@ -28,12 +28,15 @@ function pre_test() {
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}"
 
-    if ! timeout 30 rpm -q openssh-server >/dev/null 2>&1 && ! timeout 30 rpm -q --whatprovides openssh-server >/dev/null 2>&1; then
-        LOG_ERROR "前置校验失败: 镜像未装 openssh-server (期望 rpm -q openssh-server 成功, 实测: $(timeout 30 rpm -q openssh-server 2>&1 | tr '\n' ' '))"
-        exit 1
+    # 镜像是黑盒，可能不带 openssh-server：缺 sshd 先 DNF_INSTALL 补齐，
+    # 复核仍取不到才判红（前置缺失），并把 dnf 的可用包原文带出来。
+    install_rc=0
+    if ! command -v sshd >/dev/null 2>&1; then
+        (DNF_INSTALL "openssh-server") || install_rc=$?
+        LOG_WARN "sshd 缺失, 尝试 DNF_INSTALL \"openssh-server\" (rc=${install_rc})"
     fi
     if ! command -v sshd >/dev/null 2>&1; then
-        LOG_ERROR "前置校验失败: sshd 命令不存在 (期望 openssh-server 提供 sshd, 实测 command -v sshd 为空)"
+        LOG_ERROR "前置校验失败: sshd 命令不存在 (期望 openssh-server 提供 sshd, 实测 command -v sshd 为空, DNF_INSTALL openssh-server rc=${install_rc}); rpm -q openssh-server 原文: $(timeout 30 rpm -q openssh-server 2>&1 | tr '\n' ' '); dnf list --available openssh-server 原文: $(timeout 60 dnf list --available openssh-server 2>&1)"
         exit 1
     fi
 
