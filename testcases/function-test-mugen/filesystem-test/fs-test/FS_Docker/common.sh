@@ -1,6 +1,6 @@
 #!/usr/bin/bash
 
-# Copyright (c) 2025. Huawei Technologies Co.,Ltd.ALL rights reserved.
+# Copyright (c) 2026. Huawei Technologies Co.,Ltd.ALL rights reserved.
 # This program is licensed under Mulan PSL v2.
 # You can use it according to the terms and conditions of the Mulan PSL v2.
 #          http://license.coscl.org.cn/MulanPSL2
@@ -9,112 +9,115 @@
 # MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 # See the Mulan PSL v2 for more details.
 ####################################
-# @Desc    :   docker image download helpers for the FS_Docker suite
+# @Desc    :   build the docker image the FS_Docker cases run, from local files
 #####################################
 
-# Byte count the mirror currently serves for a known archive (0 when unknown).
-# Used in the failure log only, so "stopped early" and "finished but broken" differ.
-function __fs_docker_image_expect_bytes() {
-    case "$(basename "$1")" in
-        24.03_docker_image.tar.gz) echo 1204330377 ;;
-        openEuler-docker.x86_64.tar.xz) echo 115172656 ;;
-        openEuler-docker.aarch64.tar.xz) echo 109362496 ;;
-        *) echo 0 ;;
-    esac
-}
+# This suite runs one container per case. It used to download a finished image
+# first (1204330377 B of tar.gz for riscv64, 115 MB of tar.xz otherwise) from a
+# mirror. That made the suite depend on an external site, and on the lab network
+# the transfer stopped between 596 MB and 827 MB, so no case ever got a usable
+# image. The image is now assembled from files this machine already has and
+# imported by the local daemon, so the suite needs no network at all.
 
-# Smallest byte count a complete archive of this shape can have (0 = unknown shape).
-# Measured on 2026-12-17: the riscv64 tar.gz is 1204330377 B, the x86_64/aarch64
-# tar.xz builds are 115172656 B and 109362496 B, so one 500 MB floor cannot cover both.
-function __fs_docker_image_min_bytes() {
-    case "$(basename "$1")" in
-        *.xz) echo 52428800 ;;
-        *.gz) echo 524288000 ;;
-        *) echo 0 ;;
-    esac
-}
+LOCAL_IMAGE_REPO="openruyi-test"
+LOCAL_IMAGE_TAG="local"
+LOCAL_IMAGE="${LOCAL_IMAGE_REPO}:${LOCAL_IMAGE_TAG}"
+# Staging paths live next to each other so cleanup cannot miss one of them.
+LOCAL_IMAGE_DIR="/tmp/openruyi-test-local-rootfs"
+LOCAL_IMAGE_TAR="/tmp/openruyi-test-local.tar"
+# Repository name the cases grep for in `docker images`.
+TEST_IMAGE="${LOCAL_IMAGE_REPO}"
 
-# Verify one archive is present, large enough and a readable tar. Prints the reason
-# and returns 1 when it is not, so the caller decides between "reuse" and "fail".
-function __fs_docker_image_check() {
-    local file="$1"
-    local size
-    local min_size
-    local tar_err="${file}.tar.err"
-    local rc
+# Commands the cases run inside the container: /bin/bash as the entry command,
+# plus the core utilities they call with `docker exec`. /bin/sh travels with
+# /bin/bash because the cases also exec it explicitly.
+LOCAL_IMAGE_BINS="/bin/bash /bin/sh /bin/ls /bin/cat /bin/grep /bin/echo /bin/df /bin/sleep /bin/touch /bin/true /bin/mkdir /bin/cp /bin/rm"
 
-    if [ ! -f "${file}" ]; then
-        echo "file not found"
-        return 1
-    fi
-    size=$(stat -c %s "${file}")
-    min_size=$(__fs_docker_image_min_bytes "${file}")
-    if [ "${size}" -le "${min_size}" ]; then
-        echo "truncated: bytes=${size} expect_min=${min_size}"
-        return 1
-    fi
-    case "${file}" in
-        *.gz) tar -tzf "${file}" >/dev/null 2>"${tar_err}" ;;
-        *.xz) tar -tJf "${file}" >/dev/null 2>"${tar_err}" ;;
-        *) tar -tf "${file}" >/dev/null 2>"${tar_err}" ;;
-    esac
-    rc=$?
-    if [ ${rc} -ne 0 ]; then
-        echo "corrupt: bytes=${size} tar rc=${rc}: $(tr '\n' ' ' < "${tar_err}")"
-        rm -f "${tar_err}"
-        return 1
-    fi
-    rm -f "${tar_err}"
+# Copy one host file plus every shared object it is linked against, keeping the
+# absolute layout so the loader finds them inside the container as well.
+function __local_image_add_file() {
+    local rootfs="$1"
+    local path="$2"
+    local lib
+    local -a libs
+
+    cp -L --parents "${path}" "${rootfs}/" || return 1
+    mapfile -t libs < <(ldd "${path}" 2>/dev/null | awk '/=> \//{print $3} /^[[:space:]]*\//{print $1}')
+    for lib in "${libs[@]}"; do
+        [ -n "${lib}" ] || continue
+        cp -L --parents "${lib}" "${rootfs}/" || return 1
+    done
     return 0
 }
 
-# Fetch one docker image archive into the current directory and prove it is usable.
-# Usage: download_image <url>
-# Returns 0 on a complete download, 1 otherwise (a CHECK_RESULT failure is recorded).
-# An archive that arrives truncated or unreadable stops the case with exit 1 instead.
-#
-# The transfer is bounded: `timeout 300` is the hard wall-clock cap (the equivalent of
-# curl --max-time 300, which wget's own --timeout does not provide since it only bounds
-# one network operation), `--tries=2` is the equivalent of curl --retry 1, and wget has
-# no -f, so its exit code plus the artifact checks below are the failure path. A broken
-# or incomplete archive logs the downloader's stderr, the byte count and the reason,
-# then stops the case at once instead of leaving it to its time budget.
-# An archive already sitting in the working directory is reused once it passes the same
-# checks, which is the same path the case would use for ${image_name}.
-function download_image() {
-    local url="$1"
-    local image_file
-    local err_log
+# Stage a rootfs a container can boot from: the binaries above, their libraries,
+# the account files `ls`/`df` expect and the directories docker mounts into.
+function __local_image_build_rootfs() {
+    local rootfs="${LOCAL_IMAGE_DIR}"
+    local path
+
+    rm -rf "${rootfs}"
+    mkdir -p "${rootfs}/bin" "${rootfs}/etc" "${rootfs}/proc" "${rootfs}/root" "${rootfs}/tmp" || return 1
+    chmod 1777 "${rootfs}/tmp"
+    for path in ${LOCAL_IMAGE_BINS}; do
+        if [ ! -x "${path}" ]; then
+            LOG_ERROR "cannot build ${LOCAL_IMAGE}: ${path} is missing or not executable"
+            return 1
+        fi
+        if ! __local_image_add_file "${rootfs}" "${path}"; then
+            LOG_ERROR "cannot build ${LOCAL_IMAGE}: staging ${path} and its libraries failed"
+            return 1
+        fi
+    done
+    for path in /etc/passwd /etc/group; do
+        cp -L --parents "${path}" "${rootfs}/" || return 1
+    done
+    # A distribution image ships an interactive prompt that shows the working
+    # directory; bash otherwise falls back to `bash-5.1# `. The staged rootfs
+    # carries the same one-liner so an attached shell looks like the real one.
+    cat > "${rootfs}/root/.bashrc" <<'EOF'
+PS1='[\u@\h \w]\$ '
+EOF
+    return 0
+}
+
+# Make sure ${LOCAL_IMAGE} exists and can actually run the commands the cases
+# call. A host that cannot produce a working image has to fail here: letting the
+# case continue would report a docker error that has nothing to do with what the
+# case tests.
+function build_local_docker_image() {
     local rc
-    local size
-    local reason
 
-    image_file=$(basename "${url}")
-    err_log="${image_file}.download.err"
-
-    if __fs_docker_image_check "${image_file}" >/dev/null; then
-        LOG_INFO "reuse existing docker image: ${image_file} ($(stat -c %s "${image_file}") bytes)"
-        return 0
-    fi
-
-    LOG_INFO "downloading ${url} (hard cap 300s, --timeout=300, --tries=2)"
-    timeout 300 wget --timeout=300 --tries=2 -O "${image_file}" "${url}" 2>"${err_log}"
-    rc=$?
-    size=$(stat -c %s "${image_file}" 2>/dev/null || echo 0)
-    if [ ${rc} -ne 0 ]; then
-        LOG_ERROR "docker image download failed: wget rc=${rc} bytes=${size} expect=$(__fs_docker_image_expect_bytes "${image_file}") url=${url}"
-        LOG_ERROR "wget stderr: $(cat "${err_log}")"
-        rm -f "${err_log}"
-        CHECK_RESULT 1 0 0 "image download timed out/failed: ${url} (rc=${rc})"
+    if ! command -v ldd >/dev/null 2>&1; then
+        LOG_ERROR "cannot build ${LOCAL_IMAGE}: ldd is missing, so the libraries of the staged binaries cannot be located"
         return 1
     fi
-    if ! reason=$(__fs_docker_image_check "${image_file}"); then
-        LOG_ERROR "docker image download failed: ${reason} bytes=${size} expect=$(__fs_docker_image_expect_bytes "${image_file}") url=${url}"
-        LOG_ERROR "wget stderr: $(cat "${err_log}")"
-        rm -f "${err_log}"
-        exit 1
+    if docker image inspect "${LOCAL_IMAGE}" >/dev/null 2>&1; then
+        LOG_INFO "reuse ${LOCAL_IMAGE} left behind by an earlier case"
+    else
+        __local_image_build_rootfs || return 1
+        if ! tar -C "${LOCAL_IMAGE_DIR}" -cf "${LOCAL_IMAGE_TAR}" .; then
+            LOG_ERROR "cannot build ${LOCAL_IMAGE}: packing ${LOCAL_IMAGE_DIR} failed"
+            return 1
+        fi
+        if ! docker import -c 'CMD ["/bin/sh"]' "${LOCAL_IMAGE_TAR}" "${LOCAL_IMAGE}" >/dev/null; then
+            LOG_ERROR "cannot build ${LOCAL_IMAGE}: docker import of ${LOCAL_IMAGE_TAR} failed"
+            return 1
+        fi
+        LOG_INFO "imported ${LOCAL_IMAGE} from $(stat -c %s "${LOCAL_IMAGE_TAR}") bytes of this machine's own files"
     fi
-    rm -f "${err_log}"
-    ls -l "${image_file}"
+    docker run --rm "${LOCAL_IMAGE}" /bin/bash -c 'ls / >/dev/null && df -iT >/dev/null && touch /tmp/local_image_ok' >/dev/null 2>&1
+    rc=$?
+    if [ "${rc}" -ne 0 ]; then
+        LOG_ERROR "${LOCAL_IMAGE} cannot run ls/df/touch inside a container (rc=${rc}); refusing to run the case on a broken image"
+        return 1
+    fi
     return 0
+}
+
+# The image is created in pre_test, so post_test has to take it away again:
+# a leftover image would hide a failed build in the next case.
+function cleanup_local_docker_image() {
+    docker rmi -f "${LOCAL_IMAGE}" >/dev/null 2>&1
+    rm -rf "${LOCAL_IMAGE_TAR}" "${LOCAL_IMAGE_DIR}"
 }

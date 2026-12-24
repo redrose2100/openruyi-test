@@ -23,18 +23,13 @@ source "${OET_PATH}/testcases/smoke-test-mugen/smoke-docker/common/prepare_docke
 function pre_test() {
     LOG_INFO "Start environment preparation."
     DNF_INSTALL "docker docker-cli"
-    start_docker_daemon || exit 1
-    if [[ "${NODE1_FRAME}" == "riscv64" ]]; then
+    pre_docker_env || exit 1
+    # Build on the image this host already has; pulling a base image from a
+    # registry would make the case depend on an external site.
     cat > Dockerfile << EOF
-FROM busybox:latest
+FROM ${Images_name}:${TEST_TAG}
 RUN touch test
 EOF
-    else
-    cat > Dockerfile << EOF
-FROM registry.cn-hangzhou.aliyuncs.com/acs/centos:latest
-RUN touch test
-EOF
-    fi
 
     LOG_INFO "End of environmental preparation!"
 
@@ -51,6 +46,7 @@ function run_test() {
 
 function post_test() {
     LOG_INFO "start environment cleanup."
+    clean_docker_env
     DNF_REMOVE "$@"
     rm -rf Dockerfile
     LOG_INFO "Finish environment cleanup!"

@@ -53,7 +53,7 @@ function run_test() {
 
 function post_test() {
     LOG_INFO "start environment cleanup."
-    docker rmi "$(docker images -q)"
+    clean_docker_env
     DNF_REMOVE "$@"
     rm -rf "${EXPORT_IMAGE_NAME}.tar"
     LOG_INFO "Finish environment cleanup."

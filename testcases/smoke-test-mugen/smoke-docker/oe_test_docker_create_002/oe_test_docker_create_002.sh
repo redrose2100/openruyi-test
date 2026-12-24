@@ -22,8 +22,9 @@ source "${OET_PATH}/testcases/smoke-test-mugen/smoke-docker/common/prepare_docke
 
 function pre_test() {
     LOG_INFO "Start environment preparation."
-    DNF_INSTALL "docker-cli"
+    DNF_INSTALL "docker-cli expect"
     pre_docker_env
+
     LOG_INFO "Environmental preparation is over."
 }
 

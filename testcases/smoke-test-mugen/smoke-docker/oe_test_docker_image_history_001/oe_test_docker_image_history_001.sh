@@ -23,11 +23,6 @@ function pre_test() {
     LOG_INFO "Start environment preparation."
     DNF_INSTALL "docker-cli"
     pre_docker_env
-    if [[ "${NODE1_FRAME}" == "riscv64" ]]; then
-        TEST_TAG=24.03
-    else
-        TEST_TAG=latest
-    fi
     LOG_INFO "Environmental preparation is over."
 }
 
@@ -58,7 +53,7 @@ function run_test() {
 
 function post_test() {
     LOG_INFO "start environment cleanup."
-    docker rmi "$(docker images -q)"
+    clean_docker_env
     DNF_REMOVE "$@"
     rm -rf "${EXPORT_IMAGE_NAME}.tar"
     LOG_INFO "Finish environment cleanup."

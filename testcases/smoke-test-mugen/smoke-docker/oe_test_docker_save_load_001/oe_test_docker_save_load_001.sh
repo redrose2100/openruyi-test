@@ -52,7 +52,7 @@ function run_test() {
 
 function post_test() {
     LOG_INFO "start environment cleanup."
-    rm -rf "{EXPORT_IMAGE_NAME}.tar"
+    rm -rf "${EXPORT_IMAGE_NAME}.tar"
     clean_docker_env
     DNF_REMOVE "$@"
     LOG_INFO "Finish environment cleanup."
