@@ -71,8 +71,18 @@ SPEC
     installed_name=$(rpm -q "${PKG_NAME}" 2>/dev/null)
     payload=$(cat "${PAYLOAD}" 2>/dev/null)
 
-    test "${install_rc}" -eq 0 && test "${installed_name}" = "${PKG_NAME}-1.0-1" && test "${payload}" = "smoke payload"
-    CHECK_RESULT $? 0 0 "本地 rpm 应构建成功并安装出 ${PAYLOAD}, 实际: build_rc=${build_rc} file='${rpm_file}' install_rc=${install_rc} installed='${installed_name}' payload='${payload}' build_tail='$(tail -n 3 "${TEST_DIR}/build.log" | tr '\n' '|')' install_log='$(cat "${TEST_DIR}/install.log")'"
+    # rpm -q 对 noarch 包输出 <name>-<ver>-<rel>.noarch，NEVRA 只比前缀
+    case "${installed_name}" in
+        "${PKG_NAME}-1.0-1"|"${PKG_NAME}-1.0-1."*) nevra_rc=0 ;;
+        *) nevra_rc=1 ;;
+    esac
+    case_rc=0
+    test "${build_rc}" -eq 0 || case_rc=1
+    test -n "${rpm_file}" || case_rc=1
+    test "${install_rc}" -eq 0 || case_rc=1
+    test "${payload}" = "smoke payload" || case_rc=1
+    test "${nevra_rc}" -eq 0 || case_rc=1
+    CHECK_RESULT "${case_rc}" 0 0 "本地 rpm 应构建成功并安装出 ${PAYLOAD}, 实际: build_rc=${build_rc} file='${rpm_file}' install_rc=${install_rc} installed='${installed_name}' nevra_rc=${nevra_rc} payload='${payload}' build_tail='$(tail -n 3 "${TEST_DIR}/build.log" | tr '\n' '|')' install_log='$(cat "${TEST_DIR}/install.log")'"
 
     LOG_INFO "End to run test."
 }
