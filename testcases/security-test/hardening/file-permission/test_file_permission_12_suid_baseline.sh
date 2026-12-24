@@ -44,7 +44,9 @@ function run_test() {
         exit 1
     fi
     distro_id="${ID}-${VERSION_ID}"
-    BASELINE="${OET_PATH}/testcases/security-test/file-permission/baseline/suid-${distro_id}.txt"
+    # 基线目录与用例脚本同级（8c93d6c3e 迁到 hardening/ 下），从脚本自身目录推导，
+    # 以后再搬目录不会退回"找不到基线 ⇒ 恒红"。
+    BASELINE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/baseline/suid-${distro_id}.txt"
     if [ ! -f "${BASELINE}" ]; then
         LOG_ERROR "no SUID baseline for distro ${distro_id}"
         exit 1
