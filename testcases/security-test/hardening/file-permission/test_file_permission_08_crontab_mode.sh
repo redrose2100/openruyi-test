@@ -44,8 +44,8 @@ function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     timeout 10 rm -rf "${TEST_DIR}"
     timeout 10 mkdir -p "${TEST_DIR}"
-    # DNF_INSTALL 在包不存在时以通道码 255 退出（= skipped）：子 shell 把 rc 留在这里，
-    # 由本用例判红，前置缺包不许变成跳过。
+    # DNF_INSTALL 失败时退出码随实现不同（python 变体 255 / shell 变体 1），
+    # 子 shell 把 rc 留在 install_rc 里，由本用例一律判红，绝不让"包/配置缺失"变成跳过。
     install_log="${TEST_DIR}/dnf-install.log"
     (DNF_INSTALL "${CRON_PACKAGES}") >"${install_log}" 2>&1
     install_rc=$?

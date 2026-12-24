@@ -76,7 +76,10 @@ function matrix_install_package() {
         return 0
     fi
     log=$(_matrix_tool_log_path "${pkg}")
-    # DNF_INSTALL 在失败路径里自己 exit 1，用子 shell 才能把 rc 与输出留在证据里。
+    # DNF_INSTALL 失败时退出码随实现不同（python 变体 255 / shell 变体 1），
+    # 用子 shell 才能把 rc 与输出留在证据里，随后由本函数判红。
+    # 注意：子 shell 里 __installed_pkgs 的改动不会回传，故依赖本函数装包的用例
+    #      不得在 post_test 里调用 DNF_REMOVE（包会留在机器上）。
     if [ "$(type -t DNF_INSTALL)" = "function" ]; then
         (DNF_INSTALL "${pkg}") >"${log}" 2>&1
         rc=$?
