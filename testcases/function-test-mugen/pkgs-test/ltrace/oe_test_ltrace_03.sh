@@ -41,9 +41,11 @@ function run_test() {
     CHECK_RESULT $? 0 0 "Failed to run command: ltrace -b"
     ltrace --no-signals bash sleep 1 2>&1 | grep -m 1 "SIGCHLD"
     CHECK_RESULT $? 0 0 "Failed to run command: ltrace --no-signals"
-    ltrace -Sn 5 bash ls 2>&1 | grep -m 1 "sysinfo"
+    # -S 输出系统调用（形如 fstatat@SYS(...)）；旧断言写死了 glibc 的 sysinfo，
+    # 在 riscv64 上 bash/ls 不会调用它，改为只验证系统调用输出存在。
+    ltrace -Sn 5 bash ls 2>&1 | grep -m 1 "@SYS"
     CHECK_RESULT $? 0 0 "Failed to run command: ltrace -n" 
-    ltrace -S --indent=5 bash ls 2>&1 | grep -m 1 "sysinfo"
+    ltrace -S --indent=5 bash ls 2>&1 | grep -m 1 "@SYS"
     CHECK_RESULT $? 0 0 "Failed to run command: ltrace --indent" 
     ltrace -F ./common/ltrace.conf ./tst 2>&1 | grep -m 1 "func_f_lib()"
     CHECK_RESULT $? 0 0 "Failed to run command: ltrace -F" 

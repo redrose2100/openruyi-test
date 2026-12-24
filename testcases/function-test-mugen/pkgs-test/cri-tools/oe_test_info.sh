@@ -42,11 +42,11 @@ function run_test() {
     CHECK_RESULT $? 0 0 "crictl info --quiet failed"
 
     # 测试 crictl info 命令的 --template 参数
-    crictl info --template "{{.config.runtimeHandlers}}"
+    crictl info --template "{{.runtimeHandlers}}"
     CHECK_RESULT $? 0 0 "crictl info --template failed"
 
     # 测试 crictl info 命令的 --output 和 --template 参数组合
-    crictl info --output go-template --template "{{.config.runtimeHandlers}}"
+    crictl info --output go-template --template "{{.runtimeHandlers}}"
     CHECK_RESULT $? 0 0 "crictl info --output go-template --template failed"
 
     LOG_INFO "End of the test."

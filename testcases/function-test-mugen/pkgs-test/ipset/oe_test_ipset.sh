@@ -22,6 +22,14 @@ source "../common/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL ipset
+    # ipset.service 的 ExecStart 是 `ipset -f /etc/ipset.conf restore`，但 ipset
+    # 包没有提供这个文件，服务因此以 exit-code 失败。这里补一个空配置（没有
+    # 任何 set 要恢复），用例结束后若为本轮创建则删除。
+    ipset_conf_created=false
+    if [ ! -f /etc/ipset.conf ]; then
+        touch /etc/ipset.conf
+        ipset_conf_created=true
+    fi
     LOG_INFO "End of environmental preparation!"
 }
 
@@ -43,6 +51,9 @@ function post_test() {
     sed -i 's\IPSET_SAVE_ON_RESTART=yes\IPSET_SAVE_ON_RESTART=no\g' /usr/lib/systemd/system/ipset.service
     systemctl daemon-reload
     systemctl reload ipset.service
+    if [ "${ipset_conf_created}" = "true" ]; then
+        rm -f /etc/ipset.conf
+    fi
     DNF_REMOVE "$@"
     LOG_INFO "Finish environment cleanup!"
 }

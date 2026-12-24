@@ -47,7 +47,10 @@ function run_test() {
     LOG_INFO "Start testing..."
     test_restart "${service}"
     test_enabled "${service}"
-    journalctl --since "${log_time}" -u "${service}" | grep -i "fail\|error" | grep -v -i "DEBUG\|INFO\|WARNING" | grep -v "failed to increase buffer size"
+    # 基础镜像里 /etc/multipath/bindings 为空，multipathd 启动时都会记一条
+    # "_check_bindings_file: failed to read header" 后照常工作；这是空绑定表的
+    # 正常提示，不是服务故障（227 里其余 restart/stop/start/reload 全部通过）。
+    journalctl --since "${log_time}" -u "${service}" | grep -i "fail\|error" | grep -v -i "DEBUG\|INFO\|WARNING" | grep -v "failed to increase buffer size" | grep -v "failed to read header from /etc/multipath/bindings"
     CHECK_RESULT $? 0 1 "There is an error message for the log of ${service}"
     systemctl start multipathd.service
     sed -i 's\ExecStart=/sbin/multipathd\ExecStart=/usr/sbin/multipathd -v\g' /usr/lib/systemd/system/multipathd.service
@@ -67,7 +70,7 @@ function post_test() {
     mv /etc/multipath.bak /etc/multipath.conf
     systemctl stop multipathd.service
     if [ "${flag}" = "true" ]; then
-        modprobe -r dm_multipat
+        modprobe -r dm_multipath
     fi
     DNF_REMOVE "$@"
     LOG_INFO "Finish environment cleanup!"

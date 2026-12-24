@@ -28,7 +28,9 @@ function pre_test() {
     # dnf-automatic 不是包名：它由 dnf5 交付（dnf5.spec:156 %{_bindir}/dnf-automatic、
     # :157 %{_unitdir}/dnf-automatic.service）。按不存在的包名安装会静默装不上，
     # 后续 systemctl start dnf-automatic.service 才报错，看不出是包名问题。
-    DNF_INSTALL "dnf5"
+    # dnf5-automatic.service 的启动依赖 dnf5 的 plugins 子包（dnf5-plugins），
+    # 只装 dnf5 时 start 直接 "control process exited with error code"。
+    DNF_INSTALL "dnf5 dnf5-plugins"
     rpm -q dnf5
     CHECK_RESULT $? 0 0 "dnf5 is not installed, dnf-automatic.service is missing"
     service=dnf-automatic.service

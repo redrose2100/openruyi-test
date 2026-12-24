@@ -37,9 +37,11 @@ function run_test() {
     ltrace --output=test_output.log ./tst
     test -f test_output.log
     CHECK_RESULT $? 0 0 "Failed to run command: ltrace --output"
-    ltrace -w 1 ./tst 2>&1 | grep "> tst"
+    # 栈帧行的格式是 " > ./tst(func+0x...)"（ltrace output.c:660），
+    # 旧断言 "> tst" 少了 "./" 前缀，永远匹配不上。
+    ltrace -w 1 ./tst 2>&1 | grep -E '> (\./)?tst'
     CHECK_RESULT $? 0 0 "Failed to run command: ltrace -w"
-    ltrace --where=1 ./tst 2>&1 | grep "> tst"
+    ltrace --where=1 ./tst 2>&1 | grep -E '> (\./)?tst'
     CHECK_RESULT $? 0 0 "Failed to run command: ltrace --where"
     ltrace -s 1 ls ./common 2>&1 | grep -m 1 "\"t\""
     CHECK_RESULT $? 0 0 "Failed to run command: ltrace -s"

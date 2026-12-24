@@ -23,10 +23,27 @@ function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL "krb5 hostname sssd-kcm"
     host_name=$(hostname)
-    sed -i "s\kdc = nfs-server.example.com\kdc = nfs.server.com\g" /etc/krb5.conf
-    sed -i "s\admin_server = nfs-server.example.com\admin_server = nfs.server.com\g" /etc/krb5.conf
+    # 只改 kdc/admin_server 不会设置 default_realm，kdb5_util 会报
+    # "Configuration file does not specify default realm"，后续 KDC 数据库、
+    # kadm5.acl 全都建不出来。这里写一份自洽的最小配置并在 post_test 还原。
+    cp -f /etc/krb5.conf /etc/krb5.conf.bak
+    cat >/etc/krb5.conf <<KRB5CONF
+[libdefaults]
+ default_realm = NFS.SERVER.COM
+ dns_lookup_realm = false
+ dns_lookup_kdc = false
+[realms]
+ NFS.SERVER.COM = {
+  kdc = nfs.server.com
+  admin_server = nfs.server.com
+ }
+[domain_realm]
+ .nfs.server.com = NFS.SERVER.COM
+ nfs.server.com = NFS.SERVER.COM
+KRB5CONF
     hostname nfs.server.com
     expect <<EOF
+        set timeout 30
         spawn kdb5_util create -s
         expect {
             "master key:" {
@@ -65,8 +82,9 @@ function post_test() {
     systemctl reload kadmind.service
     systemctl stop kadmind.service
     rm -rf /var/kerberos/krb5kdc/principal*
-    sed -i "s\kdc = nfs.server.com\kdc = nfs-server.example.com\g" /etc/krb5.conf
-    sed -i "s\admin_server = nfs.server.com\admin_server = nfs-server.example.com\g" /etc/krb5.conf
+    if [ -f /etc/krb5.conf.bak ]; then
+        mv -f /etc/krb5.conf.bak /etc/krb5.conf
+    fi
     hostname "${host_name}"
     systemctl stop sssd-kcm
     DNF_REMOVE

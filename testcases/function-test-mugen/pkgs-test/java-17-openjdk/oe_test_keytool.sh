@@ -44,6 +44,7 @@ function run_test() {
     # 创建密钥库文件
     # 方式一：创建时不使用-storepass参数设置密钥库的密码，因此需要提供密钥库的密码，首次会自动创建密码
     expect <<EOF
+        set timeout 180
         log_file log1
         spawn keytool -genkeypair -alias mykey -keyalg RSA -keysize 2048 -keystore mykeystore.jks
         expect "Enter keystore password:*" {send "123@Come\r"}
@@ -61,6 +62,7 @@ EOF
     CHECK_RESULT $? 0 0 "Failed to create mykeystore.jks keystore file."
     # 方式二：创建时使用-storepass参数设置密钥库的密码
     expect <<EOF
+        set timeout 180
         log_file log2
         spawn keytool -genkeypair -alias myalias -keyalg RSA -keystore mykeystore2.jks -storepass mypassword -validity 365
         expect ":*" {send "shan\r"}
@@ -78,6 +80,7 @@ EOF
     # 查看密钥库中的内容
     # 方式一：查看时不使用-storepass参数设置密钥库的密码，因此需要提供密钥库的密码
     expect <<EOF
+        set timeout 180
         log_file checklog
         spawn keytool -list -keystore mykeystore.jks
         expect "Enter keystore password:*" {send "123@Come\r"}
@@ -115,6 +118,7 @@ EOF
 
     # 更改密钥库的密码
     expect <<EOF
+        set timeout 180
         spawn keytool -storepasswd -keystore mykeystore.jks
         expect "Enter keystore password:*" {send "123@Come\r"}
         expect "New keystore password:*" {send "mypassword\r"}

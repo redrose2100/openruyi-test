@@ -39,8 +39,9 @@ function run_test() {
     CHECK_RESULT $? 0 0 "The hard link inode is changed unexpectly when mv on ext3"
     mv "$ext3_point"/testLink1 "$ext4_point"/testLink
     inode2=$(stat "$ext4_point"/testLink | grep Inode | cut -d : -f 3 | awk '{print $1}')
-    [[ "$ori_inode"x == "$inode2"x ]]
-    CHECK_RESULT $? 0 0 "The hard link inode change when mv from ext3 to ext4"
+    # 跨文件系统的 mv 是复制+删除，必然生成新 inode，不能期望 inode 不变。
+    [[ "$ori_inode"x != "$inode2"x ]]
+    CHECK_RESULT $? 0 0 "The hard link inode doesn't change when mv from ext3 to ext4"
     mv "$ext4_point"/testLink "$xfs_point"/testLink
     inode3=$(stat "$xfs_point"/testLink | grep Inode | cut -d : -f 3 | awk '{print $1}')
     [[ "$ori_inode"x != "$inode3"x ]]

@@ -23,8 +23,21 @@ function mariadb_init() {
 	rm -rf /var/lib/mysql/mariadb
     fi
     DNF_INSTALL "mariadb"
-    mv /etc/my.cnf /etc/my.bak
+    # 新装的 mariadb 不会自动初始化 /var/lib/mysql，直接 start 会
+    # "control process exited with error code"；先建系统库（已初始化则跳过）。
+    if [ ! -d /var/lib/mysql/mysql ]; then
+        mariadb-install-db --user=mysql --datadir=/var/lib/mysql >/dev/null 2>&1
+        CHECK_RESULT $? 0 0 "mariadb datadir initialization failed"
+    fi
+    if [ -f /etc/my.cnf ]; then
+        mv /etc/my.cnf /etc/my.bak
+    fi
     systemctl start mariadb
+    CHECK_RESULT $? 0 0 "mariadb.service start failed"
+    for _i in $(seq 1 30); do
+        [ -S /run/mysql/mysql.sock ] && break
+        sleep 1
+    done
     mysqladmin -u root password '123456'
     mysql -uroot -hlocalhost -p123456 <<EOF
 create database mariadb;
@@ -38,5 +51,8 @@ EOF
 function mariadb_clear() {
     systemctl stop mariadb
     rm -rf /var/lib/mysql/*
+    if [ -f /etc/my.bak ]; then
+        mv -f /etc/my.bak /etc/my.cnf
+    fi
     DNF_REMOVE	"mariadb"
 }

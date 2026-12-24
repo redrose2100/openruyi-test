@@ -21,7 +21,10 @@ source "${OET_PATH}/libs/locallibs/common_lib.sh"
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    DNF_INSTALL "texlive httpd"
+    # pdflatex 的格式文件由 texlive-texmf 的 %trigger 调 fmtutil-sys 生成；
+    # texlive 只 Recommends texlive-texmf，默认不会装上，缺了它 mktexfmt 报
+    # "total formats: 0"，pdflatex 找不到 pdflatex.fmt。
+    DNF_INSTALL "texlive texlive-texmf httpd"
     LOG_INFO "End to prepare the test environment."
 }
 

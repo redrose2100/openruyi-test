@@ -23,6 +23,13 @@ function pre_test() {
     USER_NAME='test_user'
     useradd $USER_NAME
     DNF_INSTALL "cronie cronie-anacron"
+    # 基础镜像不预启动 crond，用例却直接写 crontab 等任务执行，必然等不到结果；
+    # 另外 cronie 的 crontab 会在 $HOME/.cache/crontab 下写临时文件，基础镜像
+    # 没有 ~/.cache 时 crontab -r/-i 报 "mkdir: No such file or directory"。
+    systemctl start crond
+    CHECK_RESULT $? 0 0 "failed to start crond"
+    mkdir -p /root/.cache /home/"$USER_NAME"/.cache
+    chown -R "$USER_NAME":"$USER_NAME" /home/"$USER_NAME"/.cache
     echo "echo \"Hello World: \$(date)\" >> $(pwd)/rst.txt" > ./test.sh
     chmod 777 ./test.sh
     echo "echo \"\$(whoami): \$(date)\" >> ~/rst.txt" > /home/"$USER_NAME"/test.sh

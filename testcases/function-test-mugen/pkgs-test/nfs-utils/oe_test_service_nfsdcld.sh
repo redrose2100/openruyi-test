@@ -21,7 +21,9 @@ source "../common/common_lib.sh"
 
 function pre_test() {
     LOG_INFO "Start environmental preparation."
-    DNF_INSTALL "nfs-utils nfs-client"
+    # nfsdcld.service 的 Requires 是 proc-fs-nfsd.mount，该 unit 在
+    # nfs-kernel-server 子包里；只装 nfs-utils/nfs-client 时 start 直接报 unit not found。
+    DNF_INSTALL "nfs-utils nfs-client nfs-kernel-server"
     LOG_INFO "End of environmental preparation!"
 }
 

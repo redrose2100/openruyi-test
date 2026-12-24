@@ -26,8 +26,10 @@ function pre_test() {
     repo_path=/etc/yum.repos.d
     mkdir ${test_path} ${repo_path}/bak
     cd ${test_path}
-    # git 依赖 /usr/bin/perl 与 git-core-doc，下载列表必须包含它们，否则本地仓库无法解析
-    yum download git git-core git-core-doc perl perl-Error perl-Git perl-TermReadKey
+    # 本地仓库必须包含 git 的完整依赖闭包（git-core 需要 openssh-clients 等），
+    # 手工列举会漏；--resolve 一次取全，避免后续 --resolve 校验因缺依赖失败。
+    yum download --resolve git
+    CHECK_RESULT $? 0 0 "yum download --resolve git failed"
     mv /etc/yum.repos.d/*.repo ${repo_path}/bak
     LOG_INFO "End of environmental preparation!"
 }

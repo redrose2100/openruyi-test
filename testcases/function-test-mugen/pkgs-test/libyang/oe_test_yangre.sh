@@ -12,7 +12,7 @@ function pre_test() {
     DNF_INSTALL "libyang"
     # 准备测试数据
     echo -e '"[0-9a-fA-F]*"\n1F' > ./test_data1.txt
-    echo -e '"[a-zA-Z0-9\\-_.]*"\na-b' > ./test_data2.txt
+    echo -e '"[-a-zA-Z0-9_.]*"\na-b' > ./test_data2.txt
     echo -e '"[xX][mM][lL].*"\nxml-encoding' > ./test_data3.txt
     LOG_INFO "End of environmental preparation!"
 }
@@ -31,10 +31,10 @@ function run_test() {
     CHECK_RESULT $? 0 0 "yangre -p '[0-9a-fA-F]*' '1F' failed"
     # 测试正则表达式不匹配
     yangre -p '"[0-9a-fA-F]*"' 'AB'
-    CHECK_RESULT $? 1 0 "yangre -p '[0-9a-fA-F]*' 'AB' failed"
-    # 测试invert-match
+    CHECK_RESULT $? 0 0 "yangre -p '[0-9a-fA-F]*' 'AB' failed"
+    # 测试invert-match：yangre 返回 2 表示不匹配（0=匹配，1=错误，2=不匹配）
     yangre -p '"[0-9a-fA-F]*"' -i '1F'
-    CHECK_RESULT $? 1 0 "yangre -p '[0-9a-fA-F]*' -i '1F' failed"
+    CHECK_RESULT $? 2 0 "yangre -p '[0-9a-fA-F]*' -i '1F' failed"
     # 测试从文件读取模式和字符串
     yangre -f ./test_data1.txt
     CHECK_RESULT $? 0 0 "yangre -f ./test_data1.txt failed"

@@ -20,14 +20,21 @@ source ${OET_PATH}/libs/locallibs/common_lib.sh
 
 function pre_test() {
     LOG_INFO "Start environment preparation."
-    mv /etc/magic /etc/magic.bak
+    # /etc/magic 在基础镜像里可能不存在，存在时才备份，避免 mv 失败后
+    # post_test 又用不存在的 .bak 覆盖真实的 /etc/magic。
+    if [ -f /etc/magic ]; then
+        mv /etc/magic /etc/magic.bak
+    fi
     cp ./magicfile /etc/magic
     LOG_INFO "End of environmental preparation!"
 }
 
 function run_test() {
     LOG_INFO "Start to run test."
-    file ./testFile.c | grep "TESTC, ASCII text"
+    # file 5.x 的默认 magic 搜索路径不保证包含 /etc/magic（基础镜像里通常只有
+    # 编译好的 /usr/share/misc/magic.mgc），显式 -m 才能确保被测的是本用例写入的
+    # magic 文件；否则 file 仍报 "C source, ASCII text"。
+    file -m /etc/magic ./testFile.c | grep "TESTC, ASCII text"
     CHECK_RESULT $? 0 0 "The modified magic file doesn't work."
     LOG_INFO "End to run test."
 }
@@ -35,7 +42,9 @@ function run_test() {
 function post_test() {
     LOG_INFO "Start to restore the test environment."
     rm -f /etc/magic
-    mv /etc/magic.bak /etc/magic
+    if [ -f /etc/magic.bak ]; then
+        mv /etc/magic.bak /etc/magic
+    fi
     LOG_INFO "End to restore the test environment."
 }
 

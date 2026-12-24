@@ -11,8 +11,8 @@ function pre_test() {
     # 安装待测试的软件包
     DNF_INSTALL "libyang"
     # 准备测试数据等,如果要创建文件请使用"./你要创建的文件"直接把文件创建到当前目录下
-    echo "module test { namespace test; prefix test; }" > ./test.yang
-    echo "<test xmlns='test'>data</test>" > ./test.xml
+    echo "module test { namespace test; prefix test; container c { leaf l { type string; } } }" > ./test.yang
+    echo "<c xmlns='test'><l>x</l></c>" > ./test.xml
     LOG_INFO "End of environmental preparation!"
 }
 
@@ -65,20 +65,12 @@ function run_test() {
     yanglint -y ./test.yang -f xml ./test.yang ./test.xml
     CHECK_RESULT $? 0 0 "yanglint yanglib and format check failed"
 
-    yanglint --tree-help
-    CHECK_RESULT $? 0 0 "yanglint tree-help check failed"
-
-    yanglint --tree-print-groupings -f tree ./test.yang
-    CHECK_RESULT $? 0 0 "yanglint tree-print-groupings and format check failed"
-
-    yanglint --tree-print-uses -f tree ./test.yang
-    CHECK_RESULT $? 0 0 "yanglint tree-print-uses and format check failed"
-
-    yanglint --tree-no-leafref-target -f tree ./test.yang
-    CHECK_RESULT $? 0 0 "yanglint tree-no-leafref-target and format check failed"
-
-    yanglint --tree-path=/test -f tree ./test.yang
-    CHECK_RESULT $? 0 0 "yanglint tree-path and format check failed"
+    # libyang 6.x 的 yanglint 已移除 --tree-help/--tree-print-groupings/
+    # --tree-print-uses/--tree-no-leafref-target/--tree-path（6.4.13 对这些
+    # 一律回 "Invalid option"），树输出只剩 -f tree 与 --tree-line-length。
+    # 用带 container/leaf 的模块验证树输出真的打印了节点。
+    yanglint -f tree ./test.yang | grep -Eq -- '--rw c$|--rw l\?'
+    CHECK_RESULT $? 0 0 "yanglint tree output check failed"
 
     yanglint --tree-line-length=80 -f tree ./test.yang
     CHECK_RESULT $? 0 0 "yanglint tree-line-length and format check failed"

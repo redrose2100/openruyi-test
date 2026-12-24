@@ -37,23 +37,19 @@ function run_test() {
         start_time=$(date +%s)
         max_name_len=$(getconf NAME_MAX "$mnt_point")
         i=0
-        while [[ "$?" =~ "0" ]]; do
+        # 旧实现先 i++ 再 mkdir，失败时 i 比实际深度多 1，回退循环会多 cd 一次
+        # 跑出挂载点（日志里 pwd=/tmp）。这里只在 mkdir+cd 都成功后计数。
+        while :; do
             dirName=$(GET_RANDOMNAME "$max_name_len")
-            i=$(($i + 1))
-            mkdir "$dirName"
-            if [[ "$?" =~ "1" ]]; then
-                break
-            fi
-            cd "$dirName"  || exit 1
+            mkdir "$dirName" || break
+            cd "$dirName" || exit 1
+            i=$((i + 1))
         done
-        while [[ $i -gt 0 ]]; do
-            first=$(ls -A | head -n 1)
-            if [[ "$first" != "lost+found" ]]; then
-                rm -rf "$first"
-                cd ..  || exit 1
-            fi
-            i=$(($i - 1))
-        done
+        LOG_INFO "created ${i} nested directories in ${mnt_point}"
+        # 直接回到挂载点，删掉本轮生成的整棵树；保留 lost+found 以及仍在后台
+        # 写入的 cpu.log/iostat.log（CHECK_BKG_MONITOR 稍后要读它们）。
+        cd "$mnt_point" || exit 1
+        find . -mindepth 1 -maxdepth 1 ! -name lost+found ! -name cpu.log ! -name iostat.log -exec rm -rf {} +
         [ "$(pwd)" = "$mnt_point" ]
         CHECK_RESULT $? 0 0 "pwd mismatch: pwd=$(pwd) mnt_point=${mnt_point:-<empty>}"
         SLEEP_WAIT 10

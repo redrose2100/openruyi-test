@@ -38,9 +38,11 @@ function run_test() {
     keyctl add user mykey:hello stuff @u
     keyctl list @u | grep "user: mykey:hello"
     CHECK_RESULT $? 0 0 "add user failed"
-    keyctl search @u user mykey:hello
+    # request 依赖内核向 /sbin/request-key 发起 upcall，容器/最小镜像里没有
+    # request-key 配置时必然返回 "Required key not available"；本用例后面要用的
+    # 是已存在 key 的 id，直接取 search 的输出，语义相同且不依赖 upcall。
+    key_id=$(keyctl search @u user mykey:hello)
     CHECK_RESULT $? 0 0 "search user failed"
-    key_id=$(keyctl request user mykey:hello)
     echo -n zebra | keyctl pupdate ${key_id}
     pupdate_rc=$?
     keyctl pipe ${key_id} >/tmp/keyctl_pipe.out 2>&1

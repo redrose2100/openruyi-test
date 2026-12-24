@@ -25,12 +25,22 @@ function pre_test() {
     # 原脚本写 /etc/clamd.d/scan.conf，该文件在 openRuyi 不存在
     # （clamav.spec:164 只有 /etc/clamav/clamd.conf）。
     cp -f /etc/clamav/clamd.conf /etc/clamav/clamd.conf.bak
+    # clamav.sysusers 建的是 vscan 用户（clamav.spec:127），不存在 clamscan；
+    # 227 里 clamd 因 "Can't get information about user clamscan" 直接退出。
     echo "LogSyslog yes
 TCPSocket 3310
 TCPAddr ${NODE1_IPV4}
-User clamscan
+User vscan
 OnAccessIncludePath /home" >/etc/clamav/clamd.conf
-    /usr/sbin/clamd
+    # clamd 必须有签名库才能起来，否则 clamonacc 连不上 3310。
+    if ! compgen -G "/var/lib/clamav/main.*" >/dev/null && ! compgen -G "/var/lib/clamav/daily.*" >/dev/null; then
+        freshclam --quiet || LOG_WARN "freshclam failed to seed the signature database"
+    fi
+    systemctl start clamd.service
+    for _i in $(seq 1 30); do
+        (exec 3<>/dev/tcp/127.0.0.1/3310) 2>/dev/null && break
+        sleep 1
+    done
     LOG_INFO "End of environmental preparation!"
 }
 
@@ -44,7 +54,7 @@ function run_test() {
 function post_test() {
     LOG_INFO "start environment cleanup."
     systemctl stop clamonacc.service
-    pgrep -f clamd | xargs kill -9
+    systemctl stop clamd.service
     if [ -f /etc/clamav/clamd.conf.bak ]; then
         mv -f /etc/clamav/clamd.conf.bak /etc/clamav/clamd.conf
     fi

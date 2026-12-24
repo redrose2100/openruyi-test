@@ -21,7 +21,9 @@ source "${OET_PATH}"/libs/locallibs/common_lib.sh
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    DNF_INSTALL "beakerlib"
+    # beakerlib-lsb_release 读取 /etc/lsb-release 与 lsb_release 命令，二者由
+    # lsb-release 包提供；只装 beakerlib 时各子项输出都是 n/a，-a 直接返回 3。
+    DNF_INSTALL "beakerlib lsb-release"
     LOG_INFO "End to prepare the test environment."
 }
 

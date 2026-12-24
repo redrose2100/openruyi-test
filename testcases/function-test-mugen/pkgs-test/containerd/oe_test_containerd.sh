@@ -38,6 +38,15 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start to run test."
     nohup containerd &
+    # rm -rf /run/containerd 后 socket 要等 containerd 起完才出现；旧实现启动后
+    # 立刻 ctr pull，必然撞 "cannot access socket"。
+    for _i in $(seq 1 60); do
+        [ -S /run/containerd/containerd.sock ] && break
+        sleep 1
+    done
+    if [ ! -S /run/containerd/containerd.sock ]; then
+        LOG_ERROR "containerd socket /run/containerd/containerd.sock did not appear within 60s"
+    fi
     if [[ ${NODE1_FRAME} == "riscv64" ]]; then
         image_name=m.daocloud.io/docker.io/busybox
         image_tag=latest
@@ -48,7 +57,9 @@ function run_test() {
     ctr images pull ${image_name}:${image_tag}
     ctr images ls | grep 'docker.io'
     CHECK_RESULT $? 0 0 "Image removal failed"
-    ctr c create ${image_name}:${image_tag} nginx-container
+    # busybox 镜像默认的 sh 在没有 tty 时立刻退出，随后的 RUNNING 断言必失败；
+    # 显式给一个长时间运行的命令。
+    ctr c create ${image_name}:${image_tag} nginx-container -- sh -c "sleep 3600"
     ctr c ls | grep 'nginx-container'
     CHECK_RESULT $? 0 0 "Container creation failed"
     ctr t start -d nginx-container

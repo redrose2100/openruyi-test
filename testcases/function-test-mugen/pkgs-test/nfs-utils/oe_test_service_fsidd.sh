@@ -21,7 +21,9 @@ source "../common/common_lib.sh"
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    DNF_INSTALL "nfs-utils nfs-client"
+    # fsidd 与 fsidd.service 在 nfs-kernel-server 子包里（nfs-utils.spec:%files -n
+    # nfs-kernel-server），nfs-utils/nfs-client 不含该二进制，服务必然起不来。
+    DNF_INSTALL "nfs-utils nfs-client nfs-kernel-server"
     LOG_INFO "End to prepare the test environment."
 }
 

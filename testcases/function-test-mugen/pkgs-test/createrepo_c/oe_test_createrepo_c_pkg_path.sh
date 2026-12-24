@@ -22,7 +22,10 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 function pre_test() {
   LOG_INFO "Start environmental preparation."
   DNF_INSTALL "createrepo_c coreutils"
-  yum download httpd-help httpd tcpdump
+  # httpd-help 在 openRuyi 仓库里不存在（yum 报 No package available），
+  # 改为两个确实存在的包，-n/-x 的组合仍可覆盖多包选择。
+  yum download httpd tcpdump
+  CHECK_RESULT $? 0 0 "yum download httpd tcpdump failed"
   test -f /etc/yum.repos.d/local.repo && rm -rf /etc/yum.repos.d/local.repo
   test_path="/tmp"
   test -d "${test_path}"/pkg && rm -rf "${test_path}"/pkg
@@ -43,7 +46,7 @@ EOF
 function run_test() {
   LOG_INFO "Start to run test."
   CHECK_RESULT "$(yum --repo=local list --available |grep -E "$(uname -m)|noarch" |awk '{print $1}' |awk -F '.' '{print $1}' |sort |xargs)"  \
-  "httpd httpd-help tcpdump" 0 "createrepo all rpm fail"
+  "httpd tcpdump" 0 "createrepo all rpm fail"
 
   createrepo_c -x "*rpm" "${test_path}"/pkg
   CHECK_RESULT $? 0 0 "createrepo no rpm fail"
@@ -57,17 +60,17 @@ function run_test() {
   CHECK_RESULT "$(yum --repo=local list --available |grep -E "$(uname -m)|noarch" |awk '{print $1}' |awk -F '.' '{print $1}' |sort |xargs)"  \
   "tcpdump" 0 "createrepo only tcpdump rpm fail"
 
-  createrepo_c -n httpd-help* -n tcpdump* -x tcpdump* ./
-  CHECK_RESULT $? 0 0 "createrepo only httpd-help rpm fail"
+  createrepo_c -n httpd* -n tcpdump* -x tcpdump* ./
+  CHECK_RESULT $? 0 0 "createrepo only httpd rpm fail"
   yum clean all;sleep 3
   CHECK_RESULT "$(yum --repo=local list --available |grep -E "$(uname -m)|noarch" |awk '{print $1}' |awk -F '.' '{print $1}' |sort |xargs)"  \
-  "httpd-help" 0 "createrepo only httpd-help rpm fail"
+  "httpd" 0 "createrepo only httpd rpm fail"
 
   createrepo_c --update ./
   CHECK_RESULT $? 0 0 "createrepo update fail"
   yum clean all;sleep 3
   CHECK_RESULT "$(yum --repo=local list --available |grep -E "$(uname -m)|noarch" |awk '{print $1}' |awk -F '.' '{print $1}' |sort |xargs)"  \
-  "httpd httpd-help tcpdump" 0 "createrepo update fail"
+  "httpd tcpdump" 0 "createrepo update fail"
 
   basename -a "$(find ./ -name 'tcpdump*rpm')" > /tmp/list
   createrepo_c -i /tmp/list ./
@@ -80,7 +83,7 @@ function run_test() {
   CHECK_RESULT $? 0 0 "Output the paths to the pkgs fail"
   yum clean all;sleep 3
   CHECK_RESULT "$(yum --repo=local list --available |grep -E "$(uname -m)|noarch" |awk '{print $1}' |awk -F '.' '{print $1}' |sort |xargs)"  \
-  "httpd httpd-help tcpdump" 0 "Output the paths to the pkgs fail"
+  "httpd tcpdump" 0 "Output the paths to the pkgs fail"
   CHECK_RESULT "$(cat < /tmp/list |sort)" "$(find ./ -name '*rpm' -print0 |xargs -0 basename -a |sort)" 0 "Output the paths to the pkgs fail"
   LOG_INFO "End of the test."
 }

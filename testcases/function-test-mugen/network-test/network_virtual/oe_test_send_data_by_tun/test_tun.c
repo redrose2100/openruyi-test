@@ -64,9 +64,13 @@ int main()
         }
 
         printf("Read %d bytes from tun/tap device\n", nread);
-        int wFlag = fwrite("Read bytes from tun/tap device\n", 1, 50, fp);
-        rewind(fp);
-        fclose(fp);
+        /* 原实现每读一包就 fclose(fp)，下一轮 fwrite 作用在已关闭的 FILE* 上，
+         * glibc 直接 abort（double free or corruption），tun0 随之消失。
+         * 文件只需持续记录，flush 即可，不能关闭。 */
+        if (fwrite("Read bytes from tun/tap device\n", 1, 31, fp) != 31) {
+            perror("Writing tun log");
+        }
+        fflush(fp);
 
     }
     return 0;

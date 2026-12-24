@@ -44,19 +44,26 @@ function kwin_wayland() {
     "${KWIN_WAYLAND_BIN}" "$@" >"${outfile}" 2>&1 &
     pid=$!
 
-    # 参数解析是毫秒级的，最多观察 2s 足够区分“已接受”与“被拒绝”
-    while [ "${waited}" -lt 4 ]; do
+    # 参数解析本身是毫秒级，但首次启动要加载 Qt/驱动，慢机器上 2s 内还没走到
+    # 解析就可能被误判成“已接受”（227 里 --crashes 1/0 就是这样漏判的）。
+    # 观察窗口放宽到 10s，并在主动结束后也检查输出里的 Unknown option。
+    while [ "${waited}" -lt 20 ]; do
         kill -0 "${pid}" 2>/dev/null || break
         sleep 0.5
         waited=$((waited + 1))
     done
 
     if kill -0 "${pid}" 2>/dev/null; then
-        # 仍在运行：参数已被接受，合成器进入事件循环，主动结束它
         kill -TERM "${pid}" >/dev/null 2>&1
         sleep 0.5
         kill -9 "${pid}" >/dev/null 2>&1
         wait "${pid}" >/dev/null 2>&1
+        if grep -qE "Unknown option|unknown option|invalid option" "${outfile}" 2>/dev/null; then
+            LOG_ERROR "kwin_wayland '$*' rejected: $(grep -m 1 -E "Unknown option|unknown option|invalid option" "${outfile}")"
+            rm -f "${outfile}"
+            return 1
+        fi
+        # 仍在运行且没有报未知选项：参数被接受，合成器进入事件循环，主动结束它
         # 只回显前几行启动信息，避免刷屏
         sed -n '1,3p' "${outfile}" 2>/dev/null
         rm -f "${outfile}"

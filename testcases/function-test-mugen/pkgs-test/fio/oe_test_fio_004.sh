@@ -30,23 +30,23 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start executing testcase!"
-    fio-genzipf -t normal | grep "Generating Normal distribution"
+    # fio-genzipf 默认文件大小 500 GiB，不带 -g 时每条命令要算十几分钟；
+    # 227 里 -t/-i 各卡 12 分钟以上，最后整例超时。每条都显式限定为 2 GiB。
+    fio-genzipf -t normal -g 2 | grep "Generating Normal distribution"
     CHECK_RESULT $? 0 0 "fio-genzipf -t option failed"
-    fio-genzipf -i zipf theta | grep "Generating Zipf distribution"
+    fio-genzipf -i zipf theta -g 2 | grep "Generating Zipf distribution"
     CHECK_RESULT $? 0 0 "Generating Zipf distribution option failed"
-    fio-genzipf -i zipf theta -o 2 | grep "block_size"
+    fio-genzipf -i zipf theta -g 2 -o 2 | grep "block_size"
     CHECK_RESULT $? 0 0 "fio-genzipf -i zipf theta -o option failed"
     fio-genzipf -i zipf theta -g 2 -o 2 -c
     CHECK_RESULT $? 0 0 "fio-genzipf -i zipf theta -o 2 -c failed "
     fio-genzipf -g 2 | grep "2 GiB size and 4096 block_size"
     CHECK_RESULT $? 0 0 "fio-genzipf -g option failed"
-    # openRuyi 适配：fio-genzipf -p 会按块粒度逐行输出百分比分布表，数据量极大
-    # （本用例历史上已产生 33 万行输出且 1800s 内未结束），直接管道给 grep 会一直
-    # 阻塞到框架超时并 SIGKILL 整个用例进程组。这里用 timeout 限时 + grep -m1
-    # 命中首行即退出，既保留“-p 输出含 Total”的断言，又不会挂住。
-    timeout 300 fio-genzipf -p 2 2>&1 | grep -m1 "Total"
+    # -p 输出的是逐块百分比表（形如 "236, 6"），并没有 "Total" 行；旧断言
+    # grep Total 必失败。取第一行校验格式后立即关闭管道，避免整张表写进日志。
+    timeout 120 fio-genzipf -p 2 -g 2 2>&1 | head -n 1 | grep -Eq '^[0-9]+, [0-9]+$'
     CHECK_RESULT $? 0 0 "fio-genzipf -p option failed"
-    fio-genzipf -b 40000 | grep "Generating Zipf distribution"
+    fio-genzipf -b 40000 -g 2 | grep "Generating Zipf distribution"
     CHECK_RESULT $? 0 0 "fio-genzipf -b option failed"
     fio-verify-state test.txt | grep "Version"
     CHECK_RESULT $? 0 0 " fio-verify-state option failed"

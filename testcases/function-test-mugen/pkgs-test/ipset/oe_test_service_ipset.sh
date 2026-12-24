@@ -22,6 +22,12 @@ source "../common/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL "ipset"
+    # 同上：单元读取 /etc/ipset.conf，包未提供该文件，缺文件时服务必失败。
+    ipset_conf_created=false
+    if [ ! -f /etc/ipset.conf ]; then
+        touch /etc/ipset.conf
+        ipset_conf_created=true
+    fi
     LOG_INFO "End of environmental preparation!"
 }
 
@@ -34,6 +40,9 @@ function run_test() {
 
 function post_test() {
     LOG_INFO "start environment cleanup."
+    if [ "${ipset_conf_created}" = "true" ]; then
+        rm -f /etc/ipset.conf
+    fi
     DNF_REMOVE "$@"
     LOG_INFO "Finish environment cleanup!"
 }

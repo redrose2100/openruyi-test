@@ -76,8 +76,23 @@ function ntfsclone_assert() {
         test -s "${image}"
         CHECK_RESULT $? 0 0 "${label}: image ${image} is missing or empty"
     fi
-    ntfsclone --info "${info_target}" >"${dump}.info" 2>&1
-    info_rc=$?
+    # ntfsclone 没有 --info 选项（2026.9.28 的 --help 只有 -o/-O/-s/-r/-m/-n 等），
+    # 用它读结果必然 rc=1。镜像文件用 --restore-image --no-action 校验，
+    # 设备/分区用 ntfsinfo 读卷信息。
+    if [ -b "${info_target}" ]; then
+        ntfsinfo "${info_target}" >"${dump}.info" 2>&1
+        info_rc=$?
+    else
+        # 文件目标可能是 --save-image 的特殊镜像，也可能是普通 raw 克隆；
+        # 前者用 --restore-image --no-action 校验，后者 ntfsinfo 能直接读，
+        # 两者任一成功即证明产物可读。
+        ntfsclone --restore-image --no-action "${info_target}" >"${dump}.info" 2>&1
+        info_rc=$?
+        if [ "${info_rc}" -ne 0 ]; then
+            ntfsinfo "${info_target}" >"${dump}.info" 2>&1
+            info_rc=$?
+        fi
+    fi
     if [ "${info_rc}" -ne 0 ]; then
         tail -c 20000 "${dump}.info"
     fi

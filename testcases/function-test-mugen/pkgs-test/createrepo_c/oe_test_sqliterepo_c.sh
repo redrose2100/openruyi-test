@@ -99,6 +99,9 @@ function run_test() {
   ls -l "${test_path}"/pkg/repodata/*sqlite.xz
   CHECK_RESULT $? 0 0 "default sqlite format check fail"
 
+  # 上一轮 createrepo/sqliterepo 可能残留 .repodata 临时目录，工具会以
+  # "Temporary repodata directory ... already exists" 直接失败；重建前先清掉。
+  rm -rf "${test_path}"/pkg/.repodata
   sqliterepo_c "${test_path}"/pkg --xz --force
   CHECK_RESULT $? 0 0 "create database xz format fail"
   grep sqlite.bz2 "${test_path}"/pkg/repodata/repomd.xml

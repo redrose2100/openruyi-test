@@ -395,6 +395,17 @@ LINES
 case_run
 
 case_entry <<'ENTRY'
+setting up serving from embedded etcd failed.
+ENTRY
+case_suppress <<'LINES'
+Dec 23 23:20:31 openruyi-7a8e-156a etcd[1924]: {"level":"error","ts":"2026-12-23T23:20:31.225370+0800","caller":"embed/etcd.go:908","msg":"setting up serving from embedded etcd failed.","error":"http: Server closed"}
+LINES
+case_keep <<'LINES'
+Dec 23 23:20:31 openruyi-7a8e-156a etcd[1924]: {"level":"error","ts":"2026-12-23T23:20:31.225370+0800","caller":"embed/etcd.go:908","msg":"failed to start etcd.","error":"http: Server closed"}
+LINES
+case_run
+
+case_entry <<'ENTRY'
 Dependency failed for
 ENTRY
 case_suppress <<'LINES'

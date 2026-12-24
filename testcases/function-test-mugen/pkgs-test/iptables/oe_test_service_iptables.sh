@@ -22,7 +22,9 @@ source "../common/common_lib.sh"
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    DNF_INSTALL iptables
+    # iptables.service/iptables.init 在 iptables-services 子包里（iptables.spec:96），
+    # 单独装 iptables 只会得到 iptables-nft，没有该 unit。
+    DNF_INSTALL "iptables iptables-services"
     LOG_INFO "End to prepare the test environment."
 }
 

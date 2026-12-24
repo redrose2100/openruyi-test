@@ -30,11 +30,20 @@ function pre_test() {
 }
 EOF
 
+    # 使用 host 网络（NamespaceMode=NODE=2），不依赖 /etc/cni/net.d 的 CNI 配置；
+    # 旧配置用默认 POD 网络，runp 直接报 "cni plugin not initialized"。
     cat <<EOF > ./pod-config.json
 {
   "metadata": {
     "name": "test-pod",
     "namespace": "default"
+  },
+  "linux": {
+    "security_context": {
+      "namespace_options": {
+        "network": 2
+      }
+    }
   }
 }
 EOF
