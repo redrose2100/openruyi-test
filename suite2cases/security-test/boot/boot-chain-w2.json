@@ -1,0 +1,70 @@
+{
+    "path": "$OET_PATH/testcases/security-test/boot/boot-chain-w2",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_boot_chain_w2_01_cmdline_audit"
+        },
+        {
+            "name": "test_boot_chain_w2_02_strict_rwx"
+        },
+        {
+            "name": "test_boot_chain_w2_03_module_sig_policy"
+        },
+        {
+            "name": "test_boot_chain_w2_04_module_sig_hash"
+        },
+        {
+            "name": "test_boot_chain_w2_05_randomize_base"
+        },
+        {
+            "name": "test_boot_chain_w2_06_init_on_alloc_free"
+        },
+        {
+            "name": "test_boot_chain_w2_07_slab_hardening"
+        },
+        {
+            "name": "test_boot_chain_w2_08_hardened_usercopy"
+        },
+        {
+            "name": "test_boot_chain_w2_09_stack_protection"
+        },
+        {
+            "name": "test_boot_chain_w2_10_dmesg_restrict"
+        },
+        {
+            "name": "test_boot_chain_w2_11_loaded_modules_signed"
+        },
+        {
+            "name": "test_boot_chain_w2_12_taint_clean"
+        },
+        {
+            "name": "test_boot_chain_w2_13_unused_fs_modules"
+        },
+        {
+            "name": "test_boot_chain_w2_14_unused_net_modules"
+        },
+        {
+            "name": "test_boot_chain_w2_15_ima_config"
+        },
+        {
+            "name": "test_boot_chain_w2_16_ima_measurements"
+        },
+        {
+            "name": "test_boot_chain_w2_17_ima_policy"
+        },
+        {
+            "name": "test_boot_chain_w2_18_boot_file_permissions"
+        },
+        {
+            "name": "test_boot_chain_w2_19_sysrq_restricted"
+        },
+        {
+            "name": "test_boot_chain_w2_20_panic_on_oops"
+        },
+        {
+            "name": "test_boot_chain_w2_21_unprivileged_userns"
+        }
+    ]
+}

@@ -1,0 +1,70 @@
+{
+    "path": "$OET_PATH/testcases/security-test/audit/log-tamper-w2",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_log_tamper_w2_01_config_permissions"
+        },
+        {
+            "name": "test_log_tamper_w2_02_journal_dir_permissions"
+        },
+        {
+            "name": "test_log_tamper_w2_03_journal_file_permissions"
+        },
+        {
+            "name": "test_log_tamper_w2_04_journal_compress"
+        },
+        {
+            "name": "test_log_tamper_w2_05_journal_persistence"
+        },
+        {
+            "name": "test_log_tamper_w2_06_audit_log_permissions"
+        },
+        {
+            "name": "test_log_tamper_w2_07_auditd_conf_permissions"
+        },
+        {
+            "name": "test_log_tamper_w2_08_audit_log_rotation"
+        },
+        {
+            "name": "test_log_tamper_w2_09_audit_disk_actions"
+        },
+        {
+            "name": "test_log_tamper_w2_10_audit_rule_files"
+        },
+        {
+            "name": "test_log_tamper_w2_11_runtime_audit_rules"
+        },
+        {
+            "name": "test_log_tamper_w2_12_audit_failure_mode"
+        },
+        {
+            "name": "test_log_tamper_w2_13_watch_identity"
+        },
+        {
+            "name": "test_log_tamper_w2_14_watch_privilege"
+        },
+        {
+            "name": "test_log_tamper_w2_15_audit_backlog"
+        },
+        {
+            "name": "test_log_tamper_w2_16_auditd_enabled"
+        },
+        {
+            "name": "test_log_tamper_w2_17_rsyslog_conf_permissions"
+        },
+        {
+            "name": "test_log_tamper_w2_18_rsyslog_spool"
+        },
+        {
+            "name": "test_log_tamper_w2_19_login_log_permissions"
+        },
+        {
+            "name": "test_log_tamper_w2_20_remote_tls_shipping"
+        },
+        {
+            "name": "test_log_tamper_w2_21_no_plaintext_listener"
+        }
+    ]
+}

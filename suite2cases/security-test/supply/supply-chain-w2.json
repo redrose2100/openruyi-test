@@ -1,0 +1,70 @@
+{
+    "path": "$OET_PATH/testcases/security-test/supply/supply-chain-w2",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_supply_chain_w2_01_repo_transport_tls"
+        },
+        {
+            "name": "test_supply_chain_w2_02_repo_file_permissions"
+        },
+        {
+            "name": "test_supply_chain_w2_03_key_file_permissions"
+        },
+        {
+            "name": "test_supply_chain_w2_04_key_expiry"
+        },
+        {
+            "name": "test_supply_chain_w2_05_key_bits"
+        },
+        {
+            "name": "test_supply_chain_w2_06_rpmdb_key_coverage"
+        },
+        {
+            "name": "test_supply_chain_w2_07_signature_coverage"
+        },
+        {
+            "name": "test_supply_chain_w2_08_digest_algorithm"
+        },
+        {
+            "name": "test_supply_chain_w2_09_rpmdb_verify"
+        },
+        {
+            "name": "test_supply_chain_w2_10_sourcerpm_traceability"
+        },
+        {
+            "name": "test_supply_chain_w2_11_buildtime_sane"
+        },
+        {
+            "name": "test_supply_chain_w2_12_pkgverify_level"
+        },
+        {
+            "name": "test_supply_chain_w2_13_filedigest_algorithm"
+        },
+        {
+            "name": "test_supply_chain_w2_14_installonly_limit"
+        },
+        {
+            "name": "test_supply_chain_w2_15_protected_packages"
+        },
+        {
+            "name": "test_supply_chain_w2_16_sbom_schema"
+        },
+        {
+            "name": "test_supply_chain_w2_17_sbom_unique_components"
+        },
+        {
+            "name": "test_supply_chain_w2_18_sbom_license"
+        },
+        {
+            "name": "test_supply_chain_w2_19_sbom_supplier"
+        },
+        {
+            "name": "test_supply_chain_w2_20_source_rpm_available"
+        },
+        {
+            "name": "test_supply_chain_w2_21_downloaded_rpm_signature"
+        }
+    ]
+}

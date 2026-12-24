@@ -1,0 +1,70 @@
+{
+    "path": "$OET_PATH/testcases/security-test/network/time-sync",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_time_sync_01_daemon_enabled"
+        },
+        {
+            "name": "test_time_sync_02_chrony_conf_permissions"
+        },
+        {
+            "name": "test_time_sync_03_sources_configured"
+        },
+        {
+            "name": "test_time_sync_04_ntp_authentication"
+        },
+        {
+            "name": "test_time_sync_05_keyfile_permissions"
+        },
+        {
+            "name": "test_time_sync_06_key_algorithm"
+        },
+        {
+            "name": "test_time_sync_07_command_socket"
+        },
+        {
+            "name": "test_time_sync_08_drift_permissions"
+        },
+        {
+            "name": "test_time_sync_09_state_dir"
+        },
+        {
+            "name": "test_time_sync_10_timesyncd_config"
+        },
+        {
+            "name": "test_time_sync_11_rtc_utc"
+        },
+        {
+            "name": "test_time_sync_12_synchronised"
+        },
+        {
+            "name": "test_time_sync_13_ca_bundle_present"
+        },
+        {
+            "name": "test_time_sync_14_ca_bundle_permissions"
+        },
+        {
+            "name": "test_time_sync_15_ca_certs_parse"
+        },
+        {
+            "name": "test_time_sync_16_ca_cert_expiry"
+        },
+        {
+            "name": "test_time_sync_17_ca_signature_algorithm"
+        },
+        {
+            "name": "test_time_sync_18_ca_basic_constraints"
+        },
+        {
+            "name": "test_time_sync_19_openssl_cnf_permissions"
+        },
+        {
+            "name": "test_time_sync_20_ca_no_private_key"
+        },
+        {
+            "name": "test_time_sync_21_ca_anchor_directory"
+        }
+    ]
+}
