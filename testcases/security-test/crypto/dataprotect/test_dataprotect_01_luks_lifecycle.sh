@@ -105,7 +105,6 @@ function run_test() {
     write_rc=$?
     test "${write_rc}" -eq 0 && test -s "${MNT}/payload.txt"
     CHECK_RESULT $? 0 0 "写入明文文件期望成功 (期望 rc=0, 实测 rc=${write_rc})"
-    cp -f "${MNT}/payload.txt" "${TEST_DIR}/payload.ref"
     md5_before=$(md5sum "${MNT}/payload.txt" | awk '{print $1}')
     test -n "${md5_before}"
     CHECK_RESULT $? 0 0 "卷内文件 md5 期望非空, 实测 '${md5_before}'"
@@ -132,11 +131,11 @@ function run_test() {
     test "${remount_rc}" -eq 0 && mountpoint -q "${MNT}"
     CHECK_RESULT $? 0 0 "重新 mount 期望成功 (期望 rc=0, 实测 rc=${remount_rc}): $(tr '\n' ' ' <"${TEST_DIR}/remount.log" | head -c 600)"
 
+    # 一致性只用校验和判定：cmp 来自 diffutils，镜像里没有这个包，
+    # 而 md5 本身就是充分证据，不必为一个逐字节比较再拉依赖。
     md5_after=$(md5sum "${MNT}/payload.txt" 2>/dev/null | awk '{print $1}')
-    cmp -s "${MNT}/payload.txt" "${TEST_DIR}/payload.ref"
-    cmp_rc=$?
-    test -n "${md5_after}" && [ "${md5_after}" = "${md5_before}" ] && [ "${cmp_rc}" -eq 0 ]
-    CHECK_RESULT $? 0 0 "重开后内容期望一致 (期望 md5='${md5_before}' 且 cmp rc=0, 实测 md5='${md5_after}' cmp rc=${cmp_rc})"
+    test -n "${md5_after}" && [ "${md5_after}" = "${md5_before}" ]
+    CHECK_RESULT $? 0 0 "重开后内容期望一致 (期望 md5='${md5_before}', 实测 md5='${md5_after}')"
 
     LOG_INFO "LUKS 生命周期完成: 格式化/打开/挂载/写入/关闭/重开/校验 全通, cipher='${cipher}'"
     LOG_INFO "End to run test."

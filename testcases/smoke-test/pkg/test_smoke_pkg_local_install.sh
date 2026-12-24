@@ -20,7 +20,9 @@
 
 source "${OET_PATH}/libs/locallibs/common_lib.sh"
 
-EXECUTE_T=300
+# rpmbuild 在 riscv64/qemu 上要几分钟，再加上 pre_test 可能装 rpm-build，
+# 预算抬到 600s（原 315s 超时是 rpmbuild 正常耗时，不是死等）。
+EXECUTE_T=600
 TEST_DIR="/tmp/smoke_pkg_local_install"
 PKG_NAME="smoke-local-install"
 PAYLOAD="/usr/share/${PKG_NAME}/payload.txt"
@@ -30,9 +32,10 @@ function pre_test() {
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}/rpmbuild/SPECS"
     rpm -e "${PKG_NAME}" >/dev/null 2>&1
-    rpmbuild --version >/dev/null 2>&1
-    if [ $? -ne 0 ]; then
-        DNF_INSTALL "rpm-build"
+    if ! command -v rpmbuild >/dev/null 2>&1; then
+        install_rc=0
+        (DNF_INSTALL "rpm-build") || install_rc=$?
+        LOG_WARN "rpmbuild 缺失, 尝试安装 rpm-build (DNF_INSTALL rc=${install_rc})"
     fi
     if ! command -v rpmbuild >/dev/null 2>&1; then
         LOG_ERROR "rpmbuild 不可用，无法在本地构建测试用 rpm 包。"
@@ -62,11 +65,12 @@ printf 'smoke payload\n' > %{buildroot}${PAYLOAD}
 %files
 ${PAYLOAD}
 SPEC
-    rpmbuild -bb --define "_topdir ${TEST_DIR}/rpmbuild" "${TEST_DIR}/rpmbuild/SPECS/${PKG_NAME}.spec" >"${TEST_DIR}/build.log" 2>&1
+    # 纯本地构建，无网络动作；限时只是给"卡死"一个可区分的失败点。
+    timeout 300 rpmbuild -bb --define "_topdir ${TEST_DIR}/rpmbuild" "${TEST_DIR}/rpmbuild/SPECS/${PKG_NAME}.spec" >"${TEST_DIR}/build.log" 2>&1
     build_rc=$?
     rpm_file=$(find "${TEST_DIR}/rpmbuild/RPMS" -name "${PKG_NAME}-1.0-1*.rpm" 2>/dev/null | head -n 1)
 
-    test "${build_rc}" -eq 0 && test -n "${rpm_file}" && rpm -Uvh --nodeps --nosignature "${rpm_file}" >"${TEST_DIR}/install.log" 2>&1
+    test "${build_rc}" -eq 0 && test -n "${rpm_file}" && timeout 120 rpm -Uvh --nodeps --nosignature "${rpm_file}" >"${TEST_DIR}/install.log" 2>&1
     install_rc=$?
     installed_name=$(rpm -q "${PKG_NAME}" 2>/dev/null)
     payload=$(cat "${PAYLOAD}" 2>/dev/null)

@@ -43,16 +43,40 @@ function pre_test() {
         LOG_ERROR "前置校验失败: 需要 root 才能做 veritysetup format (期望 uid=0, 实测 uid=$(timeout 10 id -u))"
         exit 1
     fi
+    # openRuyi 上 `veritysetup` 是**独立包**（filelists 命中 package veritysetup），
+    # `cryptsetup` 不含该二进制；少了它整例只能判红，所以必须显式列出。
     install_rc=0
-    (DNF_INSTALL "cryptsetup e2fsprogs util-linux") || install_rc=$?
-    local tool missing=""
+    (DNF_INSTALL "cryptsetup veritysetup util-linux") || install_rc=$?
+    # 工具 -> 提供它的包。缺哪个按这张表补装哪个，装完逐个 command -v 复核。
+    local -A tool_pkg=(
+        [veritysetup]=veritysetup
+        [mkfs.ext4]=e2fsprogs
+        [truncate]=util-linux
+        [dd]=coreutils
+        [od]=coreutils
+        [cmp]=diffutils
+    )
+    local tool pkg missing="" missing_pkgs=""
     for tool in veritysetup mkfs.ext4 truncate dd cmp od; do
-        command -v "${tool}" >/dev/null 2>&1 || { missing="${tool}"; break; }
+        command -v "${tool}" >/dev/null 2>&1 && continue
+        pkg=${tool_pkg[${tool}]}
+        install_one_rc=0
+        (DNF_INSTALL "${pkg}") || install_one_rc=$?
+        LOG_WARN "缺 ${tool}, 补装 ${pkg} (DNF_INSTALL rc=${install_one_rc})"
+        if ! command -v "${tool}" >/dev/null 2>&1; then
+            missing="${missing} ${tool}"
+            missing_pkgs="${missing_pkgs} ${pkg}"
+        fi
     done
     if [ -n "${missing}" ]; then
-        LOG_ERROR "前置校验失败: ${missing} 缺失 (DNF_INSTALL rc=${install_rc}; 期望 cryptsetup/e2fsprogs/util-linux 提供); dnf list --available cryptsetup: $(timeout 60 dnf list --available cryptsetup 2>&1 | tail -n 5 | tr '\n' '|')"
+        avail=""
+        for pkg in ${missing_pkgs}; do
+            avail="${avail} dnf list --available ${pkg}: $(timeout 60 dnf list --available "${pkg}" 2>&1 | tr '\n' '|')"
+        done
+        LOG_ERROR "前置校验失败: 复核后仍缺${missing} (首次 DNF_INSTALL \"cryptsetup veritysetup util-linux\" rc=${install_rc}); 期望包:${missing_pkgs};${avail}"
         exit 1
     fi
+    LOG_INFO "工具就绪: $(for tool in veritysetup mkfs.ext4 truncate dd cmp od; do printf '%s=%s ' "${tool}" "$(command -v "${tool}")"; done)"
     LOG_INFO "veritysetup: $(timeout 20 veritysetup --version 2>&1 | head -n 1)"
     LOG_INFO "End to prepare the test environment."
 }

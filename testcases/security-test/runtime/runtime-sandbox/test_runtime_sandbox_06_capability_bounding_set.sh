@@ -63,12 +63,14 @@ function pre_test() {
     fi
     if ! command -v getcap >/dev/null 2>&1; then
         install_rc=0
-        (DNF_INSTALL "libcap") || install_rc=$?
+        # getcap 在 libcap-progs 包里（libcap 只有库与头文件，不含该二进制）。
+        (DNF_INSTALL "libcap-progs") || install_rc=$?
         if ! command -v getcap >/dev/null 2>&1; then
-            LOG_ERROR "前置缺失: getcap 不可用 (期望 libcap 提供, DNF_INSTALL rc=${install_rc}); dnf list --available libcap: $(timeout 60 dnf list --available libcap 2>&1 | tail -n 5 | tr '\n' '|')"
+            LOG_ERROR "前置缺失: getcap 不可用 (期望 libcap-progs 提供, DNF_INSTALL rc=${install_rc}); dnf list --available libcap-progs: $(timeout 60 dnf list --available libcap-progs 2>&1 | tail -n 5 | tr '\n' '|')"
             exit 1
         fi
     fi
+    LOG_INFO "getcap: $(command -v getcap) $(timeout 10 getcap -v / 2>&1 | head -n 1)"
     LOG_INFO "sshd binary: ${SSHD_BIN}"
     LOG_INFO "End to prepare the test environment."
 }

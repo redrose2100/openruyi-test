@@ -25,24 +25,28 @@ EXECUTE_T=120
 TEST_DIR="/tmp/security_crypto_tls_07_ca_chain"
 CA_BUNDLE=""
 
-# 系统 CA 文件路径按"发行版声明优先"取：rpm -ql ca-certificates 给出的真实路径
-# 优先于写死的路径，最后才退到 openssl 自己的 OPENSSLDIR。
+# 系统 CA 文件按固定顺序探测，命中哪个就用哪个（openRuyi 的 ca-certificates 走
+# ca-trust 树，没有 Fedora 式的 /etc/pki/tls/certs/ca-bundle.crt）。
+# 前三条都没有时，才从 `rpm -ql ca-certificates` 里找第一个存在的 *.pem/*.crt。
 function find_ca_bundle() {
-    local candidate=""
-    candidate=$(timeout 30 rpm -ql ca-certificates 2>/dev/null | grep -m1 -E '/certs/ca-bundle\.crt$')
-    if [ -n "${candidate}" ] && [ -s "${candidate}" ]; then
-        printf '%s' "${candidate}"
-        return 0
-    fi
-    if [ -s /etc/pki/tls/certs/ca-bundle.crt ]; then
-        printf '%s' "/etc/pki/tls/certs/ca-bundle.crt"
-        return 0
-    fi
-    candidate=$(timeout 10 openssl version -d 2>/dev/null | sed -n 's/^OPENSSLDIR:[[:space:]]*"\(.*\)"$/\1/p')
-    if [ -n "${candidate}" ] && [ -s "${candidate}/cert.pem" ]; then
-        printf '%s' "${candidate}/cert.pem"
-        return 0
-    fi
+    local candidate="" first=""
+    for candidate in \
+        /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem \
+        /etc/pki/ca-trust/extracted/openssl/ca-bundle.trust.crt \
+        /etc/ssl/certs/ca-certificates.crt; do
+        if [ -s "${candidate}" ]; then
+            printf '%s' "${candidate}"
+            return 0
+        fi
+    done
+    while IFS= read -r candidate; do
+        if [ -n "${candidate}" ] && [ -s "${candidate}" ]; then
+            printf '%s' "${candidate}"
+            return 0
+        fi
+    done <<EOF
+$(timeout 30 rpm -ql ca-certificates 2>/dev/null | grep -E '\.(pem|crt)$')
+EOF
     return 1
 }
 
@@ -54,10 +58,10 @@ function pre_test() {
 
     CA_BUNDLE=$(find_ca_bundle) || CA_BUNDLE=""
     if [ -z "${CA_BUNDLE}" ]; then
-        LOG_ERROR "前置校验失败: 找不到系统 CA 文件 (期望 rpm -ql ca-certificates 或 /etc/pki/tls/certs/ca-bundle.crt 存在, 实测都不存在); rpm -ql ca-certificates 原文: $(timeout 30 rpm -ql ca-certificates 2>&1 | tr '\n' ' ' | head -c 600)"
+        LOG_ERROR "前置校验失败: 系统 CA 文件全部未命中 (探测顺序: /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem, /etc/pki/ca-trust/extracted/openssl/ca-bundle.trust.crt, /etc/ssl/certs/ca-certificates.crt, 然后 rpm -ql ca-certificates 的 *.pem/*.crt); rpm -ql ca-certificates 原文: $(timeout 30 rpm -ql ca-certificates 2>&1)"
         exit 1
     fi
-    LOG_INFO "系统 CA 文件: ${CA_BUNDLE} ($(wc -l <"${CA_BUNDLE}") 行)"
+    LOG_INFO "系统 CA 文件命中: ${CA_BUNDLE} ($(wc -l <"${CA_BUNDLE}") 行)"
 
     tls_make_ca "${TEST_DIR}/ca" || exit 1
     tls_make_signed "${TEST_DIR}/leaf" localhost "${TEST_DIR}/ca" || exit 1
