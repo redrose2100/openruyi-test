@@ -330,9 +330,10 @@ function supply_generate_sbom() {
 }
 
 # 把包名列表下载成 .rpm 到目录（dnf download 属于 dnf-plugins-core）。
-# 参数: $1=目录 $2=包名清单文件 $3=日志
+# 参数: $1=目录 $2=包名清单文件 $3=日志 [$4..]=透传给 dnf download 的附加参数
 function supply_download_pkgs() {
     local dir=$1 list=$2 log=$3
+    shift 3
     local rc=0
     mkdir -p "${dir}"
     if ! dnf download --help >/dev/null 2>&1; then
@@ -340,6 +341,6 @@ function supply_download_pkgs() {
         (DNF_INSTALL "dnf-plugins-core") || install_rc=$?
         LOG_INFO "DNF_INSTALL dnf-plugins-core rc=${install_rc}"
     fi
-    timeout 240 dnf download --destdir "${dir}" $(cat "${list}") >"${log}" 2>&1 || rc=$?
+    timeout 240 dnf download "$@" --destdir "${dir}" $(cat "${list}") >"${log}" 2>&1 || rc=$?
     return ${rc}
 }

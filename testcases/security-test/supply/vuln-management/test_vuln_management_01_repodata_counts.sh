@@ -42,6 +42,7 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start to run test."
 
+    # installed_min 基线：实测镜像 rpmdb 308~313 个包，基线取 300 留余量。
     repo_min=$(sed -n 's/^repo_pkgs_min=//p' "${BASELINE_FILE}" | head -n 1)
     inst_min=$(sed -n 's/^installed_min=//p' "${BASELINE_FILE}" | head -n 1)
     delta_max=$(sed -n 's/^delta_max=//p' "${BASELINE_FILE}" | head -n 1)
@@ -64,6 +65,7 @@ function run_test() {
     avail=$(sort -u "${TEST_DIR}/available.txt" | wc -l)
     inst=$(timeout 120 rpm -qa | wc -l)
     delta=$((avail - inst))
+    LOG_INFO "读数命令原文: avail <- 'dnf repoquery --available --qf %{name}\\n | sort -u | wc -l'; inst <- 'rpm -qa | wc -l'"
     LOG_INFO "仓库可用包名数 avail=${avail}, rpmdb 包数 inst=${inst}, delta=${delta}; 基线 repo_pkgs_min=${repo_min} installed_min=${inst_min} delta_max=${delta_max}"
 
     result=1

@@ -39,6 +39,13 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start to run test."
 
+    # lsinitrd 只用于辅助核对镜像内容；不可用时明确标注，不能静默略过。
+    if command -v lsinitrd >/dev/null 2>&1; then
+        LOG_INFO "lsinitrd 可用: $(command -v lsinitrd)"
+    else
+        LOG_INFO "lsinitrd UNAVAILABLE reason=lsinitrd-not-found"
+    fi
+
     : >"${TEST_DIR}/images.txt"
     for image in "${BOOT_DIR}"/initramfs-*.img; do
         [ -e "${image}" ] || continue
@@ -50,13 +57,14 @@ function run_test() {
         exit 1
     fi
 
-    bad_list=""
+    # 不合规项逐个 append 到数组，计数用 ${#arr[@]}；不拿含空格的字符串做 tr|grep -c。
+    bad_images=()
     detail=""
     while IFS= read -r image; do
         meta=$(timeout 10 stat -L -c '%a %U %G' "${image}" 2>"${TEST_DIR}/stat.err")
         stat_rc=$?
         if [ "${stat_rc}" -ne 0 ]; then
-            bad_list="${bad_list} ${image}(stat-failed)"
+            bad_images+=("${image}(stat-failed)")
             detail="${detail}$(printf '%s: stat rc=%s err=%s' "${image}" "${stat_rc}" "$(tr '\n' ' ' <"${TEST_DIR}/stat.err" | head -c 120)")\n"
             continue
         fi
@@ -66,12 +74,16 @@ function run_test() {
         group=${rest#* }
         detail="${detail}$(printf '%s: mode=%s owner=%s group=%s' "${image}" "${mode}" "${owner}" "${group}")\n"
         if [ "${mode}" != "600" ] || [ "${owner}" != "root" ] || [ "${group}" != "root" ]; then
-            bad_list="${bad_list} ${image}(${mode} ${owner}:${group})"
+            bad_images+=("${image}(${mode} ${owner}:${group})")
         fi
     done <"${TEST_DIR}/images.txt"
 
     LOG_INFO "检查 ${total} 份 initramfs:"$'\n'"$(printf '%b' "${detail}")"
-    bad_count=$(printf '%s' "${bad_list}" | tr ' ' '\n' | grep -c . )
+    bad_count=${#bad_images[@]}
+    bad_list=""
+    for item in "${bad_images[@]}"; do
+        bad_list="${bad_list} ${item}"
+    done
     LOG_INFO "不合规 ${bad_count} 份: ${bad_list:-<none>}"
 
     [ "${bad_count}" -eq 0 ]
