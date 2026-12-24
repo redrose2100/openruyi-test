@@ -26,15 +26,20 @@ function pre_test() {
     # oscap-ssh 内部会调用 ssh，运行器默认未预装 openssh-clients，
     # 否则会报 Cannot find ssh, please install the OpenSSH client.
     DNF_INSTALL "openssh-clients"
-    EXECUTE_T="60m"
+    # 预算依据（task 227 / 2026-12-23 日志）：同套 oe_test_scanning_system 在本地对同一份
+    # ssg-ol7-oval.xml 做 oval eval 实测 14:07:51→14:59:30（51.6 分钟）；本例走 oscap-ssh
+    # 扫 node2，pre_test 12 分钟，评估一直跑到 3615s（60m+宽限）仍在输出 Definition 行。
+    # 60 分钟不够，按「本地实测 52 分钟 ×2 + pre_test」抬到 120 分钟；内层 oscap-ssh
+    # 限时 6000s，卡住也能在预算内判红。
+    EXECUTE_T="120m"
     LOG_INFO "End of environmental preparation!"
 }
 
 function run_test() {
     LOG_INFO "Start executing testcase."
     expect -c"
-	set timeout 3600
-    spawn oscap-ssh ${NODE2_USER}@${NODE2_IPV4} 22 oval eval --report /root/remote-vulnerability.html /usr/share/xml/scap/ssg/content/ssg-ol7-oval.xml
+	set timeout 6300
+    spawn timeout 6000 oscap-ssh ${NODE2_USER}@${NODE2_IPV4} 22 oval eval --report /root/remote-vulnerability.html /usr/share/xml/scap/ssg/content/ssg-ol7-oval.xml
 	expect {
 		\"*yes/no*\" {
 			send \"yes\\r\"
@@ -48,6 +53,9 @@ function run_test() {
 		timeout
 	}
 "
+    if [ ! -s /root/remote-vulnerability.html ]; then
+        LOG_ERROR "oscap-ssh wrote no report within the 6000s cap (see the oscap output above)"
+    fi
     grep oscap /root/remote-vulnerability.html
     CHECK_RESULT $? 0 0 "exec 'oscap-ssh' failed"
     LOG_INFO "Finish testcase execution."

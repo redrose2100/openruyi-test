@@ -42,8 +42,13 @@ function run_test() {
     bzip2 --compress testfile >"${bz_out}" 2>&1
     test -e /tmp/testfile.bz2
     CHECK_RESULT $? 0 0 "bzip2 --compress command execution failure"
-    bzip2 -L >"${bz_out}" 2>&1 && test -s "${bz_out}"
-    CHECK_RESULT $? 0 0 "bzip2 -L command execution failure"
+    # bzip2 -L 不带文件参数时会先去读 stdin：task 227 日志里它 23:14 起就停在这一行
+    # （进程树只剩 `bzip2 -L`），近 30 分钟直到 23:43:56 被框架 TERM。stdin 接 /dev/null 并限时 30s，
+    # 真卡住就由 timeout 杀掉，CHECK_RESULT 判红，不再吃光用例预算。
+    bz_rc=0
+    timeout 30 bzip2 -L </dev/null >"${bz_out}" 2>&1 && test -s "${bz_out}" || bz_rc=$?
+    [ "${bz_rc}" -eq 124 ] && LOG_ERROR "bzip2 -L blocked on stdin and was killed after 30s"
+    CHECK_RESULT "${bz_rc}" 0 0 "bzip2 -L command execution failure"
     LOG_INFO "bzip2 -L text output: bytes=$(stat -c%s "${bz_out}") head=$(head -c 200 "${bz_out}" | tr '\n' ' ')"
     bzip2 -d testfile.bz2 >>"${bz_out}" 2>&1 && cp testfile /tmp/bzip2_02.ref
     # The stream is verified against the bytes it was built from: decompress

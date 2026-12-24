@@ -23,16 +23,23 @@ function run_test() {
     CHECK_RESULT $? 0 0 "mujs basic function test failed"
 
     # 测试 -i 参数
-    mujs -i ./test_script.js
-    CHECK_RESULT $? 0 0 "mujs -i parameter test failed"
+    # -i 打开交互式 REPL：task 227 日志里 `mujs -i ./test_script.js` 打印
+    # "Welcome to MuJS 1.3.8." 和 ">" 之后一直等 stdin，进程存活 28 分钟直到 1815s 被杀。
+    # stdin 接 /dev/null 让 REPL 读到 EOF 自行退出，并限时 60s，卡住就判红。
+    mujs_rc=0
+    timeout 60 mujs -i ./test_script.js </dev/null || mujs_rc=$?
+    [ "${mujs_rc}" -eq 124 ] && LOG_ERROR "mujs -i did not exit within 60s (REPL still reading stdin)"
+    CHECK_RESULT "${mujs_rc}" 0 0 "mujs -i parameter test failed"
 
     # 测试 -s 参数
     mujs -s ./test_script.js
     CHECK_RESULT $? 0 0 "mujs -s parameter test failed"
 
     # 测试 -i 和 -s 参数组合
-    mujs -i -s ./test_script.js
-    CHECK_RESULT $? 0 0 "mujs -i -s parameter combination test failed"
+    mujs_rc=0
+    timeout 60 mujs -i -s ./test_script.js </dev/null || mujs_rc=$?
+    [ "${mujs_rc}" -eq 124 ] && LOG_ERROR "mujs -i -s did not exit within 60s (REPL still reading stdin)"
+    CHECK_RESULT "${mujs_rc}" 0 0 "mujs -i -s parameter combination test failed"
 
     LOG_INFO "End of the test."
 }

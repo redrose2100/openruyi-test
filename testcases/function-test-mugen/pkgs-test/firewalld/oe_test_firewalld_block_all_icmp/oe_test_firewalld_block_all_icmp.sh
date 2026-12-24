@@ -20,6 +20,14 @@
 source "$OET_PATH/libs/locallibs/common_lib.sh"
 source "$OET_PATH/testcases/function-test-mugen/pkgs-test/firewalld/common/firewalld_reset.sh"
 
+# 预算依据（task 227 / 2026-12-23 日志）：pre_test 里的 firewalld_reset 单独就要
+# 14:03:58→14:12:05 ≈ 8 分钟（--get-icmptypes 实测 49 个类型，各一条 permanent remove），
+# run_test 每轮 8 条 firewall-cmd（其中 2 条 --runtime-to-permanent）实测约 75 秒：
+# 14:12:08 起 21 分钟只推进到 17/49 轮，最后停在一条 --runtime-to-permanent 上被
+# 1815s（30m 预算）杀掉，全程有输出、匀速推进，没有任何一条命令挂死。按
+# 9（pre）+ 49×1.25（run）+ 9（post 的 reset/reload）≈ 79 分钟估，抬到 90 分钟。
+EXECUTE_T="90m"
+
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL "firewalld"

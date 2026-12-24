@@ -21,6 +21,12 @@ source "common/common.sh"
 
 # Data and parameter configuration that need to be preloaded
 function config_params() {
+    # 预算依据（task 227 / 2026-12-24 日志）：03:04:33 起步先等了 22 分钟 rpm 事务锁（锁被
+    # 上一个被 SIGKILL 用例遗留的 dnf 持有，03:27:29 才释放），随后 3 批 texlive 装完、第 4 批
+    # DNF_INSTALL 到 03:34:50 被杀，run_test 一次没跑。22 分钟等锁 + 装机 + 十几分钟 dblatex
+    # 构建合计约 50 分钟，30m 不够；锁的等待是有限且可观测的，抬到 60m（与 01/05 同额度）
+    # 就能在锁释放后跑完。本套 6 例总预算 60×5+30 = 5.5h < 6h。
+    EXECUTE_T="60m"
     LOG_INFO "Start to config params of the case."
     common_config_params
     LOG_INFO "End to config params of the case."

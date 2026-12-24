@@ -20,9 +20,17 @@
 # shellcheck disable=SC1091
 source "./common_reboot.sh"
 
+# 预算依据（task 227 / 2026-12-23 日志）：pre_test 的 100 GiB dd（count=100000000 × 1024B）
+# 在 node2 上 17:46:16→18:11:54 实测 25.6 分钟；run_test 还要 WAIT_NODE_UP 120s、
+# SLEEP_WAIT 30、REMOTE_REBOOT_WAIT 120s，post_test 再删这 100 GiB。默认 30 分钟在
+# pre_test 之后只剩 4 分钟，连第一次可达性判定都等不完。抬到 90 分钟。
+EXECUTE_T="90m"
+
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    P_SSH_CMD --node 2 --cmd "dd if=/dev/zero of=/root/file bs=1024 count=100000000"
+    # 100 GiB 的 dd 在 node2 侧没有任何上限：远端加 2400s 超时，超时则 dd 返回非 0，
+    # 后面的 df 断言判红，不会把用例挂到框架 1815s 被杀。
+    P_SSH_CMD --node 2 --cmd "timeout 2400 dd if=/dev/zero of=/root/file bs=1024 count=100000000"
     LOG_INFO "End to prepare the test environment."
 }
 
@@ -42,7 +50,7 @@ function run_test() {
 
 function post_test() {
     LOG_INFO "Start to restore the test environment."
-    P_SSH_CMD --node 2 --cmd "rm -rf /root/file"
+    P_SSH_CMD --node 2 --cmd "timeout 600 rm -rf /root/file"
     LOG_INFO "End to restore the test environment."
 }
 

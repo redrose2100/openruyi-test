@@ -19,6 +19,12 @@
 
 source "$OET_PATH/libs/locallibs/common_lib.sh"
 
+# 预算依据（task 227 / 2026-12-23 的 oe_test_texlive.log）：22:45:07 开始 `dnf install
+# texlive`，23:06:09 才结束（21 分钟）；随后 texlive-texmf 装到第 8 分钟时被默认 30 分钟
+# 预算的 SIGTERM 打断，run_test 一次都没跑到。两个包是串行安装，再叠加 latex/pdftex
+# 编译，30 分钟必然不够。本套只有这 1 例，抬到 60 分钟后套内总时长仍远小于 6h。
+EXECUTE_T="60m"
+
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL "texlive"
@@ -35,13 +41,20 @@ function run_test() {
     LOG_INFO "Start to run test."
     rpm -qa | grep texlive
     CHECK_RESULT $? 0 0 "Texlive installation failed"
-    latex sample2e.tex
-    CHECK_RESULT $? 0 0 "Command execution failed"
+    # latex/pdftex 在缺文件、缺宏包时会转成交互式提问并读 stdin，日志里就是零输出挂住；
+    # stdin 接 /dev/null，单条命令限时 300s，卡住就判红而不是吃光用例预算。
+    tex_rc=0
+    timeout 300 latex sample2e.tex </dev/null || tex_rc=$?
+    [ "${tex_rc}" -eq 124 ] && LOG_ERROR "latex did not finish within 300s and was killed"
+    CHECK_RESULT "${tex_rc}" 0 0 "Command execution failed"
     test -f sample2e.aux && test -f sample2e.dvi && test -f sample2e.log
     CHECK_RESULT $? 0 0 "File generation failed"
-    pdftex sample2e.tex << EOF
+    tex_rc=0
+    timeout 300 pdftex sample2e.tex << EOF || tex_rc=$?
 R
 EOF
+    [ "${tex_rc}" -eq 124 ] && LOG_ERROR "pdftex did not finish within 300s and was killed"
+    CHECK_RESULT "${tex_rc}" 0 0 "Command execution failed"
     test -f sample2e.pdf
     CHECK_RESULT $? 0 0 "File generation failed"
     LOG_INFO "End of the test."

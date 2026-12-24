@@ -49,8 +49,13 @@ function run_test() {
     bzip2 -t testfile.bz2 >"${bz_out}" 2>&1 && bzip2 -dc testfile.bz2 >/tmp/bzip2_03.dec 2>>"${bz_out}" && cmp -s /tmp/bzip2_03.dec /tmp/bzip2_03.ref
     CHECK_RESULT $? 0 0 "bzip2 -t command execution failure"
     LOG_INFO "bzip2 -t: compressed bytes=$(stat -c%s /tmp/testfile.bz2) decompressed bytes=$(stat -c%s /tmp/bzip2_03.dec) reference bytes=$(stat -c%s /tmp/bzip2_03.ref) text bytes=$(stat -c%s "${bz_out}") head=$(head -c 200 "${bz_out}" | tr '\n' ' ')"
-    bzip2 --version >"${bz_out}" 2>&1
-    grep -q "bzip2" "${bz_out}" && test -s /tmp/testfile.bz2
+    # bzip2 --version 同样不带文件参数就去读 stdin：task 227 日志里它 23:46 起就停在这一行
+    # （进程树只剩 `bzip2 --version`），近 30 分钟直到 00:15:25 被框架 TERM。stdin 接 /dev/null 并限时
+    # 30s，卡住就判红。
+    bz_rc=0
+    timeout 30 bzip2 --version </dev/null >"${bz_out}" 2>&1 || bz_rc=$?
+    [ "${bz_rc}" -eq 124 ] && LOG_ERROR "bzip2 --version blocked on stdin and was killed after 30s"
+    [ "${bz_rc}" -eq 0 ] && grep -q "bzip2" "${bz_out}" && test -s /tmp/testfile.bz2
     CHECK_RESULT $? 0 0 "bzip2 --version command execution failur"
     LOG_INFO "bzip2 --version text output: bytes=$(stat -c%s "${bz_out}") head=$(head -c 200 "${bz_out}" | tr '\n' ' ')"
     LOG_INFO "Finish test!"

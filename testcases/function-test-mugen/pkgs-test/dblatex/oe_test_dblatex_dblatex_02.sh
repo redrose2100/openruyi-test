@@ -21,6 +21,11 @@ source "common/common.sh"
 
 # Data and parameter configuration that need to be preloaded
 function config_params() {
+    # 预算依据（task 227 / 2026-12-24 日志）：30 分钟全部耗在 common_pre 的 4 批
+    # texlive 栈 DNF_INSTALL 上（本文件 02:03:15 开始装，02:32:12 被杀时仍在第 4 批，
+    # run_test 一次没跑）。同套 01/05 声明 60m 且能跑完（01 的 pre_test 实测 40 分钟），
+    # 这里对齐 60m；本套 6 例总预算 60×5+30 = 5.5h < 6h。
+    EXECUTE_T="60m"
     LOG_INFO "Start to config params of the case."
     common_config_params
     LOG_INFO "End to config params of the case."
