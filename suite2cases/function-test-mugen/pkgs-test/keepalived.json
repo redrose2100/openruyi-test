@@ -21,7 +21,7 @@
         {
             "name": "oe_test_vrrp_garp_keepalived",
             "machine num": 1,
-            "add network interface": 0
+            "add network interface": 1
         }
     ]
 }
