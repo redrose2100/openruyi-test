@@ -27,8 +27,11 @@ CONTAINER=""
 TAG=""
 
 # 判据（行为验证，容器内实测）：
-#   提权对照的二进制不写死名字：在镜像内 `find / -xdev -perm -4000 -type f` 扫第一个
-#   带 SUID 的可执行，日志打印选中的路径与 mode；一个都没有才判红并打印扫描口径。
+#   提权对照的二进制不写死名字：造镜像时显式把宿主的 id 复制成 /usr/bin/esc-id
+#   并 chmod 4755；run_test 前置在镜像内扫第一个带 SUID 的可执行，日志打印选中
+#   路径与 mode。扫描只用 `ls -ld` 模式串第 4 位（不依赖 find -perm / cut）。
+#   扫到 0 个 = 夹具不完整 → skip_reason=container-fixture-no-suid + exit 255，
+#   判红只留给下面这条产品行为。
 #   以非特权用户 65534 运行：
 #   * 对照 `--security-opt no-new-privileges=false`：该 SUID 程序必须把 euid 提到 0；
 #   * 默认参数（不加任何 security-opt）：euid 必须**不是** 0。
@@ -59,31 +62,25 @@ function run_test() {
         exit 255
     fi
 
-    # 不写死二进制名：先在镜像内扫出第一个带 SUID 的可执行，后面的对照都用它。
-    suid_scan=$(cv_podman run --rm --network=none --name "${CONTAINER}" "${CV_IMAGE}" /bin/sh -c '
-        if command -v find >/dev/null 2>&1; then
-            find / -xdev -perm -4000 -type f 2>/dev/null
-        elif [ -x /bin/busybox ]; then
-            /bin/busybox find / -xdev -perm -4000 -type f 2>/dev/null
-        elif [ -x /bin/ls ]; then
-            for d in /bin /sbin /usr/bin /usr/sbin /usr/libexec /usr/local/bin; do
-                for f in "$d"/*; do
-                    [ -f "$f" ] || continue
-                    [ "$(ls -ld "$f" 2>/dev/null | cut -c4)" = "s" ] || continue
-                    echo "$f"
-                done
-            done
-        fi' 2>"${TEST_DIR}/suid_scan.err")
+    # 前置断言：镜像内至少一个 SUID 可执行，否则提权对照无法成立。
+    # 这是夹具完整性检查，不是被测产品缺陷：0 个 → exit 255 + skip_reason；
+    # 探测本身没跑起来（podman run rc≠0）同样按夹具坏了跳过。
+    suid_out="${TEST_DIR}/suid_scan.out"
+    suid_err="${TEST_DIR}/suid_scan.err"
+    cv_scan_suid "${suid_out}" "${suid_err}"
     suid_scan_rc=$?
-    suid_bin=$(printf '%s\n' "${suid_scan}" | grep -E '^/' | head -n 1)
-    suid_mode=""
-    if [ -n "${suid_bin}" ]; then
-        suid_mode=$(cv_podman run --rm --network=none --name "${CONTAINER}" "${CV_IMAGE}" /bin/ls -ld "${suid_bin}" 2>/dev/null | awk '{print $1}')
+    suid_bin=$(timeout 10 awk 'NR == 1 { print $1 }' "${suid_out}" 2>/dev/null)
+    suid_mode=$(timeout 10 awk 'NR == 1 { print $2 }' "${suid_out}" 2>/dev/null)
+    LOG_INFO "镜像内 SUID 扫描 rc=${suid_scan_rc}: 选中 '${suid_bin}' mode='${suid_mode}'; 全部命中: $(tr '\n' '|' <"${suid_out}" 2>/dev/null | head -c 500)"
+    if [ "${suid_scan_rc}" -ne 0 ]; then
+        LOG_WARN "skip_reason=container-fixture-broken"
+        LOG_WARN "SUID 扫描探测本身失败: podman run rc=${suid_scan_rc} (期望 0); 扫描命令: /bin/sh -c '${CV_SUID_SCAN_CMD}'; stderr 原文: $(tr '\n' '|' <"${suid_err}" | head -c 400)"
+        exit 255
     fi
-    LOG_INFO "镜像内 SUID 扫描 rc=${suid_scan_rc}: 选中 '${suid_bin}' mode='${suid_mode}'; 全部命中: $(printf '%s' "${suid_scan}" | tr '\n' '|' | head -c 500)"
     if [ -z "${suid_bin}" ]; then
-        LOG_ERROR "前置校验失败: 镜像内没有带 SUID 的可执行, 无法做提权对照 (扫描口径: find / -xdev -perm -4000 -type f; 无 find 用 /bin/busybox find; 再无则按 ls -ld mode 第 4 位 's' 遍历 /bin /sbin /usr/bin /usr/sbin /usr/libexec /usr/local/bin; 实测 rc=${suid_scan_rc}); 扫描输出='$(printf '%s' "${suid_scan}" | tr '\n' '|' | head -c 800)'; stderr='$(tr '\n' '|' <"${TEST_DIR}/suid_scan.err" | head -c 500)'"
-        exit 1
+        LOG_WARN "skip_reason=container-fixture-no-suid"
+        LOG_WARN "夹具不完整: 镜像 ${CV_IMAGE} 内没有带 SUID 的可执行, 无法做提权对照; 扫描命令: /bin/sh -c '${CV_SUID_SCAN_CMD}'; 判定: ls -ld 模式串第 4 位 s/S; 扫描 rc=${suid_scan_rc}; 命中=$(tr '\n' '|' <"${suid_out}" | head -c 200); stderr: $(tr '\n' '|' <"${suid_err}" | head -c 300)"
+        exit 255
     fi
 
     cv_podman run --rm --network=none --name "${CONTAINER}" --user 65534:65534 \

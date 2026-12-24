@@ -26,7 +26,8 @@ TEST_DIR="/tmp/sec_dataprotect_06_core_dump"
 # 判据：
 #   A 当前进程的 `ulimit -c` 必须是 0（判红；不限长度 = 可能落盘整块内存镜像）；
 #   B `/proc/sys/kernel/core_pattern` 只作证据，不判红：
-#     以 `|` 开头 → evidence: core-dump-handler=systemd-coredump（systemd 默认）；
+#     以 `|` 开头 → evidence: core-dump-handler=systemd-coredump（handler 确实
+#     是 systemd-coredump 时）/ core-dump-handler=pipe-<程序名>（其它管道 handler）；
 #     否则       → evidence: core-dump-handler=kernel-<pattern>。
 #   读不到 core_pattern 属"取不到"，仍判红，不落到第三种状态。
 
@@ -64,7 +65,16 @@ function run_test() {
     case "${core_pattern}" in
         '|'*)
             pattern_ok=1
-            LOG_INFO "evidence: core-dump-handler=systemd-coredump"
+            # 只按 core_pattern 里的实际 handler 记账，不把任何管道 handler 都
+            # 写成 systemd-coredump（abrt/apport 也是管道形态）。
+            handler=${core_pattern#|}
+            handler=${handler%% *}
+            handler=${handler##*/}
+            case "${handler}" in
+                systemd-coredump) LOG_INFO "evidence: core-dump-handler=systemd-coredump" ;;
+                '') LOG_INFO "evidence: core-dump-handler=pipe" ;;
+                *) LOG_INFO "evidence: core-dump-handler=pipe-${handler}" ;;
+            esac
             LOG_INFO "core_pattern 指向管道程序: '${core_pattern}'; /proc/sys/kernel/core_pipe_limit: $(timeout 10 cat /proc/sys/kernel/core_pipe_limit 2>&1 | tr '\n' '|')"
             ;;
         '')

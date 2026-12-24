@@ -117,10 +117,12 @@ function cv_import_image() {
 }
 
 # cv_prepare_image <work_dir> <tag> [helper_bin]
-#   一次做完 rootfs + import；helper_bin 非空时把它复制成 rootfs 里的
-#   /usr/bin/esc-id 并 chmod 4755（用于 setuid 场景）。
+#   一次做完 rootfs + import；helper_bin 非空时把它（连同 ldd 依赖）复制成
+#   rootfs 里的 /usr/bin/esc-id 并 chmod 4755（用于 setuid 场景）。
+#   SUID 位在造 rootfs 时就显式打上，并在这里断言确实生效：连这一步都不成立时
+#   是脚本自己没造出夹具，不是被测产品的问题，所以判红也不对，但仍要留痕。
 function cv_prepare_image() {
-    local work=$1 tag=$2 helper=${3-} bin_src=""
+    local work=$1 tag=$2 helper=${3-} bin_src="" bin_real="" lib=""
     CV_ROOTFS="${work}/rootfs"
     cv_make_rootfs "${CV_ROOTFS}"
     if [ -n "${helper}" ]; then
@@ -129,26 +131,56 @@ function cv_prepare_image() {
             LOG_ERROR "造 rootfs 失败: 宿主机没有 ${helper} 可用于 setuid 对照 (期望 command -v ${helper} 非空)"
             exit 1
         fi
-        timeout 30 cp -f "$(readlink -f "${bin_src}")" "${CV_ROOTFS}/usr/bin/esc-id"
+        bin_real=$(readlink -f "${bin_src}")
+        timeout 30 cp -f "${bin_real}" "${CV_ROOTFS}/usr/bin/esc-id"
+        # 只复制二进制时，最小 rootfs 里缺动态库会让对照二进制直接 exec 失败，
+        # 症状会被算成"对照没提权"。这里把 ldd 依赖一并放进镜像。
+        for lib in $(timeout 30 ldd "${bin_real}" 2>/dev/null | awk '/^\//{print $1} /=> \//{print $3}'); do
+            [ -e "${lib}" ] || continue
+            timeout 30 mkdir -p "${CV_ROOTFS}$(dirname "${lib}")"
+            timeout 30 cp -f "$(readlink -f "${lib}")" "${CV_ROOTFS}${lib}" 2>/dev/null
+        done
         timeout 30 chmod 4755 "${CV_ROOTFS}/usr/bin/esc-id"
+        if [ ! -u "${CV_ROOTFS}/usr/bin/esc-id" ]; then
+            LOG_ERROR "造 rootfs 失败: SUID 对照 ${CV_ROOTFS}/usr/bin/esc-id 未带上 setuid 位 (期望 chmod 4755 生效, 实测 $(timeout 10 stat -c '%a %U:%G' "${CV_ROOTFS}/usr/bin/esc-id" 2>&1 | tr '\n' '|'))"
+            exit 1
+        fi
+        LOG_INFO "SUID 对照已放入 rootfs: /usr/bin/esc-id mode=$(timeout 10 stat -c '%a' "${CV_ROOTFS}/usr/bin/esc-id" 2>/dev/null) 来源=$(basename "${bin_real}")"
     fi
     cv_import_image "${CV_ROOTFS}" "localhost/sec-cv-test:${tag}"
 }
 
 # cv_require_container_fixture <work_dir>
-#   在造好的镜像里跑最小夹具探测：/bin/sh 可执行且 coreutils cat 可用。
-#   失败说明本机构造的镜像不可用（缺动态库/缺命令），不是被测产品的缺陷：
+#   在造好的镜像里跑最小夹具探测：/bin/sh 能起、cat 能读 /proc（cv_01 读 uid_map、
+#   cv_03 读 status、cv_07 读 stat/readlink，共同前提就是这条）。
+#   探测失败说明本机的 podman run / 镜像 / 挂载不可用，不是被测产品的缺陷：
 #   打 skip_reason=container-fixture-broken + exit 255，不判红。
 #   探测的 stderr 走独立文件，宿主的 xtrace 不会混进这条证据。
 function cv_require_container_fixture() {
     local work=$1
     local out="${work}/fixture.out" err="${work}/fixture.err"
-    if ! cv_podman run --rm --network=none "${CV_IMAGE}" /bin/sh -c 'command -v cat >/dev/null && echo ok' >"${out}" 2>"${err}"; then
-        LOG_WARN "skip_reason=container-fixture-broken $(head -n 1 "${err}" | tr -d '\r')"
-        LOG_WARN "夹具前置探测失败: 镜像 ${CV_IMAGE} 内 /bin/sh -c 'command -v cat' 不可用 (期望 rc=0); stdout: $(tr '\n' '|' <"${out}" | head -c 200); stderr 原文: $(tr '\n' '|' <"${err}" | head -c 300)"
+    if ! cv_podman run --rm --network=none "${CV_IMAGE}" /bin/sh -c 'cat /proc/self/uid_map >/dev/null 2>&1 && echo ok' >"${out}" 2>"${err}"; then
+        LOG_WARN "skip_reason=container-fixture-broken"
+        LOG_WARN "夹具前置探测失败: 镜像 ${CV_IMAGE} 内 /bin/sh -c 'cat /proc/self/uid_map' 不可用 (期望 rc=0); stdout: $(tr '\n' '|' <"${out}" | head -c 200); stderr 原文: $(tr '\n' '|' <"${err}" | head -c 300)"
         exit 255
     fi
-    LOG_INFO "夹具前置探测通过: ${CV_IMAGE} 内 cat 可用 ($(tr '\n' '|' <"${out}" | head -c 100))"
+    LOG_INFO "夹具前置探测通过: ${CV_IMAGE} 内 sh/cat 与 /proc 可用 ($(tr '\n' '|' <"${out}" | head -c 100))"
+}
+
+# 镜像内 SUID 扫描的唯一口径：
+#   逐目录展开后用 `ls -ld` 的模式串第 4 位（s=有 x 的 setuid，S=无 x 的 setuid）判定。
+#   不依赖 find -perm（busybox 可能未编入 FEATURE_FIND_PERM），也不依赖 cut
+#   （最小 rootfs 里没有 cut）：这两种依赖正是 243 轮扫出 0 个的根因。
+#   /bin/ls 在两条造 rootfs 路径下都必然存在。
+CV_SUID_SCAN_CMD='for f in /usr/bin/esc-id /bin/* /usr/bin/* /sbin/* /usr/sbin/* /usr/libexec/* /usr/local/bin/*; do [ -f "$f" ] || continue; l=$(ls -ld "$f" 2>/dev/null) || continue; case "$l" in ???[sS]*) echo "$f ${l%% *}";; esac; done'
+
+# cv_scan_suid <out_file> <err_file>
+#   在镜像内按 CV_SUID_SCAN_CMD 枚举 SUID 可执行，逐行写 "<path> <mode>"。
+#   返回 podman run 的 rc：rc=0 且输出为空 = 镜像里确实没有 SUID（夹具不完整）；
+#   rc≠0 = 探测本身没跑起来（容器/镜像不可用）。两种情况都由调用方分别处理。
+function cv_scan_suid() {
+    local out=$1 err=$2
+    cv_podman run --rm --network=none "${CV_IMAGE}" /bin/sh -c "${CV_SUID_SCAN_CMD}" >"${out}" 2>"${err}"
 }
 
 function cv_rm_container() {

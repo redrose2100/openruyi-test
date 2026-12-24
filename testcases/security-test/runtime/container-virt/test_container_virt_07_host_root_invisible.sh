@@ -42,15 +42,6 @@ function pre_test() {
     CONTAINER="sec-cv-${TAG}"
     cv_prepare_image "${TEST_DIR}" "${TAG}"
     cv_require_container_fixture "${TEST_DIR}"
-    LOG_INFO "End to prepare the test environment."
-}
-
-function run_test() {
-    LOG_INFO "Start to run test."
-
-    host_root_inode=$(timeout 10 stat -c '%i' / 2>"${TEST_DIR}/host.err")
-    host_shadow_inode=$(timeout 10 stat -c '%i' /etc/shadow 2>/dev/null)
-    LOG_INFO "宿主 / inode=${host_root_inode} /etc/shadow inode='${host_shadow_inode:-<absent>}'"
 
     cat >"${TEST_DIR}/probe.sh" <<'EOF'
 #!/bin/sh
@@ -63,6 +54,28 @@ fi
 printf 'proc1_root=%s\n' "$(readlink /proc/1/root 2>/dev/null)"
 EOF
     timeout 10 chmod 0755 "${TEST_DIR}/probe.sh"
+
+    # 本用例的实测依赖 `-v` 把宿主探针送进容器 + 容器内 stat/readlink 可用。
+    # 这条 podman run 探测失败 → 夹具不可用，跳过而不是判红。
+    cv_podman run --rm --network=none -v "${TEST_DIR}/probe.sh:/probe.sh:ro" \
+        "${CV_IMAGE}" /bin/sh /probe.sh >"${TEST_DIR}/mount_fixture.out" 2>"${TEST_DIR}/mount_fixture.err"
+    fixture_rc=$?
+    fixture_root=$(sed -n 's/^root_inode=//p' "${TEST_DIR}/mount_fixture.out" | head -n 1)
+    if [ "${fixture_rc}" -ne 0 ] || [ -z "${fixture_root}" ]; then
+        LOG_WARN "skip_reason=container-fixture-broken"
+        LOG_WARN "podman run 探测失败: -v 挂载后 /bin/sh /probe.sh rc=${fixture_rc} (期望 rc=0 且 root_inode 非空, 实测 '${fixture_root}'); stdout: $(tr '\n' '|' <"${TEST_DIR}/mount_fixture.out" | head -c 200); stderr 原文: $(tr '\n' '|' <"${TEST_DIR}/mount_fixture.err" | head -c 400)"
+        exit 255
+    fi
+    LOG_INFO "夹具前置探测通过: -v 挂载后容器内可 stat/ 取 inode (root_inode=${fixture_root})"
+    LOG_INFO "End to prepare the test environment."
+}
+
+function run_test() {
+    LOG_INFO "Start to run test."
+
+    host_root_inode=$(timeout 10 stat -c '%i' / 2>"${TEST_DIR}/host.err")
+    host_shadow_inode=$(timeout 10 stat -c '%i' /etc/shadow 2>/dev/null)
+    LOG_INFO "宿主 / inode=${host_root_inode} /etc/shadow inode='${host_shadow_inode:-<absent>}'"
 
     cv_podman run --rm --network=none --name "${CONTAINER}" -v "${TEST_DIR}/probe.sh:/probe.sh:ro" \
         "${CV_IMAGE}" /bin/sh /probe.sh >"${TEST_DIR}/probe.out" 2>"${TEST_DIR}/run.err"
