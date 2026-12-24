@@ -19,7 +19,7 @@
 # #############################################
 
 source "${OET_PATH}/libs/locallibs/common_lib.sh"
-source "${OET_PATH}/testcases/smoke-test/smoke-net/common/net_common.sh"
+source "${OET_PATH}/testcases/smoke-test/net/common/net_common.sh"
 
 EXECUTE_T=60
 TEST_DIR="/tmp/smoke_net_getent_hosts"
