@@ -1,0 +1,28 @@
+{
+    "path": "$OET_PATH/testcases/function-test/upstream/blktests",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_blktests_block"
+        },
+        {
+            "name": "test_blktests_loop"
+        },
+        {
+            "name": "test_blktests_dm"
+        },
+        {
+            "name": "test_blktests_md"
+        },
+        {
+            "name": "test_blktests_throtl"
+        },
+        {
+            "name": "test_blktests_zbd"
+        },
+        {
+            "name": "test_blktests_blktrace"
+        }
+    ]
+}

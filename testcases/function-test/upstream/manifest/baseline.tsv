@@ -1,0 +1,25 @@
+# Known-failure baseline for the upstream suites.
+#
+# Format, tab separated, exactly five fields:
+#   tool<TAB>group<TAB>test<TAB>kernel_regex<TAB>reason
+#
+#   tool          ltp | blktests | *
+#   group         upstream group name (runtest file or blktests category), * allowed
+#   test          LTP test name (e.g. mmap16) or blktests test id (e.g. block/010), * allowed
+#   kernel_regex  Python regex searched against `uname -r`; use .* for every kernel
+#   reason        why this failure is accepted; empty is a hard error
+#
+# Rules:
+#   * a failure that matches a row is "known" and does not turn the case red;
+#   * every other failure is new and turns the case red;
+#   * a TBROK always turns the case red, baseline or not;
+#   * an empty or malformed report is UNKNOWN, never PASS;
+#   * re-seed after a kernel major bump or an LTP/blktests major version bump.
+#
+# The table is intentionally empty: no failure has been measured on the target
+# kernel yet, so nothing may be forgiven. The first real run prints one
+# BASELINE_CANDIDATE line per new failure; seed the row from that line, add the
+# measured reason, and review the change. Until then the suite is red by design.
+#
+# Example (inactive, keep the leading #):
+# ltp	fs	mmap16	^7\.3\.	example only: replace with a measured failure and reason

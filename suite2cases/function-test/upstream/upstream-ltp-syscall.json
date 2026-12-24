@@ -1,0 +1,76 @@
+{
+    "path": "$OET_PATH/testcases/function-test/upstream/ltp",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_ltp_fs"
+        },
+        {
+            "name": "test_ltp_fs_perms_simple"
+        },
+        {
+            "name": "test_ltp_fs_bind"
+        },
+        {
+            "name": "test_ltp_fs_readonly"
+        },
+        {
+            "name": "test_ltp_fcntl_locktests"
+        },
+        {
+            "name": "test_ltp_dio"
+        },
+        {
+            "name": "test_ltp_aiodio_part1"
+        },
+        {
+            "name": "test_ltp_aiodio_part2"
+        },
+        {
+            "name": "test_ltp_aiodio_part3"
+        },
+        {
+            "name": "test_ltp_aiodio_part4"
+        },
+        {
+            "name": "test_ltp_mm"
+        },
+        {
+            "name": "test_ltp_hugetlb"
+        },
+        {
+            "name": "test_ltp_numa"
+        },
+        {
+            "name": "test_ltp_sched"
+        },
+        {
+            "name": "test_ltp_syscalls_ipc"
+        },
+        {
+            "name": "test_ltp_pty"
+        },
+        {
+            "name": "test_ltp_syscalls"
+        },
+        {
+            "name": "test_ltp_cve"
+        },
+        {
+            "name": "test_ltp_capability"
+        },
+        {
+            "name": "test_ltp_crypto"
+        },
+        {
+            "name": "test_ltp_containers"
+        },
+        {
+            "name": "test_ltp_kernel_misc"
+        },
+        {
+            "name": "test_ltp_commands"
+        }
+    ]
+}
