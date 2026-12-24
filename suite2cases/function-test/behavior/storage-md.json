@@ -1,0 +1,67 @@
+{
+    "path": "$OET_PATH/testcases/function-test/behavior/storage-md",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_md_01_raid1_geometry"
+        },
+        {
+            "name": "test_md_02_raid1_sync_completed"
+        },
+        {
+            "name": "test_md_03_raid1_write_readback"
+        },
+        {
+            "name": "test_md_04_fail_member_degraded"
+        },
+        {
+            "name": "test_md_05_degraded_read"
+        },
+        {
+            "name": "test_md_06_rebuild_restores"
+        },
+        {
+            "name": "test_md_07_stop_assemble"
+        },
+        {
+            "name": "test_md_08_raid5_create"
+        },
+        {
+            "name": "test_md_09_raid5_single_fault"
+        },
+        {
+            "name": "test_md_10_raid5_double_fault"
+        },
+        {
+            "name": "test_md_11_detail_clean"
+        },
+        {
+            "name": "test_md_12_lv_snapshot_created"
+        },
+        {
+            "name": "test_md_13_snapshot_freezes_state"
+        },
+        {
+            "name": "test_md_14_snapshot_copy_on_write"
+        },
+        {
+            "name": "test_md_15_snapshot_overflow"
+        },
+        {
+            "name": "test_md_16_snapshot_remove_keeps_origin"
+        },
+        {
+            "name": "test_md_17_lv_rename"
+        },
+        {
+            "name": "test_md_18_snapshot_merge"
+        },
+        {
+            "name": "test_md_19_snapshot_size"
+        },
+        {
+            "name": "test_md_20_origin_linear_table"
+        }
+    ]
+}

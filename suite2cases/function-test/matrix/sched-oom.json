@@ -1,0 +1,67 @@
+{
+    "path": "$OET_PATH/testcases/function-test/matrix/sched-oom",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_sched_01_oom_group_kills_all"
+        },
+        {
+            "name": "test_sched_02_oom_events_counted"
+        },
+        {
+            "name": "test_sched_03_oom_group_leaves_cgroup_usable"
+        },
+        {
+            "name": "test_sched_04_memory_high_throttles"
+        },
+        {
+            "name": "test_sched_05_pids_max_fork_eagain"
+        },
+        {
+            "name": "test_sched_06_pids_max_keeps_existing"
+        },
+        {
+            "name": "test_sched_07_cgroup_kill_all"
+        },
+        {
+            "name": "test_sched_08_cpu_weight_ratio"
+        },
+        {
+            "name": "test_sched_09_cpu_stat_nr_throttled"
+        },
+        {
+            "name": "test_sched_10_nice_inherited"
+        },
+        {
+            "name": "test_sched_11_nice_clamp_floor"
+        },
+        {
+            "name": "test_sched_12_sched_batch_policy"
+        },
+        {
+            "name": "test_sched_13_sched_idle_policy"
+        },
+        {
+            "name": "test_sched_14_fifo_policy_rtprio"
+        },
+        {
+            "name": "test_sched_15_rr_policy"
+        },
+        {
+            "name": "test_sched_16_fifo_denied_nonroot"
+        },
+        {
+            "name": "test_sched_17_taskset_affinity"
+        },
+        {
+            "name": "test_sched_18_cpuset_affinity"
+        },
+        {
+            "name": "test_sched_19_ionice_inherited"
+        },
+        {
+            "name": "test_sched_20_oom_score_adj_victim"
+        }
+    ]
+}

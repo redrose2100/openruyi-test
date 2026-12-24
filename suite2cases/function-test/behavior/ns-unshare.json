@@ -1,0 +1,67 @@
+{
+    "path": "$OET_PATH/testcases/function-test/behavior/ns-unshare",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_ns_01_uts_hostname_inside"
+        },
+        {
+            "name": "test_ns_02_uts_host_untouched"
+        },
+        {
+            "name": "test_ns_03_ipc_shm_isolated"
+        },
+        {
+            "name": "test_ns_04_ipc_sem_isolated"
+        },
+        {
+            "name": "test_ns_05_pid_init_one"
+        },
+        {
+            "name": "test_ns_06_pid_hides_host"
+        },
+        {
+            "name": "test_ns_07_mount_invisible_on_host"
+        },
+        {
+            "name": "test_ns_08_mount_root_private"
+        },
+        {
+            "name": "test_ns_09_mount_bind_local"
+        },
+        {
+            "name": "test_ns_10_net_only_lo"
+        },
+        {
+            "name": "test_ns_11_net_inode_differs"
+        },
+        {
+            "name": "test_ns_12_user_uid_map"
+        },
+        {
+            "name": "test_ns_13_user_root_cannot_write_shadow"
+        },
+        {
+            "name": "test_ns_14_user_ns_caps"
+        },
+        {
+            "name": "test_ns_15_cgroup_ns_root"
+        },
+        {
+            "name": "test_ns_16_time_ns_offset"
+        },
+        {
+            "name": "test_ns_17_uts_inode_differs"
+        },
+        {
+            "name": "test_ns_18_combined_isolation"
+        },
+        {
+            "name": "test_ns_19_max_user_namespaces"
+        },
+        {
+            "name": "test_ns_20_nested_user_ns"
+        }
+    ]
+}

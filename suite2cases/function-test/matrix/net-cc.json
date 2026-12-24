@@ -1,0 +1,67 @@
+{
+    "path": "$OET_PATH/testcases/function-test/matrix/net-cc",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_netcc_01_cc_available_lists"
+        },
+        {
+            "name": "test_netcc_02_cc_sysctl_roundtrip"
+        },
+        {
+            "name": "test_netcc_03_cc_invalid_rejected"
+        },
+        {
+            "name": "test_netcc_04_cc_socket_default"
+        },
+        {
+            "name": "test_netcc_05_cc_socket_set"
+        },
+        {
+            "name": "test_netcc_06_cc_socket_invalid"
+        },
+        {
+            "name": "test_netcc_07_reuseport_two_listeners"
+        },
+        {
+            "name": "test_netcc_08_reuseport_split"
+        },
+        {
+            "name": "test_netcc_09_reuseaddr_conflict"
+        },
+        {
+            "name": "test_netcc_10_ipv6_dad_tentative"
+        },
+        {
+            "name": "test_netcc_11_ipv6_nodad"
+        },
+        {
+            "name": "test_netcc_12_ipv6_disable"
+        },
+        {
+            "name": "test_netcc_13_netns_only_lo"
+        },
+        {
+            "name": "test_netcc_14_netns_lo_up"
+        },
+        {
+            "name": "test_netcc_15_netns_same_address"
+        },
+        {
+            "name": "test_netcc_16_netns_route_isolated"
+        },
+        {
+            "name": "test_netcc_17_netns_veth_connectivity"
+        },
+        {
+            "name": "test_netcc_18_netns_addr_absent_on_host"
+        },
+        {
+            "name": "test_netcc_19_tcp_rmem_order"
+        },
+        {
+            "name": "test_netcc_20_netns_cc_per_ns"
+        }
+    ]
+}

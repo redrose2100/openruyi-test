@@ -1,0 +1,67 @@
+{
+    "path": "$OET_PATH/testcases/function-test/matrix/fs-layer",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_fslayer_01_ovl_lower_visible"
+        },
+        {
+            "name": "test_fslayer_02_ovl_write_copies_up"
+        },
+        {
+            "name": "test_fslayer_03_ovl_unlink_hides_lower"
+        },
+        {
+            "name": "test_fslayer_04_ovl_whiteout_entry"
+        },
+        {
+            "name": "test_fslayer_05_ovl_opaque_dir"
+        },
+        {
+            "name": "test_fslayer_06_ovl_upper_new_file"
+        },
+        {
+            "name": "test_fslayer_07_ovl_upperdir_missing"
+        },
+        {
+            "name": "test_fslayer_08_ovl_workdir_same_as_upper"
+        },
+        {
+            "name": "test_fslayer_09_inotify_create"
+        },
+        {
+            "name": "test_fslayer_10_inotify_modify"
+        },
+        {
+            "name": "test_fslayer_11_inotify_delete"
+        },
+        {
+            "name": "test_fslayer_12_inotify_rename"
+        },
+        {
+            "name": "test_fslayer_13_inotify_delete_self"
+        },
+        {
+            "name": "test_fslayer_14_hardlink_same_inode"
+        },
+        {
+            "name": "test_fslayer_15_hardlink_keeps_data"
+        },
+        {
+            "name": "test_fslayer_16_hardlink_dir_denied"
+        },
+        {
+            "name": "test_fslayer_17_sparse_file_blocks"
+        },
+        {
+            "name": "test_fslayer_18_name_too_long"
+        },
+        {
+            "name": "test_fslayer_19_hardlink_across_fs"
+        },
+        {
+            "name": "test_fslayer_20_enospc_then_recover"
+        }
+    ]
+}

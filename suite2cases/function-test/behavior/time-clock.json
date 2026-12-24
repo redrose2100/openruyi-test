@@ -1,0 +1,67 @@
+{
+    "path": "$OET_PATH/testcases/function-test/behavior/time-clock",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_clock_01_realtime_coarse"
+        },
+        {
+            "name": "test_clock_02_boottime_relation"
+        },
+        {
+            "name": "test_clock_03_monotonic_nondecreasing"
+        },
+        {
+            "name": "test_clock_04_monotonic_survives_jump"
+        },
+        {
+            "name": "test_clock_05_realtime_jump"
+        },
+        {
+            "name": "test_clock_06_clock_resolution"
+        },
+        {
+            "name": "test_clock_07_timerfd_relative"
+        },
+        {
+            "name": "test_clock_08_timerfd_periodic"
+        },
+        {
+            "name": "test_clock_09_timerfd_rearm"
+        },
+        {
+            "name": "test_clock_10_timerfd_cancel"
+        },
+        {
+            "name": "test_clock_11_nanosleep_abstime"
+        },
+        {
+            "name": "test_clock_12_settime_monotonic_denied"
+        },
+        {
+            "name": "test_clock_13_posix_timer_signal"
+        },
+        {
+            "name": "test_clock_14_rt_throttle_defaults"
+        },
+        {
+            "name": "test_clock_15_rt_runtime_writable"
+        },
+        {
+            "name": "test_clock_16_clocksource_listed"
+        },
+        {
+            "name": "test_clock_17_raw_vs_monotonic"
+        },
+        {
+            "name": "test_clock_18_thread_cputime"
+        },
+        {
+            "name": "test_clock_19_proc_cputime_sleep"
+        },
+        {
+            "name": "test_clock_20_date_vs_vdso"
+        }
+    ]
+}
