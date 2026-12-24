@@ -11,7 +11,9 @@
 #   255 skip  (TCONF, test not shipped, ltp not installed, missing mapping)
 
 CVE_LTP_ROOT="${CVE_LTP_ROOT:-/opt/ltp}"
-CVE_LTP_MAP="${CVE_LTP_MAP:-$OET_PATH/testcases/security-test/cve-kernel/common/ltp_map.json}"
+# ltp_map.json 与本脚本同目录：从脚本自身位置推导，目录再搬也不会退回旧路径
+# （8c93d6c3e 把整个套件目录搬进 cve/ 之下时漏改这里）。
+CVE_LTP_MAP="${CVE_LTP_MAP:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ltp_map.json}"
 
 function cve_ltp_prepare() {
     if ! command -v python3 >/dev/null 2>&1; then

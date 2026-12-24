@@ -372,11 +372,11 @@ jobs:
           regen="$(mktemp -d)"
           # --from-map 只读 ltp_map.json，不依赖 LTP 安装，保证 CI 里可复现
           python3 .github/scripts/cve_ltp/gen_suite.py \
-            --from-map testcases/security-test/cve-kernel/common/ltp_map.json \
+            --from-map testcases/security-test/cve/common/ltp_map.json \
             --out "${regen}"
 
-          committed="$(git ls-files 'testcases/security-test/cve-kernel/cve-kernel-*/test_CVE-*.sh' | LC_ALL=C sort)"
-          generated="$(cd "${regen}" && find testcases/security-test/cve-kernel -mindepth 2 -maxdepth 2 -name 'test_CVE-*.sh' | LC_ALL=C sort)"
+          committed="$(git ls-files 'testcases/security-test/cve/cve-kernel-*/test_CVE-*.sh' | LC_ALL=C sort)"
+          generated="$(cd "${regen}" && find testcases/security-test/cve -mindepth 2 -maxdepth 2 -name 'test_CVE-*.sh' | LC_ALL=C sort)"
           if [ "${committed}" != "${generated}" ]; then
             echo "::error::regenerated case list differs from the committed tree"
             diff <(printf '%s\n' "${committed}") <(printf '%s\n' "${generated}") || true
@@ -401,7 +401,7 @@ jobs:
               "${rel}" "${regen}/${rel}"; then
               diff_count=$((diff_count + 1))
             fi
-          done < <(git ls-files 'suite2cases/security-test/cve-kernel-*.json' | LC_ALL=C sort)
+          done < <(git ls-files 'suite2cases/security-test/cve/cve-kernel-*.json' | LC_ALL=C sort)
 
           if [ "${diff_count}" -ne 0 ]; then
             echo "::error::regenerated ${cases} files, diff ${diff_count}"

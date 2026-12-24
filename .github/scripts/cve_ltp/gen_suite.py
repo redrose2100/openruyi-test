@@ -20,10 +20,10 @@ import os
 import re
 import sys
 
-CASE_DIR = "testcases/security-test/cve-kernel"
+CASE_DIR = "testcases/security-test/cve"
 MAP_REL = CASE_DIR + "/common/ltp_map.json"
 CHECK_REL = CASE_DIR + "/common/cve_ltp_check.sh"
-SUITE_DIR = "suite2cases/security-test"
+SUITE_DIR = "suite2cases/security-test/cve"
 CASE_PREFIX = "test_"
 SUITE_RANGES = ((2011, 2017), (2018, 2021), (2022, 2026))
 MACHINE_TYPE = "kvm"
@@ -59,12 +59,12 @@ main "$@"
 
 
 def suite_dir(lo, hi):
-    """testcases/security-test/cve-kernel/cve-kernel-<lo>-<hi>"""
+    """testcases/security-test/cve/cve-kernel-<lo>-<hi>"""
     return "%s/cve-kernel-%d-%d" % (CASE_DIR, lo, hi)
 
 
 def suite_json(lo, hi):
-    """suite2cases/security-test/cve-kernel-<lo>-<hi>.json"""
+    """suite2cases/security-test/cve/cve-kernel-<lo>-<hi>.json"""
     return "%s/cve-kernel-%d-%d.json" % (SUITE_DIR, lo, hi)
 
 
