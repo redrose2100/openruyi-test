@@ -37,13 +37,15 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start to run test."
 
-    # 前置缺失时的原文证据：rpm 的 rc+输出、ls -l 的原文（不存在也保留 No such file or directory）。
+    # 前置缺失时的原文证据：rpm 的 rc+输出、stat 的 rc+原文（不存在也保留 stat 的报错）。
+    # mode/owner 一律走 stat -c '%a %U:%G'；不解析 ls -ld 的符号位/时区列（会错位）。
     cron_q_out=$(timeout 20 rpm -q cron 2>&1)
     cron_q_rc=$?
     cronie_q_out=$(timeout 20 rpm -q cronie 2>&1)
     cronie_q_rc=$?
-    crontab_ls=$(timeout 10 ls -l "${TARGET_PATH}" 2>&1)
-    cron_evidence="rpm -q cron rc=${cron_q_rc} output=$(printf '%s' "${cron_q_out}" | tr '\n' '|'); rpm -q cronie rc=${cronie_q_rc} output=$(printf '%s' "${cronie_q_out}" | tr '\n' '|'); ls -l ${TARGET_PATH}: $(printf '%s' "${crontab_ls}" | tr '\n' '|')"
+    crontab_stat=$(timeout 10 stat -c '%a %U:%G' "${TARGET_PATH}" 2>&1)
+    crontab_stat_rc=$?
+    cron_evidence="rpm -q cron rc=${cron_q_rc} output=$(printf '%s' "${cron_q_out}" | tr '\n' '|'); rpm -q cronie rc=${cronie_q_rc} output=$(printf '%s' "${cronie_q_out}" | tr '\n' '|'); stat -c '%a %U:%G' ${TARGET_PATH} rc=${crontab_stat_rc}: $(printf '%s' "${crontab_stat}" | tr '\n' '|')"
     LOG_INFO "前置原文: ${cron_evidence}"
 
     if [ ! -e "${TARGET_PATH}" ]; then
@@ -51,21 +53,24 @@ function run_test() {
         exit 1
     fi
 
-    mode=$(timeout 10 stat -c '%a' "${TARGET_PATH}" 2>"${TEST_DIR}/stat.err")
+    # 一次 stat 同时取 mode 与 owner；mode 取 %a（八进制），不做 ls -ld 列切分。
+    stat_out=$(timeout 10 stat -c '%a %U:%G' "${TARGET_PATH}" 2>"${TEST_DIR}/stat.err")
     stat_rc=$?
-    if [ "${stat_rc}" -ne 0 ]; then
-        LOG_ERROR "Precondition failed: cannot stat ${TARGET_PATH} (rc=${stat_rc}): $(timeout 10 cat "${TEST_DIR}/stat.err"); ${cron_evidence}"
+    if [ "${stat_rc}" -ne 0 ] || [ -z "${stat_out}" ]; then
+        LOG_ERROR "Precondition failed: cannot stat ${TARGET_PATH} rc=${stat_rc} stat_out='${stat_out}': $(timeout 10 cat "${TEST_DIR}/stat.err"); ${cron_evidence}"
         exit 1
     fi
+    mode=${stat_out%% *}
+    file_owner=${stat_out#* }
 
     mode_num=$((8#${mode}))
-    printf 'object=%s expected=%s actual=%s\n' "${TARGET_PATH}" "${EXPECTED_MODE}" "${mode}" >"${TEST_DIR}/evidence.log"
+    printf 'object=%s expected=%s actual=%s owner=%s\n' "${TARGET_PATH}" "${EXPECTED_MODE}" "${mode}" "${file_owner}" >"${TEST_DIR}/evidence.log"
     [ "${mode_num}" -eq "${EXPECTED_MODE_NUM}" ]
     result=$?
     if [ "${result}" -ne 0 ]; then
         timeout 10 cat "${TEST_DIR}/evidence.log"
     fi
-    CHECK_RESULT "${result}" 0 0 "object=${TARGET_PATH} expected mode ${EXPECTED_MODE} actual mode ${mode}; ${cron_evidence}" 1
+    CHECK_RESULT "${result}" 0 0 "object=${TARGET_PATH} expected mode ${EXPECTED_MODE} actual mode ${mode} owner ${file_owner}; ${cron_evidence}" 1
 
     LOG_INFO "End to run test."
 }

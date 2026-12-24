@@ -27,10 +27,12 @@ SSHD_BIN=""
 CAP_SYS_ADMIN_BIT=21
 
 # 判据（取生效值，不读 unit 文件文本）：
-#   A `systemctl show -p CapabilityBoundingSet --value sshd.service`：非空即为二进制
-#     掩码，bit21 必须为 0；属性为空 = unit 没有收窄，systemd 默认给全量 capability
-#     集合（含 CAP_SYS_ADMIN），按"未收窄"判红。服务正在跑时同时打印 /proc/<pid>/status
-#     的 CapBnd 作为旁证。
+#   A `systemctl show -p CapabilityBoundingSet --value sshd.service`：该属性是多值属性，
+#     systemd 通常输出空格分隔的 capability 名（部分版本输出 16 进制掩码）。名字形态
+#     必须逐词切分后逐项比对，cap_sys_admin 不得出现；掩码形态 bit21 必须为 0；
+#     属性为空 = unit 没有收窄，systemd 默认给全量 capability 集合（含 CAP_SYS_ADMIN），
+#     按"未收窄"判红。取不到任何 cap_ 词且不是掩码时按 unparsed 判红（不当跳过、也不
+#     当"未收窄"通过）。服务正在跑时同时打印 /proc/<pid>/status 的 CapBnd 作为旁证。
 #   B `/usr/sbin/sshd` 的文件能力（getcap）不得含 cap_sys_admin；sshd 不需要它。
 # 两条都成立才算通过（本用例的检查点是"CAP_SYS_ADMIN 不被 sshd 持有"）。
 
@@ -90,7 +92,18 @@ function mask_to_dec() {
 function run_test() {
     LOG_INFO "Start to run test."
 
-    bound_raw=$(timeout 30 systemctl show -p CapabilityBoundingSet --value sshd.service 2>"${TEST_DIR}/show.err" | tr -d '[:space:]')
+    # CapabilityBoundingSet 是多值属性：systemd 通常输出空格分隔的 capability 名（部分
+    # 版本输出 16 进制掩码）。绝不能先 tr -d '[:space:]' 再整体当掩码解析——那会把
+    # "cap_chown cap_dac_override ..." 粘成 cap_chowncap_dac_override…，合法输出被误判
+    # 成解析失败（243 轮假红）。原文留作证据，掩码分支单独用去空白后的串。
+    show_out=$(timeout 30 systemctl show -p CapabilityBoundingSet --value sshd.service 2>"${TEST_DIR}/show.err")
+    show_rc=$?
+    bound_mask=$(printf '%s' "${show_out}" | tr -d '[:space:]')
+    bound_text=$(printf '%s' "${show_out}" | tr '\n' '|')
+    # 先按 cap_ 词全量切词；若输出本身已粘连（…cap_fowner cap_chown 缺失分隔符），
+    # 再在第二个及之后的 cap_ 前插入换行二次切分。
+    cap_list=$(printf '%s\n' "${show_out}" | grep -o 'cap_[a-z_]\+' | sed 's/cap_/\ncap_/g' | grep '^cap_')
+    cap_count=$(printf '%s\n' "${cap_list}" | grep -c '^cap_')
     main_pid=$(timeout 30 systemctl show -p MainPID --value sshd.service 2>/dev/null | tr -d '[:space:]')
     case "${main_pid}" in
         '' | *[!0-9]*) main_pid=0 ;;
@@ -101,24 +114,33 @@ function run_test() {
     fi
 
     has_admin=0
-    if [ -z "${bound_raw}" ]; then
+    if [ "${cap_count}" -gt 0 ]; then
+        # 名字形态：逐项比对，不拼串。
+        if printf '%s\n' "${cap_list}" | grep -qx 'cap_sys_admin'; then
+            has_admin=1
+            bound_desc="names(count=${cap_count},cap_sys_admin=present)"
+        else
+            bound_desc="names(count=${cap_count},cap_sys_admin=absent)"
+        fi
+    elif [ -z "${bound_mask}" ] && [ "${show_rc}" -eq 0 ]; then
         # 属性为空：unit 未配置 CapabilityBoundingSet，systemd 默认全量集合（含 CAP_SYS_ADMIN）。
         has_admin=1
         bound_desc="unset(systemd 默认全量, 含 CAP_SYS_ADMIN)"
     else
-        bound_dec=$(mask_to_dec "${bound_raw}")
+        bound_dec=$(mask_to_dec "${bound_mask}")
         if [ -z "${bound_dec}" ]; then
-            LOG_ERROR "取值失败: CapabilityBoundingSet='${bound_raw}' 无法解析为掩码 (期望 16 进制串); stderr: $(tr '\n' '|' <"${TEST_DIR}/show.err" | head -c 300)"
+            # 取不到任何 cap_ 词且不是掩码：判红并落原文，不当"未收窄"通过、不跳过。
+            LOG_ERROR "取值失败: CapabilityBoundingSet 无 cap_ 词也不是 16 进制掩码: unparsed=$(printf '%.120s' "${bound_text}"); systemctl rc=${show_rc} stderr: $(tr '\n' '|' <"${TEST_DIR}/show.err" | head -c 300)"
             has_admin=1
-            bound_desc="unparsed:${bound_raw}"
+            bound_desc="unparsed:$(printf '%.120s' "${bound_text}")"
         else
             if (( (bound_dec >> CAP_SYS_ADMIN_BIT) & 1 )); then
                 has_admin=1
             fi
-            bound_desc="0x${bound_raw}(bit21=$(( (bound_dec >> CAP_SYS_ADMIN_BIT) & 1 )))"
+            bound_desc="0x${bound_mask}(bit21=$(( (bound_dec >> CAP_SYS_ADMIN_BIT) & 1 )))"
         fi
     fi
-    LOG_INFO "CapabilityBoundingSet(raw)='${bound_raw}' -> ${bound_desc}; MainPID=${main_pid} /proc 侧 CapBnd='${proc_bnd:-<unavailable>}'"
+    LOG_INFO "CapabilityBoundingSet(raw)='${bound_text}' -> ${bound_desc}; MainPID=${main_pid} /proc 侧 CapBnd='${proc_bnd:-<unavailable>}'"
 
     file_caps=$(timeout 20 getcap "${SSHD_BIN}" 2>&1 | tr '\n' '|')
     LOG_INFO "getcap ${SSHD_BIN}: '${file_caps}'"
