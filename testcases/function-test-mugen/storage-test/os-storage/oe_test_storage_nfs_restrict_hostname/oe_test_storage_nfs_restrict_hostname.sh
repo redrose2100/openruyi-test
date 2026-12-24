@@ -48,9 +48,9 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start executing testcase."  
     mount -t nfs "${NODE2_IPV4}":/home/nfs /home/client
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "mount -t nfs \"\${NODE2_IPV4}\":/home/nfs /home/client failed: rc=$?"
     df -h | grep "${NODE2_IPV4}"
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "df -h | grep \"\${NODE2_IPV4}\" failed: rc=$?"
     LOG_INFO "End of testcase execution."
 }
 

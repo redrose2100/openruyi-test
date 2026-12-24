@@ -40,41 +40,41 @@ function run_test() {
         LOG_INFO "openmpi version mismatch: mpiexec reports '${mpiexec_version}', rpm package version is '${rpm_version}'"
     fi
     test "${mpiexec_version}" == "${rpm_version}"
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "test \"\${mpiexec_version}\" == \"\${rpm_version}\" failed: rc=$?"
     mpiexec --allow-run-as-root -h | grep "Usage"
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "mpiexec --allow-run-as-root -h | grep \"Usage\" failed: rc=$?"
     mpicc hello.c -o hello
     test -f hello
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "expected hello to exist: $(ls -ld hello 2>&1 | head -1)"
     mpiexec --allow-run-as-root -np 1 ./hello 2>&1 | grep "Hello"
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "mpiexec --allow-run-as-root -np 1 ./hello 2>&1 | grep \"Hello\" failed: rc=$?"
     test "$(mpirun --version |
         grep -Eo "[0-9]+(\.[0-9]+)+")" == "$(rpm -qa openmpi | awk -F "-" '{print$2}')"
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "mpirun --version does not match the openmpi rpm version: mpirun=$(mpirun --version 2>&1 | head -1) rpm=$(rpm -q --qf '%{VERSION}' openmpi)"
     mpirun --allow-run-as-root -h | grep "Usage"
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "mpirun --allow-run-as-root -h | grep \"Usage\" failed: rc=$?"
     mpirun --allow-run-as-root -np 1 ./hello 2>&1 | grep "Hello"
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "mpirun --allow-run-as-root -np 1 ./hello 2>&1 | grep \"Hello\" failed: rc=$?"
     if ! command -v ompi-clean &> /dev/null; then
             LOG_INFO "ompi-clean command not found, skipping this test point."
     else
             ompi-clean -h | grep "ompi-clean \[OPTIONS\]"
-            CHECK_RESULT $?
+            CHECK_RESULT $? 0 0 "ompi-clean -h | grep \"ompi-clean \[OPTIONS\]\" failed: rc=$?"
     fi
     if ! command -v ompi-server &> /dev/null; then
             LOG_INFO "ompi-server command not found, skipping this test point."
     else
             ompi-server -h | grep "Usage"
-            CHECK_RESULT $?
+            CHECK_RESULT $? 0 0 "ompi-server -h | grep \"Usage\" failed: rc=$?"
     fi
     ompi_info -h | grep "Syntax"
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "ompi_info -h | grep \"Syntax\" failed: rc=$?"
     test "$(ompi_info -V | grep -Eo "[0-9]+(\.[0-9]+)+")" == \
         "$(rpm -qa openmpi | awk -F "-" '{print$2}')"
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "ompi_info -V does not match the openmpi rpm version: ompi_info=$(ompi_info -V 2>&1 | head -1) rpm=$(rpm -q --qf '%{VERSION}' openmpi)"
     test "$(ompi_info 2>&1 | grep "Open MPI:" |
         grep -Eo "[0-9]+(\.[0-9]+)+")" == "$(rpm -qa openmpi | awk -F "-" '{print$2}')"
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "ompi_info does not report the openmpi rpm version: ompi_info=$(ompi_info 2>&1 | grep 'Open MPI:' | head -1) rpm=$(rpm -q --qf '%{VERSION}' openmpi)"
     LOG_INFO "End of the test."
 }
 

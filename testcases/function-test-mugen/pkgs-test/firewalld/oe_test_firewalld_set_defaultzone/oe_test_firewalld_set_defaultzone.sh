@@ -38,15 +38,15 @@ function run_test() {
     SSH_CMD "curl http://$NODE1_IPV4" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
     CHECK_RESULT $? 0 1
     sudo firewall-cmd --add-service=http --zone=home
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "sudo firewall-cmd --add-service=http --zone=home failed: rc=$?"
     get_zone_interface=$(sudo firewall-cmd --get-zone-of-interface="$NODE1_NIC")
     if [ -n "$get_zone_interface" ]; then
         sudo firewall-cmd --zone="$get_zone_interface" --remove-interface="$NODE1_NIC"
     fi
     sudo firewall-cmd --set-default-zone home
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "sudo firewall-cmd --set-default-zone home failed: rc=$?"
     SSH_CMD "curl http://$NODE1_IPV4" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "SSH_CMD \"curl http://\$NODE1_IPV4\" \"\${NODE2_IPV4}\" \"\${NODE2_PASSWORD}\" \"\${NODE2_USER}\" failed: rc=$?"
     LOG_INFO "Finish testcase execution."
 }
 

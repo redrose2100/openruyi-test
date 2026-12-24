@@ -48,7 +48,7 @@ function run_test() {
             exit 1
         fi
         SSH_CMD "ls" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
-        CHECK_RESULT $?
+        CHECK_RESULT $? 0 0 "node2 ${NODE2_IPV4} is not reachable over ssh before the reboot: rc=$?"
 
         SSH_CMD "reboot" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
 
@@ -64,7 +64,7 @@ function run_test() {
         remaining=$((node_wait_budget - ($(date +%s) - node_wait_start)))
         [ ${remaining} -gt 0 ] || remaining=1
         REMOTE_REBOOT_WAIT 2 ${remaining}
-        CHECK_RESULT $?
+        CHECK_RESULT $? 0 0 "node2 ${NODE2_IPV4} did not come back after reboot within the remaining ${remaining}s budget: rc=$?"
         ((repet_num++))
     done
     LOG_INFO "End to run test."

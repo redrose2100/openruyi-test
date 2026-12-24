@@ -66,13 +66,13 @@ function run_test() {
     }
     expect eof
 EOF
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "the expect-driven sftp session (put /tmp/hostname) failed: rc=$?"
     SSH_CMD "
     grep localhost /home/sftpuser/hostname
     " "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "grep localhost /home/sftpuser/hostname on NODE2 failed, the sftp put did not deliver the file: rc=$?"
     grep localhost /home/hostname
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "grep localhost /home/hostname failed: rc=$?"
     LOG_INFO "End to run test."
 }
 

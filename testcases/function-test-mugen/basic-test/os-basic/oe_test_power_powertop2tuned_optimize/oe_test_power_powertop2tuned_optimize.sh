@@ -28,13 +28,13 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start to run test."
     powertop2tuned new_profile_name --force
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "powertop2tuned new_profile_name --force failed: rc=$?"
     if rpm -qa tuned | grep 2.24.1; then
         test -d /etc/tuned/profiles || mkdir -p /etc/tuned/profiles
         mv -f /etc/tuned/new_profile_name /etc/tuned/profiles
     fi
     tuned-adm profile new_profile_name
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "tuned-adm profile new_profile_name failed: rc=$?"
     LOG_INFO "End to run test."
 }
 

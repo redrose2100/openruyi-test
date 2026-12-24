@@ -70,13 +70,13 @@ EOF
     CHECK_RESULT $? 0 0 "nginx -s stop execution failed"
     SLEEP_WAIT 1
     pgrep nginx
-    CHECK_RESULT $? 1
+    CHECK_RESULT $? 1 0 "pgrep nginx should exit non-zero, expected rc=1, actual rc=$?"
     systemctl start nginx
     SLEEP_WAIT 1
     nginx -s quit
     SLEEP_WAIT 1
     pgrep nginx
-    CHECK_RESULT $? 1
+    CHECK_RESULT $? 1 0 "pgrep nginx should exit non-zero, expected rc=1, actual rc=$?"
     systemctl start nginx
     mv -f /var/log/nginx/access.log /var/log/nginx/access.log.0
     ls /var/log/nginx/access.log
@@ -88,7 +88,7 @@ EOF
     cp -pv /etc/nginx/nginx.conf /tmp/oe_test_nginx_cli_nginx.conf.bak
     echo "abc" >>/etc/nginx/nginx.conf
     nginx -s reload
-    CHECK_RESULT $? 1
+    CHECK_RESULT $? 1 0 "nginx -s reload should exit non-zero, expected rc=1, actual rc=$?"
     SLEEP_WAIT 1
     sed -i '/abc/d' /etc/nginx/nginx.conf
     nginx -s reload
@@ -107,7 +107,7 @@ EOF
     nginx -p /root/
     SLEEP_WAIT 1
     test "$(pgrep -f nginx -a | grep -c master)" -eq 2
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "nginx did not leave exactly 2 master processes after the reload, pgrep -f nginx -a | grep -c master: $(pgrep -f nginx -a | grep -c master)"
     LOG_INFO "End of the test."
 }
 

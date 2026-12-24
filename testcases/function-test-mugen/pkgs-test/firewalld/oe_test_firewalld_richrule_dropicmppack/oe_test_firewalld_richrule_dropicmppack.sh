@@ -30,11 +30,11 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start executing testcase."
     SSH_CMD "ping $NODE1_IPV4 -c 1" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "SSH_CMD \"ping \$NODE1_IPV4 -c 1\" \"\${NODE2_IPV4}\" \"\${NODE2_PASSWORD}\" \"\${NODE2_USER}\" failed: rc=$?"
     sudo firewall-cmd --permanent --add-rich-rule='rule protocol value=icmp drop'
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "sudo firewall-cmd --permanent --add-rich-rule='rule protocol value=icmp drop' failed: rc=$?"
     sudo firewall-cmd --reload
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "sudo firewall-cmd --reload failed: rc=$?"
     SSH_CMD "ping $NODE1_IPV4 -c 1" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
     CHECK_RESULT $? 0 1
     LOG_INFO "Finish testcase execution."

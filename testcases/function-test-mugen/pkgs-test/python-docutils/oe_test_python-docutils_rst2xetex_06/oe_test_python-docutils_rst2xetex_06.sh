@@ -27,27 +27,27 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start to run test."
     rst2xetex --compound-enumerators testfile.rst test1.tex && test -f test1.tex
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "rst2xetex --compound-enumerators testfile.rst test1.tex && test -f test1.tex failed: rc=$?"
     rst2xetex --no-compound-enumerators testfile.rst test2.tex && test -f test2.tex
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "rst2xetex --no-compound-enumerators testfile.rst test2.tex && test -f test2.tex failed: rc=$?"
     rst2xetex --section-prefix-for-enumerators testfile.rst test3.tex && test -f test3.tex
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "rst2xetex --section-prefix-for-enumerators testfile.rst test3.tex && test -f test3.tex failed: rc=$?"
     rst2xetex --no-section-prefix-for-enumerators testfile.rst test4.tex && test -f test4.tex
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "rst2xetex --no-section-prefix-for-enumerators testfile.rst test4.tex && test -f test4.tex failed: rc=$?"
     rst2xetex --section-enumerator-separator="@" testfile.rst test5.tex && test -f test5.tex
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "rst2xetex --section-enumerator-separator=\"@\" testfile.rst test5.tex && test -f test5.tex failed: rc=$?"
     rst2xetex --literal-block-env=fancyvrb testfile.rst test6.tex && test -f test6.tex
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "rst2xetex --literal-block-env=fancyvrb testfile.rst test6.tex && test -f test6.tex failed: rc=$?"
     rst2xetex --use-verbatim-when-possible testfile.rst test7.tex && test -f test7.tex
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "rst2xetex --use-verbatim-when-possible testfile.rst test7.tex && test -f test7.tex failed: rc=$?"
     rst2xetex --table-style=booktabs testfile.rst test8.tex && grep 'toprule' test8.tex
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "rst2xetex --table-style=booktabs testfile.rst test8.tex && grep 'toprule' test8.tex failed: rc=$?"
     rst2xetex --graphicx-option=dvips testfile.rst test9.tex && test -f test9.tex
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "rst2xetex --graphicx-option=dvips testfile.rst test9.tex && test -f test9.tex failed: rc=$?"
     rst2xetex --reference-label=ref* testfile.rst test10.tex && grep 'hyperref\[cit1\]{\\ref\*{cit1}}' test10.tex
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "rst2xetex --reference-label=ref* testfile.rst test10.tex && grep 'hyperref\[cit1\]{\\ref\*{cit1}}' test10.tex failed: rc=$?"
     rst2xetex --use-bibtex=mystyle,mydb1,mydb2 testfile.rst test11.tex && test -f test9.tex
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "rst2xetex --use-bibtex=mystyle,mydb1,mydb2 testfile.rst test11.tex && test -f test9.tex failed: rc=$?"
     LOG_INFO "End of the test."
 }
 

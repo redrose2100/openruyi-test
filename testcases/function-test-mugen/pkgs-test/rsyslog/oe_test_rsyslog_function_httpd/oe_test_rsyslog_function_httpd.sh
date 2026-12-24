@@ -81,20 +81,20 @@ function run_test() {
     if \$programname == 'apache-error' then ~
 EOF
     systemctl restart rsyslog
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "systemctl restart rsyslog failed: rc=$?"
     SSH_CMD "
     echo  '\$ModLoad imtcp\n\$InputTCPServerRun 514\n*.* /var/log/test' > /etc/rsyslog.d/server.conf
     systemctl restart rsyslog
     " "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "configuring the TCP server on NODE2 and restarting rsyslog there failed: rc=$?"
     SLEEP_WAIT 20
     echo "hello world" >>/var/log/httpd/access_log
     systemctl restart httpd
     SLEEP_WAIT 20
     SSH_CMD "grep 'apache-access' /var/log/test" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "SSH_CMD \"grep 'apache-access' /var/log/test\" \"\${NODE2_IPV4}\" \"\${NODE2_PASSWORD}\" \"\${NODE2_USER}\" failed: rc=$?"
     SSH_CMD "grep 'apache-error' /var/log/test" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "SSH_CMD \"grep 'apache-error' /var/log/test\" \"\${NODE2_IPV4}\" \"\${NODE2_PASSWORD}\" \"\${NODE2_USER}\" failed: rc=$?"
     LOG_INFO "End to run test."
 }
 

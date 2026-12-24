@@ -29,23 +29,23 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start to run test."
     rst2xetex --use-latex-toc testfile.rst test1.tex && test -f test1.tex
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "rst2xetex --use-latex-toc testfile.rst test1.tex && test -f test1.tex failed: rc=$?"
     rst2xetex --use-docutils-toc testfile.rst test2.tex && grep -E "DUtitle\[contents\]\{Table of Contents title\}|DUtitle\{Table of Contents title\}" test2.tex
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "rst2xetex --use-docutils-toc testfile.rst test2.tex && grep -E \"DUtitle\[contents\]\{Table of Contents title\}|DUtitle\{Table of Contents title\}\" test2.tex failed: rc=$?"
     rst2xetex --use-part-section testfile.rst test3.tex && grep 'part{Title 1' test3.tex
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "rst2xetex --use-part-section testfile.rst test3.tex && grep 'part{Title 1' test3.tex failed: rc=$?"
     rst2xetex --use-docutils-docinfo testfile.rst test4.tex && test -f test1.tex
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "rst2xetex --use-docutils-docinfo testfile.rst test4.tex && test -f test1.tex failed: rc=$?"
     rst2xetex --use-latex-docinfo testfile.rst test5.tex && grep 'author{TESTER}' test5.tex
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "rst2xetex --use-latex-docinfo testfile.rst test5.tex && grep 'author{TESTER}' test5.tex failed: rc=$?"
     rst2xetex --topic-abstract testfile.rst test6.tex && test -f test6.tex
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "rst2xetex --topic-abstract testfile.rst test6.tex && test -f test6.tex failed: rc=$?"
     rst2xetex --use-latex-abstract testfile.rst test7.tex && test -f test7.tex
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "rst2xetex --use-latex-abstract testfile.rst test7.tex && test -f test7.tex failed: rc=$?"
     rst2xetex --hyperlink-color=red testfile.rst test8.tex && grep 'urlcolor=red' test8.tex
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "rst2xetex --hyperlink-color=red testfile.rst test8.tex && grep 'urlcolor=red' test8.tex failed: rc=$?"
     rst2xetex --hyperref-options=hyperref testfile.rst test9.tex && grep -E 'usepackage\[.*,hyperref\]{hyperref}' test9.tex
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "rst2xetex --hyperref-options=hyperref testfile.rst test9.tex && grep -E 'usepackage\[.*,hyperref\]{hyperref}' test9.tex failed: rc=$?"
     LOG_INFO "End of the test."
 }
 

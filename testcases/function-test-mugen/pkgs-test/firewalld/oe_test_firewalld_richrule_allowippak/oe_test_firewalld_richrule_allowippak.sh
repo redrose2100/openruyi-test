@@ -35,11 +35,11 @@ function run_test() {
     CHECK_RESULT $? 0 1
     sudo firewall-cmd --zone=public --add-service=http
     sudo firewall-cmd --zone=public --add-rich-rule='rule service name=http log limit value=1/m audit accept'
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "sudo firewall-cmd --zone=public --add-rich-rule='rule service name=http log limit value=1/m audit accept' failed: rc=$?"
     SSH_CMD "curl http://$NODE1_IPV4" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "SSH_CMD \"curl http://\$NODE1_IPV4\" \"\${NODE2_IPV4}\" \"\${NODE2_PASSWORD}\" \"\${NODE2_USER}\" failed: rc=$?"
     FIREWALLD_AUDIT_LOG | grep 'type=NETFILTER_PKT msg=audit' | grep "${NODE1_IPV4}"
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "FIREWALLD_AUDIT_LOG | grep 'type=NETFILTER_PKT msg=audit' | grep \"\${NODE1_IPV4}\" failed: rc=$?"
     LOG_INFO "Finish testcase execution."
 }
 

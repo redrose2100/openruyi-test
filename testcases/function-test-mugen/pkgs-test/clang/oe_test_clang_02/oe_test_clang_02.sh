@@ -31,25 +31,25 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start to run test."
     clang -ftime-report test.c
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "clang -ftime-report test.c failed: rc=$?"
     clang -dump-raw-token test.c
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "clang -dump-raw-token test.c failed: rc=$?"
     clang test.c -fsyntax-only
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "clang test.c -fsyntax-only failed: rc=$?"
     clang++ -E test.c -o test.i
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "clang++ -E test.c -o test.i failed: rc=$?"
     test -f test.i
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "expected test.i to exist: $(ls -ld test.i 2>&1 | head -1)"
     clang++ -S test.i
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "clang++ -S test.i failed: rc=$?"
     clang++ -c test.s
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "clang++ -c test.s failed: rc=$?"
     clang++ -o test test.c
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "clang++ -o test test.c failed: rc=$?"
     test -f test
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "expected test to exist: $(ls -ld test 2>&1 | head -1)"
     clang-format test.c
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "clang-format test.c failed: rc=$?"
     LOG_INFO "End to run test."
 }
 function post_test() {

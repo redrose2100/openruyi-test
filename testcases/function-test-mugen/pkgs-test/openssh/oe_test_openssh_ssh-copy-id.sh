@@ -44,7 +44,7 @@ function run_test() {
     }
     expect eof
 EOF
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "the expect-driven ssh-keygen session failed: rc=$?"
     expect <<EOF
         spawn ssh-copy-id -i /root/.ssh/id_rsa.pub ${NODE2_USER}@${NODE2_IPV4}
         expect {
@@ -59,7 +59,7 @@ EOF
         }
         expect eof
 EOF
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "the expect-driven ssh-copy-id to NODE2 failed: rc=$?"
     expect <<EOF
         set timeout 15
         log_file /tmp/log
@@ -71,9 +71,9 @@ EOF
         }
         expect eof
 EOF
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "the expect-driven ssh session to NODE2 failed: rc=$?"
     grep "inet ${NODE2_IPV4}" /tmp/log
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "grep \"inet \${NODE2_IPV4}\" /tmp/log failed: rc=$?"
     LOG_INFO "End to run test."
 }
 

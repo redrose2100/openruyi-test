@@ -32,38 +32,38 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start to run test."
     clang -ccc-print-phases test.c
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "clang -ccc-print-phases test.c failed: rc=$?"
     # 部分发行版的 clang 未编入 RewriteObjC action，此时跳过该步骤。
     if clang -rewrite-objc test.c 2>&1 | grep -q "not compiled in"; then
         LOG_WARN "clang does not provide the RewriteObjC action on this release, skip it."
     else
         clang -rewrite-objc test.c
-        CHECK_RESULT $?
+        CHECK_RESULT $? 0 0 "clang -rewrite-objc test.c failed: rc=$?"
     fi
     clang -#\#\# test.c -o main
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "clang -#\#\# test.c -o main failed: rc=$?"
     clang -E test.c
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "clang -E test.c failed: rc=$?"
     clang -O3 -S -fobjc-arc -emit-llvm test.c -o test.ll
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "clang -O3 -S -fobjc-arc -emit-llvm test.c -o test.ll failed: rc=$?"
     test -f test.ll
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "expected test.ll to exist: $(ls -ld test.ll 2>&1 | head -1)"
     clang -fmodules -fsyntax-only -Xclang -ast-dump test.c
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "clang -fmodules -fsyntax-only -Xclang -ast-dump test.c failed: rc=$?"
     clang -fmodules -fsyntax-only -Xclang -dump-tokens test.c
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "clang -fmodules -fsyntax-only -Xclang -dump-tokens test.c failed: rc=$?"
     clang -S -fobjc-arc test.c -o test.s
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "clang -S -fobjc-arc test.c -o test.s failed: rc=$?"
     test -f test.s
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "expected test.s to exist: $(ls -ld test.s 2>&1 | head -1)"
     clang -fmodules -c test.c -o test.o
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "clang -fmodules -c test.c -o test.o failed: rc=$?"
     test -f test.o
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "expected test.o to exist: $(ls -ld test.o 2>&1 | head -1)"
     clang test.o -o test
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "clang test.o -o test failed: rc=$?"
     test -f test
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "expected test to exist: $(ls -ld test 2>&1 | head -1)"
     LOG_INFO "End to run test."
 }
 function post_test() {

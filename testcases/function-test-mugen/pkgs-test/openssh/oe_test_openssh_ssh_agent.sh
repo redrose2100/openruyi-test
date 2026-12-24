@@ -26,7 +26,7 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start to run test."
     ssh-keygen -t rsa -f ~/.ssh/id_rsa_agent -P '123456'
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "ssh-keygen -t rsa -f ~/.ssh/id_rsa_agent -P '123456' failed: rc=$?"
     expect <<EOF
         spawn ssh-copy-id -i /root/.ssh/id_rsa_agent.pub ${NODE2_USER}@${NODE2_IPV4}
         expect {
@@ -41,9 +41,9 @@ function run_test() {
         }
         expect eof
 EOF
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "the expect-driven ssh-copy-id of the agent key failed: rc=$?"
     eval "$(ssh-agent -s)"
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "eval \"\$(ssh-agent -s)\" failed: rc=$?"
     expect <<EOF
         spawn ssh-add /root/.ssh/id_rsa_agent
         expect {
@@ -53,11 +53,11 @@ EOF
         }
         expect eof
 EOF
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "the expect-driven ssh-add of the agent key failed: rc=$?"
     ssh-add -l | grep "SHA256"
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "ssh-add -l | grep \"SHA256\" failed: rc=$?"
     ssh-add -L | grep "ssh-rsa"
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "ssh-add -L | grep \"ssh-rsa\" failed: rc=$?"
     expect <<EOF
         set timeout 15
         log_file /tmp/log
@@ -69,9 +69,9 @@ EOF
         }
         expect eof
 EOF
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "the expect-driven ssh session to NODE2 failed: rc=$?"
     grep "inet ${NODE2_IPV4}" /tmp/log
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "grep \"inet \${NODE2_IPV4}\" /tmp/log failed: rc=$?"
     LOG_INFO "End to run test."
 }
 

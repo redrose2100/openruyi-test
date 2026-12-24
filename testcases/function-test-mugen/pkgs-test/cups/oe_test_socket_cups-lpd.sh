@@ -30,9 +30,9 @@ function run_test() {
     test_execution cups-lpd.socket
     systemctl start cups-lpd.socket
     systemctl reload cups-lpd.socket 2>&1 | grep "Job type reload is not applicable for unit cups-lpd.socket"
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "systemctl reload cups-lpd.socket 2>&1 | grep \"Job type reload is not applicable for unit cups-lpd.socket\" failed: rc=$?"
     systemctl status cups-lpd.socket | grep "Active: active"
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "systemctl status cups-lpd.socket | grep \"Active: active\" failed: rc=$?"
     LOG_INFO "End of the test."
 }
 

@@ -33,10 +33,10 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start executing testcase."
     SSH_CMD "ping  $NODE1_IPV4 -c 1" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "SSH_CMD \"ping  \$NODE1_IPV4 -c 1\" \"\${NODE2_IPV4}\" \"\${NODE2_PASSWORD}\" \"\${NODE2_USER}\" failed: rc=$?"
     sudo firewall-cmd --permanent --new-ipset=${set_name} --type=hash:net
     sudo firewall-cmd --permanent --get-ipsets | grep ${set_name}
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "sudo firewall-cmd --permanent --get-ipsets | grep \${set_name} failed: rc=$?"
     cat >iplist.txt <<EOL
 192.168.0.2
 192.168.0.3
@@ -45,19 +45,19 @@ function run_test() {
 EOL
     sudo firewall-cmd --permanent --ipset=${set_name} --add-entries-from-file=iplist.txt
     sudo firewall-cmd --permanent --ipset=${set_name} --get-entries | grep 192.168.0.3
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "sudo firewall-cmd --permanent --ipset=\${set_name} --get-entries | grep 192.168.0.3 failed: rc=$?"
     sudo firewall-cmd --permanent --ipset=${set_name} --remove-entries-from-file=iplist.txt
     sudo firewall-cmd --permanent --ipset=${set_name} --get-entries | grep 192.168.0.3
     CHECK_RESULT $? 0 1
     sudo firewall-cmd --permanent --ipset=${set_name} --add-entry="$source_ip/16"
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "sudo firewall-cmd --permanent --ipset=\${set_name} --add-entry=\"\$source_ip/16\" failed: rc=$?"
     sudo firewall-cmd --permanent --ipset=${set_name} --get-entries | grep "$source_ip/16"
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "sudo firewall-cmd --permanent --ipset=\${set_name} --get-entries | grep \"\$source_ip/16\" failed: rc=$?"
     sudo firewall-cmd --permanent --zone=drop --add-source=ipset:${set_name}
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "sudo firewall-cmd --permanent --zone=drop --add-source=ipset:\${set_name} failed: rc=$?"
     sudo firewall-cmd --reload
     FIREWALLD_RESTART
-    CHECK_RESULT $?
+    CHECK_RESULT $? 0 0 "FIREWALLD_RESTART failed: rc=$?"
     SLEEP_WAIT 5
     SSH_CMD "ping  $NODE1_IPV4 -c 1" "${NODE2_IPV4}" "${NODE2_PASSWORD}" "${NODE2_USER}"
     CHECK_RESULT $? 0 1
