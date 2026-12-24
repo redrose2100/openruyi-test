@@ -65,7 +65,7 @@ function run_test() {
     # 一个都没落地时 rpm -K 没有可检对象；此时 0/100 不能被读成"未签名"，
     # 直接按 download_failed_all 判红，并明确说明 rpm -K 未执行。
     if [ "${landed}" -eq 0 ]; then
-        echo "object=rpm-K(sample=${sampled}) expected=digests+signatures-OK-for-all actual-downloaded=0 verdict=download_failed_all" \
+        echo "object=rpm-K(sample=${sampled}) expected=digests+signatures-OK-for-all actual-downloaded=0 verified=0 not_downloaded=${sampled} verdict=download_failed_all" \
             >"${TEST_DIR}/evidence.log"
         CHECK_RESULT 1 0 0 "download_failed_all: 抽样 ${sampled} 个包, dnf download 落地 0 个 rpm 文件 (rc=${download_rc:-?}), 未执行 rpm -K; dnf download 尾部: $(tail -n 5 "${TEST_DIR}/dnf-download.log" 2>/dev/null | tr '\n' ' ' | head -c 400)"
         LOG_INFO "End to run test."
@@ -103,25 +103,48 @@ function run_test() {
         esac
     done <"${SAMPLE}"
 
-    LOG_INFO "rpm -K 桶计数: sample=${sampled} downloaded=${landed} not_downloaded=${not_downloaded_count} signed_ok=${signed_ok} digest_only=${digest_only_count} bad=${bad_count}"
+    verified=$((signed_ok + digest_only_count + bad_count))
+    LOG_INFO "rpm -K 桶计数: sample=${sampled} downloaded=${landed} verified=${verified} not_downloaded=${not_downloaded_count} signed_ok=${signed_ok} digest_only=${digest_only_count} bad=${bad_count}"
     LOG_INFO "not_downloaded 全量清单:${not_downloaded:- <none>}"
     LOG_INFO "digest_only 清单:${digest_only_list:- <none>}; bad 清单:${bad_list:- <none>}"
 
-    # 判红只看签名/摘要：坏摘要或坏签名，以及仅摘要（未签名）。
-    # not_downloaded 属仓库/镜像可用性问题，部分缺包不判红；一个都没下到由上面的 0 落地分支判红。
+    # verdict 只取五个值: pass / bad-rpm-k / unsigned-digest-only / download_failed_all / insufficient_sample。
+    # 先判"能验多少"再判"验出来什么"：样本不足时签名结论不成立，不能拿 3/100 当 PASS。
+    # 充分性两条（与签名结论分开命名）: verified >= 50；not_downloaded * 10 <= sampled。
+    # 恒等式: verified + not_downloaded_count == sampled，不成立说明分类口径本身失效。
     result=0
     verdict="pass"
-    if [ "${bad_count}" -gt 0 ]; then
+    shortfall=""
+    if [ "${sampled}" -ge 1 ] && [ "${not_downloaded_count}" -eq "${sampled}" ]; then
+        result=1
+        verdict="download_failed_all"
+        shortfall="抽样 ${sampled} 个包全部未落地"
+    elif [ "$((verified + not_downloaded_count))" -ne "${sampled}" ]; then
+        result=1
+        verdict="insufficient_sample"
+        shortfall="样本分类恒等式不成立: verified(${verified}) + not_downloaded(${not_downloaded_count}) != sampled(${sampled})"
+    elif [ "${verified}" -lt 50 ]; then
+        result=1
+        verdict="insufficient_sample"
+        shortfall="verified=${verified} 低于绝对下限 50"
+    elif [ "$((not_downloaded_count * 10))" -gt "${sampled}" ]; then
+        result=1
+        verdict="insufficient_sample"
+        shortfall="not_downloaded=${not_downloaded_count}, ${not_downloaded_count}*10 > sampled=${sampled} (缺包超过 10%)"
+    elif [ "${bad_count}" -gt 0 ]; then
         result=1
         verdict="bad-rpm-k"
     elif [ "${digest_only_count}" -gt 0 ]; then
         result=1
         verdict="unsigned-digest-only"
     fi
+    if [ "${verdict}" = "insufficient_sample" ]; then
+        shortfall="${shortfall}; 不是签名问题，是可验证样本不足 (verified=${verified} 需 >=50; not_downloaded=${not_downloaded_count} 需 *10 <= sampled=${sampled})"
+    fi
 
-    echo "object=rpm-K(sample=${sampled}) expected=digests+signatures-OK-for-all actual-downloaded=${landed} not_downloaded=${not_downloaded_count} signed_ok=${signed_ok} digest_only=${digest_only_count} bad=${bad_count} verdict=${verdict} not_downloaded_list='${not_downloaded}' digest_only_list='${digest_only_list}' bad_list='${bad_list}'" \
+    echo "object=rpm-K(sample=${sampled}) expected=digests+signatures-OK-for-all actual-downloaded=${landed} verified=${verified} not_downloaded=${not_downloaded_count} signed_ok=${signed_ok} digest_only=${digest_only_count} bad=${bad_count} verdict=${verdict} sufficiency='verified>=50 && not_downloaded*10<=sampled' not_downloaded_list='${not_downloaded}' digest_only_list='${digest_only_list}' bad_list='${bad_list}'" \
         >"${TEST_DIR}/evidence.log"
-    CHECK_RESULT "${result}" 0 0 "期望抽样 ${sampled} 个包 rpm -K 全部 'digests signatures OK', 实测 downloaded=${landed} not_downloaded=${not_downloaded_count} signed_ok=${signed_ok} digest_only=${digest_only_count} bad=${bad_count}, 判定=${verdict}; not_downloaded 全量:'${not_downloaded:- <none>}', digest_only:'${digest_only_list:- <none>}', bad:'${bad_list:- <none>}'; dnf download 尾部: $(tail -n 3 "${TEST_DIR}/dnf-download.log" 2>/dev/null | tr '\n' ' ' | head -c 300)"
+    CHECK_RESULT "${result}" 0 0 "期望抽样 ${sampled} 个包 rpm -K 全部 'digests signatures OK', 实测 downloaded=${landed} verified=${verified} (signed_ok=${signed_ok} + digest_only=${digest_only_count} + bad=${bad_count}) not_downloaded=${not_downloaded_count} (充分性: verified>=50 且 not_downloaded*10<=sampled); 判定=${verdict}${shortfall:+; ${shortfall}}; not_downloaded 全量:'${not_downloaded:- <none>}', digest_only:'${digest_only_list:- <none>}', bad:'${bad_list:- <none>}'; dnf download 尾部: $(tail -n 3 "${TEST_DIR}/dnf-download.log" 2>/dev/null | tr '\n' ' ' | head -c 300)"
 
     LOG_INFO "End to run test."
 }
