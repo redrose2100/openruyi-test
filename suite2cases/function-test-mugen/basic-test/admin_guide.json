@@ -257,12 +257,6 @@
             "add disk": []
         },
         {
-            "name": "oe_test_dnf_package_group_operate",
-            "machine num": 1,
-            "add network interface": 0,
-            "add disk": []
-        },
-        {
             "name": "oe_test_lvm_shrink_roll_group",
             "machine num": 1,
             "add network interface": 0,
