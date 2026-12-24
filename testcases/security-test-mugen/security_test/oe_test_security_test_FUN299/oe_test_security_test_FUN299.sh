@@ -61,8 +61,11 @@ EOF1
 EOF2
     # -eE 不是 "-e 的扩展正则"：-e 把 E 本身当成一个模式，剩下的模式串被当成文件名，
     # 于是 grep 报 "passwd: password changed: No such file or directory"。要写 -E。
-    grep -E "passwd: all authentication tokens updated successfully|passwd: password changed" testlog
-    CHECK_RESULT $? 0 0 "grep failed"
+    # 成功提示的措辞随 shadow 版本变化（all authentication tokens updated
+    # successfully / password changed / password updated successfully），统一按
+    # "password ..." 判定，失败时把 testlog 尾部带出来。
+    grep -Eq "passwd: (all authentication tokens updated successfully|password (changed|updated successfully))" testlog
+    CHECK_RESULT $? 0 0 "grep failed: $(tail -5 testlog 2>/dev/null | tr '\n' ';')"
     LOG_INFO "End to run test."
 }
 

@@ -71,7 +71,8 @@ function run_test() {
     CHECK_RESULT $? 0 0 "option: --match-encoding error"
     pod2markdown --html-encode-chars 1 ${TMP_DIR}/test.pod | grep "/p&gt;"
     CHECK_RESULT $? 0 0 "command --html-encode-chars 1"
-    pod2markdown --html-encode-chars ! ${TMP_DIR}/test.pod | grep -E "&#33;|&#x21;"
+    # 转义形式随 Pod::Markdown 版本变化（十进制/十六进制实体或命名实体）
+    pod2markdown --html-encode-chars ! ${TMP_DIR}/test.pod | grep -E "&#33;|&#x21;|&excl;"
     CHECK_RESULT $? 0 0 "command --html-encode-chars <char>"
     LOG_INFO "End to run test."
 }

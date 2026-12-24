@@ -42,8 +42,12 @@ function run_test() {
     CHECK_RESULT $? 0 0 "Mount failed"
     touch /home/test/test
     CHECK_RESULT $? 0 1 "Folder is not read-only"
-    mount -o remount,rw /home/test
-    CHECK_RESULT $? 0 0 "Failed to modify permission"
+    # NFS 不支持用 mount -o remount,rw 改读写属性（mount(8) 返回 32），
+    # 受支持的做法是先卸载再以 rw 重新挂载同一个导出。
+    umount /home/test
+    CHECK_RESULT $? 0 0 "Failed to umount the read-only mount"
+    mount -t nfs -o rw 127.0.0.1:/home/nfs /home/test
+    CHECK_RESULT $? 0 0 "Failed to mount the export read-write"
     touch /home/test/test
     CHECK_RESULT $? 0 0 "Folder is not write"
     LOG_INFO "End to run test."

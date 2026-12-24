@@ -31,8 +31,10 @@ function run_test() {
     CHECK_RESULT $? 0 0 "start fail"
     systemctl status postfix.service | grep "Active: active"
     CHECK_RESULT $? 0 0 "postfix not active"
-    postconf -n | grep "mail_owner = postfix"
-    CHECK_RESULT $? 0 0 "check fail"
+    # postconf -n 只列偏离默认值的参数，mail_owner 取默认值时不会出现在里面，
+    # 用 postconf -h 直接读生效值。
+    [ "$(postconf -h mail_owner 2>/dev/null)" = "postfix" ]
+    CHECK_RESULT $? 0 0 "check fail: mail_owner is [$(postconf mail_owner 2>&1)]"
     LOG_INFO "Diagnostics: postconf -m: $(postconf -m 2>&1)"
     LOG_INFO "Diagnostics: postconf -a: $(postconf -a 2>&1)"
     LOG_INFO "Diagnostics: rpm -q postfix: $(rpm -q postfix 2>&1)"

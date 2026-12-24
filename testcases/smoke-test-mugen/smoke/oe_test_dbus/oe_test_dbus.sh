@@ -44,16 +44,22 @@ function run_test() {
     CHECK_RESULT $? 0 0 "Failed to find the dbus process"
     proc_kill_pids ${dbus_pids}
     CHECK_RESULT $? 0 0 "Failed to kill the dbus process"
-    SLEEP_WAIT 3
-    # 同上：检查 dbus 进程是否已由服务拉起
-    dbus_pids=$(proc_pids_by_name dbus-daemon)
-    [ -z "${dbus_pids}" ] && dbus_pids=$(proc_pids_by_name dbus-broker)
+    # dbus.service 由 dbus.socket 套接字激活：daemon 被杀后只有在下一次建立总线
+    # 连接时才会被重新拉起，所以先把 socket 单元拉起来、再发一次连接确认进程回来。
+    systemctl start dbus.socket
+    for _ in $(seq 1 10); do
+        dbus-send --system --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.ListNames >/dev/null 2>&1
+        dbus_pids=$(proc_pids_by_name dbus-daemon)
+        [ -z "${dbus_pids}" ] && dbus_pids=$(proc_pids_by_name dbus-broker)
+        [ -n "${dbus_pids}" ] && break
+        SLEEP_WAIT 1
+    done
     [ -n "${dbus_pids}" ]
     CHECK_RESULT $? 0 0 "Failed to exist dbus service"
     dbus-send --system --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.ListActivatableNames | grep array
     CHECK_RESULT $? 0 0 "Failed to execute dbus-send"
-    systemctl status dbus | grep running
-    CHECK_RESULT $? 0 0 "Failed to check dbus service"
+    systemctl is-active --quiet dbus
+    CHECK_RESULT $? 0 0 "Failed to check dbus service (state: $(systemctl is-active dbus 2>&1))"
     LOG_INFO "End to run test."
 }
 

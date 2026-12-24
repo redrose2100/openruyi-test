@@ -21,9 +21,12 @@ source ${OET_PATH}/libs/locallibs/common_lib.sh
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
+    # TestB 故意会启动失败，所以不能加 After=（那样 TestA 也会被跳过）；
+    # 只加 PartOf=，它才是“B restart 传播到 A”的依赖。
     echo "[Unit]
 Description=Test Service A
 Requires=TestB.service
+PartOf=TestB.service
 [Service]
 ExecStart=/usr/bin/sleep 200" >/usr/lib/systemd/system/TestA.service
     echo "[Unit]
@@ -48,20 +51,26 @@ function run_test() {
     CHECK_RESULT $? 0 0 "TestA.service start failed"
     systemctl status TestA | grep running
     CHECK_RESULT $? 0 0 "TestA.service is not running"
+    TestA_start_before=$(systemctl show TestA -p ActiveEnterTimestampMonotonic --value)
     systemctl restart TestB
     CHECK_RESULT $? 0 0 "TestB.service restart failed"
-    # systemctl restart 返回时 TestB 还没进入 failed，此刻 status 里没有 failed 行，
-    # $TestB_status 为空，后面的 grep 退化成无参数并返回 2（把"取不到值"伪装成断言红）。
-    # 先等 TestB 真的 failed，再取失败时间做比较。
+    # systemctl restart 返回时 TestB 还没进入 failed，先等它真的 failed。
     for i in $(seq 1 20); do
         systemctl is-failed TestB && break
         sleep 0.5
     done
-    TestB_status=$(systemctl status TestB | grep failed | awk '{print $8}')
-    test -n "${TestB_status}"
-    CHECK_RESULT $? 0 0 "cannot read the failure time of TestB.service"
-    systemctl status TestA | grep running | grep -F -- "${TestB_status}"
-    CHECK_RESULT $? 0 0 "TestA.service restart failed"
+    test -n "${TestA_start_before}"
+    CHECK_RESULT $? 0 0 "cannot read the start time of TestA.service before the restart"
+    # 判据：B restart 后 A 必须被真正重启（单调时钟启动时间前进），
+    # 不解析本地化的 status 文本，也不依赖 A/B 两次启动的先后。
+    TestA_start=0
+    for _ in $(seq 1 20); do
+        TestA_start=$(systemctl show TestA -p ActiveEnterTimestampMonotonic --value)
+        [ -n "${TestA_start}" ] && [ "${TestA_start}" -gt "${TestA_start_before}" ] && break
+        sleep 0.5
+    done
+    systemctl is-active --quiet TestA && [ -n "${TestA_start}" ] && [ "${TestA_start}" -gt "${TestA_start_before}" ]
+    CHECK_RESULT $? 0 0 "TestA.service restart failed (A start before=${TestA_start_before}, after=${TestA_start})"
     LOG_INFO "End to run test."
 }
 

@@ -197,8 +197,12 @@ EOF
     CHECK_RESULT $? 0 0 "Failed to list the recently changed pkgs"
     dnf info dnf | grep "Description"
     CHECK_RESULT $? 0 0 "Failed to get the pkg details"
-    dnf search dnf | grep "dnf-help"
+    # 不锁具体子包：dnf-help 在 dnf5 仓库里已不存在，search 必须能列出 dnf 本身。
+    dnf search dnf >dnf_search.out 2>&1
     CHECK_RESULT $? 0 0 "Failed to search the pkg"
+    grep -E "^dnf[^[:space:]]*[[:space:]]*:" dnf_search.out
+    CHECK_RESULT $? 0 0 "dnf search dnf listed no dnf package"
+    rm -f dnf_search.out
     LOG_INFO "End to run test."
 }
 

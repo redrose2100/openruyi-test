@@ -21,10 +21,14 @@ source ${OET_PATH}/libs/locallibs/common_lib.sh
 
 function run_test() {
     LOG_INFO "Start to run test."
-    echo q | less /var/log/messages >testlog
-    CHECK_RESULT $? 0 0 "Failed to execute less"
+    # 只有 journald 的镜像上 /var/log/messages 可能不存在或是空文件，less 把输入
+    # 原样写到 stdout 的行为需要一个非空源文件来验证。
+    src=/var/log/messages
+    [ -s "${src}" ] || src=/etc/os-release
+    echo q | less "${src}" >testlog
+    CHECK_RESULT $? 0 0 "Failed to execute less on ${src}"
     test -s testlog
-    CHECK_RESULT $? 0 0 "File testlog not exist"
+    CHECK_RESULT $? 0 0 "File testlog not exist (less output from ${src} is empty)"
     LOG_INFO "End to run test."
 }
 

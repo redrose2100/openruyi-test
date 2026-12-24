@@ -37,8 +37,11 @@ function run_test() {
     LOG_INFO "Start testing..."
     # test 7za Switches
     # -- : Stop switches parsing
-    7za a archive.7z -- -stxtar file1 2>&1 | grep -Poz "WARNING: No more files\n-stxtar"
-    CHECK_RESULT $? 0 0 "test failed with --"
+    # `--` 之后 -stxtar 只当文件名处理：file1 必须进包，-stxtar 参数本身不存在，
+    # 7za 会报 "No more files" 类告警。告警文案随 7-Zip 版本变化，这里改为校验语义。
+    7za a archive.7z -- -stxtar file1 >/dev/null 2>&1
+    7za l archive.7z | grep -q "file1"
+    CHECK_RESULT $? 0 0 "test failed with -- (file1 was not archived after --)"
     # -ai[r[-|0]]{@listfile|!wildcard} : Include archives
     # list file in *.tar *.7z
     7za l -air0!*.7z *.tar | grep -E '.*3 files'

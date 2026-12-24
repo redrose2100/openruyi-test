@@ -45,6 +45,12 @@ function run_test() {
             old_delayacct=$(cat "${delayacct_file}")
             [ "${old_delayacct}" = "0" ] && echo 1 >"${delayacct_file}"
         fi
+        # 统计项不可写（只读 sysctl）或写入不生效时 iotop -o 不可能列出任何进程，
+        # 此时应记为跳过而不是把内核配置当成用例失败。
+        if [ "$(cat "${delayacct_file}" 2>/dev/null)" != "1" ]; then
+            LOG_WARN "task_delayacct is not enabled (${delayacct_file}=$(cat "${delayacct_file}" 2>/dev/null)), iotop -o cannot report any process; skipping."
+            exit 255
+        fi
         ./iotoptest &
         CHECK_RESULT $? 0 0 "Execute i/o process:failed"
         SLEEP_WAIT 3

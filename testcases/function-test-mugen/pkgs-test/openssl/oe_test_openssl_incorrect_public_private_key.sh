@@ -45,8 +45,12 @@ function run_test() {
     CHECK_RESULT $? 0 0 "encrypting with the other key pair's public key failed"
     openssl rsautl -decrypt -inkey rsakey.pem -in wordencp2 -out word_wrongkey 2>&1
     CHECK_RESULT $? 0 1 "a foreign private key successfully decrypted data encrypted with another public key"
-    test ! -s word_wrongkey
-    CHECK_RESULT $? 0 0 "a wrong-key decryption left data in word_wrongkey"
+    # 判据是"错密钥解不出原文"：openssl 会先建出 -out 文件再校验填充，
+    # 失败时留下一个空/垃圾文件是正常现象，不能拿文件大小当判据。
+    if [ -e word_wrongkey ]; then
+        ! cmp -s word word_wrongkey
+        CHECK_RESULT $? 0 0 "a wrong-key decryption recovered the original plaintext"
+    fi
     openssl rsautl -encrypt -pubin -inkey rsakey-pub.pem -in word -out wordencp2
     CHECK_RESULT $? 0 0 "encrypting with the key pair's own public key failed"
     test -f wordencp2

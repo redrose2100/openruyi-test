@@ -61,14 +61,14 @@ function run_test() {
         expect ">>>" {send "exit()\r"}
         expect eof
 EOF
-    grep -E "data|body|html" testlog
-    CHECK_RESULT $? 0 0 "Data return failed"
+    # 目标页是本地 fixture，"data|body|html" 是当年 baidu 首页才有的字段；
+    # 直接校验 fixture 的正文回显。
+    grep -q "openRuyi local fixture" testlog
+    CHECK_RESULT $? 0 0 "Data return failed (the response body was not returned)"
     # expect 的 testlog 里结果行跟着 send 行回显，取 getcode 后面几行里的 200；
     # 不再依赖 baidu 页面上才有的字段。
     grep -A 3 "getcode" testlog | grep -w 200
     CHECK_RESULT $? 0 0 "Status code return failed"
-    grep -q "openRuyi local fixture" testlog
-    CHECK_RESULT $? 0 0 "The response body was not returned"
     LOG_INFO "End to run test."
 }
 

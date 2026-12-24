@@ -26,8 +26,12 @@ path=/usr/bin/ping
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    DNF_INSTALL "libcap-ng-utils"
+    DNF_INSTALL "libcap-ng-utils iputils"
     filecap || DNF_INSTALL "libcap-ng libcap-ng-utils"
+    # /usr/bin/ping 由 iputils 提供：缺它时"普通用户执行 ping 被拒"只会得到
+    # command not found，grep 必然失败，那环境问题不是能力位问题。
+    command -v "${path}" >/dev/null 2>&1
+    CHECK_RESULT $? 0 0 "${path} is not installed (iputils), the ping capability cannot be tested"
     useradd "$testuser"
     grep "$testuser" /etc/shadow
     CHECK_RESULT $? 0 0 "Check testuser failed"

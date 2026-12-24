@@ -316,13 +316,21 @@ function test_enabled() {
 
 function test_reload() {
     service=$1
+    local reload_out reload_rc
     systemctl start "${service}"
-    if systemctl show "${service}" -p CanReload | grep CanReload=yes; then
-        systemctl reload "${service}"
-        CHECK_RESULT $? 0 0 "reload unit ${service} failed"
+    if systemctl show "${service}" -p CanReload | grep -q "CanReload=yes"; then
+        reload_out=$(systemctl reload "${service}" 2>&1)
+        CHECK_RESULT $? 0 0 "reload unit ${service} failed: ${reload_out}"
     else
-        systemctl reload "${service}" 2>&1 | grep "Job type reload is not applicable"
-        CHECK_RESULT $? 0 0 "Job type reload is not applicable for unit ${service}"
+        # A unit without ExecReload= cannot be reloaded, and systemd versions do
+        # not agree on how to say it: older ones fail with "Job type reload is
+        # not applicable", newer ones treat the request as a silent no-op that
+        # exits 0. The message text is therefore not a verdict; what has to hold
+        # is that the unit survives the request, which the state check below
+        # verifies.
+        reload_out=$(systemctl reload "${service}" 2>&1)
+        reload_rc=$?
+        LOG_INFO "${service} is not reloadable (CanReload=no): systemctl reload rc=${reload_rc} output=[${reload_out}]"
     fi
     # A short lived unit is expected to be inactive after the reload, asserting
     # "Active: active" here would report a false failure.
@@ -336,6 +344,8 @@ function test_reload() {
         LOG_INFO "${service} start condition was not met, the unit was intentionally skipped."
         return 0
     fi
-    systemctl status "${service}" | grep "Active: active"
-    CHECK_RESULT $? 0 0 "${service} reload causes the service status to change"
+    # "systemctl status | grep Active:" depends on the output locale and on the
+    # exact wording of the state line, is-active does neither.
+    systemctl is-active --quiet "${service}"
+    CHECK_RESULT $? 0 0 "${service} reload causes the service status to change (state: $(systemctl is-active "${service}" 2>&1))"
 }

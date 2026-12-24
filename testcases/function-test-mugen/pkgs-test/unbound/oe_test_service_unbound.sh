@@ -54,8 +54,9 @@ function run_test() {
     systemctl daemon-reload
     systemctl reload ${service}
     CHECK_RESULT $? 0 0 "${service} reload failed"
-    systemctl status ${service} | grep "Active: active"
-    CHECK_RESULT $? 0 0 "${service} reload causes the service status to change"
+    # is-active 不依赖 status 输出的语言与措辞
+    systemctl is-active --quiet ${service}
+    CHECK_RESULT $? 0 0 "${service} reload causes the service status to change (state: $(systemctl is-active ${service} 2>&1))"
     LOG_INFO "Finish test!"
 }
 

@@ -21,7 +21,7 @@ source "$OET_PATH/libs/locallibs/common_lib.sh"
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    DNF_INSTALL "python3-bottle procps"
+    DNF_INSTALL "python3-bottle procps curl"
     LOG_INFO "Finish preparing the test environment."
 }
 

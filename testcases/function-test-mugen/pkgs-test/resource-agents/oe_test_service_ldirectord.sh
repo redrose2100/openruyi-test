@@ -43,8 +43,9 @@ function run_test() {
     systemctl daemon-reload
     systemctl reload ldirectord.service
     CHECK_RESULT $? 0 0 "ldirectord.service reload failed"
-    systemctl status ldirectord.service | grep "Active: active"
-    CHECK_RESULT $? 0 0 "ldirectord.service reload causes the service status to change"
+    # is-active 不依赖 status 输出的语言与措辞
+    systemctl is-active --quiet ldirectord.service
+    CHECK_RESULT $? 0 0 "ldirectord.service reload causes the service status to change (state: $(systemctl is-active ldirectord.service 2>&1))"
     LOG_INFO "Finish test!"
 }
 

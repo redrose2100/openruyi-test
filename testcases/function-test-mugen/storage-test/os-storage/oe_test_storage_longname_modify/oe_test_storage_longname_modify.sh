@@ -29,34 +29,50 @@ function pre_test() {
     LOG_INFO "Environmental preparation is over."
 }
 
+# lsblk --fs 的列顺序随 util-linux 版本变化（旧版没有 FSAVAIL/MOUNTPOINTS），
+# 按列号取 label/UUID 会错位；-P 输出 NAME="..." LABEL="..." UUID="..." 键值对，
+# 与列位置无关。改 label/UUID 后 udev 数据库有延迟，这里轮询到生效为止。
+function wait_fs_attr() {
+    local dev=$1 attr=$2 expect=$3
+    local name i val
+    name=$(basename "${dev}")
+    val=""
+    for i in $(seq 1 10); do
+        val=$(lsblk -P -o NAME,LABEL,UUID "${dev}" 2>/dev/null |
+            grep -E "^NAME=\"${name}\"" |
+            sed -n "s/.*${attr}=\"\([^\"]*\)\".*/\1/p")
+        [ "${val}" = "${expect}" ] && return 0
+        SLEEP_WAIT 1
+    done
+    LOG_ERROR "${dev} ${attr} is [${val}], expected [${expect}]"
+    return 1
+}
+
 function run_test() {
     LOG_INFO "Start executing testcase!"
     lsblk --fs "/dev/${local_disk}1" | grep "${local_disk}1"
     CHECK_RESULT $? 0 0 "Failed to view file system type"
     tune2fs -U 2222d19b-8674-41ab-9856-ac3d15d1195e -L new-label "/dev/${local_disk}1"
     CHECK_RESULT $? 0 0 "Failed to modify the label and uuid of the file system"
-    SLEEP_WAIT 2
-    lsblk --fs "/dev/${local_disk}1" | awk '{if (NR>1){print $5}}' | grep "2222d19b-8674-41ab-9856-ac3d15d1195e"
+    wait_fs_attr "/dev/${local_disk}1" UUID 2222d19b-8674-41ab-9856-ac3d15d1195e
     CHECK_RESULT $? 0 0 "Failed to view the uuid of the file system"
-    lsblk --fs "/dev/${local_disk}1" | awk '{if (NR>1){print $4}}' | sed -n '$p' | grep "new-label"
+    wait_fs_attr "/dev/${local_disk}1" LABEL new-label
     CHECK_RESULT $? 0 0 "Failed to view the label of the file system"
     lsblk --fs "/dev/${local_disk2}1" | grep "${local_disk2}1"
     CHECK_RESULT $? 0 0 "Failed to view file system type"
     swaplabel --uuid 11114983-9331-4a61-8123-96ac6a817c41 --label new-label "/dev/${local_disk2}1"
     CHECK_RESULT $? 0 0 "Failed to modify the label and uuid of the file system"
-    SLEEP_WAIT 2
-    lsblk --fs "/dev/${local_disk2}1" | awk '{if (NR>1){print $4}}' | grep "new-label"
+    wait_fs_attr "/dev/${local_disk2}1" LABEL new-label
     CHECK_RESULT $? 0 0 "Failed to view the label of the file system"
-    lsblk --fs "/dev/${local_disk2}1" | awk '{if (NR>1){print $5}}' | grep "11114983-9331-4a61-8123-96ac6a817c41"
+    wait_fs_attr "/dev/${local_disk2}1" UUID 11114983-9331-4a61-8123-96ac6a817c41
     CHECK_RESULT $? 0 0 "Failed to view the uuid of the file system"
-    lsblk --fs "/dev/${local_disk3}1" 
+    lsblk --fs "/dev/${local_disk3}1"
     CHECK_RESULT $? 0 0 "Failed to view file system type"
     xfs_admin -U 8888016f-f432-45d9-933b-66f243174bed -L new-label "/dev/${local_disk3}1"
     CHECK_RESULT $? 0 0 "Failed to modify the label and uuid of the file system"
-    SLEEP_WAIT 2
-    lsblk --fs "/dev/${local_disk3}1" | awk '{if (NR>1){print $3}}' | grep "new-label"
+    wait_fs_attr "/dev/${local_disk3}1" LABEL new-label
     CHECK_RESULT $? 0 0 "Failed to view the label of the file system"
-    lsblk --fs "/dev/${local_disk3}1" | awk '{if (NR>1){print $4}}' | grep "8888016f-f432-45d9-933b-66f243174bed"
+    wait_fs_attr "/dev/${local_disk3}1" UUID 8888016f-f432-45d9-933b-66f243174bed
     CHECK_RESULT $? 0 0 "Failed to view the uuid of the file system"
     LOG_INFO "End of testcase execution!"
 }

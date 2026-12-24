@@ -28,8 +28,10 @@ function pre_test() {
         DNF_INSTALL "dnsmasq bind-utils"
         cp /etc/dnsmasq.conf /etc/dnsmasq.conf.bak
         sed -i 's/#port=5353/port=53/' /etc/dnsmasq.conf
+        # 发行版的 dnsmasq.conf 不一定 include /etc/dnsmasq.d，drop-in 会被忽略，
+        # 直接写进本用例已备份的 /etc/dnsmasq.conf。
         echo "address=/lvs-test.com/127.0.0.1
-        address=/lvs-test.com/::1" >>/etc/dnsmasq.d/lvs.test.conf
+address=/lvs-test.com/::1" >>/etc/dnsmasq.conf
     fi
     LOG_INFO "End to prepare the test environment."
 }
@@ -48,7 +50,7 @@ function post_test() {
     LOG_INFO "Start to restore the test environment."
     systemctl stop dnsmasq
     mv -f /etc/dnsmasq.conf.bak /etc/dnsmasq.conf
-    rm -rf /etc/dnsmasq.d/lvs.test.conf
+    rm -f /etc/dnsmasq.d/lvs.test.conf
     DNF_REMOVE "$@"
     LOG_INFO "End to restore the test environment."
 }

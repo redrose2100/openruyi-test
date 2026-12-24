@@ -49,8 +49,11 @@ function run_test() {
     CHECK_RESULT $? 0 1 "Pid not changed"
     date | grep -i NZ
     CHECK_RESULT $? 0 0 "Time zone not changed"
-    grep "timezone changed" /var/log/messages
-    CHECK_RESULT $? 0 0 "/var/log/messages not logged"
+    # 只有 journald 的镜像下 rsyslog 自己的日志可能不进 /var/log/messages，
+    # 文件里找不到时再看 journald，两者都没有才判失败。
+    grep -q "timezone changed" /var/log/messages 2>/dev/null || \
+        journalctl -u rsyslog --no-pager 2>/dev/null | grep -q "timezone changed"
+    CHECK_RESULT $? 0 0 "/var/log/messages not logged (no timezone record in the file nor in journalctl -u rsyslog)"
     LOG_INFO "End to run test."
 }
 
