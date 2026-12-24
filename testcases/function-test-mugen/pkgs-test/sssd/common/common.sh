@@ -44,6 +44,49 @@ SLAPD_PROBE_ERR=/tmp/slapd_marker_probe.err
 # 上一轮 pre_test 已清理过 stale 备份的标记，用于识别“清理没生效”的重复出现。
 SLAPD_STALE_MARK=/tmp/slapd_stale_backup.cleaned
 
+# slaptest 自证失败时 server.sh 在 node2 上留下的 marker；内容固定为
+# pos_rc=.. neg_pos_rc=.. neg_rc=.. reason=..。它只影响 run_test 的一条断言，
+# 不阻断 slapd 启动。清理与读取都必须走 node2，本地 rm -f 清不到它。
+_sssd_selftest_marker_clear() {
+    local out rc
+    out=$(P_SSH_CMD --node 2 --cmd 'rm -f /tmp/sssd_selftest_failed' 2>&1)
+    rc=$?
+    if [ $rc -ne 0 ]; then
+        LOG_WARN "cannot remove /tmp/sssd_selftest_failed on node2 (rc=$rc): $(printf '%s' "$out" | tr '\n' ' ')"
+    fi
+    return 0
+}
+
+# run_test 阶段唯一的自检断言：node2 上 marker 非空即判红，空则记一次通过。
+# 17 个用例各自定义 run_test，本文件插不进去；common_lib.sh 的 main 在 run_test
+# 返回后立刻调用 CASE_RESULT，所以在那一处接一次，每例只判一次、不重复判。
+_sssd_selftest_assert() {
+    local out rc marker verdict
+    out=$(P_SSH_CMD --node 2 --cmd 'cat /tmp/sssd_selftest_failed 2>/dev/null' 2>/dev/null)
+    rc=$?
+    marker=$(printf '%s' "$out" | tr -d '\r')
+    LOG_INFO "self-test marker: rc=${rc} marker=[$(printf '%s' "$marker" | tr '\n' ' ')]"
+    if [ $rc -ne 0 ]; then
+        verdict=1
+        CHECK_RESULT "$verdict" 0 0 "cannot read /tmp/sssd_selftest_failed on node2 (rc=${rc})"
+        return 0
+    fi
+    if [ -n "$marker" ]; then
+        verdict=1
+        CHECK_RESULT "$verdict" 0 0 "self-test failed on node2: ${marker}"
+    else
+        verdict=0
+        CHECK_RESULT "$verdict" 0 0 "self-test marker absent on node2 (pos_rc/neg_pos_rc/neg_rc clean)"
+    fi
+    return 0
+}
+
+eval "function _sssd_case_result_orig() $(declare -f CASE_RESULT | sed '1d')"
+function CASE_RESULT() {
+    _sssd_selftest_assert
+    _sssd_case_result_orig "$@"
+}
+
 # 只读 stdout 取 marker：stderr 落 ${SLAPD_PROBE_ERR}，失败时打末 5 行当证据。
 # LOG_WARN 不能写在这里面被 $(...) 一起捕获，所以结果经全局变量返回。
 _slapd_last_probe=""
@@ -171,6 +214,8 @@ exit 0" 2>"${SLAPD_PROBE_ERR}")
 }
 
 function openldap_server_pre() {
+    # 上一例的 slaptest 自检结论先清掉（node2 上），否则 run_test 会读到旧 marker。
+    _sssd_selftest_marker_clear
     # 上一例残留（标记 + 测试自有库目录）先处理好，不依赖 post_test 一定跑过。
     _slapd_dd_heal
     _slapd_db_dir_reset || exit 1
@@ -198,49 +243,99 @@ LOG_ERROR() { printf '%s  server.sh  [ ERROR ]  %s\\n' "\$(date +%Y-%m-%d\\ %T)"
 # slaptest 只做配置校验：-F 指配置目录；2.7 help 里 -u 是 dry-run（不打开数据库、
 # 不需要运行中的 slapd），所以 -F 与 -u 一起用。pid/args 文件由 slaptest 无条件
 # test_file：父目录不存在就 ENOENT，与 -u 无关，故配置里把 olcPidFile 钉到测试
-# 自有目录。正反自证：真实目录必须 rc=0；删掉 olcDbDirectory 的副本必须 rc!=0，
-# 否则校验恒真、挡不住坏配置，直接判红。
+# 自有目录。
+#
+# 自证三段，结论只写 marker、不再阻断：
+#   pos_rc      真实目录 slaptest -F dir -u 的 rc（原样打印）
+#   neg_pos_rc  真实目录副本（不注入任何东西）的 rc（期望 0，证明副本可当基底）
+#   neg_rc      副本追加一条自造非法条目后的 rc（期望非 0）
+# 判据：pos_rc=0 且 neg_pos_rc=0 且 neg_rc!=0 才算通过。neg_rc=0 现在的含义是
+# "slaptest 连未知 objectClass 都收" → 校验恒真，必须记 marker 判红（真结论）。
+# 这条自证证明的是「slaptest 会拒绝非法条目」，不是「会拒绝缺 olcDbDirectory 的
+# DB 段」；后者要验另开独立用例，不压在自检里。
+# 真实配置此刻还没有 {1}mdb/olcDbDirectory（{1}mdb 在 slapd 起来之后才 ldapmodify
+# 补），所以负向证据不能从真实配置派生（删掉真实目录里没有的东西只会回到原配置，
+# neg_rc 恒等于 pos_rc），只能自造一条比原配置更坏的条目。
+selftest_verdict() {
+    if [ -z "\$4" ]; then
+        rm -f /tmp/sssd_selftest_failed
+        LOG_INFO "self-test PASSED: pos_rc=\$1 neg_pos_rc=\$2 neg_rc=\$3"
+        return 0
+    fi
+    if ! printf '%s' "pos_rc=\$1 neg_pos_rc=\$2 neg_rc=\$3 reason=\$4" > /tmp/sssd_selftest_failed; then
+        LOG_ERROR "cannot write /tmp/sssd_selftest_failed (reason=\$4)"
+    fi
+    LOG_ERROR "self-test FAILED (marker written): \$4"
+    return 0
+}
+
 check_slapd_config() {
     dir=\$1
+    pos_rc=NA
+    neg_pos_rc=NA
+    neg_rc=NA
+    neg=/tmp/slapd.d.selftest
     help=\$(slaptest --help 2>&1 || slaptest -h 2>&1)
     LOG_INFO "slaptest help: \$(printf '%s' "\$help" | grep -E -- '-[Fu]|usage:' | head -n 3 | tr '\n' ' ')"
     # 先看 help 认选项，再决定用法：-F（配置目录）+ -u（dry-run，配置-only）。
     if ! printf '%s' "\$help" | grep -q -- '-F'; then
-        LOG_ERROR "slaptest help does not document -F; refusing to guess the invocation: \$help"
-        return 1
+        selftest_verdict "\$pos_rc" "\$neg_pos_rc" "\$neg_rc" "build-failed:slaptest-help-has-no-F"
+        return 0
     fi
     if ! printf '%s' "\$help" | grep -q -- '-u'; then
-        LOG_ERROR "slaptest help does not document -u (dry-run); refusing to start databases for a config check: \$help"
-        return 1
+        selftest_verdict "\$pos_rc" "\$neg_pos_rc" "\$neg_rc" "build-failed:slaptest-help-has-no-u"
+        return 0
     fi
     out=\$(slaptest -F "\$dir" -u 2>&1)
-    rc=\$?
-    LOG_INFO "slaptest -F \$dir -u rc=\$rc (dry-run: config only, no running instance): \$(printf '%s' "\$out" | tr '\n' ' ')"
-    if [ \$rc -ne 0 ]; then
-        LOG_ERROR "slaptest -F \$dir failed (rc=\$rc): \$out"
-        return 1
-    fi
-    neg=/tmp/slapd.d.selftest
+    pos_rc=\$?
+    LOG_INFO "pos_rc=\$pos_rc: slaptest -F \$dir -u: \$(printf '%s' "\$out" | tr '\n' ' ')"
+    # 基底：真实目录的副本，不注入任何东西；不可 cp 就只留证据，负向记 NA，仍不阻断。
     rm -rf "\$neg"
-    if ! cp -a "\$dir" "\$neg"; then
-        LOG_ERROR "self-test: cannot copy \$dir to \$neg"
-        return 1
+    out=\$(cp -a "\$dir" "\$neg" 2>&1)
+    if [ \$? -ne 0 ]; then
+        selftest_verdict "\$pos_rc" "\$neg_pos_rc" "\$neg_rc" "build-failed:\$(printf '%s' "\$out" | head -n 1)"
+        return 0
     fi
-    badf=\$(grep -rl 'olcDbDirectory' "\$neg" 2>/dev/null | head -n 1)
-    if [ -z "\$badf" ]; then
-        LOG_ERROR "self-test: no olcDbDirectory entry under \$neg; cannot prove slaptest rejects a broken config"
-        rm -rf "\$neg"
-        return 1
-    fi
-    grep -v '^olcDbDirectory' "\$badf" > "\$badf.tmp" && mv "\$badf.tmp" "\$badf"
     out=\$(slaptest -F "\$neg" -u 2>&1)
-    rc=\$?
-    rm -rf "\$neg"
-    if [ \$rc -eq 0 ]; then
-        LOG_ERROR "self-test: slaptest accepted the copy with olcDbDirectory removed (rc=0); the check is vacuous"
-        return 1
+    neg_pos_rc=\$?
+    LOG_INFO "neg_pos_rc=\$neg_pos_rc: slaptest -F \$neg -u on the plain copy: \$(printf '%s' "\$out" | tr '\n' ' ')"
+    # 负向证据自造：追加一条语法合法、内容非法的条目（未知 objectClass），
+    # 让 slaptest 必须拒它；这样判据不依赖真实配置里有没有 DB 段。
+    if [ -d "\$neg/cn=config" ]; then
+        broken=\$neg/cn=config/cn=selftest-broken.ldif
+    else
+        broken=\$neg/cn=selftest-broken.ldif
     fi
-    LOG_INFO "self-test: slaptest rejects broken config rc=\$rc: \$(printf '%s' "\$out" | grep -iE 'olcDbDirectory|error' | head -n 2 | tr '\n' ' ')"
+    if ! printf 'dn: cn=slaptest-broken,cn=config\\nobjectClass: olcNoSuchClass\\ncn: slaptest-broken\\n' > "\$broken"; then
+        selftest_verdict "\$pos_rc" "\$neg_pos_rc" "\$neg_rc" "build-failed:cannot-write-\$broken"
+        rm -rf "\$neg"
+        return 0
+    fi
+    # 注入必须可回读：否则"注入没写进去、slaptest 因别的原因 rc!=0"会被误读成"负向被拒"。
+    n_inj=\$(grep -c 'cn=slaptest-broken' "\$broken" 2>/dev/null)
+    LOG_INFO "self-test: injected dn=cn=slaptest-broken,cn=config objectClass=olcNoSuchClass grep_count=\$n_inj"
+    if [ "\$n_inj" -lt 1 ]; then
+        selftest_verdict "\$pos_rc" "\$neg_pos_rc" "\$neg_rc" "build-failed:inject-not-visible"
+        rm -rf "\$neg"
+        return 0
+    fi
+    out=\$(slaptest -F "\$neg" -u 2>&1)
+    neg_rc=\$?
+    if [ "\$neg_rc" -eq 0 ]; then
+        LOG_ERROR "self-test: slaptest accepted an unknown objectClass (rc=0); the check is vacuous"
+    else
+        LOG_INFO "self-test: slaptest rejected the injected entry rc=\$neg_rc: \$(printf '%s' "\$out" | head -n 2 | tr '\n' ' ')"
+    fi
+    rm -rf "\$neg"
+    if [ "\$pos_rc" -ne 0 ]; then
+        selftest_verdict "\$pos_rc" "\$neg_pos_rc" "\$neg_rc" "pos-rc:\$pos_rc"
+    elif [ "\$neg_pos_rc" -ne 0 ]; then
+        selftest_verdict "\$pos_rc" "\$neg_pos_rc" "\$neg_rc" "neg-pos-rc:\$neg_pos_rc"
+    elif [ "\$neg_rc" -eq 0 ]; then
+        selftest_verdict "\$pos_rc" "\$neg_pos_rc" "\$neg_rc" "neg-rc-zero"
+    else
+        selftest_verdict "\$pos_rc" "\$neg_pos_rc" "\$neg_rc" ""
+    fi
     return 0
 }
 
@@ -402,9 +497,9 @@ fi
 # 证据（不参与判定）：pid 目录与生成后的 PidFile 实际值。
 LOG_INFO "evidence: \$(ls -ld /run/slapd ${SLAPD_PID_DIR} 2>&1 | tr '\n' ' ')"
 LOG_INFO "evidence: \$(grep -r -E 'PidFile|ArgsFile' /etc/openldap/slapd.d 2>&1 | head -n 5 | tr '\n' ' ')"
-if ! check_slapd_config /etc/openldap/slapd.d; then
-    exit 1
-fi
+# 自检失败不阻断：结论已写进 /tmp/sssd_selftest_failed（node2），由 node1 的
+# run_test 只判一次；这里不再 exit，避免自检本身把 slapd 拦在门外。
+check_slapd_config /etc/openldap/slapd.d
 if ! chown -R ldap:ldap /etc/openldap/slapd.d; then
     LOG_ERROR "chown -R ldap:ldap /etc/openldap/slapd.d failed"
     exit 1
@@ -786,6 +881,8 @@ exit 0" 2>&1)
 
 function openldap_server_post() {
     local out rc
+    # 自检结论随本例结束清掉：marker 不许残留到下一例的 run_test。
+    _sssd_selftest_marker_clear
     # 先停 slapd：还原配置目录、删库目录都要在它不再持有文件之后。
     out=$(P_SSH_CMD --node 2 --cmd "systemctl stop slapd 2>&1 || echo 'warn: systemctl stop slapd failed'" 2>"${SLAPD_PROBE_ERR}")
     [ -n "$out" ] && LOG_WARN "post stop slapd: $(printf '%s' "$out" | head -n 3)"
