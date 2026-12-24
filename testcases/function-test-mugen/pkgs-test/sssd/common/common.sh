@@ -22,6 +22,10 @@ source "../common/common_lib.sh"
 # OpenLDAP init follows openRuyi 2.7 README.openruyi:
 #   slapadd -F /etc/openldap/slapd.d -n 0 -l /usr/share/openldap/slapd-initial.ldif
 #   slaptest -F /etc/openldap/slapd.d -u && chown -R ldap:ldap /etc/openldap/slapd.d
+# 2.7 的 slaptest -u 是 dry-run（help 原文：don't fail if databases cannot be opened,
+# but config is fine），带 -u 才不会去 slap_startup 打开数据库。pid 失败另有原因：
+# slaptest 无条件 test_file(olcPidFile)，父目录不存在时 fopen 就 ENOENT，与 -u 无关；
+# 所以把 olcPidFile 钉到测试自有的 /run/slapd-sssdtest，不依赖运行中的 slapd。
 # (template path discovered at runtime via rpm -ql; 2.6 shipped /usr/share/doc/openldap/slapd.ldif.default)
 
 # 常量目录依赖套内串行执行（mugen 一次只跑一例，sssd 17 例共用 1 台机）；
@@ -29,53 +33,118 @@ source "../common/common_lib.sh"
 SLAPD_DB_DIR=/var/lib/ldap-slapdtest
 # node2 上的还原标记；内容只允许 none 或一个绝对路径。
 SLAPD_DD_MARK=/tmp/slapd_dd_bak.path
+# node2 上 firewalld 的原始状态标记（"<active> <enabled>" 或 absent），
+# server.sh 停 firewalld 之前写入，post 只恢复到该状态。
+SLAPD_FW_MARK=/tmp/slapd_firewalld.state
+# slapd 的 pid 文件目录归测试自管，避免去碰 /run/slapd。
+SLAPD_PID_DIR=/run/slapd-sssdtest
+# marker 探针的 stderr 单独落盘：mugen 开着 set -x，xtrace 走 stderr；若用
+# 2>&1 会把 xtrace 并进 $(...) 的 stdout，把 marker 协议串污染成 bad-marker。
+SLAPD_PROBE_ERR=/tmp/slapd_marker_probe.err
+# 上一轮 pre_test 已清理过 stale 备份的标记，用于识别“清理没生效”的重复出现。
+SLAPD_STALE_MARK=/tmp/slapd_stale_backup.cleaned
 
-# 上一例若被中断（post_test 没跑完），先按 node2 上的标记把机器还原。
+# 只读 stdout 取 marker：stderr 落 ${SLAPD_PROBE_ERR}，失败时打末 5 行当证据。
+# LOG_WARN 不能写在这里面被 $(...) 一起捕获，所以结果经全局变量返回。
+_slapd_last_probe=""
+function _slapd_marker_probe() {
+    local probe rc
+    probe=$(P_SSH_CMD --node 2 --cmd "if [ -f ${SLAPD_DD_MARK} ]; then printf 'marker:'; cat ${SLAPD_DD_MARK}; else printf 'absent\\n'; fi" 2>"${SLAPD_PROBE_ERR}")
+    rc=$?
+    _slapd_last_probe=$probe
+    if [ $rc -ne 0 ]; then
+        LOG_WARN "post_restore=unreachable (rc=$rc); probe stdout: $(printf '%s\n' "$probe" | head -n 1); stderr tail: $(tail -n 5 "${SLAPD_PROBE_ERR}" 2>/dev/null | tr '\n' ' ')"
+    fi
+    return $rc
+}
+
+# 上一例若被中断（post_test 没跑完），先按 node2 上的标记把机器还原；
+# 无标记但存在 /etc/openldap/slapd.d.bak.* 的残留，逐个 WARN stale-backup=<path>
+# 后删除（只删这个前缀）。同一处 stale 第二次出现即判红，证明还原没生效。
 # 异常分支（空内容 / 没有前导斜杠 / 路径不存在 / 不是目录）只删标记，
 # 绝不对 /etc/openldap/slapd.d 做任何删除。
 function _slapd_dd_heal() {
-    local probe rc bak state
-    probe=$(P_SSH_CMD --node 2 --cmd "if [ -f ${SLAPD_DD_MARK} ]; then printf 'marker:'; cat ${SLAPD_DD_MARK}; else printf 'absent\\n'; fi" 2>&1)
+    local probe rc bak state stale d
+    _slapd_marker_probe
+    rc=$?
+    probe=$_slapd_last_probe
+    if [ $rc -ne 0 ]; then
+        LOG_WARN "skip marker heal, node2 unreachable"
+    else
+        case "$probe" in
+            absent)
+                ;;
+            marker:none)
+                LOG_INFO "post_restore=heal marker=none: remove leftover /etc/openldap/slapd.d"
+                P_SSH_CMD --node 2 --cmd "rm -rf /etc/openldap/slapd.d; rm -f ${SLAPD_DD_MARK}; rm -f ${SLAPD_STALE_MARK}" >/dev/null 2>&1 ||
+                    LOG_WARN "post_restore=heal-failed marker=none"
+                ;;
+            marker:*)
+                bak=${probe#marker:}
+                ;;
+            *)
+                LOG_WARN "post_restore=bad-marker: $(printf '%s\n' "$probe" | head -n 1)"
+                P_SSH_CMD --node 2 --cmd "rm -f ${SLAPD_DD_MARK}" >/dev/null 2>&1
+                ;;
+        esac
+        if [ -n "$bak" ]; then
+            case "$bak" in
+                /*[!A-Za-z0-9._+/-]*|*/|/)
+                    LOG_WARN "post_restore=bad-marker: '$bak'"
+                    P_SSH_CMD --node 2 --cmd "rm -f ${SLAPD_DD_MARK}" >/dev/null 2>&1
+                    bak=""
+                    ;;
+            esac
+        fi
+        if [ -n "$bak" ]; then
+            state=$(P_SSH_CMD --node 2 --cmd "test -d '$bak' && echo dir || echo nodir" 2>"${SLAPD_PROBE_ERR}")
+            rc=$?
+            if [ $rc -ne 0 ] || [ "$(printf '%s' "$state" | tail -n 1)" != "dir" ]; then
+                LOG_WARN "post_restore=bad-marker: '$bak' is not a directory on node2; stderr: $(tail -n 5 "${SLAPD_PROBE_ERR}" 2>/dev/null | tr '\n' ' ')"
+                P_SSH_CMD --node 2 --cmd "rm -f ${SLAPD_DD_MARK}" >/dev/null 2>&1
+            else
+                LOG_INFO "post_restore=heal restore '$bak' -> /etc/openldap/slapd.d"
+                P_SSH_CMD --node 2 --cmd "rm -rf /etc/openldap/slapd.d && mv '$bak' /etc/openldap/slapd.d && rm -f ${SLAPD_DD_MARK} ${SLAPD_STALE_MARK}" >/dev/null 2>&1 ||
+                    LOG_WARN "post_restore=heal-failed restore '$bak'"
+            fi
+        fi
+    fi
+
+    # 残留备份扫描：路径必须是 /etc/openldap/slapd.d.bak.<非空>，其它一律不碰。
+    stale=$(P_SSH_CMD --node 2 --cmd "for d in /etc/openldap/slapd.d.bak.*; do [ -d \"\$d\" ] && printf '%s\n' \"\$d\"; done" 2>"${SLAPD_PROBE_ERR}")
     rc=$?
     if [ $rc -ne 0 ]; then
-        LOG_WARN "post_restore=unreachable at pre_test (rc=$rc): $(printf '%s\n' "$probe" | head -n 1)"
+        LOG_WARN "post_restore=unreachable while listing stale backups (rc=$rc); stderr: $(tail -n 5 "${SLAPD_PROBE_ERR}" 2>/dev/null | tr '\n' ' ')"
         return 0
     fi
-    case "$probe" in
-        absent)
-            return 0
-            ;;
-        marker:none)
-            LOG_INFO "post_restore=heal marker=none: remove leftover /etc/openldap/slapd.d"
-            P_SSH_CMD --node 2 --cmd "rm -rf /etc/openldap/slapd.d; rm -f ${SLAPD_DD_MARK}" >/dev/null 2>&1 ||
-                LOG_WARN "post_restore=heal-failed marker=none"
-            return 0
-            ;;
-        marker:*)
-            bak=${probe#marker:}
-            ;;
-        *)
-            LOG_WARN "post_restore=bad-marker: $(printf '%s\n' "$probe" | head -n 1)"
-            P_SSH_CMD --node 2 --cmd "rm -f ${SLAPD_DD_MARK}" >/dev/null 2>&1
-            return 0
-            ;;
-    esac
-    case "$bak" in
-        /*[!A-Za-z0-9._+/-]*|*/|/)
-            LOG_WARN "post_restore=bad-marker: '$bak'"
-            P_SSH_CMD --node 2 --cmd "rm -f ${SLAPD_DD_MARK}" >/dev/null 2>&1
-            return 0
-            ;;
-    esac
-    state=$(P_SSH_CMD --node 2 --cmd "test -d '$bak' && echo dir || echo nodir" 2>&1)
-    if [ "$(printf '%s' "$state" | tail -n 1)" != "dir" ]; then
-        LOG_WARN "post_restore=bad-marker: '$bak' is not a directory on node2"
-        P_SSH_CMD --node 2 --cmd "rm -f ${SLAPD_DD_MARK}" >/dev/null 2>&1
+    if [ -z "$stale" ]; then
+        P_SSH_CMD --node 2 --cmd "rm -f ${SLAPD_STALE_MARK}" >/dev/null 2>&1
         return 0
     fi
-    LOG_INFO "post_restore=heal restore '$bak' -> /etc/openldap/slapd.d"
-    P_SSH_CMD --node 2 --cmd "rm -rf /etc/openldap/slapd.d && mv '$bak' /etc/openldap/slapd.d && rm -f ${SLAPD_DD_MARK}" >/dev/null 2>&1 ||
-        LOG_WARN "post_restore=heal-failed restore '$bak'"
+    if P_SSH_CMD --node 2 --cmd "test -f ${SLAPD_STALE_MARK}" >/dev/null 2>&1; then
+        LOG_ERROR "post_restore=stale-backup reappeared after the previous pre_test cleaned it, restore did not take effect"
+        LOG_ERROR "marker=[$(P_SSH_CMD --node 2 --cmd "cat ${SLAPD_DD_MARK}" 2>/dev/null)] backups=[$(printf '%s' "$stale" | tr '\n' ' ')]"
+        exit 1
+    fi
+    while IFS= read -r d; do
+        [ -n "$d" ] || continue
+        case "$d" in
+            /etc/openldap/slapd.d.bak.?*) ;;
+            *)
+                LOG_WARN "stale-backup=ignore '$d' (outside /etc/openldap/slapd.d.bak.*)"
+                continue
+                ;;
+        esac
+        LOG_WARN "stale-backup=$d"
+        P_SSH_CMD --node 2 --cmd "rm -rf '$d'" >/dev/null 2>&1 ||
+            LOG_WARN "stale-backup-remove-failed=$d"
+    done <<< "$stale"
+    P_SSH_CMD --node 2 --cmd "printf 'cleaned\n' > ${SLAPD_STALE_MARK}" >/dev/null 2>&1 ||
+        LOG_WARN "cannot write ${SLAPD_STALE_MARK}"
+    if [ "$(P_SSH_CMD --node 2 --cmd "cat ${SLAPD_STALE_MARK}" 2>"${SLAPD_PROBE_ERR}")" != "cleaned" ]; then
+        LOG_ERROR "cannot read back ${SLAPD_STALE_MARK} after writing it"
+        exit 1
+    fi
 }
 
 # 清空测试自有库目录：先停 slapd（停不下来只记 WARN），再删，删不掉就判红。
@@ -91,11 +160,11 @@ if [ -e ${SLAPD_DB_DIR} ]; then
     fi
     echo 'note: cleared ${SLAPD_DB_DIR}'
 fi
-exit 0" 2>&1)
+exit 0" 2>"${SLAPD_PROBE_ERR}")
     rc=$?
     [ -n "$out" ] && LOG_INFO "$out"
     if [ $rc -ne 0 ]; then
-        LOG_ERROR "cannot clear ${SLAPD_DB_DIR} on node2 (rc=$rc)"
+        LOG_ERROR "cannot clear ${SLAPD_DB_DIR} on node2 (rc=$rc): $(tail -n 5 "${SLAPD_PROBE_ERR}" 2>/dev/null | tr '\n' ' ')"
         return 1
     fi
     return 0
@@ -105,6 +174,17 @@ function openldap_server_pre() {
     # 上一例残留（标记 + 测试自有库目录）先处理好，不依赖 post_test 一定跑过。
     _slapd_dd_heal
     _slapd_db_dir_reset || exit 1
+    # pid 文件目录由 pre 先建好并 chown：slapd 的 pid 不再落到 /run/slapd。
+    # 首例上 ldap 用户可能还没建（openldap 由 server.sh 装），server.sh 装包后再纠正。
+    out=$(P_SSH_CMD --node 2 --cmd "mkdir -p ${SLAPD_PID_DIR}
+if getent passwd ldap >/dev/null 2>&1; then chown ldap:ldap ${SLAPD_PID_DIR}; fi
+ls -ld ${SLAPD_PID_DIR}" 2>"${SLAPD_PROBE_ERR}")
+    rc=$?
+    LOG_INFO "pid-dir: $(printf '%s' "$out" | tail -n 1) (rc=$rc)"
+    if [ $rc -ne 0 ]; then
+        LOG_ERROR "cannot prepare ${SLAPD_PID_DIR} on node2 (rc=$rc): $(tail -n 5 "${SLAPD_PROBE_ERR}" 2>/dev/null | tr '\n' ' ')"
+        exit 1
+    fi
     # The next step SCPs server.sh to node 2; without openssh-clients the scp
     # binary is absent and every case of the suite stops at "Failed in remote
     # SCP operation: 1". The suite's own DNF_INSTALL runs after this helper.
@@ -114,9 +194,99 @@ function openldap_server_pre() {
 LOG_INFO() { printf '%s  server.sh  [ INFO  ]  %s\\n' "\$(date +%Y-%m-%d\\ %T)" "\$*"; }
 LOG_WARN() { printf '%s  server.sh  [ WARN  ]  %s\\n' "\$(date +%Y-%m-%d\\ %T)" "\$*"; }
 LOG_ERROR() { printf '%s  server.sh  [ ERROR ]  %s\\n' "\$(date +%Y-%m-%d\\ %T)" "\$*" >&2; }
-systemctl stop firewalld
-systemctl disable firewalld
+
+# slaptest 只做配置校验：-F 指配置目录；2.7 help 里 -u 是 dry-run（不打开数据库、
+# 不需要运行中的 slapd），所以 -F 与 -u 一起用。pid/args 文件由 slaptest 无条件
+# test_file：父目录不存在就 ENOENT，与 -u 无关，故配置里把 olcPidFile 钉到测试
+# 自有目录。正反自证：真实目录必须 rc=0；删掉 olcDbDirectory 的副本必须 rc!=0，
+# 否则校验恒真、挡不住坏配置，直接判红。
+check_slapd_config() {
+    dir=\$1
+    help=\$(slaptest --help 2>&1 || slaptest -h 2>&1)
+    LOG_INFO "slaptest help: \$(printf '%s' "\$help" | grep -E -- '-[Fu]|usage:' | head -n 3 | tr '\n' ' ')"
+    # 先看 help 认选项，再决定用法：-F（配置目录）+ -u（dry-run，配置-only）。
+    if ! printf '%s' "\$help" | grep -q -- '-F'; then
+        LOG_ERROR "slaptest help does not document -F; refusing to guess the invocation: \$help"
+        return 1
+    fi
+    if ! printf '%s' "\$help" | grep -q -- '-u'; then
+        LOG_ERROR "slaptest help does not document -u (dry-run); refusing to start databases for a config check: \$help"
+        return 1
+    fi
+    out=\$(slaptest -F "\$dir" -u 2>&1)
+    rc=\$?
+    LOG_INFO "slaptest -F \$dir -u rc=\$rc (dry-run: config only, no running instance): \$(printf '%s' "\$out" | tr '\n' ' ')"
+    if [ \$rc -ne 0 ]; then
+        LOG_ERROR "slaptest -F \$dir failed (rc=\$rc): \$out"
+        return 1
+    fi
+    neg=/tmp/slapd.d.selftest
+    rm -rf "\$neg"
+    if ! cp -a "\$dir" "\$neg"; then
+        LOG_ERROR "self-test: cannot copy \$dir to \$neg"
+        return 1
+    fi
+    badf=\$(grep -rl 'olcDbDirectory' "\$neg" 2>/dev/null | head -n 1)
+    if [ -z "\$badf" ]; then
+        LOG_ERROR "self-test: no olcDbDirectory entry under \$neg; cannot prove slaptest rejects a broken config"
+        rm -rf "\$neg"
+        return 1
+    fi
+    grep -v '^olcDbDirectory' "\$badf" > "\$badf.tmp" && mv "\$badf.tmp" "\$badf"
+    out=\$(slaptest -F "\$neg" -u 2>&1)
+    rc=\$?
+    rm -rf "\$neg"
+    if [ \$rc -eq 0 ]; then
+        LOG_ERROR "self-test: slaptest accepted the copy with olcDbDirectory removed (rc=0); the check is vacuous"
+        return 1
+    fi
+    LOG_INFO "self-test: slaptest rejects broken config rc=\$rc: \$(printf '%s' "\$out" | grep -iE 'olcDbDirectory|error' | head -n 2 | tr '\n' ' ')"
+    return 0
+}
+
+# 显式等 :389 监听；30s 不到即判红，并打 journalctl -u slapd 末 20 行。
+wait_ldap_389() {
+    i=0
+    while [ \$i -lt 30 ]; do
+        if ss -lntp 2>/dev/null | grep -q ':389 '; then
+            LOG_INFO "ldap://:389 is listening after \${i}s"
+            return 0
+        fi
+        i=\$((i + 1))
+        sleep 1
+    done
+    LOG_ERROR "ldap://:389 is not listening after 30s"
+    LOG_ERROR "ss -lntp: \$(ss -lntp 2>&1 | head -n 10)"
+    LOG_ERROR "\$(journalctl -u slapd -n 20 --no-pager 2>&1)"
+    return 1
+}
+
+# 停 firewalld 之前先记原状态；post 只按这份记录恢复，不假设它本来开着。
+fw_state=absent
+if systemctl cat firewalld.service >/dev/null 2>&1; then
+    if systemctl is-active --quiet firewalld; then
+        fw_active=active
+    else
+        fw_active=inactive
+    fi
+    fw_enabled=\$(systemctl is-enabled firewalld 2>/dev/null || echo unknown)
+    fw_state="\$fw_active \$fw_enabled"
+fi
+printf '%s\n' "\$fw_state" > ${SLAPD_FW_MARK}
+if [ "\$(cat ${SLAPD_FW_MARK} 2>/dev/null)" != "\$fw_state" ]; then
+    LOG_ERROR "cannot read back firewalld state marker ${SLAPD_FW_MARK}"
+    exit 1
+fi
+LOG_INFO "firewalld pre-state: \$(cat ${SLAPD_FW_MARK})"
+systemctl stop firewalld >/dev/null 2>&1 ||
+    LOG_WARN "stop firewalld failed (is-active: \$(systemctl is-active firewalld 2>&1))"
+systemctl disable firewalld >/dev/null 2>&1 || LOG_WARN "disable firewalld failed"
 dnf install -y openldap openldap-client openssl expect
+if ! install -d -m 0755 -o ldap -g ldap ${SLAPD_PID_DIR}; then
+    LOG_ERROR "cannot create/chown ${SLAPD_PID_DIR}"
+    exit 1
+fi
+LOG_INFO "evidence: \$(ls -ld /run/slapd 2>&1 | tr '\n' ' ')"
 hostnamectl set-hostname ldap.huawei.com
 cp /etc/hosts /etc/hosts_bak
 echo "${NODE2_IPV4} ldap.huawei.com" >> /etc/hosts
@@ -168,6 +338,21 @@ if [ ! -r "\$tpl" ]; then
     LOG_ERROR "\$(rpm -ql openldap 2>&1)"
     exit 1
 fi
+# pid 文件必须在生成配置时就钉到测试自有目录（模板默认 /run/slapd/slapd.pid）；
+# 2.7 的模板有 olcPidFile，2.6 的默认模板没有，缺就补到 cn=config 条目后。
+tplsrc=\$tpl
+tpl=/tmp/slapd-initial-sssdtest.ldif
+sed -e 's|^olcPidFile:.*|olcPidFile: ${SLAPD_PID_DIR}/slapd.pid|' \
+    -e 's|^olcArgsFile:.*|olcArgsFile: ${SLAPD_PID_DIR}/slapd.args|' "\$tplsrc" > "\$tpl"
+if ! grep -q '^olcPidFile:' "\$tpl"; then
+    sed -i '/^dn: cn=config\$/a olcPidFile: ${SLAPD_PID_DIR}/slapd.pid' "\$tpl"
+fi
+if [ ! -s "\$tpl" ] || ! grep -q "^olcPidFile: ${SLAPD_PID_DIR}/slapd.pid" "\$tpl"; then
+    LOG_ERROR "cannot set olcPidFile in the slapd template (tplsrc=\$tplsrc)"
+    LOG_ERROR "template head: \$(head -n 5 "\$tplsrc" 2>&1)"
+    exit 1
+fi
+LOG_INFO "template: \$tplsrc -> \$tpl with olcPidFile=${SLAPD_PID_DIR}/slapd.pid"
 
 # 口令只算一次哈希，明文不落 node2 的任何文件。
 pwhash=\$(slappasswd -s "${NODE2_PASSWORD}" 2>&1)
@@ -214,8 +399,10 @@ if [ -z "\$(ls -A /etc/openldap/slapd.d 2>/dev/null)" ]; then
     LOG_ERROR "slapadd left /etc/openldap/slapd.d empty (tpl=\$tpl)"
     exit 1
 fi
-if ! out=\$(slaptest -F /etc/openldap/slapd.d -u 2>&1); then
-    LOG_ERROR "slaptest -u failed: \$out"
+# 证据（不参与判定）：pid 目录与生成后的 PidFile 实际值。
+LOG_INFO "evidence: \$(ls -ld /run/slapd ${SLAPD_PID_DIR} 2>&1 | tr '\n' ' ')"
+LOG_INFO "evidence: \$(grep -r -E 'PidFile|ArgsFile' /etc/openldap/slapd.d 2>&1 | head -n 5 | tr '\n' ' ')"
+if ! check_slapd_config /etc/openldap/slapd.d; then
     exit 1
 fi
 if ! chown -R ldap:ldap /etc/openldap/slapd.d; then
@@ -323,8 +510,14 @@ if ! printf '%s\n' "\$out" | grep -q "olcDbDirectory: ${SLAPD_DB_DIR}"; then
 fi
 
 # olcListenURI 要重启才生效，重启后同时验 ldap:// 与 olcRootPW（ldapwhoami 走 ldap://）。
-systemctl restart slapd >/dev/null 2>&1
-sleep 2
+if ! out=\$(systemctl restart slapd 2>&1); then
+    LOG_ERROR "systemctl restart slapd failed: \$out"
+    LOG_ERROR "\$(journalctl -u slapd -n 20 --no-pager 2>&1)"
+    exit 1
+fi
+if ! wait_ldap_389; then
+    exit 1
+fi
 out=\$(ldapsearch -H ldap://127.0.0.1:389 -x -s base -b '' 2>&1)
 rc=\$?
 if [ \$rc -ne 0 ]; then
@@ -495,8 +688,9 @@ fi
 # 标记缺失 / ssh 不通 / 清单不一致都必须留痕，不许静默 return 0。
 function _slapd_dd_restore() {
     local probe rc bak before after out
-    probe=$(P_SSH_CMD --node 2 --cmd "if [ -f ${SLAPD_DD_MARK} ]; then printf 'marker:'; cat ${SLAPD_DD_MARK}; else printf 'absent\\n'; fi" 2>&1)
+    _slapd_marker_probe
     rc=$?
+    probe=$_slapd_last_probe
     if [ $rc -ne 0 ]; then
         LOG_WARN "post_restore=unreachable (rc=$rc): $(printf '%s\n' "$probe" | head -n 1)"
         return 1
@@ -507,12 +701,12 @@ function _slapd_dd_restore() {
             return 1
             ;;
         marker:none)
-            P_SSH_CMD --node 2 --cmd "rm -rf /etc/openldap/slapd.d; rm -f ${SLAPD_DD_MARK}" >/dev/null 2>&1
+            P_SSH_CMD --node 2 --cmd "rm -rf /etc/openldap/slapd.d; rm -f ${SLAPD_DD_MARK} ${SLAPD_STALE_MARK}" >/dev/null 2>&1
             if [ $? -ne 0 ]; then
                 LOG_WARN "post_restore=unreachable (marker=none, restore command failed)"
                 return 1
             fi
-            out=$(P_SSH_CMD --node 2 --cmd "if [ -e /etc/openldap/slapd.d ] && [ -n \"\$(ls -A /etc/openldap/slapd.d 2>/dev/null)\" ]; then echo present; ls -la /etc/openldap/slapd.d 2>&1; else echo absent; fi" 2>&1)
+            out=$(P_SSH_CMD --node 2 --cmd "if [ -e /etc/openldap/slapd.d ] && [ -n \"\$(ls -A /etc/openldap/slapd.d 2>/dev/null)\" ]; then echo present; ls -la /etc/openldap/slapd.d 2>&1; else echo absent; fi" 2>"${SLAPD_PROBE_ERR}")
             if [ $? -ne 0 ] || [ "$(printf '%s' "$out" | head -n 1)" != "absent" ]; then
                 LOG_ERROR "post_restore=mismatch marker=none but /etc/openldap/slapd.d is still there: $out"
                 return 1
@@ -536,18 +730,18 @@ function _slapd_dd_restore() {
             return 1
             ;;
     esac
-    before=$(P_SSH_CMD --node 2 --cmd "if [ -d '$bak' ]; then find '$bak' -type f -printf '%P\n' | sort; else echo 'missing $bak'; fi" 2>&1)
+    before=$(P_SSH_CMD --node 2 --cmd "if [ -d '$bak' ]; then find '$bak' -type f -printf '%P\n' | sort; else echo 'missing $bak'; fi" 2>"${SLAPD_PROBE_ERR}")
     if [ $? -ne 0 ] || [ "$(printf '%s' "$before" | head -n 1)" = "missing $bak" ]; then
         LOG_WARN "post_restore=bad-marker: '$bak' is not a directory on node2 (nothing removed)"
         P_SSH_CMD --node 2 --cmd "rm -f ${SLAPD_DD_MARK}" >/dev/null 2>&1
         return 1
     fi
-    P_SSH_CMD --node 2 --cmd "rm -rf /etc/openldap/slapd.d && mv '$bak' /etc/openldap/slapd.d && rm -f ${SLAPD_DD_MARK}" >/dev/null 2>&1
+    P_SSH_CMD --node 2 --cmd "rm -rf /etc/openldap/slapd.d && mv '$bak' /etc/openldap/slapd.d && rm -f ${SLAPD_DD_MARK} ${SLAPD_STALE_MARK}" >/dev/null 2>&1
     if [ $? -ne 0 ]; then
         LOG_WARN "post_restore=unreachable (restore '$bak' failed)"
         return 1
     fi
-    after=$(P_SSH_CMD --node 2 --cmd "if [ -d /etc/openldap/slapd.d ]; then find /etc/openldap/slapd.d -type f -printf '%P\n' | sort; else echo 'missing /etc/openldap/slapd.d'; fi" 2>&1)
+    after=$(P_SSH_CMD --node 2 --cmd "if [ -d /etc/openldap/slapd.d ]; then find /etc/openldap/slapd.d -type f -printf '%P\n' | sort; else echo 'missing /etc/openldap/slapd.d'; fi" 2>"${SLAPD_PROBE_ERR}")
     if [ "$before" != "$after" ]; then
         LOG_ERROR "post_restore=mismatch '$bak' -> /etc/openldap/slapd.d"
         LOG_ERROR "$(diff -u <(printf '%s\n' "$before") <(printf '%s\n' "$after") 2>&1)"
@@ -557,10 +751,43 @@ function _slapd_dd_restore() {
     return 0
 }
 
+# firewalld 按 pre 记录的状态恢复：absent 不动，inactive 保持停止，active 才 start；
+# enable/disable 也按记录走。恢复段失败只留痕，不判红、不掩盖 pre/run 的真因。
+function _slapd_fw_restore() {
+    local out rc
+    out=$(P_SSH_CMD --node 2 --cmd "state=\$(cat ${SLAPD_FW_MARK} 2>/dev/null)
+rm -f ${SLAPD_FW_MARK}
+if [ -z \"\$state\" ]; then
+    echo 'missing-state: server.sh did not record it, nothing changed'
+    exit 0
+fi
+set -- \$state
+if [ \"\$1\" = absent ]; then
+    echo 'state=absent: firewalld was not installed, nothing to restore'
+    exit 0
+fi
+if [ \"\$1\" = active ]; then
+    if systemctl start firewalld; then echo 'started firewalld'; else echo \"start firewalld failed rc=\$?\"; fi
+else
+    systemctl stop firewalld >/dev/null 2>&1 || true
+    echo 'kept firewalld stopped (pre-state inactive)'
+fi
+case \"\$2\" in
+    enabled) systemctl enable firewalld >/dev/null 2>&1 || echo 'enable firewalld failed' ;;
+    disabled|masked|static|indirect|unknown|'') ;;
+    *) systemctl disable firewalld >/dev/null 2>&1 || true ;;
+esac
+echo \"restored firewalld: \$state\"
+exit 0" 2>&1)
+    rc=$?
+    LOG_INFO "post_restore firewalld: $(printf '%s' "$out" | tr '\n' '; ') (rc=$rc)"
+    return 0
+}
+
 function openldap_server_post() {
     local out rc
     # 先停 slapd：还原配置目录、删库目录都要在它不再持有文件之后。
-    out=$(P_SSH_CMD --node 2 --cmd "systemctl stop slapd 2>&1 || echo 'warn: systemctl stop slapd failed'" 2>&1)
+    out=$(P_SSH_CMD --node 2 --cmd "systemctl stop slapd 2>&1 || echo 'warn: systemctl stop slapd failed'" 2>"${SLAPD_PROBE_ERR}")
     [ -n "$out" ] && LOG_WARN "post stop slapd: $(printf '%s' "$out" | head -n 3)"
     _slapd_dd_restore
     # 删测试自有库目录：stop 之后 sleep 2，删不掉就把 lsof/ls 原文打进日志并判失败。
@@ -577,13 +804,26 @@ exit 0" 2>&1)
     if [ $rc -ne 0 ]; then
         LOG_ERROR "cannot remove ${SLAPD_DB_DIR} on node2 (rc=$rc): $(printf '%s\n' "$out" | head -n 10)"
     fi
-    P_SSH_CMD --node 2 --cmd "
-    systemctl start firewalld
-    systemctl enable firewalld
-    hostnamectl set-hostname '${old_hostname}'
-    mv -f /etc/hosts_bak /etc/hosts
-    rm -rf /home/${NODE2_USER}/server.sh
-    dnf remove -y openldap openldap-client openssl expect"
+    # 恢复段：先按原状态恢复被动过的系统设置，最后才卸包；任何一步失败只留痕，
+    # 不判红，也不让恢复报错盖住 pre/run 的真因。
+    _slapd_fw_restore
+    out=$(P_SSH_CMD --node 2 --cmd "hostnamectl set-hostname '${old_hostname}' 2>&1 || echo 'restore hostname failed'
+if [ -f /etc/hosts_bak ]; then
+    mv -f /etc/hosts_bak /etc/hosts || echo 'restore /etc/hosts failed'
+else
+    echo '/etc/hosts_bak missing; /etc/hosts left as is'
+fi
+rm -rf /home/${NODE2_USER}/server.sh" 2>&1)
+    rc=$?
+    [ -n "$out" ] && LOG_INFO "post_restore host: $(printf '%s' "$out" | tr '\n' '; ') (rc=$rc)"
+    out=$(P_SSH_CMD --node 2 --cmd "dnf remove -y openldap openldap-client openssl expect" 2>&1)
+    rc=$?
+    if [ $rc -ne 0 ]; then
+        LOG_WARN "dnf remove on node2 returned rc=$rc (packages may remain): $(printf '%s' "$out" | tail -n 5 | tr '\n' '; ')"
+    else
+        LOG_INFO "post_restore dnf remove done"
+    fi
+    return 0
 }
 
 function openldap_client_pre() {
@@ -604,7 +844,11 @@ password    sufficient    pam_sss.so use_authtok
 session     optional      pam_sss.so
 session optional pam_mkhomedir.so umask=0077
 " >> /etc/pam.d/password-auth
-    cp /etc/sssd/sssd.conf /etc/sssd/sssd.conf_bak
+    if [ -f /etc/sssd/sssd.conf ]; then
+        cp -f /etc/sssd/sssd.conf /etc/sssd/sssd.conf_bak
+    else
+        rm -f /etc/sssd/sssd.conf_bak
+    fi
     echo "[sssd]
 services = nss, pam
 domains = LDAP
@@ -622,7 +866,7 @@ enumerate = True
 cache_credentials = True
 ldap_uri = ldap://ldap.huawei.com:389
 ldap_search_base = dc=my-domain,dc=com
-timeot = 30
+timeout = 30
 debug_level = 6
 
 [nss]
@@ -634,14 +878,58 @@ debug_level = 6
 offline_credentials_expiration = 1
 debug_level = 6
 " > /etc/sssd/sssd.conf
+    # sssd 会拒绝非 0600 的 sssd.conf；显式钉住，避免下次红在权限而不是配置语义。
+    chmod 0600 /etc/sssd/sssd.conf
 
-systemctl restart sssd
+    # 同一次运行内自证 sssd 真的起来了：restart rc=0、is-active=active、
+    # 配置校验通过。任何一条不成立就直接在 pre_test 判红并打出 sssd 自己的
+    # journal，而不是让后面的 socket 用例只报 "dependency job failed"。
+    systemctl restart sssd
+    sssd_rc=$?
+    sleep 2
+    sssd_state=$(systemctl is-active sssd 2>&1)
+    LOG_INFO "sssd restart rc=${sssd_rc} is-active=${sssd_state}"
+    if [ "${sssd_rc}" -ne 0 ] || [ "${sssd_state}" != "active" ]; then
+        LOG_ERROR "sssd did not start (restart rc=${sssd_rc}, is-active=${sssd_state}); sssd-*.socket would only fail as dependency jobs, so fail at the root here"
+        journalctl -u sssd -n 20 --no-pager 2>&1
+        exit 1
+    fi
+    if command -v sssctl >/dev/null 2>&1; then
+        out=$(sssctl config-check 2>&1)
+        rc=$?
+        LOG_INFO "sssctl config-check rc=${rc}: $(printf '%s' "$out" | tr '\n' ' ')"
+        if [ "${rc}" -ne 0 ]; then
+            LOG_ERROR "sssctl config-check rejected /etc/sssd/sssd.conf (rc=${rc}): $out"
+            exit 1
+        fi
+    else
+        LOG_WARN "sssctl is not installed; trying 'sssd -t' for the config check"
+        out=$(timeout 30 sssd -t 2>&1)
+        rc=$?
+        if printf '%s' "$out" | grep -qiE 'unknown option|invalid option|usage:'; then
+            LOG_WARN "sssd -t is not supported by this build, recorded as evidence only: $(printf '%s' "$out" | head -n 2 | tr '\n' ' ')"
+        else
+            LOG_INFO "sssd -t rc=${rc}: $(printf '%s' "$out" | tr '\n' ' ')"
+            if [ "${rc}" -ne 0 ]; then
+                LOG_ERROR "sssd -t rejected /etc/sssd/sssd.conf (rc=${rc}): $out"
+                exit 1
+            fi
+        fi
+    fi
 }
 
 function openldap_client_post() {
     systemctl stop sssd
-    mv /etc/sssd/sssd.conf_bak /etc/sssd/sssd.conf
-    hostnamectl set-hostname "${old_hostname}"
-    mv -f /etc/hosts_bak /etc/hosts
+    if [ -f /etc/sssd/sssd.conf_bak ]; then
+        mv /etc/sssd/sssd.conf_bak /etc/sssd/sssd.conf
+    else
+        rm -f /etc/sssd/sssd.conf
+    fi
+    if [ -n "${old_hostname}" ]; then
+        hostnamectl set-hostname "${old_hostname}"
+    fi
+    if [ -f /etc/hosts_bak ]; then
+        mv -f /etc/hosts_bak /etc/hosts
+    fi
     DNF_REMOVE "$@"
 }
