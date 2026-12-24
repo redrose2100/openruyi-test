@@ -81,6 +81,28 @@ SCRIPT_MAP_CACHE = {}
 # 脚本绝对路径 -> 脚本文本的缓存，同一脚本只读一次
 SCRIPT_TEXT_CACHE = {}
 
+# 检查点 7：调用 main 的用例脚本必须自己定义 main，或 source common_lib.sh。
+# 2026-12-24 的 clangprobe 探针末尾是 main "$@"，既没 source common_lib.sh 也没
+# 定义 main，任务 237 的逐例日志只有 `main: command not found`，一行诊断都没跑，
+# 套件却一直“存在”。规则只看这个形状，忽略注释行与 heredoc 体。
+#
+# 覆盖边界：只覆盖「调用 main 但未定义 main」这一类；不含 LOG_* 缺失
+# （本仓 LOG_* 有多种来源，一条规则盖不住），也不含「main 空实现 /
+# main 未执行任何步骤」那类静默空跑。
+#
+# 判定口径（为把误报压到 0 而收窄过一次）：
+#   - 命中 = 无条件调用 main（行首 main / main "$@"，注释与 heredoc 体不算），
+#     且本文件没有 function main / main() 定义，且本文件一行 source/`.` 都没有。
+#   - 只 source 任何库都不算命中：本仓大量用例 source 本地 common/*.sh，
+#     由它转手提供 main（先按「必须 source common_lib.sh」写，272a22ed9 上
+#     命中 430 个文件，全是这类转手，故收窄为「一行 source 都没有」）。
+#   - 已知漏网：source 了不含 main 的库的脚本不会被报。宁可漏报，不做噪音。
+MAIN_CALL_RE = re.compile(r"^\s*main(?:\s+\"\$@\")?\s*(?:#.*)?$")
+MAIN_DEFINITION_RE = re.compile(r"^\s*(?:function\s+main\b|main\s*\(\s*\))")
+ANY_SOURCE_RE = re.compile(r"^\s*(?:source|\.)\s+\S+")
+# heredoc 起始：<<EOF / <<'EOF' / <<"EOF" / <<-EOF。终止符沿用同一写法。
+HEREDOC_START_RE = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+
 # 检查点 3/4：套件外层字段与 cases 内层字段的一致性规则常量。
 # 语义基准来自 libs/locallibs/check_environment.py：
 #   machine num           = case.get('machine num', suite.get('machine num', 1))
@@ -1029,6 +1051,65 @@ def check_crcrlf_line_endings(targets):
     return results
 
 
+def iter_executed_lines(text):
+    """逐行产出 (line_no, line)，跳过 heredoc 体。
+
+    heredoc 体里的 `main` 只是文档/示例，不参与命中；注释行由调用方按
+    「行首 #」过滤，避免把「这里不要写 main」这类说明当成违规。
+    """
+    terminators = []
+    strip_tabs = []
+    for line_no, line in enumerate(text.splitlines(), 1):
+        if terminators:
+            candidate = line.lstrip("\t") if strip_tabs[0] else line
+            if candidate.rstrip() == terminators[0]:
+                terminators.pop(0)
+                strip_tabs.pop(0)
+            continue
+        yield line_no, line
+        if line.lstrip().startswith("#"):
+            continue
+        for match in HEREDOC_START_RE.finditer(line):
+            terminators.append(match.group(2))
+            strip_tabs.append(line[match.start():].startswith("<<-"))
+
+
+def check_main_dispatch_defined(script_targets):
+    """检查点 7：调用 main 的脚本必须自己定义 main，或至少 source 一个库。
+
+    返回 [(rel_path, line_no, 调用行原文)]。common_lib.sh 的 main() 负责跑
+    pre_test/run_test/post_test；两者都没有时 `main` 只是一句
+    `command not found`，用例一行都没跑却仍算“存在”。
+    """
+    hits = []
+    for one_target in script_targets:
+        if os.path.splitext(one_target)[1].lower() != CASE_EXT:
+            continue
+        if not os.path.isfile(one_target):
+            continue
+        text = read_script_text(one_target)
+        if not text:
+            continue
+        calls = []
+        defined = False
+        sourced = False
+        for line_no, line in iter_executed_lines(text):
+            if line.lstrip().startswith("#"):
+                continue
+            if MAIN_DEFINITION_RE.match(line):
+                defined = True
+            if ANY_SOURCE_RE.match(line):
+                sourced = True
+            if MAIN_CALL_RE.match(line):
+                calls.append((line_no, line.strip()))
+        if not calls or defined or sourced:
+            continue
+        rel_path = os.path.relpath(one_target, REPO_ROOT).replace(os.sep, "/")
+        for line_no, one_line in calls:
+            hits.append((rel_path, line_no, one_line))
+    return hits
+
+
 def resolve_input_files(raw_files):
     """把 --files 入参规范化为绝对路径，并只保留 suite2cases 子树下的 json 文件。"""
     suite_dir = os.path.realpath(os.path.join(REPO_ROOT, SUITE_DIR_NAME))
@@ -1241,11 +1322,15 @@ def main(argv=None):
     # 检查点 2：CRCRLF 双 CR 行尾检测
     crcrlf_errors = check_crcrlf_line_endings(script_targets)
 
+    # 检查点 7：调用 main 的脚本必须有 main 定义或 source common_lib.sh
+    main_dispatch_hits = check_main_dispatch_defined(script_targets)
+
     if (
         not targets
         and not uniqueness_errors
         and not root_placement_errors
         and not crcrlf_errors
+        and not main_dispatch_hits
     ):
         print("No suite2cases json to check (%s), skip." % scope_desc)
         return 0
@@ -1287,6 +1372,25 @@ def main(argv=None):
             )
         )
 
+    for rel_path, bad_line, one_line in main_dispatch_hits:
+        print(
+            "ERROR %s:%d: script calls main but neither defines main nor sources "
+            "any library (the framework's main() is what runs "
+            "pre_test/run_test/post_test)" % (rel_path, bad_line)
+        )
+        print("      %s" % one_line)
+        all_annotations.append(
+            (
+                rel_path,
+                bad_line,
+                0,
+                "main dispatch without definition",
+                "calling main without defining it or sourcing a library that "
+                "provides it fails with 'main: command not found' and runs no "
+                "test step",
+            )
+        )
+
     if annotations_enabled and all_annotations:
         emit_annotations(all_annotations)
 
@@ -1295,6 +1399,7 @@ def main(argv=None):
         + len(uniqueness_errors)
         + len(root_placement_errors)
         + len(crcrlf_errors)
+        + len(main_dispatch_hits)
     )
     print(
         "checked %d suite(s), %d case(s); skipped %d suite(s); %d error(s)"
