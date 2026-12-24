@@ -430,6 +430,10 @@ function run_test_case() {
 
     if ! grep -q "$test_case" "$suite_json"; then
         LOG_ERROR "In the suite2cases directory, Can't find the case name:${test_case} in the file of testsuite:${test_suite}."
+        # 只有 -r 能走到这里（-a/-f 的用例名本来就来自 json）：请求的用例不在套内
+        # 是我们自己配错，先落标记；退出码保持原样，-r 最终仍按统计行 exit ${FAIL_NUM}。
+        write_config_error_marker "$test_suite" "case_not_in_suite" \
+            "case '${test_case}' is not listed in suite json: ${suite_json}" 1
         return 1
     fi
 
@@ -562,10 +566,14 @@ function run_test_suite() {
         # -a 的坏套件记录统一用 "suite configuration error:" 前缀，重名单独点名，
         # 平台按这一个前缀即可归到套件级错误；-f/-r 文案保持不变。
         local _suite_err="suite configuration error: cannot resolve suite '${test_suite}' (rc=${_find_rc})"
+        local _suite_kind="suite_not_found"
+        if [ "${_find_rc}" -eq 2 ]; then
+            _suite_kind="duplicate_suite"
+        fi
         if [ "${on_error}" = "continue" ] && [ "${_find_rc}" -eq 2 ]; then
             _suite_err="suite configuration error: duplicate suite name (suite: ${test_suite})"
         fi
-        suite_config_fail "${_suite_err}" "$on_error"
+        suite_config_fail "${_suite_err}" "$on_error" "$test_suite" "$_suite_kind"
         return 1
     }
     require_suite_dir "$test_suite" "$on_error" || return 1
@@ -591,9 +599,15 @@ function run_test_suite() {
         if [ -n "${suite_cases}" ]; then
             printf '%s\n' "${suite_cases}"
         fi
-        suite_config_fail "suite configuration error: cannot read cases for '${test_suite}' (suite: ${test_suite})" "$on_error"
+        suite_config_fail "suite configuration error: cannot read cases for '${test_suite}' (suite: ${test_suite})" "$on_error" "$test_suite"
         return 1
     }
+    # json 的 cases 为空时原来一例都不跑、统计行写 0 例却 exit 0，平台只能当全绿。
+    # 这是套件自己配错，按配置错误处理（-a 记录后跳过，-f/-r 立即 exit 2）。
+    if [ -z "${suite_cases}" ]; then
+        suite_config_fail "suite configuration error: suite json declares 0 cases (suite: ${test_suite})" "$on_error" "$test_suite" "zero_cases_executed"
+        return 1
+    fi
     for test_case in ${suite_cases}; do
         run_test_case "$test_suite" "$test_case"
     done
@@ -627,16 +641,57 @@ function run_all_cases() {
     fi
 }
 
+# 套件配置错误标记：results/<suite>/.config_error，四行固定键名，四种 kind：
+#   suite_config_error=<duplicate_suite|suite_not_found|case_not_in_suite|zero_cases_executed>
+#   suite_config_error_detail=<单行，不得含换行>
+#   runner_cmd_rc=<mugen.sh 退出码>
+#   at=<date -Is>
+# 路径与 .retried 同目录：生产环境 OET_PATH 就是 /opt/os-autotest，展开即契约里的
+# /opt/os-autotest/results/<suite>/.config_error。读方在 mugen-generator 的 runner，
+# 不读这个文件的一方（旧 runner）只会当它不存在，不影响任何既有行为。
+CONFIG_ERROR_MARKER=".config_error"
+
+# 只在本来就 LOG_ERROR 的套件配置错误分支里调用；写失败只告警，绝不改退出码语义。
+function write_config_error_marker() {
+    local test_suite=${1-}
+    local kind=$2
+    local detail=${3-}
+    local cmd_rc=${4-2}
+    local marker_dir
+    local marker_file
+
+    # 没有套件名（例如 suite2cases 下一个 json 都没有）就无处落盘，保留原 LOG_ERROR。
+    [ -n "${test_suite}" ] || return 0
+    marker_dir="${OET_PATH}/results/${test_suite}"
+    marker_file="${marker_dir}/${CONFIG_ERROR_MARKER}"
+
+    # 读方逐行取键值：detail 里的换行/回车必须压平成空格，否则四行契约当场破。
+    detail=$(printf '%s' "${detail}" | tr '\r\n' '  ')
+
+    mkdir -p "${marker_dir}" 2>/dev/null
+    {
+        printf 'suite_config_error=%s\n' "${kind}"
+        printf 'suite_config_error_detail=%s\n' "${detail}"
+        printf 'runner_cmd_rc=%s\n' "${cmd_rc}"
+        printf 'at=%s\n' "$(date -Is)"
+    } >"${marker_file}" 2>/dev/null ||
+        LOG_WARN "Failed to write suite config error marker: ${marker_file}"
+    return 0
+}
+
 # 退出码语义（三支 mugen/os/openruyi 同源）：
 #   正常跑完 -> exit "${FAIL_NUM}"，即失败用例数，0 表示全过；
-#   2        -> 套件配置错误（重名 / 找不到 / 套件目录缺失 / suite2cases 为空）。
+#   2        -> 套件配置错误（重名 / 找不到 / 套件目录缺失 / json 声明 0 例 /
+#               suite2cases 为空）。
 #               -f/-r 立即中止；-a 跳过坏套件、跑完好套件后统一退出。
 #               exit 2 之前照打统计行（-a 用已执行数，前置校验时 total 为 0）；
 #   255      -> 用例级 skip（MULTINODE_SKIP 等），已被 generate_result_file 占用，不要挪用。
+# 参数：$1 错误文案，$2 套件名（空则不写标记），$3 kind，缺省 suite_not_found。
 function suite_config_abort() {
     if [ -n "${1-}" ]; then
         LOG_ERROR "$1"
     fi
+    write_config_error_marker "${2-}" "${3-suite_not_found}" "${1-}" 2
     LOG_INFO "A total of ${CASE_NUM} use cases were executed, with ${SUCCESS_NUM} successes ${FAIL_NUM} failures and ${SKIP_NUM} skips."
     exit 2
 }
@@ -646,16 +701,18 @@ SUITE_CONFIG_ERRORS=0
 
 function suite_config_error_record() {
     LOG_ERROR "$1"
+    write_config_error_marker "${2-}" "${3-suite_not_found}" "${1-}" 2
     SUITE_CONFIG_ERRORS=$((SUITE_CONFIG_ERRORS + 1))
 }
 
 # 两种模式二选一：continue 记录后返回 1（跳过该套件），abort 立即统计后退出。
+# 参数：$1 错误文案，$2 模式，$3 套件名，$4 kind；后两个透传给标记文件。
 function suite_config_fail() {
     if [ "${2-abort}" = "continue" ]; then
-        suite_config_error_record "$1"
+        suite_config_error_record "$1" "${3-}" "${4-suite_not_found}"
         return 1
     fi
-    suite_config_abort "$1"
+    suite_config_abort "$1" "${3-}" "${4-suite_not_found}"
 }
 
 # 套件配置正确但目录缺失时，run_test_case 只会 return 1，派发入口曾经据此 exit 0。
@@ -669,11 +726,11 @@ function require_suite_dir() {
         if [ -n "${suite_dir}" ]; then
             printf '%s\n' "${suite_dir}"
         fi
-        suite_config_fail "suite configuration error: cannot resolve suite path for '${test_suite}'" "$on_error"
+        suite_config_fail "suite configuration error: cannot resolve suite path for '${test_suite}'" "$on_error" "$test_suite"
         return 1
     }
     test -d "$suite_dir" || {
-        suite_config_fail "suite configuration error: suite directory not found: ${suite_dir} (suite: ${test_suite})" "$on_error"
+        suite_config_fail "suite configuration error: suite directory not found: ${suite_dir} (suite: ${test_suite})" "$on_error" "$test_suite"
         return 1
     }
 }
@@ -860,7 +917,9 @@ while getopts "c:af:r:dxb:s:m" option; do
                 if [ -n "${suite_json}" ]; then
                     printf '%s\n' "${suite_json}"
                 fi
-                suite_config_abort "suite configuration error: cannot resolve suite '${test_suite}' (rc=${_find_rc})"
+                _suite_kind="suite_not_found"
+                [ "${_find_rc}" -eq 2 ] && _suite_kind="duplicate_suite"
+                suite_config_abort "suite configuration error: cannot resolve suite '${test_suite}' (rc=${_find_rc})" "$test_suite" "$_suite_kind"
             }
             run_test_suite "$test_suite"
             statistic_result
@@ -896,7 +955,9 @@ while getopts "c:af:r:dxb:s:m" option; do
             if [ -n "${suite_json}" ]; then
                 printf '%s\n' "${suite_json}"
             fi
-            suite_config_abort "suite configuration error: cannot resolve suite '${test_suite}' (rc=${_find_rc})"
+            _suite_kind="suite_not_found"
+            [ "${_find_rc}" -eq 2 ] && _suite_kind="duplicate_suite"
+            suite_config_abort "suite configuration error: cannot resolve suite '${test_suite}' (rc=${_find_rc})" "$test_suite" "$_suite_kind"
         }
         require_suite_dir "$test_suite"
         run_test_case "$test_suite" "$test_case"
