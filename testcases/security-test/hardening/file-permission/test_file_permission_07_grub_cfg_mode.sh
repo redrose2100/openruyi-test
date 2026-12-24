@@ -37,13 +37,20 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start to run test."
 
+    # 前置缺失时的原文证据：rpm 的 rc+输出、ls -l 的原文（不存在也保留 No such file or directory）。
+    grub2_q_out=$(timeout 20 rpm -q grub2 2>&1)
+    grub2_q_rc=$?
+    grub_cfg_ls=$(timeout 10 ls -l /boot/grub2/grub.cfg 2>&1)
+    grub_evidence="rpm -q grub2 rc=${grub2_q_rc} output=$(printf '%s' "${grub2_q_out}" | tr '\n' '|'); ls -l /boot/grub2/grub.cfg: $(printf '%s' "${grub_cfg_ls}" | tr '\n' '|')"
+    LOG_INFO "前置原文: ${grub_evidence}"
+
     timeout 20 rpm -q 'grub2*' >"${TEST_DIR}/grub2.q" 2>"${TEST_DIR}/grub2.q.err"
     grub_q_rc=$?
     if [ "${grub_q_rc}" -ne 0 ] && [ ! -f /boot/grub2/grub.cfg ]; then
         # 被测对象在本镜像不存在属前置缺失，判红而不是 exit 255 跳过：
         # 255 只留给"本环境根本不可能构造"的场景（需要第二台机器、公网源），
         # 跳过会让 grub.cfg 权限这一项在没有 grub 的镜像上永久无人检。
-        LOG_ERROR "Precondition failed: no grub2 package installed and /boot/grub2/grub.cfg absent, the object under test (grub.cfg mode ${EXPECTED_MODE}) does not exist on this image"
+        LOG_ERROR "Precondition failed: no grub2 package installed and /boot/grub2/grub.cfg absent, the object under test (grub.cfg mode ${EXPECTED_MODE}) does not exist on this image; ${grub_evidence}"
         exit 1
     fi
 
@@ -79,11 +86,11 @@ function run_test() {
     fi
 
     if [ -z "${TARGET_PATH}" ]; then
-        LOG_ERROR "Precondition failed: no grub.cfg in rpm -ql grub2-common/grub2-pc/grub2-tools and /boot/grub2/grub.cfg is absent"
+        LOG_ERROR "Precondition failed: no grub.cfg in rpm -ql grub2-common/grub2-pc/grub2-tools and /boot/grub2/grub.cfg is absent; ${grub_evidence}"
         exit 1
     fi
     if [ ! -e "${TARGET_PATH}" ]; then
-        LOG_ERROR "Precondition failed: ${TARGET_PATH} resolved from rpm or fallback does not exist on disk"
+        LOG_ERROR "Precondition failed: ${TARGET_PATH} resolved from rpm or fallback does not exist on disk; ${grub_evidence}"
         exit 1
     fi
 
@@ -102,7 +109,7 @@ function run_test() {
     mode=$(timeout 10 stat -c '%a' "${TARGET_PATH}" 2>"${TEST_DIR}/stat.err")
     stat_rc=$?
     if [ "${stat_rc}" -ne 0 ]; then
-        LOG_ERROR "Precondition failed: cannot stat ${TARGET_PATH} (rc=${stat_rc}): $(timeout 10 cat "${TEST_DIR}/stat.err")"
+        LOG_ERROR "Precondition failed: cannot stat ${TARGET_PATH} (rc=${stat_rc}): $(timeout 10 cat "${TEST_DIR}/stat.err"); ${grub_evidence}"
         exit 1
     fi
 
@@ -114,7 +121,7 @@ function run_test() {
     if [ "${result}" -ne 0 ]; then
         timeout 10 cat "${TEST_DIR}/evidence.log"
     fi
-    CHECK_RESULT "${result}" 0 0 "object=${TARGET_PATH} expected mode ${EXPECTED_MODE} actual mode ${mode}" 1
+    CHECK_RESULT "${result}" 0 0 "object=${TARGET_PATH} expected mode ${EXPECTED_MODE} actual mode ${mode}; ${grub_evidence}" 1
 
     LOG_INFO "End to run test."
 }

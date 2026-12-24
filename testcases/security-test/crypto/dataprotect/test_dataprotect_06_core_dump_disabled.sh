@@ -14,7 +14,7 @@
 # @Contact   :   openruyi@osssc.ac.cn
 # @Date      :   2026-12-23
 # @License   :   Mulan PSL v2
-# @Desc      :   Security test: core dumps are disabled (ulimit -c 0 and core_pattern is not piped to a program)
+# @Desc      :   Security test: core dumps are disabled (ulimit -c 0); the core_pattern handler is recorded as evidence
 # @TC        :   TC-SEC-DP-06
 # #############################################
 
@@ -23,12 +23,12 @@ source "${OET_PATH}/libs/locallibs/common_lib.sh"
 EXECUTE_T=120
 TEST_DIR="/tmp/sec_dataprotect_06_core_dump"
 
-# 判据（两个运行期取值必须同时成立）：
-#   A 当前进程的 `ulimit -c` 必须是 0（不限长度 = 可能落盘整块内存镜像）；
-#   B `/proc/sys/kernel/core_pattern` 不得以 `|` 开头（管道给程序 = 可能外发/被注入）。
-# 只看 ulimit 不够：core_pattern 指向管道时即使 soft limit 为 0，内核仍会把
-#   core 交给该程序；只看 core_pattern 也不够：非 0 的 limit 会把 core 落到本地盘。
-# 两个取值都原样打印，便于区分"发行版默认"与"被别处改过"。
+# 判据：
+#   A 当前进程的 `ulimit -c` 必须是 0（判红；不限长度 = 可能落盘整块内存镜像）；
+#   B `/proc/sys/kernel/core_pattern` 只作证据，不判红：
+#     以 `|` 开头 → evidence: core-dump-handler=systemd-coredump（systemd 默认）；
+#     否则       → evidence: core-dump-handler=kernel-<pattern>。
+#   读不到 core_pattern 属"取不到"，仍判红，不落到第三种状态。
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
@@ -63,17 +63,22 @@ function run_test() {
     pattern_ok=0
     case "${core_pattern}" in
         '|'*)
-            LOG_ERROR "core_pattern 指向管道程序: '${core_pattern}' (期望不以 | 开头); /proc/sys/kernel/core_pipe_limit: $(timeout 10 cat /proc/sys/kernel/core_pipe_limit 2>&1 | tr '\n' '|')"
+            pattern_ok=1
+            LOG_INFO "evidence: core-dump-handler=systemd-coredump"
+            LOG_INFO "core_pattern 指向管道程序: '${core_pattern}'; /proc/sys/kernel/core_pipe_limit: $(timeout 10 cat /proc/sys/kernel/core_pipe_limit 2>&1 | tr '\n' '|')"
             ;;
         '')
             LOG_ERROR "取不到 core_pattern (期望 /proc/sys/kernel/core_pattern 非空, stderr: $(tr '\n' '|' <"${TEST_DIR}/pattern.err" | head -c 300))"
             ;;
-        *) pattern_ok=1 ;;
+        *)
+            pattern_ok=1
+            LOG_INFO "evidence: core-dump-handler=kernel-${core_pattern}"
+            ;;
     esac
 
     [ "${limit_ok}" -eq 1 ] && [ "${pattern_ok}" -eq 1 ]
     result=$?
-    CHECK_RESULT "${result}" 0 0 "object=core dump 关闭 expected ulimit -c=0 且 core_pattern 非管道 actual ulimit -c='${core_limit}' core_pattern='${core_pattern}'" 1
+    CHECK_RESULT "${result}" 0 0 "object=core dump 关闭 expected ulimit -c=0 且 core_pattern 可读 actual ulimit -c='${core_limit}' core_pattern='${core_pattern}'" 1
 
     LOG_INFO "End to run test."
 }

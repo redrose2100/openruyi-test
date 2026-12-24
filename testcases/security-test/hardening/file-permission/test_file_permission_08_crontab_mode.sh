@@ -37,15 +37,24 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start to run test."
 
+    # 前置缺失时的原文证据：rpm 的 rc+输出、ls -l 的原文（不存在也保留 No such file or directory）。
+    cron_q_out=$(timeout 20 rpm -q cron 2>&1)
+    cron_q_rc=$?
+    cronie_q_out=$(timeout 20 rpm -q cronie 2>&1)
+    cronie_q_rc=$?
+    crontab_ls=$(timeout 10 ls -l "${TARGET_PATH}" 2>&1)
+    cron_evidence="rpm -q cron rc=${cron_q_rc} output=$(printf '%s' "${cron_q_out}" | tr '\n' '|'); rpm -q cronie rc=${cronie_q_rc} output=$(printf '%s' "${cronie_q_out}" | tr '\n' '|'); ls -l ${TARGET_PATH}: $(printf '%s' "${crontab_ls}" | tr '\n' '|')"
+    LOG_INFO "前置原文: ${cron_evidence}"
+
     if [ ! -e "${TARGET_PATH}" ]; then
-        LOG_ERROR "absent: ${TARGET_PATH} does not exist; expected mode ${EXPECTED_MODE} when the cron package is installed"
+        LOG_ERROR "absent: ${TARGET_PATH} does not exist; expected mode ${EXPECTED_MODE} when the cron package is installed; ${cron_evidence}"
         exit 1
     fi
 
     mode=$(timeout 10 stat -c '%a' "${TARGET_PATH}" 2>"${TEST_DIR}/stat.err")
     stat_rc=$?
     if [ "${stat_rc}" -ne 0 ]; then
-        LOG_ERROR "Precondition failed: cannot stat ${TARGET_PATH} (rc=${stat_rc}): $(timeout 10 cat "${TEST_DIR}/stat.err")"
+        LOG_ERROR "Precondition failed: cannot stat ${TARGET_PATH} (rc=${stat_rc}): $(timeout 10 cat "${TEST_DIR}/stat.err"); ${cron_evidence}"
         exit 1
     fi
 
@@ -56,7 +65,7 @@ function run_test() {
     if [ "${result}" -ne 0 ]; then
         timeout 10 cat "${TEST_DIR}/evidence.log"
     fi
-    CHECK_RESULT "${result}" 0 0 "object=${TARGET_PATH} expected mode ${EXPECTED_MODE} actual mode ${mode}" 1
+    CHECK_RESULT "${result}" 0 0 "object=${TARGET_PATH} expected mode ${EXPECTED_MODE} actual mode ${mode}; ${cron_evidence}" 1
 
     LOG_INFO "End to run test."
 }

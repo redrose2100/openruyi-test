@@ -16,7 +16,8 @@
 #           造镜像（不连外站、不拉 docker.io）、清容器与镜像。
 #
 # 镜像口径：优先用发行版自带的 busybox 造最小 rootfs；busybox 不在时退回复制
-# 宿主的一小组二进制及其 ldd 依赖（sh/cat/stat/id/ls/sleep），仍然完全本地。
+# 宿主的一小组二进制及其 ldd 依赖（sh/cat/stat/id/ls/sleep/readlink），仍然完全本地。
+# cat 来自 coreutils（部分发行版只装到 /usr/bin），复制后统一补 /bin/<name> 软链。
 # #############################################
 
 CV_PODMAN_ARGS=()
@@ -59,7 +60,12 @@ function cv_podman() {
 #   busybox 在仓就只用 busybox（含 /bin/sh 与全部 applet）；否则复制宿主的
 #   最小二进制集合 + ldd 依赖。两条路都不联网。
 function cv_make_rootfs() {
-    local root=$1 bin lib busybox=""
+    local root=$1 bin lib src busybox=""
+    # cat 来自 coreutils；宿主机缺它时先补包，镜像里才有可用的 cat。
+    if ! command -v cat >/dev/null 2>&1; then
+        LOG_WARN "宿主机缺 cat (通常来自 coreutils), 尝试 DNF_INSTALL coreutils"
+        (DNF_INSTALL "coreutils") || LOG_WARN "DNF_INSTALL coreutils 未成功"
+    fi
     busybox=$(command -v busybox 2>/dev/null)
     timeout 30 mkdir -p "${root}/bin" "${root}/usr/bin" "${root}/etc" "${root}/tmp" "${root}/root" "${root}/proc"
 
@@ -70,12 +76,18 @@ function cv_make_rootfs() {
             timeout 30 ln -sf /bin/busybox "${root}/bin/${bin}"
         done
     else
-        for bin in /bin/sh /bin/cat /bin/stat /bin/id /bin/ls /bin/sleep; do
-            [ -e "${bin}" ] || continue
-            # 走真实路径复制（/bin 常是 /usr/bin 的符号链接），再补一个同名软链。
-            timeout 60 cp -f "$(readlink -f "${bin}")" "${root}${bin}" 2>/dev/null || true
-            timeout 30 chmod 0755 "${root}${bin}" 2>/dev/null || true
-            for lib in $(timeout 30 ldd "$(readlink -f "${bin}")" 2>/dev/null | awk '/^\//{print $1} /=> \//{print $3}'); do
+        for bin in sh cat stat id ls sleep readlink; do
+            src=$(command -v "${bin}" 2>/dev/null)
+            [ -n "${src}" ] || continue
+            # 走真实路径复制，再按命令名补 /bin/<name> 软链：/bin 与 /usr/bin
+            # 在不同发行版里指向不同位置，容器内只认 PATH 里的命令名。
+            timeout 30 mkdir -p "${root}$(dirname "${src}")" "${root}/bin"
+            timeout 60 cp -f "$(readlink -f "${src}")" "${root}${src}" 2>/dev/null || continue
+            timeout 30 chmod 0755 "${root}${src}" 2>/dev/null || true
+            if [ "${src}" != "/bin/${bin}" ]; then
+                timeout 30 ln -sf "${src}" "${root}/bin/${bin}" 2>/dev/null || true
+            fi
+            for lib in $(timeout 30 ldd "$(readlink -f "${src}")" 2>/dev/null | awk '/^\//{print $1} /=> \//{print $3}'); do
                 [ -e "${lib}" ] || continue
                 timeout 30 mkdir -p "${root}$(dirname "${lib}")"
                 timeout 30 cp -f "$(readlink -f "${lib}")" "${root}${lib}" 2>/dev/null || true
@@ -121,6 +133,22 @@ function cv_prepare_image() {
         timeout 30 chmod 4755 "${CV_ROOTFS}/usr/bin/esc-id"
     fi
     cv_import_image "${CV_ROOTFS}" "localhost/sec-cv-test:${tag}"
+}
+
+# cv_require_container_fixture <work_dir>
+#   在造好的镜像里跑最小夹具探测：/bin/sh 可执行且 coreutils cat 可用。
+#   失败说明本机构造的镜像不可用（缺动态库/缺命令），不是被测产品的缺陷：
+#   打 skip_reason=container-fixture-broken + exit 255，不判红。
+#   探测的 stderr 走独立文件，宿主的 xtrace 不会混进这条证据。
+function cv_require_container_fixture() {
+    local work=$1
+    local out="${work}/fixture.out" err="${work}/fixture.err"
+    if ! cv_podman run --rm --network=none "${CV_IMAGE}" /bin/sh -c 'command -v cat >/dev/null && echo ok' >"${out}" 2>"${err}"; then
+        LOG_WARN "skip_reason=container-fixture-broken $(head -n 1 "${err}" | tr -d '\r')"
+        LOG_WARN "夹具前置探测失败: 镜像 ${CV_IMAGE} 内 /bin/sh -c 'command -v cat' 不可用 (期望 rc=0); stdout: $(tr '\n' '|' <"${out}" | head -c 200); stderr 原文: $(tr '\n' '|' <"${err}" | head -c 300)"
+        exit 255
+    fi
+    LOG_INFO "夹具前置探测通过: ${CV_IMAGE} 内 cat 可用 ($(tr '\n' '|' <"${out}" | head -c 100))"
 }
 
 function cv_rm_container() {

@@ -14,7 +14,7 @@
 # @Contact   :   openruyi@osssc.ac.cn
 # @Date      :   2026-12-21
 # @License   :   Mulan PSL v2
-# @Desc      :   File permission: no SUID file outside the baseline committed for this distro
+# @Desc      :   File permission: on-disk SUID files match the rpm-recorded mode bits (0 unexpected, 0 drift)
 # @TC        :   TC-SEC-FP-12
 # #############################################
 
@@ -82,6 +82,8 @@ function run_test() {
         result=1
         timeout 10 cat "${TEST_DIR}/evidence.log"
     fi
+    # 第 5 参是 CHECK_RESULT 的 exit_mode=1（失败即 exit 1），不是"期望失败行号"；
+    # 其余 11 例与本例同一模板，没有 4 参/5 参不一致。
     CHECK_RESULT "${result}" 0 0 "object=SUID set vs rpm-recorded modes expected 0 unexpected + 0 drift actual ${unexpected_count} unexpected (on disk, rpm mode not SUID): $(timeout 10 tr '\n' ' ' <"${TEST_DIR}/unexpected.list"); ${drift_count} drift (rpm mode SUID, disk not): $(timeout 10 tr '\n' ' ' <"${TEST_DIR}/drift.list")" 1
 
     LOG_INFO "End to run test."

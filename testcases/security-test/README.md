@@ -53,8 +53,9 @@ openRuyi 26.11 riscv64。下面五项在两家发行版的默认安装上都不�
 | --- | --- | --- | --- |
 | `binary-hardening/baseline/coverage.txt` | openRuyi 26.11 riscv64 | 2026-12-21 | TC-SEC-BH-01…06 |
 | `binary-hardening/baseline/caps-openruyi-26.11.txt` | openRuyi 26.11 riscv64 | 待采（平台任务 `--collect`） | TC-SEC-BH-09（批次 2） |
-| `file-permission/baseline/suid-openruyi-26.11.txt` | openRuyi 26.11 riscv64 | 2026-12-21 | TC-SEC-FP-12 |
-| `file-permission/baseline/suid-openEuler-24.03.txt` | openEuler 24.03 SP2 x86_64 | 2026-12-21 | TC-SEC-FP-12（对照） |
+| `file-permission/baseline/suid-openruyi-26.11.txt` | 历史参考，已删除 | 2026-12-21 | TC-SEC-FP-12 判定已改为 rpm 记录位比对 |
+| `file-permission/baseline/suid-openEuler-24.03.txt` | 历史参考，已删除 | 2026-12-21 | TC-SEC-FP-12 判定已改为 rpm 记录位比对 |
 
-基线的文件名随 `/etc/os-release` 的 `ID-VERSION_ID` 变化，用例不做跨镜像回落：
-镜像上没有本镜像的基线就判红，避免拿另一份数值衡量当前镜像。
+`binary-hardening` 基线的文件名随 `/etc/os-release` 的 `ID-VERSION_ID` 变化，用例不做跨镜像回落：
+镜像上没有本镜像的基线就判红，避免拿另一份数值衡量当前镜像。`file-permission` 的 SUID 判定
+已不读发行版基线文件，改为磁盘 SUID 位与 rpm 数据库记录位的双向比对。

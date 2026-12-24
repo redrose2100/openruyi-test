@@ -41,6 +41,7 @@ function pre_test() {
     TAG="07_$$_${RANDOM}"
     CONTAINER="sec-cv-${TAG}"
     cv_prepare_image "${TEST_DIR}" "${TAG}"
+    cv_require_container_fixture "${TEST_DIR}"
     LOG_INFO "End to prepare the test environment."
 }
 

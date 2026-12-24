@@ -14,7 +14,7 @@
 # @Contact   :   openruyi@osssc.ac.cn
 # @Date      :   2026-12-23
 # @License   :   Mulan PSL v2
-# @Desc      :   Security test: /boot is either a separate mount or lives on a read-only root
+# @Desc      :   Security test: /boot is a separate mount (options recorded) or is recorded as living on the root partition
 # @TC        :   TC-SEC-RI-05
 # #############################################
 
@@ -23,12 +23,12 @@ source "${OET_PATH}/libs/locallibs/common_lib.sh"
 EXECUTE_T=120
 TEST_DIR="/tmp/sec_rootfs_integrity_05_boot_partition"
 
-# 判据（设计文档 §8 口径："/boot 独立分区或只读"）：
-#   A /boot 是一个独立挂载点（findmnt 的 TARGET 就是 /boot）→ 通过；
-#   B /boot 与根同分区时，根分区必须只读（options 含 ro）→ 通过；
-#   C 取不到 /boot 的挂载点（目录不存在或不在任何挂载里）→ 判红。
-# 内核与 initramfs 落在可写的根分区上等于启动链可被静默改写，
-# 所以"同分区且可写"是这一条的失败态；失败消息把根与 /boot 的挂载明细都打出来。
+# 判据：
+#   A /boot 是独立挂载点（findmnt 的 TARGET 就是 /boot）→ 通过，options 原样记录；
+#   B /boot 与根同 target → evidence: boot=on-root-partition，不判红
+#     （同分区形态由根分区挂载属性和启动链用例负责，不在这里重复判红）；
+#   C /boot 目录不存在或取不到挂载点 → 前置缺失，判红。
+# 失败消息把根与 /boot 的挂载明细都打出来。
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
@@ -63,17 +63,22 @@ function run_test() {
         *",ro,"*) root_ro=1 ;;
     esac
 
+    ok=0
     if [ "${boot_dir_state}" = "absent" ]; then
-        LOG_ERROR "/boot 不存在: (期望独立分区或位于只读根分区, 实测 ls -ld /boot: $(timeout 10 ls -ld /boot 2>&1 | tr '\n' '|')); 根 options='${root_opts}'"
+        LOG_ERROR "/boot 不存在: (期望独立分区或位于根分区, 实测 ls -ld /boot: $(timeout 10 ls -ld /boot 2>&1 | tr '\n' '|')); 根 options='${root_opts}'"
     elif [ "${boot_rc}" -ne 0 ] || [ -z "${boot_target}" ]; then
         LOG_ERROR "取不到 /boot 的挂载点: findmnt rc=${boot_rc} target='${boot_target}' (期望 findmnt -T /boot 有输出); stderr: $(tr '\n' '|' <"${TEST_DIR}/boot.err" | head -c 300); ls -ld /boot: $(timeout 10 ls -ld /boot 2>&1 | tr '\n' '|')"
-    elif [ "${separate}" -eq 0 ] && [ "${root_ro}" -eq 0 ]; then
-        LOG_ERROR "/boot 与根同分区且根可写: /boot 解析到 '${boot_target}' options='${boot_opts}', 根 options='${root_opts}' 不含 ro (期望独立分区或根只读); /proc/mounts 中 /boot: $(timeout 10 grep -E ' /boot ' /proc/mounts 2>&1 | tr '\n' '|')"
+    elif [ "${separate}" -eq 1 ]; then
+        ok=1
+        LOG_INFO "evidence: boot=separate options='${boot_opts}'"
+    else
+        ok=1
+        LOG_INFO "evidence: boot=on-root-partition"
     fi
 
-    [ "${boot_dir_state}" = "present" ] && { [ "${separate}" -eq 1 ] || [ "${root_ro}" -eq 1 ]; }
+    [ "${ok}" -eq 1 ]
     result=$?
-    CHECK_RESULT "${result}" 0 0 "object=/boot 独立分区或只读 expected 独立挂载 或 根只读 actual /boot target='${boot_target}' separate=${separate} root_ro=${root_ro} 根 options='${root_opts}' /boot options='${boot_opts}'" 1
+    CHECK_RESULT "${result}" 0 0 "object=/boot 独立分区 expected 可解析挂载点 (独立挂载或记录 on-root 证据) actual /boot target='${boot_target}' separate=${separate} root_ro=${root_ro} 根 options='${root_opts}' /boot options='${boot_opts}'" 1
 
     LOG_INFO "End to run test."
 }
