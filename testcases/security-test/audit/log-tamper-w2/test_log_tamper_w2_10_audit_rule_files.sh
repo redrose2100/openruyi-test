@@ -29,6 +29,7 @@ function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     timeout 10 rm -rf "${TEST_DIR}"
     timeout 10 mkdir -p "${TEST_DIR}"
+    ltw2_note_audit_disabled
     {
         [ -f /etc/audit/audit.rules ] && printf '%s\n' /etc/audit/audit.rules
         find /etc/audit/rules.d -maxdepth 1 -type f -name '*.rules' 2>/dev/null

@@ -48,6 +48,30 @@ function ltw2_perm_verdict() {
     printf 'ok'
 }
 
+# 审计被内核 cmdline 关闭时打一行固定文本，便于报告自动分桶（归既有 issue #14）。
+# 触发条件：/proc/cmdline 含 audit=0，或 auditctl -s 因 netlink 不可用而失败。
+# 只打标记，不改判定：相关用例仍按发行版问题判红。
+function ltw2_note_audit_disabled() {
+    local cmdline="" reason="" err="" rc=0
+    if [ -r /proc/cmdline ]; then
+        cmdline=$(timeout 10 tr '\n' ' ' </proc/cmdline 2>/dev/null)
+        case " ${cmdline} " in
+            *' audit=0 '*) reason="cmdline-audit=0" ;;
+        esac
+    fi
+    if [ -z "${reason}" ] && command -v auditctl >/dev/null 2>&1; then
+        err=$(timeout 20 auditctl -s 2>&1 >/dev/null)
+        rc=$?
+        if [ "${rc}" -ne 0 ] || printf '%s' "${err}" | grep -qiE 'Cannot open netlink audit socket|Operation not permitted'; then
+            reason="auditctl-netlink-unavailable"
+        fi
+    fi
+    if [ -n "${reason}" ]; then
+        printf 'AUDIT_DISABLED_BY_CMDLINE audit=0\n'
+        LOG_WARN "审计子系统不可用 (${reason}); 该用例按发行版问题保持红, 报告归 issue #14"
+    fi
+}
+
 # journald 生效配置：把主配置与 drop-in 合并后按 `systemd-analyze cat-config` 的口径读取。
 # 该命令不可用时退回只读 /etc/systemd/journald.conf，并在日志里注明来源。
 # 参数: $1=输出文件

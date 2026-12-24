@@ -37,15 +37,25 @@ function run_test() {
 
     build=$(bcw2_config_get CONFIG_SECURITY_DMESG_RESTRICT)
     runtime=$(timeout 10 cat /proc/sys/kernel/dmesg_restrict 2>/dev/null | tr -d '[:space:]')
-    LOG_INFO "CONFIG_SECURITY_DMESG_RESTRICT='${build:-<unset>}' runtime dmesg_restrict='${runtime:-<unreadable>}'"
+    LOG_INFO "运行期 dmesg_restrict='${runtime:-<unreadable>}'; config CONFIG_SECURITY_DMESG_RESTRICT='${build:-<unset>}'"
 
     result=1
-    if [ "${build}" = "y" ] && [ "${runtime}" = "1" ]; then
+    expected="runtime dmesg_restrict=1"
+    if [ "${runtime}" = "1" ]; then
+        # 生效值优先：运行期已限制，不要求 config 可读。
+        state="runtime-restricted"
         result=0
+    elif [ "${runtime}" = "0" ]; then
+        state="runtime-open"
+    elif [ "${BCW2_CONFIG_AVAILABLE}" -eq 1 ]; then
+        # sysctl 读不到但能看到构建配置：仍按红处理（无法证明生效值）。
+        state="runtime-unreadable-build-${build:-unset}"
+    else
+        bcw2_skip_without_config
     fi
-    printf 'object=dmesg-restrict expected=build+y+runtime=1 actual_build=%s actual_runtime=%s\n' \
-        "${build:-unset}" "${runtime:-unreadable}" >"${TEST_DIR}/evidence.log"
-    CHECK_RESULT "${result}" 0 0 "期望内核以 CONFIG_SECURITY_DMESG_RESTRICT=y 构建且运行期 /proc/sys/kernel/dmesg_restrict=1, 实测 build='${build:-<unset>}' runtime='${runtime:-<unreadable>}'" 1
+    printf 'object=dmesg-restrict expected=%s actual_state=%s actual_runtime=%s actual_build=%s\n' \
+        "${expected}" "${state:-unknown}" "${runtime:-unreadable}" "${build:-unset}" >"${TEST_DIR}/evidence.log"
+    CHECK_RESULT "${result}" 0 0 "期望 ${expected}, 实测 state='${state:-unknown}' runtime='${runtime:-<unreadable>}' build='${build:-<unset>}'" 1
 
     LOG_INFO "End to run test."
 }

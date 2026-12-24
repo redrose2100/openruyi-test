@@ -35,7 +35,7 @@ function pre_test() {
     supply_dnf_dump "${DUMP}"
     supply_enabled_repos "${DUMP}" >"${REPOS}"
     if [ ! -s "${REPOS}" ]; then
-        LOG_ERROR "前置缺失: 没有已启用的 repo (期望 dnf config-manager --dump 里 enabled=1 的 section ≥1, 实测 0); sections: $(supply_dump_sections "${DUMP}" | tr '\n' ' ')"
+        LOG_ERROR "前置缺失: 没有已启用的 repo (期望 dnf 生效配置里 enabled=1 的 section ≥1, 实测 0); sections: $(supply_dump_sections "${DUMP}" | tr '\n' ' '); 扫到的配置文件: $(tr '\n' ' ' <"${DUMP}.sources" 2>/dev/null | head -c 600)"
         exit 1
     fi
     LOG_INFO "End to prepare the test environment."

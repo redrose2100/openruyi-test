@@ -28,6 +28,7 @@ function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     timeout 10 rm -rf "${TEST_DIR}"
     timeout 10 mkdir -p "${TEST_DIR}"
+    ltw2_note_audit_disabled
     LOG_INFO "End to prepare the test environment."
 }
 

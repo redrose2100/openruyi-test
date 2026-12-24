@@ -38,15 +38,34 @@ function run_test() {
     sig=$(bcw2_config_get CONFIG_MODULE_SIG)
     force=$(bcw2_config_get CONFIG_MODULE_SIG_FORCE)
     all=$(bcw2_config_get CONFIG_MODULE_SIG_ALL)
-    LOG_INFO "MODULE_SIG='${sig:-<unset>}' MODULE_SIG_FORCE='${force:-<unset>}' MODULE_SIG_ALL='${all:-<unset>}'"
+    sig_enforce_file="/sys/module/module/parameters/sig_enforce"
+    runtime=""
+    [ -r "${sig_enforce_file}" ] && runtime=$(timeout 10 tr -d '\000\r\n' <"${sig_enforce_file}" 2>/dev/null)
+    runtime_upper=$(printf '%s' "${runtime}" | tr '[:lower:]' '[:upper:]')
+    LOG_INFO "运行期 sig_enforce='${runtime:-<absent>}' (${sig_enforce_file}); config SIG='${sig:-<unset>}' FORCE='${force:-<unset>}' ALL='${all:-<unset>}'"
 
     result=1
-    if [ "${sig}" = "y" ] && [ "${force}" = "y" ]; then
-        result=0
+    if [ -n "${runtime}" ]; then
+        # 运行期开关是最强证据：Y/1 表示未签名模块已被拒。
+        expected="sig_enforce in {Y,1}"
+        case "${runtime_upper}" in
+            Y | 1) state="runtime-forced"; result=0 ;;
+            N | 0) state="runtime-not-forced" ;;
+            *) state="runtime-unparsed" ;;
+        esac
+    elif [ "${BCW2_CONFIG_AVAILABLE}" -eq 1 ]; then
+        expected="CONFIG_MODULE_SIG=y+CONFIG_MODULE_SIG_FORCE=y"
+        state="config-only"
+        if [ "${sig}" = "y" ] && [ "${force}" = "y" ]; then
+            result=0
+        fi
+    else
+        # 无运行期开关、也无 config：本镜像结构性无法构造该判定。
+        bcw2_skip_without_config
     fi
-    printf 'object=module-signature-policy expected=SIG=y+FORCE=y actual_sig=%s actual_force=%s actual_all=%s\n' \
-        "${sig:-unset}" "${force:-unset}" "${all:-unset}" >"${TEST_DIR}/evidence.log"
-    CHECK_RESULT "${result}" 0 0 "期望 ${BCW2_CONFIG_FILE} 里 CONFIG_MODULE_SIG=y 且 CONFIG_MODULE_SIG_FORCE=y (未签名模块必须被拒), 实测 SIG='${sig:-<unset>}' FORCE='${force:-<unset>}' ALL='${all:-<unset>}'" 1
+    printf 'object=module-signature-policy expected=%s actual_state=%s runtime=%s sig=%s force=%s all=%s\n' \
+        "${expected}" "${state:-unknown}" "${runtime:-absent}" "${sig:-unset}" "${force:-unset}" "${all:-unset}" >"${TEST_DIR}/evidence.log"
+    CHECK_RESULT "${result}" 0 0 "期望未签名模块被拒 (${expected}), 实测 state='${state:-unknown}' runtime sig_enforce='${runtime:-<absent>}' config SIG='${sig:-<unset>}' FORCE='${force:-<unset>}' ALL='${all:-<unset>}'" 1
 
     LOG_INFO "End to run test."
 }

@@ -47,29 +47,173 @@ function supply_require_rpm() {
     fi
 }
 
+# dnf 配置根。生产为空（真实 /）；本地桩测试可指向临时目录，模拟
+# /etc/dnf/dnf.conf 与 /etc/yum.repos.d/*.repo。
+SUPPLY_DNF_ROOT="${SUPPLY_DNF_ROOT:-}"
+
+# 收集 dnf 生效配置来源：/etc/dnf/dnf.conf、默认 reposdir、reposdir= 指向的目录、
+# include= 链。db 里没有插件时 dnf5 不支持 config-manager --dump，所以这里只读文件。
+# 参数: $1=输出清单文件（每行一个绝对路径）
+function supply__collect_config_files() {
+    local out=$1 root="${SUPPLY_DNF_ROOT}"
+    local work="${out}.work" before="${out}.before" f d tok p line key value g
+    : >"${work}"
+    [ -f "${root}/etc/dnf/dnf.conf" ] && printf '%s\n' "${root}/etc/dnf/dnf.conf" >>"${work}"
+    for d in /etc/yum.repos.d /etc/dnf/repos.d /etc/yum/repos.d /etc/distro.repos.d; do
+        for f in "${root}${d}"/*.repo; do
+            [ -f "${f}" ] && printf '%s\n' "${f}" >>"${work}"
+        done
+    done
+    local round=0
+    # include/reposdir 可能再引入文件；跑有限轮次直到集合稳定（上限 8 防环）。
+    while [ "${round}" -lt 8 ]; do
+        round=$((round + 1))
+        cp -f "${work}" "${before}" 2>/dev/null || : >"${before}"
+        while IFS= read -r f; do
+            [ -f "${f}" ] || continue
+            while IFS= read -r line; do
+                key=$(printf '%s' "${line%%=*}" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+                value=${line#*=}
+                value=$(printf '%s' "${value}" | tr ',' ' ')
+                for tok in ${value}; do
+                    tok=$(printf '%s' "${tok}" | tr -d "\"\047")
+                    [ -n "${tok}" ] || continue
+                    case "${tok}" in
+                        /*) p="${root}${tok}" ;;
+                        *) p="$(dirname "${f}")/${tok}" ;;
+                    esac
+                    if [ "${key}" = "reposdir" ]; then
+                        for g in "${p}"/*.repo; do
+                            [ -f "${g}" ] && printf '%s\n' "${g}" >>"${work}"
+                        done
+                    else
+                        for g in ${p}; do
+                            [ -f "${g}" ] && printf '%s\n' "${g}" >>"${work}"
+                        done
+                    fi
+                done
+            done < <(timeout 10 sed -e 's/#.*$//' "${f}" 2>/dev/null |
+                grep -iE '^[[:space:]]*(include|reposdir)[[:space:]]*=')
+        done <"${before}"
+        sort -u "${work}" -o "${work}"
+        cmp -s "${work}" "${before}" && break
+    done
+    cp -f "${work}" "${out}"
+}
+
 # 取 dnf 的生效配置（含 main 与每个 repo 的最终取值），落到文件。
-# 用 config-manager --dump 而不是 grep /etc/dnf/dnf.conf：只看生效值。
+# 输出格式与旧 config-manager --dump 一致：`[section]` 后跟 `key = value`，
+# 因此 supply_dump_get / supply_dump_sections 的调用面不变。
+# 生效语义：enabled/gpgcheck/repo_gpgcheck/sslverify/localpkg_gpgcheck/
+# installonly_limit/installonlypkgs/protected_packages 缺省时补 dnf 默认值。
 # 参数: $1=输出文件
 function supply_dnf_dump() {
     local out=$1
-    local rc=0
-    if ! command -v dnf >/dev/null 2>&1; then
-        LOG_ERROR "前置校验失败: dnf 命令不存在 (期望 dnf 可用, 实测 command -v dnf 为空)"
-        exit 1
+    local files="${out}.sources" merged="${out}.merged"
+    local f
+    supply__collect_config_files "${files}"
+    if [ ! -s "${files}" ]; then
+        LOG_WARN "SUPPLY_DNF_SOURCE=unavailable: 未找到 /etc/dnf/dnf.conf 或 *.repo (root='${SUPPLY_DNF_ROOT:-/}')"
+        : >"${out}"
+        return 0
     fi
-    timeout 120 dnf config-manager --dump >"${out}" 2>"${out}.err" || rc=$?
-    if [ "${rc}" -ne 0 ] || [ ! -s "${out}" ]; then
-        # dnf-plugins-core 提供 config-manager；缺失先装，装完仍不行才判前置红。
-        local install_rc=0
-        (DNF_INSTALL "dnf-plugins-core") || install_rc=$?
-        LOG_WARN "dnf config-manager --dump rc=${rc}, 已尝试安装 dnf-plugins-core (rc=${install_rc})"
-        rc=0
-        timeout 120 dnf config-manager --dump >"${out}" 2>"${out}.err" || rc=$?
-        if [ "${rc}" -ne 0 ] || [ ! -s "${out}" ]; then
-            LOG_ERROR "前置校验失败: dnf config-manager --dump 失败 (期望 rc=0 且输出非空, 实测 rc=${rc}); stderr: $(tr '\n' ' ' <"${out}.err" | head -c 400); dnf list --available dnf-plugins-core 原文: $(timeout 120 dnf list --available dnf-plugins-core 2>&1 | tr '\n' ' ' | head -c 400)"
-            exit 1
-        fi
+    : >"${merged}"
+    while IFS= read -r f; do
+        [ -f "${f}" ] || continue
+        printf '# source %s\n' "${f}" >>"${merged}"
+        timeout 10 cat "${f}" >>"${merged}" 2>/dev/null
+        printf '\n' >>"${merged}"
+    done <"${files}"
+
+    timeout 60 awk '
+        BEGIN {
+            cur = "main"; n = 0; sect_seen["main"] = 1; order[++n] = "main"
+            cnt = split("baseurl gpgkey includepkgs excludepkgs exclude installonlypkgs", rp, " ")
+            for (ri = 1; ri <= cnt; ri++) repeatable[rp[ri]] = 1
+        }
+        function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+        function note_key(sec, k) {
+            if (!((sec, k) in key_seen)) { key_seen[sec, k] = 1; korder[sec] = korder[sec] " " k }
+        }
+        {
+            line = $0
+            sub(/\r$/, "", line)
+            sub(/#.*/, "", line)
+            line = trim(line)
+            if (line == "") next
+            if (line ~ /^\[.*\]$/) {
+                sec = line
+                gsub(/^\[/, "", sec)
+                gsub(/\][ \t]*$/, "", sec)
+                sec = trim(sec)
+                if (!(sec in sect_seen)) { sect_seen[sec] = 1; order[++n] = sec }
+                cur = sec
+                lastkey = ""
+                next
+            }
+            eq = index(line, "=")
+            if (eq == 0) {
+                # 纯续行：只对可重复键生效（baseurl 多行写法）。
+                if (lastkey != "" && (lastkey in repeatable)) {
+                    vals[cur, lastkey] = vals[cur, lastkey] ", " line
+                }
+                next
+            }
+            key = tolower(trim(substr(line, 1, eq - 1)))
+            gsub(/[ \t]/, "", key)
+            val = trim(substr(line, eq + 1))
+            gsub(/^"|"$/, "", val)
+            if (key == "") next
+            # include= / reposdir= 是文件收集指令，不是仓库生效配置，不写进 dump。
+            if (key == "include" || key == "reposdir") next
+            note_key(cur, key)
+            if (key in repeatable && ((cur, key) in vals) && vals[cur, key] != "")
+                vals[cur, key] = vals[cur, key] ", " val
+            else
+                vals[cur, key] = val
+            lastkey = key
+        }
+        END {
+            # dnf 缺省值（只补"生效值"确实存在的键，格式与 dump 一致）。
+            # 补默认值时同步登记键序，否则注入了值却不会被打印。
+            if (vals["main", "gpgcheck"] == "") { vals["main", "gpgcheck"] = "1"; note_key("main", "gpgcheck") }
+            if (vals["main", "localpkg_gpgcheck"] == "") { vals["main", "localpkg_gpgcheck"] = "0"; note_key("main", "localpkg_gpgcheck") }
+            if (vals["main", "installonly_limit"] == "") { vals["main", "installonly_limit"] = "3"; note_key("main", "installonly_limit") }
+            if (vals["main", "installonlypkgs"] == "") {
+                vals["main", "installonlypkgs"] = "kernel kernel-core kernel-modules kernel-modules-extra"
+                note_key("main", "installonlypkgs")
+            }
+            if (vals["main", "protected_packages"] == "") { vals["main", "protected_packages"] = "dnf"; note_key("main", "protected_packages") }
+            for (i = 1; i <= n; i++) {
+                sec = order[i]
+                if (sec == "main") continue
+                if (vals[sec, "enabled"] == "") { vals[sec, "enabled"] = "1"; note_key(sec, "enabled") }
+                if (vals[sec, "gpgcheck"] == "") {
+                    vals[sec, "gpgcheck"] = (vals["main", "gpgcheck"] != "" ? vals["main", "gpgcheck"] : "1")
+                    note_key(sec, "gpgcheck")
+                }
+                if (vals[sec, "repo_gpgcheck"] == "") { vals[sec, "repo_gpgcheck"] = "0"; note_key(sec, "repo_gpgcheck") }
+                if (vals[sec, "sslverify"] == "") { vals[sec, "sslverify"] = "1"; note_key(sec, "sslverify") }
+            }
+            # main 必须最先输出（getter 按出现顺序查找）。
+            print "[main]"
+            cnt = split(korder["main"], mk, " ")
+            for (j = 1; j <= cnt; j++) print mk[j] " = " vals["main", mk[j]]
+            for (i = 1; i <= n; i++) {
+                sec = order[i]
+                if (sec == "main") continue
+                print "[" sec "]"
+                cnt = split(korder[sec], rk, " ")
+                for (j = 1; j <= cnt; j++) print rk[j] " = " vals[sec, rk[j]]
+            }
+        }
+    ' "${merged}" >"${out}" 2>"${out}.awk.err"
+    if [ "${?}" -ne 0 ] || [ ! -s "${out}" ]; then
+        LOG_ERROR "SUPPLY_DNF_PARSE_FAILED: awk 解析 dnf 配置失败; stderr: $(tr '\n' ' ' <"${out}.awk.err" 2>/dev/null | head -c 300)"
+        : >"${out}"
+        return 0
     fi
+    LOG_INFO "SUPPLY_DNF_SOURCE=files count=$(grep -c . "${files}"): $(tr '\n' ' ' <"${files}" | head -c 500)"
 }
 
 # 从 dump 文件里取某个 section 的某个键的生效值。
@@ -115,8 +259,9 @@ function supply_enabled_repos() {
     for section in $(supply_dump_sections "${dump}"); do
         [ "${section}" = "main" ] && continue
         value=$(supply_dump_get "${dump}" "${section}" "enabled")
+        # dnf 的 enabled 缺省就是 1；旧 dump 可能不写该键，按"未禁用"处理。
         case "${value}" in
-        1 | true | True | TRUE | yes) printf '%s\n' "${section}" ;;
+        "" | 1 | true | True | TRUE | yes) printf '%s\n' "${section}" ;;
         esac
     done
 }

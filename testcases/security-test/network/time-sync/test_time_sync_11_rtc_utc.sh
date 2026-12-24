@@ -39,21 +39,20 @@ function run_test() {
         exit 1
     fi
     local_rtc=$(timeout 20 timedatectl show -p LocalRTC --value 2>/dev/null | tr -d '[:space:]')
+    # /etc/adjtime 在新机上可以不存在，存在与否不是缺陷：只作证据打印，不参与判定。
     adjtime_last=$(awk 'NF {v=$0} END {print v}' /etc/adjtime 2>/dev/null | tr -d '[:space:]')
-    LOG_INFO "timedatectl LocalRTC='${local_rtc:-<empty>}' /etc/adjtime 末行='${adjtime_last:-<missing>}'"
-
-    rtc_ok=1
-    [ "${local_rtc}" = "no" ] && rtc_ok=0
-    adj_ok=1
-    [ "${adjtime_last}" = "UTC" ] && adj_ok=0
+    adjtime_state="missing"
+    [ -f /etc/adjtime ] && adjtime_state="${adjtime_last:-empty}"
+    LOG_INFO "timedatectl LocalRTC='${local_rtc:-<empty>}' /etc/adjtime 末行='${adjtime_state}'"
 
     result=1
-    if [ "${rtc_ok}" -eq 0 ] && [ "${adj_ok}" -eq 0 ]; then
+    # 判据只看生效值 LocalRTC；adjtime 仅补充说明历史 RTC 模式。
+    if [ "${local_rtc}" = "no" ]; then
         result=0
     fi
-    printf 'object=rtc-utc expected=LocalRTC=no+adjtime=UTC actual_rtc=%s actual_adjtime=%s\n' \
-        "${local_rtc:-empty}" "${adjtime_last:-missing}" >"${TEST_DIR}/evidence.log"
-    CHECK_RESULT "${result}" 0 0 "期望 RTC 使用 UTC (LocalRTC=no 且 /etc/adjtime 末行 UTC), 实测 LocalRTC='${local_rtc:-<empty>}' adjtime='${adjtime_last:-<missing>}'" 1
+    printf 'object=rtc-utc expected=LocalRTC=no actual_rtc=%s adjtime_evidence=%s\n' \
+        "${local_rtc:-empty}" "${adjtime_state}" >"${TEST_DIR}/evidence.log"
+    CHECK_RESULT "${result}" 0 0 "期望 RTC 按 UTC 解释 (timedatectl LocalRTC=no), 实测 LocalRTC='${local_rtc:-<empty>}'; /etc/adjtime 证据(不参与判定)='${adjtime_state}'" 1
 
     LOG_INFO "End to run test."
 }

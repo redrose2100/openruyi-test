@@ -29,6 +29,7 @@ function pre_test() {
     timeout 10 rm -rf "${TEST_DIR}"
     timeout 10 mkdir -p "${TEST_DIR}"
     bcw2_require_config
+    bcw2_skip_without_config
     LOG_INFO "End to prepare the test environment."
 }
 
