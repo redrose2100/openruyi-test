@@ -29,7 +29,7 @@ CA_BUNDLE=""
 # ca-trust 树，没有 Fedora 式的 /etc/pki/tls/certs/ca-bundle.crt）。
 # 前三条都没有时，才从 `rpm -ql ca-certificates` 里找第一个存在的 *.pem/*.crt。
 function find_ca_bundle() {
-    local candidate="" first=""
+    local candidate=""
     for candidate in \
         /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem \
         /etc/pki/ca-trust/extracted/openssl/ca-bundle.trust.crt \

@@ -47,8 +47,9 @@ function run_test() {
         LOG_ERROR "Precondition failed: cannot read file modes from the rpm database (rc=${rpm_rc}): $(timeout 10 tr '\n' '|' <"${TEST_DIR}/rpm.err" | head -c 500)"
         exit 1
     fi
-    # mode 位第 4 位（user execute）为 s/S 即 rpm 声明的 SUID 文件。
-    timeout 30 awk 'substr($1,4,1) ~ /[sS]/ { print $2 }' "${TEST_DIR}/rpm-files.txt" \
+    # 只看普通文件（mode 首字符 '-'），第 4 位（user execute）为 s/S 即 rpm 声明的 SUID。
+    # 带 SUID 的目录不会出现在 find -type f 的结果里，必须排除，否则会被误判成 drift。
+    timeout 30 awk 'substr($1,1,1) == "-" && substr($1,4,1) ~ /[sS]/ { print $2 }' "${TEST_DIR}/rpm-files.txt" \
         | LC_ALL=C timeout 20 sort -u >"${TEST_DIR}/rpm-suid.list"
     if [ ! -s "${TEST_DIR}/rpm-suid.list" ]; then
         LOG_ERROR "Precondition failed: the rpm database declares 0 SUID files, which is implausible (scanned $(timeout 10 wc -l <"${TEST_DIR}/rpm-files.txt") file records from rpm -qal --qf)"
