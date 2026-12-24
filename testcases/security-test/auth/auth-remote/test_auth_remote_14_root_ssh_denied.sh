@@ -32,14 +32,22 @@ function pre_test() {
         LOG_ERROR "前置校验失败: 镜像未装 openssh-server (期望 rpm -q openssh-server 成功, 实测: $(timeout 30 rpm -q openssh-server 2>&1 | tr '\n' ' '))"
         exit 1
     fi
-    if ! command -v ssh >/dev/null 2>&1; then
-        LOG_ERROR "前置校验失败: ssh 客户端不存在 (期望 openssh-clients 提供 ssh, 实测 command -v ssh 为空)"
-        exit 1
-    fi
     if [ "$(timeout 10 id -u)" -ne 0 ]; then
         LOG_ERROR "前置校验失败: 本用例必须以 root 身份运行才能验证 PermitRootLogin no 的实效 (期望 uid=0, 实测 uid=$(timeout 10 id -u))"
         exit 1
     fi
+    # 镜像默认可能不带 ssh 客户端；本用例拿宿主 ssh 做"root 登录被拒"的对照，
+    # 缺了就装（ssh 由 openssh-clients 提供），装完必须再复核一次。
+    install_rc=0
+    if ! command -v ssh >/dev/null 2>&1; then
+        (DNF_INSTALL "openssh-clients") || install_rc=$?
+        LOG_WARN "ssh 客户端缺失, 尝试安装 openssh-clients (DNF_INSTALL rc=${install_rc})"
+    fi
+    if ! command -v ssh >/dev/null 2>&1; then
+        LOG_ERROR "前置校验失败: ssh 客户端不存在 (期望 openssh-clients 提供 ssh, 实测 command -v ssh 为空, DNF_INSTALL openssh-clients rc=${install_rc}); dnf list --available openssh-clients 原文: $(timeout 60 dnf list --available openssh-clients 2>&1)"
+        exit 1
+    fi
+    LOG_INFO "ssh 客户端: $(command -v ssh) ($(timeout 10 ssh -V 2>&1 | head -n 1))"
     LOG_INFO "End to prepare the test environment."
 }
 
