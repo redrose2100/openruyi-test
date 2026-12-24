@@ -19,9 +19,31 @@
 
 source "../common/common_lib.sh"
 
+# 多机用例的第一条断言：远端 node2 必须连得上。连不上不许当通过、不许跳过，
+# 直接判红，并把 ssh 的真实 stderr 与本机 ip addr/ip route 一起打进日志。
+function assert_node2_reachable() {
+    local out err rc
+    err=$(mktemp)
+    out=$(P_SSH_CMD --node 2 --cmd "echo MUGEN_NODE2_OK" 2>"${err}")
+    rc=$?
+    LOG_INFO "node2 (${NODE2_IPV4}) reachability probe: rc=${rc} stdout=$(printf '%s' "${out}" | tr '\n' '|') stderr=$(tr '\n' '|' <"${err}")"
+    if ! printf '%s' "${out}" | grep -q "MUGEN_NODE2_OK"; then
+        LOG_ERROR "node2 ${NODE2_IPV4} rejected the ssh probe (rc=${rc})."
+        LOG_ERROR "ssh stderr: $(printf '%s' "${out}" | tr '\n' '|')$(tr '\n' '|' <"${err}")"
+        LOG_ERROR "this host addresses: $(ip -o addr 2>&1 | tr '\n' '|')"
+        LOG_ERROR "this host routes: $(ip route 2>&1 | tr '\n' '|')"
+        rm -f "${err}"
+        return 1
+    fi
+    rm -f "${err}"
+    return 0
+}
+
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     service=system-update-cleanup.service
+    assert_node2_reachable
+    CHECK_RESULT $? 0 0 "node2 ${NODE2_IPV4} is unreachable, ${service} cannot be restarted remotely"
     log_time=$(date '+%Y-%m-%d %T')
     LOG_INFO "End of environmental preparation!"
 }

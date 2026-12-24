@@ -60,29 +60,41 @@ function pre_test() {
     LOG_INFO "Environmental preparation is over."
 }
 
+# NODE1_IPV4 会被写进 SQL（'userexample2'@'<地址>'）。这个地址必须真的配在本机上，
+# 否则用例断言的是一个不属于本机的地址，失败时只会看到一句 grep 未命中。
+# 先断言地址在本机地址表里，不可达/未配置就判红并打印 ip addr 与路由。
+function assert_node1_address_local() {
+    local found
+    found=$(ip -o addr 2>&1 | grep -F "inet ${NODE1_IPV4}/")
+    if [ -z "${found}" ]; then
+        LOG_ERROR "NODE1_IPV4=${NODE1_IPV4} is not configured on this host."
+        LOG_ERROR "this host addresses: $(ip -o addr 2>&1 | tr '\n' '|')"
+        LOG_ERROR "this host routes: $(ip route 2>&1 | tr '\n' '|')"
+        return 1
+    fi
+    LOG_INFO "NODE1_IPV4=${NODE1_IPV4} is configured on this host: ${found}"
+    return 0
+}
+
 function run_test() {
     LOG_INFO "Start executing testcase."
-    expect -c "
-    set timeout 10
-    log_file testlog
-    spawn mysql -u root -p
-    expect {
-        \"Enter*\" { send \"${NODE1_PASSWORD}\r\";
-        expect \"Maria*\" { send \"CREATE USER 'userexample1'@'localhost' IDENTIFIED BY '123456';\r\"}
-	    expect \"Maria*\" { send \"CREATE USER 'userexample2'@'${NODE1_IPV4}' IDENTIFIED BY '123456';\r\"}
-        expect \"Maria*\" { send \"SHOW GRANTS FOR 'userexample1'@'localhost';\r\"}
-        expect \"Maria*\" { send \"SELECT USER,HOST,PASSWORD FROM mysql.user;\r\"}
-        expect \"Maria*\" { send \"exit\r\"}
-}
-}
-expect eof
-    "
-    grep "SHOW GRANTS FOR" -A 10 testlog | grep "GRANT USAGE ON" | grep userexample1 | grep localhost
-    CHECK_RESULT $?
-    grep "SELECT USER" -A 10 testlog | grep userexample1 | grep localhost
-    CHECK_RESULT $?
-    grep "SELECT USER" -A 10 testlog | grep userexample2 | grep "${NODE1_IPV4}"
-    CHECK_RESULT $?
+    assert_node1_address_local
+    CHECK_RESULT $? 0 0 "NODE1_IPV4 ${NODE1_IPV4} is not a local address, the user host in the SQL would be wrong"
+    # 原来用 expect 驱动交互式 mysql，命令与提示符的配对只靠 "Maria*"，一旦配对
+    # 错位就什么都不执行，且 expect 恒返回 0。改成 -e 非交互执行，SQL 的报错直接
+    # 出现在失败消息里；查询也改用 User,Host（PASSWORD 列在新版 MariaDB 已移除）。
+    mysql_create=$(mysql -u root -p"${NODE1_PASSWORD}" -e "CREATE USER 'userexample1'@'localhost' IDENTIFIED BY '123456'; CREATE USER 'userexample2'@'${NODE1_IPV4}' IDENTIFIED BY '123456';" 2>&1)
+    CHECK_RESULT $? 0 0 "creating userexample1@localhost and userexample2@${NODE1_IPV4} failed: $(printf '%s' "${mysql_create}" | tr '\n' '|')"
+    mysql_grants=$(mysql -u root -p"${NODE1_PASSWORD}" -e "SHOW GRANTS FOR 'userexample1'@'localhost';" 2>&1)
+    printf '%s\n' "${mysql_grants}" >testlog
+    grep "GRANT USAGE ON" testlog | grep userexample1 | grep localhost
+    CHECK_RESULT $? 0 0 "SHOW GRANTS FOR userexample1@localhost does not report GRANT USAGE ON ... TO userexample1@localhost: $(tr '\n' '|' <testlog)"
+    mysql_users=$(mysql -u root -p"${NODE1_PASSWORD}" -e "SELECT User,Host FROM mysql.user;" 2>&1)
+    printf '%s\n' "${mysql_users}" >>testlog
+    grep userexample1 testlog | grep localhost
+    CHECK_RESULT $? 0 0 "userexample1@localhost is missing from mysql.user: $(printf '%s' "${mysql_users}" | tr '\n' '|')"
+    grep userexample2 testlog | grep "${NODE1_IPV4}"
+    CHECK_RESULT $? 0 0 "userexample2@${NODE1_IPV4} is missing from mysql.user: $(printf '%s' "${mysql_users}" | tr '\n' '|')"
     LOG_INFO "End of testcase execution."
 }
 

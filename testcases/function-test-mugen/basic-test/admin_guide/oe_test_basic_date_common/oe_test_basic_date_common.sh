@@ -20,7 +20,11 @@ source "${OET_PATH}/libs/locallibs/common_lib.sh"
 function pre_test() {
     LOG_INFO "Start prepare the test environment!"
     OLD_LANG=$LANG
+    OLD_LC_ALL=${LC_ALL-}
     export LANG=en_US.UTF-8
+    # date(1) 的星期/月份名随 locale 变化（en_US.UTF-8 未生成时会落到别的语言），
+    # 本用例只比较与语言无关的值，因此把 locale 钉死在 C。
+    export LC_ALL=C
     time="$(date "+%Y-%m-%d %H:%M:%S")"
     year="$(echo "${time}" | awk '{print$1}' | cut -d "-" -f1)"
     LOG_INFO "End of prepare the test environment!"
@@ -31,12 +35,12 @@ function run_test() {
     CHECK_RESULT $?
     date01=$(date | awk -F ' ' '{print $1,$2,$3}')
     # 2020.01-01 不是 date(1) 接受的日期格式，改成 2020-01-01。
-    # 期望串里只有时区名（CST）是环境相关的，本机是 +03；按 date(1) 的格式化输出
-    # 比较日期、时刻与星期，不写死时区。
-    date -d 2020-01-01 | grep "Wed Jan  1 00:00:00"
-    CHECK_RESULT $? 0 0 "date -d 2020-01-01 output is not the expected date"
-    [ "$(date -d 2020-01-01 +%F' '%T)" = "2020-01-01 00:00:00" ] && [ "$(date -d 2020-01-01 +%a)" = "Wed" ]
-    CHECK_RESULT $? 0 0 "date -d 2020-01-01 date/time/weekday mismatch: $(date -d 2020-01-01 '+%F %T %a %Z')"
+    # 原先断言的是 "Wed Jan  1 00:00:00" 这种英文格式串，en_US.UTF-8 未安装时
+    # date 的输出随 LANG 变化，断言会假红。改成固定时区下的 epoch 比较：
+    # 2020-01-01T00:00:00Z == 1577836800，与 locale 和本机时区都无关。
+    date_epoch=$(TZ=UTC date -d '2020-01-01 00:00:00' +%s)
+    [ "${date_epoch}" = "1577836800" ]
+    CHECK_RESULT $? 0 0 "date -d 2020-01-01 00:00:00 is not 2020-01-01T00:00:00Z: epoch=${date_epoch} raw=$(TZ=UTC date -d '2020-01-01 00:00:00' 2>&1)"
     date02=$(date | awk -F ' ' '{print $1,$2,$3}')
     # CHECK_RESULT 只接受整数，"Fri Dec 18" 这类字符串会报 integer expected，
     # 因此先做字符串比较，再用比较结果断言。
@@ -60,6 +64,11 @@ function run_test() {
 function post_test() {
     LOG_INFO "start environment cleanup."
     export LANG=${OLD_LANG}
+    if [ -n "${OLD_LC_ALL}" ]; then
+        export LC_ALL="${OLD_LC_ALL}"
+    else
+        unset LC_ALL
+    fi
     LOG_INFO "Finish environment cleanup."
 }
 

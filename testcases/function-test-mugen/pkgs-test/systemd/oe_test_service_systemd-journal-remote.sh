@@ -19,6 +19,19 @@
 # shellcheck disable=SC1091
 source "../common/common_lib.sh"
 
+# 判据不变（test_execution 内部断言 Result=success）。这里只把失败现场的
+# 证据做厚：unit 的 Result/ExecMain* 加 systemctl status 与 journal 末 20 行。
+function log_unit_diagnostics() {
+    local unit=$1
+    local result
+    result="$(systemctl show "${unit}" -p Result --value 2>/dev/null)"
+    [ "${result}" = "success" ] && return 0
+    LOG_ERROR "${unit} Result=${result} ExecMainStatus=$(systemctl show "${unit}" -p ExecMainStatus --value 2>/dev/null) ExecMainCode=$(systemctl show "${unit}" -p ExecMainCode --value 2>/dev/null)"
+    LOG_ERROR "${unit} status: $(systemctl status "${unit}" --no-pager 2>&1 | tr '\n' '|')"
+    LOG_ERROR "${unit} journal tail: $(journalctl -u "${unit}" --no-pager -n 20 2>&1 | tr '\n' '|')"
+    return 1
+}
+
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL systemd-journal-remote
@@ -87,6 +100,9 @@ EOF
     -days 365 -sha256 \
     -extfile /etc/ssl/certs/journal-remote.cnf -extensions v3_req
     chmod 755 /etc/ssl/private/ -R
+    # 这个配置是本次用例追加的，post_test 必须还原：否则每跑一次就多三行，
+    # 残留的证书路径会带到后面的用例里。
+    cp -p /etc/systemd/journal-remote.conf /tmp/journal-remote.conf.oetest.bak
     echo -e "ServerKeyFile=/etc/ssl/private/journal-remote.key\nServerCertificateFile=/etc/ssl/certs/journal-remote.pem\nTrustedCertificateFile=/etc/ssl/ca/trusted.pem" >> /etc/systemd/journal-remote.conf
     LOG_INFO "End of environmental preparation!"
 }
@@ -94,12 +110,17 @@ EOF
 function run_test() {
     LOG_INFO "Start testing..."
     test_execution systemd-journal-remote.service
+    log_unit_diagnostics systemd-journal-remote.service
+    LOG_INFO "journal-remote.conf: $(tr '\n' '|' </etc/systemd/journal-remote.conf 2>&1)"
     test_reload systemd-journal-remote.service
     LOG_INFO "Finish test!"
 }
 
 function post_test() {
     LOG_INFO "Start environmental preparation."
+    if [ -f /tmp/journal-remote.conf.oetest.bak ]; then
+        mv -f /tmp/journal-remote.conf.oetest.bak /etc/systemd/journal-remote.conf
+    fi
     rm -rf /etc/ssl/ca/ca* /etc/ssl/ca/trusted.pem /etc/ssl/certs/journal-remote* /etc/ssl/private/journal-remote*
     DNF_REMOVE "$@"
     LOG_INFO "End of environmental preparation!"
