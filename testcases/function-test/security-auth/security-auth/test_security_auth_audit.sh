@@ -19,6 +19,10 @@
 # @Upstream  :   testcases/functional/security-auth/TC-TR-0013-05.md
 # #############################################
 
+# 预期判红（由 issue #14 跟踪）：被测镜像内核 cmdline 带 audit=0，audit 子系统关闭，
+# 本用例的前置条件（auditd 可用、netlink 可达）因此不成立。按 owner 规则保持红，
+# 不标 env_skip、不跳过；失败消息打印 /proc/cmdline 与 auditctl -s，环境变好时自证转绿。
+
 source "${OET_PATH}/libs/locallibs/common_lib.sh"
 
 TEST_DIR="/tmp/oe_test_security_auth_audit"
@@ -41,7 +45,9 @@ function pre_test() {
     if grep -q "audit=0" /proc/cmdline; then
         # audit=0 is this image's own boot configuration turning the audit subsystem
         # off; the whole test point is that auditing works, so this is red.
-        LOG_ERROR "kernel audit is disabled by audit=0 on the command line"
+        # Tracked by issue #14: keep it red, do not mark env_skip and do not skip.
+        LOG_ERROR "kernel cmdline carries audit=0 so auditd cannot reach the netlink socket; tracked by issue #14"
+        LOG_ERROR "cmdline=[$(cat /proc/cmdline)] auditctl=[$(auditctl -s 2>&1 | head -3 | tr '\n' '|')]"
         exit 1
     fi
     systemctl start auditd >"${TEST_DIR}/auditd-start.log" 2>&1
