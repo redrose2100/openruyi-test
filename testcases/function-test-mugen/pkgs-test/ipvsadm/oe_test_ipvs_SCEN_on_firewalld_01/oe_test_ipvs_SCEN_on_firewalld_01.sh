@@ -20,6 +20,9 @@ source ../common/common_ipvs.sh
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
+    assert_node_reachable 2
+    assert_node_reachable 3
+    assert_node_reachable 4
     build_env
     ip addr add "$ipvs_vip"/24 dev "${NODE1_NIC}"
     ipvsadm -A -t "$ipvs_vip":80 -s rr
@@ -33,39 +36,22 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
-    SFTP put --localdir ./../common --localfile LVS_DR_RIP_config.sh --remotedir /tmp --node 2
-    P_SSH_CMD --node 2 --cmd "
-    sed -i 's/ipvs_vip/$ipvs_vip/g' /tmp/LVS_DR_RIP_config.sh;
-    sed -i 's/ipvs_eth/$NODE2_NIC/g' /tmp/LVS_DR_RIP_config.sh;
-    sed -i 's/serveripvs_ip/$ipvs_ip2/g' /tmp/LVS_DR_RIP_config.sh;
-    bash -x /tmp/LVS_DR_RIP_config.sh start;"
-    SFTP put --localdir ./../common --localfile LVS_DR_RIP_config.sh --remotedir /tmp --node 3
-    P_SSH_CMD --node 3 --cmd "
-    sed -i 's/ipvs_vip/$ipvs_vip/g' /tmp/LVS_DR_RIP_config.sh;
-    sed -i 's/ipvs_eth/$NODE3_NIC/g' /tmp/LVS_DR_RIP_config.sh;
-    sed -i 's/serveripvs_ip/$ipvs_ip3/g' /tmp/LVS_DR_RIP_config.sh;
-    bash -x /tmp/LVS_DR_RIP_config.sh start;"
-    SFTP put --localdir ./../common --localfile GET_CURL_RESULT.sh --remotedir /tmp --node 4
-    P_SSH_CMD --node 4 --cmd "
-    sed -i 's/ipvs_vip/$ipvs_vip/g' /tmp/GET_CURL_RESULT.sh;
-    bash -x /tmp/GET_CURL_RESULT.sh;"
-    SFTP get --localdir ./ --remotefile result_curl.txt --remotedir /tmp --node 4
-    CHECK_RESULT "$(grep -wcE "${ipvs_ip2}" ./result_curl.txt)" 3
-    CHECK_RESULT "$(grep -wcE "${ipvs_ip3}" ./result_curl.txt)" 3
-    SLEEP_WAIT 2
-    P_SSH_CMD --node 2 --cmd "systemctl start firewalld"
-    SLEEP_WAIT 2
-    P_SSH_CMD --node 4 --cmd "rm -rf /tmp/result_curl.txt && bash -x /tmp/GET_CURL_RESULT.sh;mv /tmp/result_curl.txt /tmp/result_curl1.txt"
-    SFTP get --localdir ./ --remotefile result_curl1.txt --remotedir /tmp --node 4
-    CHECK_RESULT "$(grep -wcE "${ipvs_ip2}" ./result_curl1.txt)" 0
-    CHECK_RESULT "$(grep -wcE "${ipvs_ip3}" ./result_curl1.txt)" 3
-    SLEEP_WAIT 2
-    P_SSH_CMD --node 3 --cmd "systemctl start firewalld"
-    SLEEP_WAIT 2
-    P_SSH_CMD --node 4 --cmd "rm -rf /tmp/result_curl.txt && bash -x /tmp/GET_CURL_RESULT.sh;mv /tmp/result_curl.txt /tmp/result_curl1.txt"
-    SFTP get --localdir ./ --remotefile result_curl1.txt --remotedir /tmp --node 4
-    CHECK_RESULT "$(grep -wcE "${ipvs_ip2}" ./result_curl1.txt)" 0
-    CHECK_RESULT "$(grep -wcE "${ipvs_ip3}" ./result_curl1.txt)" 0
+    rs_config_start LVS_DR_RIP_config.sh 2 "${ipvs_ip2}"
+    rs_config_start LVS_DR_RIP_config.sh 3 "${ipvs_ip3}"
+    curl_vip_6 result_curl.txt
+    # 正对照：防火墙动手之前 VIP 必须真的把两台 RS 各命中 3 次；
+    # 没有这条，后面的"该 RS 0 次"可能来自拓扑根本没通，而不是防火墙生效。
+    CHECK_RESULT "$(grep -wcE "${ipvs_ip2}" ./result_curl.txt)" 3 0 "before firewalld: node2 (${ipvs_ip2}) must answer 3 of 6 requests through VIP ${ipvs_vip}"
+    CHECK_RESULT "$(grep -wcE "${ipvs_ip3}" ./result_curl.txt)" 3 0 "before firewalld: node3 (${ipvs_ip3}) must answer 3 of 6 requests through VIP ${ipvs_vip}"
+    # 反面对照：起 firewalld 后该 RS 必须不再通过 VIP 应答（生效有滞后，等它收敛）。
+    block_rs_with_firewalld 2 "${ipvs_ip2}"
+    curl_vip_6 result_curl1.txt
+    CHECK_RESULT "$(grep -wcE "${ipvs_ip2}" ./result_curl1.txt)" 0 0 "after firewalld on node2: ${ipvs_ip2} must not answer through VIP ${ipvs_vip}"
+    CHECK_RESULT "$(grep -wcE "${ipvs_ip3}" ./result_curl1.txt)" 3 0 "after firewalld on node2: node3 (${ipvs_ip3}) must still answer 3 of 6 requests"
+    block_rs_with_firewalld 3 "${ipvs_ip3}"
+    curl_vip_6 result_curl1.txt
+    CHECK_RESULT "$(grep -wcE "${ipvs_ip2}" ./result_curl1.txt)" 0 0 "after firewalld on node3: ${ipvs_ip2} must not answer through VIP ${ipvs_vip}"
+    CHECK_RESULT "$(grep -wcE "${ipvs_ip3}" ./result_curl1.txt)" 0 0 "after firewalld on node3: ${ipvs_ip3} must not answer through VIP ${ipvs_vip}"
     LOG_INFO "End to run test."
 }
 

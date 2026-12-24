@@ -20,11 +20,21 @@ source ../common/common_ipvs.sh
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
+    # ip_forward 是系统状态：先存原值，post_test 按原值恢复（不能写死回 0）。
+    IPVS_IP_FORWARD_PRE=$(cat /proc/sys/net/ipv4/ip_forward)
     echo "1" >/proc/sys/net/ipv4/ip_forward
     lsmod | grep ipip || modprobe ipip
     ip link set dev tunl0 up
+    assert_node_reachable 2
+    assert_node_reachable 3
+    assert_node_reachable 4
     build_env
-    ip addr add "$ipvs_vip"/24 dev tunl0
+    # VIP 必须绑成 /32：VIP 取自 node1 管理网段，绑 /24 到 tunl0 会给管理网段
+    # 再插一条 connected 路由，node2/3/4 的 SSH 立刻全部超时（227 实测）。
+    if ! add_vip_on_tunl0; then
+        CHECK_RESULT 1 0 0 "VIP ${ipvs_vip} cannot be bound on tunl0 without stealing the management route"
+        exit 1
+    fi
     ipvsadm -A -t "$ipvs_vip":80 -s rr
     ipvsadm -a -t "$ipvs_vip":80 -r "$ipvs_ip2":80 -g
     ipvsadm -a -t "$ipvs_vip":80 -r "$ipvs_ip3":80 -g
@@ -36,23 +46,9 @@ function pre_test() {
 
 function run_test() {
     LOG_INFO "Start to run test."
-    SFTP put --localdir ./../common --localfile LVS_TUN_RIP_config.sh --remotedir /tmp --node 2
-    P_SSH_CMD --node 2 --cmd "
-    sed -i 's/ipvs_vip/$ipvs_vip/g' /tmp/LVS_TUN_RIP_config.sh;
-    sed -i 's/ipvs_eth/$NODE2_NIC/g' /tmp/LVS_TUN_RIP_config.sh;
-    sed -i 's/serveripvs_ip/$ipvs_ip2/g' /tmp/LVS_TUN_RIP_config.sh;
-    bash -x /tmp/LVS_TUN_RIP_config.sh start;"
-    SFTP put --localdir ./../common --localfile LVS_TUN_RIP_config.sh --remotedir /tmp --node 3
-    P_SSH_CMD --node 3 --cmd "
-    sed -i 's/ipvs_vip/$ipvs_vip/g' /tmp/LVS_TUN_RIP_config.sh;
-    sed -i 's/ipvs_eth/$NODE3_NIC/g' /tmp/LVS_TUN_RIP_config.sh;
-    sed -i 's/serveripvs_ip/$ipvs_ip3/g' /tmp/LVS_TUN_RIP_config.sh;
-    bash -x /tmp/LVS_TUN_RIP_config.sh start;"
-    SFTP put --localdir ./../common --localfile GET_CURL_RESULT.sh --remotedir /tmp --node 4
-    P_SSH_CMD --node 4 --cmd "
-    sed -i 's/ipvs_vip/$ipvs_vip/g' /tmp/GET_CURL_RESULT.sh;
-    bash -x /tmp/GET_CURL_RESULT.sh;"
-    SFTP get --localdir ./ --remotefile result_curl.txt --remotedir /tmp --node 4
+    rs_config_start LVS_TUN_RIP_config.sh 2 "${ipvs_ip2}"
+    rs_config_start LVS_TUN_RIP_config.sh 3 "${ipvs_ip3}"
+    curl_vip_6 result_curl.txt
     CHECK_RESULT "$(grep -wcE "${ipvs_ip2}" ./result_curl.txt)" 3
     CHECK_RESULT "$(grep -wcE "${ipvs_ip3}" ./result_curl.txt)" 3
     LOG_INFO "End to run test."
