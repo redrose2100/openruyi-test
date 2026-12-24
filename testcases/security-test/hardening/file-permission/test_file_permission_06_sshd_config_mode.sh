@@ -56,6 +56,9 @@ function run_test() {
         exit 1
     fi
 
+    case "${mode}" in
+        ''|*[!0-7]*) LOG_ERROR "unparsable mode '${mode}' object='${TARGET_PATH}' stat_raw='${mode}'"; exit 1 ;;
+    esac
     mode_num=$((8#${mode}))
     printf 'object=%s expected=%s actual=%s\n' "${TARGET_PATH}" "${EXPECTED_MODE}" "${mode}" >"${TEST_DIR}/evidence.log"
     [ "${mode_num}" -eq "${EXPECTED_MODE_NUM}" ]

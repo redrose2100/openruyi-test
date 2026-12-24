@@ -54,6 +54,9 @@ function run_test() {
     fi
 
     LOG_INFO "actual /root mode ${mode}"
+    case "${mode}" in
+        ''|*[!0-7]*) LOG_ERROR "unparsable mode '${mode}' object='${TARGET_PATH}' stat_raw='${mode}'"; exit 1 ;;
+    esac
     mode_num=$((8#${mode}))
     other_write=$(( mode_num & 8#0002 ))
     printf 'object=%s expected=not writable by other and owned by root:root actual mode=%s owner=%s other-write-bit=%s\n' \

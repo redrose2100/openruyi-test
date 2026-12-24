@@ -121,6 +121,9 @@ function run_test() {
     stat_out="${TARGET_STAT}"
     mode=${stat_out%% *}
     file_owner=${stat_out#* }
+    case "${mode}" in
+        ''|*[!0-7]*) LOG_ERROR "unparsable mode '${mode}' object='${TARGET_PATH}' mode='${mode}' stat_raw='${TARGET_STAT}'; ${stat_evidence}"; exit 1 ;;
+    esac
     mode_num=$((8#${mode}))
     printf 'object=%s expected=%s actual=%s owner=%s\n' "${TARGET_PATH}" "${EXPECTED_MODE}" "${mode}" "${file_owner}" >"${TEST_DIR}/evidence.log"
     printf '%s\n' "${stat_evidence}" >>"${TEST_DIR}/evidence.log"

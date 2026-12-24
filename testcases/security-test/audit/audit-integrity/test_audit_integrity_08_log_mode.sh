@@ -56,6 +56,9 @@ function run_test() {
     rest=${meta#* }
     owner=${rest%% *}
     group=${rest#* }
+    case "${mode}" in
+        ''|*[!0-7]*) LOG_ERROR "unparsable mode '${mode}' object='${AUDIT_LOG}' mode='${mode}' stat_raw='${meta}'"; exit 1 ;;
+    esac
     mode_num=$((8#${mode}))
     LOG_INFO "object=${AUDIT_LOG} mode=${mode} owner=${owner} group=${group}; ls -l: $(ls -l "${AUDIT_LOG}" 2>&1 | tr '\n' ' ' | head -c 200)"
 

@@ -71,6 +71,9 @@ function run_test() {
 
     # 期望值冻结在上游默认 0644：实测只记录成 first_measurement，脚本永不自适应。
     LOG_INFO "first_measurement=${mode} owner=${file_owner} expected=${EXPECTED_MODE}"
+    case "${mode}" in
+        ''|*[!0-7]*) LOG_ERROR "unparsable mode '${mode}' object='${TARGET_PATH}' mode='${mode}' stat_raw='${stat_out}'"; exit 1 ;;
+    esac
     mode_num=$((8#${mode}))
     printf 'object=%s expected=%s actual=%s owner=%s first_measurement=%s\n' "${TARGET_PATH}" "${EXPECTED_MODE}" "${mode}" "${file_owner}" "${mode}" >"${TEST_DIR}/evidence.log"
     [ "${mode_num}" -eq "${EXPECTED_MODE_NUM}" ]
