@@ -81,11 +81,18 @@ _sssd_selftest_assert() {
     return 0
 }
 
-eval "function _sssd_case_result_orig() $(declare -f CASE_RESULT | sed '1d')"
-function CASE_RESULT() {
-    _sssd_selftest_assert
-    _sssd_case_result_orig "$@"
-}
+# 本文件被重复 source 时只包装一次：否则 _sssd_case_result_orig 会取自上一次的
+# 包装体，调用链变成 包装→assert→包装→… ，表现为栈溢出（rc 139 一类），
+# 与产品无关。今天看起来不会发生，只因为 line 20 每次都重新 source
+# common_lib.sh 并重定义 CASE_RESULT；一旦那边加了自己的 source 守卫，这个
+# 循环立刻成为活的，所以守卫必须留在这里。
+if ! declare -f CASE_RESULT | grep -q "_sssd_selftest_assert"; then
+    eval "function _sssd_case_result_orig() $(declare -f CASE_RESULT | sed '1d')"
+    function CASE_RESULT() {
+        _sssd_selftest_assert
+        _sssd_case_result_orig "$@"
+    }
+fi
 
 # 只读 stdout 取 marker：stderr 落 ${SLAPD_PROBE_ERR}，失败时打末 5 行当证据。
 # LOG_WARN 不能写在这里面被 $(...) 一起捕获，所以结果经全局变量返回。
