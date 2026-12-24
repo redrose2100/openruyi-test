@@ -39,6 +39,18 @@ function wait_unit_state() {
     return 1
 }
 
+# 这条 socket 在内核 cmdline 带 audit=0 的机器上 inactive，原因是
+# ConditionSecurity=audit 未满足（既有 issue #14），不是 unit 坏了。判据不动，
+# 只把"为什么起不来"的证据（Condition 行 + /proc/cmdline）塞进失败消息，
+# 让红指向 #14。
+function unit_condition_evidence() {
+    local unit=$1
+    printf 'condition_security=%s condition_lines=%s cmdline=%s' \
+        "$(systemctl show "${unit}" -p ConditionSecurity --value 2>/dev/null)" \
+        "$(systemctl status "${unit}" --no-pager 2>&1 | grep -i condition | tr '\n' '|')" \
+        "$(tr '\n' '|' </proc/cmdline 2>&1)"
+}
+
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL "systemd"
@@ -54,8 +66,11 @@ function run_test() {
     LOG_INFO "Start to run test."
     systemctl restart systemd-journald-audit.socket
     CHECK_RESULT $? 0 0 "systemd-journald-audit.socket restart failed"
+    # 启动被 Condition 拦下时 systemctl status 才有 Condition 行，所以在 restart
+    # 之后取现场证据；cmdline 是判断 issue #14 是否命中的那个输入。
+    CONDITION_EVIDENCE="$(unit_condition_evidence systemd-journald-audit.socket)"
     wait_unit_state systemd-journald-audit.socket "Active: active"
-    CHECK_RESULT $? 0 0 "systemd-journald-audit.socket did not become active within 30s after restart; ${UNIT_STATE_EVIDENCE}"
+    CHECK_RESULT $? 0 0 "systemd-journald-audit.socket did not become active within 30s after restart; ${UNIT_STATE_EVIDENCE} ${CONDITION_EVIDENCE}"
     systemctl stop systemd-journald-audit.socket
     CHECK_RESULT $? 0 0 "systemd-journald-audit.socket stop failed"
     wait_unit_state systemd-journald-audit.socket "Active: inactive"
@@ -67,7 +82,7 @@ function run_test() {
     systemctl start systemd-journald-audit.socket
     CHECK_RESULT $? 0 0 "systemd-journald-audit.socket start failed"
     wait_unit_state systemd-journald-audit.socket "Active: active"
-    CHECK_RESULT $? 0 0 "systemd-journald-audit.socket did not become active within 30s after start; ${UNIT_STATE_EVIDENCE}"
+    CHECK_RESULT $? 0 0 "systemd-journald-audit.socket did not become active within 30s after start; ${UNIT_STATE_EVIDENCE} ${CONDITION_EVIDENCE}"
     test_enabled systemd-journald-audit.socket
     journalctl --since "${log_time}" -u systemd-journald-audit.socket | grep -i "fail\|error" | grep -v -i "DEBUG\|INFO\|WARNING"
     CHECK_RESULT $? 0 1 "There is an error message for the log of systemd-journald-audit.socket"

@@ -39,9 +39,38 @@ function wait_unit_state() {
     return 1
 }
 
+# systemd-networkd.socket/service 属于子包 systemd-networkd，主包 systemd 只带
+# /usr/lib/systemd/systemd-networkd 二进制、不带这两个 unit（2026-12-24 实测
+# systemd-261.1-25.2.or：/usr/lib/systemd/system/ 下没有 networkd 的 socket/service）。
+# 子包没装上时 restart 只报 "Unit not found"，红的原因指向错的地方；而 DNF_INSTALL
+# 对"源里没有这个包"的处理是 exit 255（= skipped），会把缺包记成静默跳过。
+# 所以：先看包在不在（不在就判红并带原文），装完再断言产物，产物不可达同样判红。
+function _fail_missing_networkd() {
+    local reason=$1
+    LOG_ERROR "systemd-networkd subpackage is not usable: ${reason}"
+    LOG_ERROR "systemd-networkd.socket belongs to the systemd-networkd subpackage; the systemd main package ships the binary but not this unit."
+    LOG_ERROR "rpm -q systemd-networkd:"
+    rpm -q systemd-networkd 2>&1 | sed 's/^/    /'
+    LOG_ERROR "dnf -q info systemd-networkd:"
+    dnf -q info systemd-networkd 2>&1 | sed 's/^/    /'
+    exit 1
+}
+
+# 产物判据：二进制在 PATH 上，或者 systemctl 能读到 unit 文件，任一成立即可。
+function _networkd_reachable() {
+    command -v systemd-networkd >/dev/null 2>&1 && return 0
+    systemctl cat systemd-networkd.socket >/dev/null 2>&1
+}
+
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
-    DNF_INSTALL systemd-networkd
+    if rpm -q systemd-networkd >/dev/null 2>&1 || dnf -q info systemd-networkd >/dev/null 2>&1; then
+        DNF_INSTALL systemd-networkd
+    else
+        _fail_missing_networkd "the package is neither installed nor available in the enabled dnf repositories"
+    fi
+    _networkd_reachable ||
+        _fail_missing_networkd "after installing systemd-networkd, neither the binary nor systemd-networkd.socket is reachable"
     # systemd-networkd.socket refuses to listen while its service is already
     # active ("Socket service systemd-networkd.service already active, refusing").
     # This case tests the socket, so stop the service the previous case left up.

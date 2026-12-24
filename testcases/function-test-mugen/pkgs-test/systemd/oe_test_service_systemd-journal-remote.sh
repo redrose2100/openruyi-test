@@ -32,12 +32,31 @@ function log_unit_diagnostics() {
     return 1
 }
 
+# systemd-journal-remote.service 属于子包 systemd-journal-remote，主包 systemd 不带
+# 它（2026-12-24 实测 systemd-261.1-25.2.or）。原来的 `rpm -ql | grep unit` 不成立就
+# exit 255（= skipped），DNF_INSTALL 遇到"源里没有这个包"同样 exit 255，两条路都把
+# "unit 不存在"记成静默跳过。这里改成判红，并把 rpm/dnf 的原文打进日志。
+function _fail_missing_journal_remote() {
+    local reason=$1
+    LOG_ERROR "systemd-journal-remote.service cannot be tested: ${reason}"
+    LOG_ERROR "rpm -q systemd-journal-remote:"
+    rpm -q systemd-journal-remote 2>&1 | sed 's/^/    /'
+    LOG_ERROR "rpm -ql systemd-journal-remote | grep -i service:"
+    rpm -ql systemd-journal-remote 2>/dev/null | grep -i service | sed 's/^/    /'
+    LOG_ERROR "dnf -q info systemd-journal-remote:"
+    dnf -q info systemd-journal-remote 2>&1 | sed 's/^/    /'
+    exit 1
+}
+
 function pre_test() {
     LOG_INFO "Start environmental preparation."
-    DNF_INSTALL systemd-journal-remote
-    if ! rpm -ql systemd-journal-remote | grep systemd-journal-remote.service;then
-        exit 255
+    if rpm -q systemd-journal-remote >/dev/null 2>&1 || dnf -q info systemd-journal-remote >/dev/null 2>&1; then
+        DNF_INSTALL systemd-journal-remote
+    else
+        _fail_missing_journal_remote "the package is neither installed nor available in the enabled dnf repositories"
     fi
+    rpm -ql systemd-journal-remote 2>/dev/null | grep -q systemd-journal-remote.service ||
+        _fail_missing_journal_remote "the installed package does not ship systemd-journal-remote.service"
     mkdir -p /etc/ssl/ca /etc/ssl/certs /etc/ssl/private
     chmod 700 /etc/ssl/private
     chmod 755 /etc/ssl/ca /etc/ssl/certs
