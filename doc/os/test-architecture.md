@@ -1,8 +1,8 @@
 # os 分支测试体系：总体架构
 
 本文件是 `os` 分支自动化测试的总纲：分层、目录、规模、执行集、门禁、成本与判据。
-配套文件：`test-standards.md`（用例标准），
-以及六份测试方案：`冒烟测试方案.md`、`安全测试方案.md`、`功能测试方案.md`、`包级测试方案.md`、`上游套件方案.md`、`性能测试方案.md`。
+配套文件：`test-standards.md`（用例标准），以及八份方案——
+功能（含冒烟 / 包级 / 行为 / 矩阵 / 上游五个子层，五份文件）、安全、性能、可靠性、硬件。
 
 ## 1 定位
 
@@ -23,16 +23,16 @@
 同一主题出现在两层不算重复，判据是**失败时指向的责任方是否相同**：
 `F3 cgroup 限额` 红 = 我们配错了；`LTP cgroup` 红 = 内核实现有问题。
 
-## 3 顶层目录（按测试类型，6 类）
+## 3 顶层目录（5 类测试 / 6 个目录）
 
 ```
 testcases/
-├── smoke-test/            L0
+├── smoke-test/            L0 冒烟（业务上属功能测试，目录独立以便整体先跑）
 ├── function-test/         L1 + L2 + L3
 ├── security-test/         安全
-├── performance-test/      性能基线
-├── reliability-test/      长稳 / 压力 / 故障注入 / RAS
-└── hardware-test/         硬件特性与平台
+├── perf-test/             性能基线（未实现）
+├── reliability-test/      长稳 / 压力 / 故障注入 / RAS（未建）
+└── hardware-test/         硬件特性与平台（未建）
 ```
 
 `function-test/` 内部按层次分四个二级目录：
@@ -47,67 +47,66 @@ function-test/
 
 ## 4 完整目录
 
+规模以 `os` 分支头实数为准（统计口径见 §7）：
+
 ```
 testcases/
-├── smoke-test/                                 10 套 /  100 例
+├── smoke-test/                                  10 套 /  100 例
 │   └── boot/ cmd/ fs/ log/ net/ pkg/ proc/ runtime/ service/ text/
 │
-├── function-test/
-│   ├── behavior/                               11 套 /  274 例
-│   │   ├── pkg-mgmt/ (40)      storage/ (28)    storage-multi/ (12, 2 台)
-│   │   ├── svc-resource/ (36)  network/ (24)    network-multi/ (12, 2 台)
-│   │   ├── kernel/ (30)        log-audit/ (20)  auth-time/ (32)
-│   │   └── container/ (20)     install-upgrade/ (20)
-│   ├── packages/                             1000 套 / 3000 例
+├── function-test/                             1028 套 / 3648 例
+│   ├── behavior/                                14 套 /  334 例
+│   │   └── pkg-mgmt/ storage/ storage-multi/ svc-resource/ network/ network-multi/
+│   │       kernel/ log-audit/ auth-time/ container/ install-upgrade/
+│   ├── packages/                              1000 套 / 3000 例
 │   │   ├── lib/pkgcheck.sh
 │   │   ├── gen/{gen_pkg_cases.py, pkglist-t2.txt, README.md}
 │   │   └── <包名>/test_pkgcheck_{install,entries,conf}.sh
-│   ├── matrix/                                  9 套 /  326 例
-│   │   └── fs/ cgroup/ net-proto/ firewall/ pkg-conflict/ quota/ signal/ init/ container/
-│   └── upstream/                               18 套 / 1160 例
-│       ├── lib/{run_ltp.sh, run_blktests.sh, run_xfstests.sh, parse.py}
-│       ├── manifest/{ltp-groups.txt, ltp-baseline.tsv, blktests-cats.txt}
-│       ├── ltp-syscall/ (8 套)  blktests/ (2 套)
-│       └── kselftest/ (4 套)    xfstests/ (4 套)   ← 待发行版打包
+│   ├── matrix/                                  11 套 /  283 例
+│   │   └── fs/ cgroup/ net-proto/ firewall/ pkg-conflict/ quota/ signal/ init/ container-matrix/
+│   └── upstream/                                 3 套 /   31 例（试点，规划 18 套 / 1160 例）
+│       ├── lib/{run_ltp.sh, run_blktests.sh, parse.py}
+│       └── manifest/{ltp-groups.txt, ltp-baseline.tsv, blktests-cats.txt}
 │
-├── security-test/                              11 套 /  151 例
-│   ├── cve/          cve-kernel-2011-2017(49) / -2018-2021(34) / -2022-2026(14)
-│   ├── hardening/    kernel-hardening(14) binary-hardening(8) file-permission(12)
-│   │                 openscap(1) lynis(1)
-│   ├── auth/         auth-remote(14)
-│   ├── audit/        audit-integrity(1)
-│   └── dataprotect/  LUKS / clevis+tang / IMA (3)
+├── security-test/                               32 套 /  370 例
+│   ├── cve/          cve-kernel-2011-2017 / -2018-2021 / -2022-2026
+│   ├── hardening/    kernel-hardening / binary-hardening / file-permission / openscap / lynis
+│   ├── auth/         auth-remote
+│   ├── audit/        audit-integrity
+│   ├── boot/ crypto/ endpoint/ network/ runtime/ supply/
+│   └── dataprotect/  LUKS / clevis+tang / IMA
 │
-├── performance-test/                            5 套 /   60 例
-│   └── cpu/ mem/ io/ net/ boot-time/            （baseline/ 放基线）
-│
-├── reliability-test/                            6 套 /   80 例
-│   └── soak/ stress/ fault-inject/ ras/ oom/ fs-degrade/
-│
-├── hardware-test/                               4 套 /   50 例
-│   └── cpu-features/ numa/ pci/ firmware/
+├── perf-test/                        未实现（规划 13 套，见性能测试方案）
+├── reliability-test/                 未建（见可靠性测试方案）
+├── hardware-test/                    未建（见硬件测试方案）
 │
 └── lib/                                        跨类共用 helper
-    └── assert.sh  fixture.sh  restore.sh
+    └── assert.sh  fixture.sh  restore.sh  matrix_tools.sh  pkgcheck.sh
 
 suite2cases/                    与 testcases/ 一一对应、路径同名
-test-sets/                      执行集：g-build / n-nightly / w-weekly / r-release
 ```
 
 ## 5 规模
 
+已落地的四类（`os` 分支头实数）：
+
 | 类 | 套 | 例 |
 |---|---|---|
 | smoke-test | 10 | 100 |
-| security-test | 11 | 151 |
-| function-test / behavior | 11 | 274 |
+| function-test / behavior | 14 | 334 |
 | function-test / packages | 1000 | 3000 |
-| function-test / matrix | 9 | 326 |
-| function-test / upstream | 18 | 1160 |
-| performance-test | 5 | 60 |
-| reliability-test | 6 | 80 |
-| hardware-test | 4 | 50 |
-| **合计** | **1074** | **5201** |
+| function-test / matrix | 11 | 283 |
+| function-test / upstream | 3 | 31（试点） |
+| security-test | 32 | 370 |
+| **合计** | **1070** | **4118** |
+
+未实现的三类只有方案，没有用例：
+
+| 类 | 规划 | 状态 |
+|---|---|---|
+| perf-test | 13 套 | 讨论稿 |
+| reliability-test | 18 套（5 域） | 规划稿 |
+| hardware-test | 15 套（6 域） | 规划稿 |
 
 ## 6 执行集
 
@@ -116,7 +115,7 @@ test-sets/                      执行集：g-build / n-nightly / w-weekly / r-r
 | `g-build` | smoke + repo-checks | 12 套 / 108 例 | ~15 分钟 |
 | `n-nightly` | + security + behavior + matrix | 40 套 / 854 例 | ~1 小时 |
 | `w-weekly` | + 包级增量（变化的包）+ upstream | +30–80 套 | +1–1.5 小时 |
-| `r-release` | + 包级全量 1000 套 + 非功能三类 | 1074 套 / 5201 例 | 20 小时（跨两夜） |
+| `r-release` | + 包级全量 1000 套 + 非功能三类 | 1070 套 / 4118 例 | 20 小时（跨两夜） |
 
 ## 7 门禁
 
@@ -156,10 +155,10 @@ runner 侧（已合并入 mugen-generator dev）：套收尾校验 `声明例数
 ④ 报告   每份终表附 commitId、套件完整率、[E]/[T] 单列
 ```
 
-## 10 状态（2026-12-22）
+## 10 状态（2026-12-25，`os` 分支头）
 
 ```
-已完成  smoke-test 10/100 ｜ security-test 11/151
-进行中  function-test/packages 生成器与 200 包试点
-待建    function-test/behavior 274、matrix 326、upstream 1160、三类非功能 190
+已落地  smoke-test 10/100 ｜ function-test 1028/3648（behavior 14/334、matrix 11/283、
+        packages 1000/3000、upstream 3/31 试点）｜ security-test 32/370
+未实现  perf-test 13 套 ｜ reliability-test 18 套（待开工）｜ hardware-test 15 套（待开工）
 ```
