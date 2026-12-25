@@ -1,0 +1,17 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/qt6-qtscxml",
+    "machine type": "kvm",
+    "machine num": 1,
+    "heavy": 1,
+    "cases": [
+        {
+            "name": "test_pkgcheck_install"
+        },
+        {
+            "name": "test_pkgcheck_entries"
+        },
+        {
+            "name": "test_pkgcheck_conf"
+        }
+    ]
+}

@@ -9,7 +9,7 @@ testcases/function-test/packages/
 ├── README.md
 ├── lib/pkgcheck.sh                 检查实现（install_pkg / check_entries / check_conf）
 ├── gen/gen_pkg_cases.py            生成器
-├── gen/pkglist-t2.txt              首批 200 个包的清单（生成产物，勿手改）
+├── gen/pkglist-t2.txt              1000 个包的清单（生成产物，勿手改）
 ├── <pkg>/
 │   ├── test_pkgcheck_install.sh
 │   ├── test_pkgcheck_entries.sh
@@ -56,7 +56,7 @@ suite2cases/function-test/packages/pkg-<pkg>.json
 - `gen/pkglist-t2.txt` 的 `# heavy:` 头行（`--check` 由它复现，离线一致）；
 - 对应 suite json 的顶层字段 `"heavy": 1`。
 
-标记只作证据，不改变任何断言或跳过逻辑。本批 `heavy=1` 的 14 个套件：`qt6-qtbase`、`qt6-qtbase-gui`、`qt6-qtdeclarative`、`qt6-qtwebengine`、`qt6-qtsvg`、`qt6-qtmultimedia`、`qt6-qttools`、`qt6-qtquick3d`、`rocm-hip`、`python-torch`、`python-torch-rocm`、`texlive`、`texlive-basic`、`linux-firmware-whence`。将来 600s 不够时，先看这些套件的 `heavy=1` 标记，不用逐偶发排查。
+标记只作证据，不改变任何断言或跳过逻辑。当前 48 个套件带 `heavy=1`，完整清单就是 `gen/pkglist-t2.txt` 的 `# heavy:` 头行（`--check` 由它复现）。将来 600s 不够时，先看这些套件的 `heavy=1` 标记，不用逐偶发排查。
 
 ### 2.4 状态清理
 
@@ -72,13 +72,14 @@ python3 gen/gen_pkg_cases.py --diff <旧清单>
 ```
 
 - `--repo` 接受 repomd.xml 的 URL、`.../repodata` 目录 URL、仓库根 URL，也接受本地 repomd.xml / repodata 目录（便于离线复核）。生成时读 `repomd.xml` + `primary.xml.gz`，校验 sha256。
-- 清单从 repodata 派生，不手写：只取 `riscv64` 与 `noarch`，排除 `-debuginfo/-debugsource/-src/-source/-devel/-static/-doc…/-langpack-*`，以及 provides 以 `crate(`/`go(` 开头的构建期制品（与 `-devel` 同性质）。
-- 排序：常用工具集（`COMMON_TOOLS`，+10000）优先，其余按被依赖次数降序，同分按名字升序。被依赖次数 = 本仓库候选包里 `Requires` 命中该包 `Provides` 能力的边数。取前 200。
+- 清单从 repodata 派生，不手写：只取 `riscv64` 与 `noarch`，排除 `-debuginfo/-debugsource/-src/-source/-devel/-static/-doc…/-langpack-*`，以及 provides 以 `crate(`/`go(` 开头的构建期制品（与 `-devel` 同性质）。扩批段（第 201 个起）另按 `EXT_EXCLUDE_RE` 排除字体包、图标主题、文档数据（`docbook-*`）、纯元包（`setup`/`filesystem`/`openruyi-release` 等）、构建期宏包（`*-rpm-macros`）与内核模块源码包（`*-dkms`）：这些装上也无可测行为。
+- 排序：常用工具集（`COMMON_TOOLS`，+10000）优先，其余按被依赖次数降序，同分按名字升序。被依赖次数 = 本仓库候选包里 `Requires` 命中该包 `Provides` 能力的边数。**前 200 个冻结**：首批已入库，扩批不改动它们的顺序与内容，所以依赖数只在首批的候选集上统计（多排除一个候选就会改掉别人的依赖数，进而挪动首批位置）。
+- 扩批 800 个在冻结的 200 个之后另行取序：先放 `EXTEND_PRIORITY_PREFIXES` 命中的服务类、容器与虚拟化、存储与文件系统工具、语言运行时（这四类被依赖次数极低，`podman` 只有 2，不单独提权会被上千个库挤出 1000），其余按被依赖次数降序补满 1000。提权只作用于第 201 个之后。
 - `gen/pkglist-t2.txt` 头部记录 repo、repo revision、生成时刻、排除规则、排序规则与条数。**生成时刻取 repomd revision 的 UTC 时间，不写运行时刻**，所以同一条命令对同一个 repo revision 连跑两次逐字节相同。
 - suite json 文件名是 `pkg-<包名>.json`（套件身份 = 文件名，全局唯一），目录仍是 `<包名>/`。`--check` 复现前缀；`--diff` 也按 `pkg-<包名>` 比对并输出。
 - 重包标记写在 pkglist 的 `# heavy:` 头行与 suite json 的 `"heavy": 1`，`--check` 由头行复现（见 2.3）。
 - 生成是与清单同步的：清单里没有的包目录和 `pkg-*.json` 会被删掉；没有 `pkg-` 前缀的遗留 json 会被 `--check` 判为 stray。
-- `--check` 离线工作：读 `gen/pkglist-t2.txt`，按同一套模板重新渲染清单、600 个用例脚本、200 个 suite json，与仓库内文件逐字节比对；同时报出清单之外的孤儿包目录/json。比对前把 CRLF 归一成 LF（Windows 上 `core.autocrlf=true` 会把工作区换成 CRLF；仓库内保持一致仍是 LF）。
+- `--check` 离线工作：读 `gen/pkglist-t2.txt`，按同一套模板重新渲染清单、3000 个用例脚本、1000 个 suite json，与仓库内文件逐字节比对；同时报出清单之外的孤儿包目录/json。比对前把 CRLF 归一成 LF（Windows 上 `core.autocrlf=true` 会把工作区换成 CRLF；仓库内保持一致仍是 LF）。
 - `--diff <旧清单>` 报新增/删除/改名，有差异 exit 1，无差异 exit 0。改名从 repodata 的 `Obsoletes`/`Provides` 推断；拿不到元数据时退化为新增/删除并打 warning。
 
 ## 4 验收命令
@@ -90,10 +91,10 @@ find testcases/function-test/packages -name '*.sh' -print0 | xargs -0 -n1 bash -
 cd testcases/function-test/packages && python3 gen/gen_pkg_cases.py --check
 ```
 
-预期：os 侧现有套/例数 + 本层 200 套 / 600 例（以 rebase 时的 os 头为准），trap 0 命中，`bash -n` 全过，`--check` 0 差异。
+预期：os 侧现有套/例数 + 本层 1000 套 / 3000 例（以 rebase 时的 os 头为准），trap 0 命中，`bash -n` 全过，`--check` 0 差异。
 
 ## 5 已知限制
 
-- 排序只看流行度，不看安装体积。首批尾部有 `qt6-*`、`python-torch*`、`linux-firmware-*`、`texlive-*` 这类大包，`dnf install` 可能接近 600s 上限；这是排序口径的已知代价，不是用例逻辑问题。
+- 排序只看流行度，不看安装体积。扩批后有 `qt6-*`、`python-torch*`、`linux-firmware-*`、`texlive-*`、`rocm-*`、`qemu-system`、`rust`、`ceph` 这类大包，`dnf install` 可能接近 600s 上限；这是排序口径的已知代价，不是用例逻辑问题，`heavy=1` 标记供回溯。
 - `entries` 用例按规格逐个执行 `--version`/`--help` 并只判返回码。不提供这两个开关的可执行文件会判红，这是规格要求的行为。
 - 基线镜像里已装的包，`install` 用例按 2.2 整例跳过。

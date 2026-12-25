@@ -40,7 +40,10 @@ from pathlib import Path
 CASE_DIR_REL = "testcases/function-test/packages"
 SUITE_DIR_REL = "suite2cases/function-test/packages"
 PKGLIST_REL = "gen/pkglist-t2.txt"
-BATCH_SIZE = 200
+# 首批 200 套已在 os 分支入库，扩批不替换它们：TIER1_SIZE 之前的顺序由原有
+# 排序决定，新加的包一律排在它们之后。BATCH_SIZE 是扩批后的总量。
+TIER1_SIZE = 200
+BATCH_SIZE = 1000
 COMMON_BONUS = 10000
 
 # 平台以 suite2cases 树内的 json 文件名当套件身份，包名直接当套件名会与
@@ -72,6 +75,45 @@ EXCLUDE_RE = re.compile(
 # openRuyi 给它们单独起名（如 rust-libc-0.2），名字里没有 -devel，但性质与
 # -devel 相同：只被别的包在构建期依赖，装到目标机上没有任何可测行为。
 BUILD_ONLY_PREFIXES = ("crate(", "go(")
+
+# 扩批（200 -> 1000）新增的排除对象：字体包、图标主题、文档数据、纯元包、
+# 构建期宏包、内核模块源码包。这些装上也没有可测行为，占套件名额没有意义。
+# 首批 200 个经验证不命中这里的任何模式，所以排除只作用于扩批段。
+EXT_EXCLUDE_RE = re.compile(
+    r"^(fonts?-|font-|texlive-fonts|docbook-|kiwi-systemdeps-)"
+    r"|-fonts$|-icon-theme$|-icons$|-rpm-macros$|-dkms$"
+    r"|^python-[a-z0-9_.-]+\+[a-z0-9+_.-]+$"
+    r"|^(hicolor-icon-theme|breeze|breeze-decoration)$"
+    r"|^(setup|filesystem|basesystem|rootfiles|openruyi-release"
+    r"|openruyi-systemd-default-preset)$"
+)
+
+# 扩批提权前缀：服务类、容器与虚拟化、存储与文件系统工具、语言运行时。
+# 这四类被依赖次数天然极低（podman 2、nfs-utils 1），只按依赖数排序会被
+# 上千个库挤出 1000，所以在扩批段（第 TIER1_SIZE 个之后）把它们按前缀提到前面。
+# 首批 200 个不参与提权，顺序与内容都不变。
+EXTEND_PRIORITY_PREFIXES = (
+    # 容器与虚拟化
+    "podman", "buildah", "skopeo", "containerd", "runc", "crun", "conmon",
+    "netavark", "slirp4netns", "fuse-overlayfs", "cri-tools", "kata-",
+    "docker", "libvirt", "qemu-", "lxc", "umoci", "ostree",
+    # 存储与文件系统工具
+    "lvm2", "mdadm", "xfsprogs", "xfsdump", "btrfs-progs", "e2fsprogs",
+    "dosfstools", "exfatprogs", "ntfs-3g", "nfs-utils", "nfs4-acl-tools",
+    "multipath-tools", "nvme-cli", "udisks2", "zfs", "squashfs-tools",
+    "lzop", "device-mapper", "cryptsetup", "parted", "glusterfs", "ceph",
+    "smartmontools", "hdparm", "quota", "gfs2-utils", "fuse3",
+    # 服务类
+    "nginx", "httpd", "postgresql", "mariadb", "redis", "haproxy",
+    "keepalived", "dnsmasq", "unbound", "bind", "rsyslog", "cronie",
+    "tuned", "firewalld", "nftables", "iptables", "ipset", "openvswitch",
+    "NetworkManager", "wpa_supplicant", "memcached", "etcd", "chrony",
+    "audit", "vsftpd", "tftp", "dhcp", "strongswan", "openvpn",
+    "wireguard-tools", "ipvsadm", "net-snmp", "pcp",
+    # 语言运行时
+    "lua", "luajit", "ruby", "php", "nodejs", "npm", "openjdk", "golang",
+    "rust", "tcl", "guile", "julia", "mono", "erlang", "elixir", "ghc",
+)
 
 CASE_NAMES = ("test_pkgcheck_install", "test_pkgcheck_entries", "test_pkgcheck_conf")
 
@@ -286,8 +328,13 @@ def load_primary(meta):
     return packages
 
 
-def rank_packages(packages):
-    """被依赖次数（按 provides 能力解析）+ 常用工具集加成；同分按名字升序。"""
+def dependent_ranking(packages):
+    """被依赖次数（按 provides 能力解析）+ 常用工具集加成；同分按名字升序。
+
+    候选集只用首批的过滤条件：被依赖次数是按候选集内的 Requires 边数的，
+    少一个候选就会改掉别人的依赖数，进而改掉首批 200 个的顺序。扩批新增的
+    排除（EXT_EXCLUDE_RE）只作用在 TIER1_SIZE 之后的段。
+    """
     candidates = {}
     for name, info in packages.items():
         if EXCLUDE_RE.search(name):
@@ -324,11 +371,20 @@ def rank_packages(packages):
             continue
         seen_lower.add(lowered)
         selected.append(name)
-        if len(selected) >= BATCH_SIZE:
-            break
-    if len(selected) < BATCH_SIZE:
-        die("only %d packages survived the filters, need %d" % (len(selected), BATCH_SIZE))
     return selected
+
+
+def rank_packages(packages):
+    """前 TIER1_SIZE 个沿用原有排序（不替换），其余先提权再按依赖数，同分按名字升序。"""
+    ranked = dependent_ranking(packages)
+    head = ranked[:TIER1_SIZE]
+    tail = [name for name in ranked[TIER1_SIZE:] if not EXT_EXCLUDE_RE.search(name)]
+    if len(head) + len(tail) < BATCH_SIZE:
+        die("only %d packages survived the filters, need %d"
+            % (len(head) + len(tail), BATCH_SIZE))
+    preferred = [name for name in tail if name.startswith(EXTEND_PRIORITY_PREFIXES)]
+    others = [name for name in tail if not name.startswith(EXTEND_PRIORITY_PREFIXES)]
+    return (head + preferred + others)[:BATCH_SIZE]
 
 
 def heavy_packages(names, packages):
@@ -359,7 +415,7 @@ def generated_at(revision):
 def render_pkglist(meta, names, heavy=()):
     heavy = set(heavy)
     lines = [
-        "# packages tier-2 package list（套件名 %s<包名>，目录用包名）" % SUITE_PREFIX,
+        "# packages package list（套件名 %s<包名>，目录用包名）" % SUITE_PREFIX,
         "# 由 gen/gen_pkg_cases.py 生成，勿手改；--check 会逐字节比对。",
         "# repo: %s" % meta["repomd_url"],
         "# repo-revision: %s" % meta.get("revision", ""),
@@ -368,7 +424,12 @@ def render_pkglist(meta, names, heavy=()):
         "# arch: riscv64,noarch",
         "# excluded: name 命中 %s；或 provides 以 crate(/go( 开头（构建期制品）"
         % EXCLUDE_RE.pattern,
-        "# score: 常用工具集 +%d，其余按被依赖次数降序，同分按名字升序" % COMMON_BONUS,
+        "# extend-excluded: name 命中 %s（字体/图标主题/文档数据/纯元包/构建期宏包）"
+        % EXT_EXCLUDE_RE.pattern,
+        "# extend-priority: 服务类、容器与虚拟化、存储与文件系统工具、语言运行时的名字前缀，"
+        "只对扩批段提权",
+        "# score: 常用工具集 +%d，其余按被依赖次数降序；前 %d 个沿用首批顺序，"
+        "扩批段先提权后按依赖数；同分按名字升序" % (COMMON_BONUS, TIER1_SIZE),
         "# heavy: %s" % " ".join(name for name in names if name in heavy),
         "# count: %d" % len(names),
     ]
