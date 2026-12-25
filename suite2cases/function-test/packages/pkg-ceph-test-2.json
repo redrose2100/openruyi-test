@@ -1,0 +1,127 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/ceph-test",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_bin_ceph_test_cls_lua"
+        },
+        {
+            "name": "test_bin_ceph_test_cls_numops"
+        },
+        {
+            "name": "test_bin_ceph_test_cls_queue"
+        },
+        {
+            "name": "test_bin_ceph_test_cls_rbd"
+        },
+        {
+            "name": "test_bin_ceph_test_cls_refcount"
+        },
+        {
+            "name": "test_bin_ceph_test_cls_rgw"
+        },
+        {
+            "name": "test_bin_ceph_test_cls_rgw_admin_account_quota_set"
+        },
+        {
+            "name": "test_bin_ceph_test_cls_rgw_gc"
+        },
+        {
+            "name": "test_bin_ceph_test_cls_rgw_meta"
+        },
+        {
+            "name": "test_bin_ceph_test_cls_rgw_stats"
+        },
+        {
+            "name": "test_bin_ceph_test_cls_sdk"
+        },
+        {
+            "name": "test_bin_ceph_test_cls_user"
+        },
+        {
+            "name": "test_bin_ceph_test_datalog"
+        },
+        {
+            "name": "test_bin_ceph_test_immutable_obj_cache"
+        },
+        {
+            "name": "test_bin_ceph_test_ino_release_cb"
+        },
+        {
+            "name": "test_bin_ceph_test_keyvaluedb"
+        },
+        {
+            "name": "test_bin_ceph_test_lazy_omap_stats"
+        },
+        {
+            "name": "test_bin_ceph_test_libcephfs"
+        },
+        {
+            "name": "test_bin_ceph_test_libcephfs_access"
+        },
+        {
+            "name": "test_bin_ceph_test_libcephfs_fscrypt"
+        },
+        {
+            "name": "test_bin_ceph_test_libcephfs_lazyio"
+        },
+        {
+            "name": "test_bin_ceph_test_libcephfs_newops"
+        },
+        {
+            "name": "test_bin_ceph_test_libcephfs_perfcounters"
+        },
+        {
+            "name": "test_bin_ceph_test_libcephfs_reclaim"
+        },
+        {
+            "name": "test_bin_ceph_test_libcephfs_snapdiff"
+        },
+        {
+            "name": "test_bin_ceph_test_libcephfs_suidsgid"
+        },
+        {
+            "name": "test_bin_ceph_test_libcephfs_vxattr"
+        },
+        {
+            "name": "test_bin_ceph_test_libcephsqlite"
+        },
+        {
+            "name": "test_bin_ceph_test_librbd"
+        },
+        {
+            "name": "test_bin_ceph_test_librbd_fsx"
+        },
+        {
+            "name": "test_bin_ceph_test_librgw_file"
+        },
+        {
+            "name": "test_bin_ceph_test_librgw_file_aw"
+        },
+        {
+            "name": "test_bin_ceph_test_librgw_file_cd"
+        },
+        {
+            "name": "test_bin_ceph_test_librgw_file_cpref"
+        },
+        {
+            "name": "test_bin_ceph_test_librgw_file_create"
+        },
+        {
+            "name": "test_bin_ceph_test_librgw_file_gp"
+        },
+        {
+            "name": "test_bin_ceph_test_librgw_file_marker"
+        },
+        {
+            "name": "test_bin_ceph_test_librgw_file_nfsns"
+        },
+        {
+            "name": "test_bin_ceph_test_librgw_file_rename"
+        },
+        {
+            "name": "test_bin_ceph_test_log_rss_usage"
+        }
+    ]
+}

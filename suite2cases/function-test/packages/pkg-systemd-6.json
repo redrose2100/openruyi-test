@@ -1,0 +1,127 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/systemd",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_unit_systemd_kexec"
+        },
+        {
+            "name": "test_unit_systemd_localed"
+        },
+        {
+            "name": "test_unit_systemd_logind_varlink_2"
+        },
+        {
+            "name": "test_unit_systemd_logind_2"
+        },
+        {
+            "name": "test_unit_systemd_loop"
+        },
+        {
+            "name": "test_unit_systemd_machine_id_commit_2"
+        },
+        {
+            "name": "test_unit_systemd_machine_tag"
+        },
+        {
+            "name": "test_unit_systemd_machined_2"
+        },
+        {
+            "name": "test_unit_systemd_machined_3"
+        },
+        {
+            "name": "test_unit_systemd_modules_load_2"
+        },
+        {
+            "name": "test_unit_systemd_mountfsd"
+        },
+        {
+            "name": "test_unit_systemd_mountfsd_2"
+        },
+        {
+            "name": "test_unit_systemd_mute_console_2"
+        },
+        {
+            "name": "test_unit_systemd_mute_console_3"
+        },
+        {
+            "name": "test_unit_systemd_nspawn"
+        },
+        {
+            "name": "test_unit_systemd_nsresourced"
+        },
+        {
+            "name": "test_unit_systemd_nsresourced_2"
+        },
+        {
+            "name": "test_unit_systemd_oomd"
+        },
+        {
+            "name": "test_unit_systemd_oomd_2"
+        },
+        {
+            "name": "test_unit_systemd_portabled"
+        },
+        {
+            "name": "test_unit_systemd_poweroff"
+        },
+        {
+            "name": "test_unit_systemd_pstore"
+        },
+        {
+            "name": "test_unit_systemd_quotacheck_root"
+        },
+        {
+            "name": "test_unit_systemd_quotacheck"
+        },
+        {
+            "name": "test_unit_systemd_random_seed_2"
+        },
+        {
+            "name": "test_unit_systemd_reboot"
+        },
+        {
+            "name": "test_unit_systemd_remount_fs"
+        },
+        {
+            "name": "test_unit_systemd_repart_4"
+        },
+        {
+            "name": "test_unit_systemd_repart_5"
+        },
+        {
+            "name": "test_unit_systemd_repart_6"
+        },
+        {
+            "name": "test_unit_systemd_report_basic"
+        },
+        {
+            "name": "test_unit_systemd_report_basic_2"
+        },
+        {
+            "name": "test_unit_systemd_report_cgroup"
+        },
+        {
+            "name": "test_unit_systemd_report_cgroup_2"
+        },
+        {
+            "name": "test_unit_systemd_report_files"
+        },
+        {
+            "name": "test_unit_systemd_report_files_2"
+        },
+        {
+            "name": "test_unit_systemd_report_sign_plain"
+        },
+        {
+            "name": "test_unit_systemd_report_sign_plain_2"
+        },
+        {
+            "name": "test_unit_systemd_report_sign_tsm"
+        },
+        {
+            "name": "test_unit_systemd_report_sign_tsm_2"
+        }
+    ]
+}

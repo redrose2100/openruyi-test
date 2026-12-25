@@ -7,10 +7,28 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_kaccess"
+        },
+        {
+            "name": "test_bin_knetattach"
+        },
+        {
+            "name": "test_bin_krunner_plugininstaller"
+        },
+        {
+            "name": "test_bin_solid_action_desktop_gen"
+        },
+        {
+            "name": "test_bin_tastenbrett"
+        },
+        {
+            "name": "test_conf_kaccess_desktop"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

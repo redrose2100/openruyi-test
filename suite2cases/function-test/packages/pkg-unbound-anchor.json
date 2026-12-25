@@ -7,10 +7,22 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_unbound_anchor"
+        },
+        {
+            "name": "test_unit_unbound_anchor"
+        },
+        {
+            "name": "test_unit_unbound_anchor_2"
+        },
+        {
+            "name": "test_conf_unbound"
+        },
+        {
+            "name": "test_conf_icannbundle_pem"
         }
     ]
 }

@@ -7,10 +7,28 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_depmod"
+        },
+        {
+            "name": "test_bin_insmod"
+        },
+        {
+            "name": "test_bin_kmod"
+        },
+        {
+            "name": "test_bin_lsmod"
+        },
+        {
+            "name": "test_bin_modinfo"
+        },
+        {
+            "name": "test_bin_modprobe"
+        },
+        {
+            "name": "test_bin_rmmod"
         }
     ]
 }

@@ -7,10 +7,121 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_pipewire"
+        },
+        {
+            "name": "test_bin_pipewire_aes67"
+        },
+        {
+            "name": "test_bin_pipewire_avb"
+        },
+        {
+            "name": "test_bin_pipewire_pulse"
+        },
+        {
+            "name": "test_bin_pipewire_vulkan"
+        },
+        {
+            "name": "test_bin_pw_cat"
+        },
+        {
+            "name": "test_bin_pw_cli"
+        },
+        {
+            "name": "test_bin_pw_config"
+        },
+        {
+            "name": "test_bin_pw_container"
+        },
+        {
+            "name": "test_bin_pw_dot"
+        },
+        {
+            "name": "test_bin_pw_dsdplay"
+        },
+        {
+            "name": "test_bin_pw_dump"
+        },
+        {
+            "name": "test_bin_pw_encplay"
+        },
+        {
+            "name": "test_bin_pw_link"
+        },
+        {
+            "name": "test_bin_pw_loopback"
+        },
+        {
+            "name": "test_bin_pw_metadata"
+        },
+        {
+            "name": "test_bin_pw_midi2play"
+        },
+        {
+            "name": "test_bin_pw_midi2record"
+        },
+        {
+            "name": "test_bin_pw_mididump"
+        },
+        {
+            "name": "test_bin_pw_midiplay"
+        },
+        {
+            "name": "test_bin_pw_midirecord"
+        },
+        {
+            "name": "test_bin_pw_mon"
+        },
+        {
+            "name": "test_bin_pw_play"
+        },
+        {
+            "name": "test_bin_pw_profiler"
+        },
+        {
+            "name": "test_bin_pw_record"
+        },
+        {
+            "name": "test_bin_pw_reserve"
+        },
+        {
+            "name": "test_bin_pw_sysex"
+        },
+        {
+            "name": "test_bin_pw_top"
+        },
+        {
+            "name": "test_bin_pw_v4l2"
+        },
+        {
+            "name": "test_bin_spa_acp_tool"
+        },
+        {
+            "name": "test_bin_spa_inspect"
+        },
+        {
+            "name": "test_bin_spa_json_dump"
+        },
+        {
+            "name": "test_bin_spa_monitor"
+        },
+        {
+            "name": "test_bin_spa_resample"
+        },
+        {
+            "name": "test_conf_50_pipewire_conf"
+        },
+        {
+            "name": "test_conf_99_pipewire_default_conf"
+        },
+        {
+            "name": "test_conf_25_pw_rlimits_conf"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

@@ -7,10 +7,37 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_cxl"
+        },
+        {
+            "name": "test_bin_daxctl"
+        },
+        {
+            "name": "test_bin_ndctl"
+        },
+        {
+            "name": "test_unit_cxl_monitor"
+        },
+        {
+            "name": "test_unit_daxdev_reconfigure"
+        },
+        {
+            "name": "test_unit_ndctl_monitor"
+        },
+        {
+            "name": "test_conf_daxctl_example_conf"
+        },
+        {
+            "name": "test_conf_nvdimm_security_conf"
+        },
+        {
+            "name": "test_conf_monitor_conf"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

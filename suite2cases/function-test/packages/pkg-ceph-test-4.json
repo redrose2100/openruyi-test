@@ -1,0 +1,106 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/ceph-test",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_bin_ceph_test_rados_api_lock_pp"
+        },
+        {
+            "name": "test_bin_ceph_test_rados_api_misc"
+        },
+        {
+            "name": "test_bin_ceph_test_rados_api_misc_pp"
+        },
+        {
+            "name": "test_bin_ceph_test_rados_api_omap_pp"
+        },
+        {
+            "name": "test_bin_ceph_test_rados_api_pool"
+        },
+        {
+            "name": "test_bin_ceph_test_rados_api_service"
+        },
+        {
+            "name": "test_bin_ceph_test_rados_api_service_pp"
+        },
+        {
+            "name": "test_bin_ceph_test_rados_api_snapshots"
+        },
+        {
+            "name": "test_bin_ceph_test_rados_api_snapshots_pp"
+        },
+        {
+            "name": "test_bin_ceph_test_rados_api_split_op_pp"
+        },
+        {
+            "name": "test_bin_ceph_test_rados_api_stat"
+        },
+        {
+            "name": "test_bin_ceph_test_rados_api_stat_pp"
+        },
+        {
+            "name": "test_bin_ceph_test_rados_api_watch_notify"
+        },
+        {
+            "name": "test_bin_ceph_test_rados_api_watch_notify_pp"
+        },
+        {
+            "name": "test_bin_ceph_test_rados_delete_pools_parallel"
+        },
+        {
+            "name": "test_bin_ceph_test_rados_io_sequence"
+        },
+        {
+            "name": "test_bin_ceph_test_rados_list_parallel"
+        },
+        {
+            "name": "test_bin_ceph_test_rados_open_pools_parallel"
+        },
+        {
+            "name": "test_bin_ceph_test_rados_striper_api_aio"
+        },
+        {
+            "name": "test_bin_ceph_test_rados_striper_api_io"
+        },
+        {
+            "name": "test_bin_ceph_test_rados_striper_api_striping"
+        },
+        {
+            "name": "test_bin_ceph_test_rbd_mirror"
+        },
+        {
+            "name": "test_bin_ceph_test_rbd_mirror_random_write"
+        },
+        {
+            "name": "test_bin_ceph_test_rgw_d4n_directory"
+        },
+        {
+            "name": "test_bin_ceph_test_rgw_d4n_filter"
+        },
+        {
+            "name": "test_bin_ceph_test_rgw_d4n_policy"
+        },
+        {
+            "name": "test_bin_ceph_test_rgw_gc_log"
+        },
+        {
+            "name": "test_bin_ceph_test_rgw_obj"
+        },
+        {
+            "name": "test_bin_ceph_test_rgw_redis_driver"
+        },
+        {
+            "name": "test_bin_ceph_test_rgw_ssd_driver"
+        },
+        {
+            "name": "test_bin_ceph_test_snap_mapper"
+        },
+        {
+            "name": "test_bin_ceph_test_stress_watch"
+        },
+        {
+            "name": "test_bin_ceph_test_trim_caps"
+        }
+    ]
+}

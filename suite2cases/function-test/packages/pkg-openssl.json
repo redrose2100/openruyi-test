@@ -7,10 +7,19 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_openssl"
+        },
+        {
+            "name": "test_conf_ct_log_list_cnf"
+        },
+        {
+            "name": "test_conf_openssl_cnf"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

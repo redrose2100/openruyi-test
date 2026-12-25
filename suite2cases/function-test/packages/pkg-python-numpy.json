@@ -7,10 +7,16 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_f2py"
+        },
+        {
+            "name": "test_bin_numpy_config"
+        },
+        {
+            "name": "test_mod_import"
         }
     ]
 }

@@ -7,10 +7,22 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_netavark"
+        },
+        {
+            "name": "test_unit_netavark_dhcp_proxy"
+        },
+        {
+            "name": "test_unit_netavark_dhcp_proxy_2"
+        },
+        {
+            "name": "test_unit_netavark_firewalld_reload"
+        },
+        {
+            "name": "test_unit_netavark_nftables_reload"
         }
     ]
 }

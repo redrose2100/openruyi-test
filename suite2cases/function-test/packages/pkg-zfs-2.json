@@ -1,0 +1,127 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/zfs",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_bin_media"
+        },
+        {
+            "name": "test_bin_model"
+        },
+        {
+            "name": "test_bin_nonmed"
+        },
+        {
+            "name": "test_bin_nvme_err"
+        },
+        {
+            "name": "test_bin_off_ucor"
+        },
+        {
+            "name": "test_bin_pend_sec"
+        },
+        {
+            "name": "test_bin_pwr_cyc"
+        },
+        {
+            "name": "test_bin_r_proc"
+        },
+        {
+            "name": "test_bin_r_ucor"
+        },
+        {
+            "name": "test_bin_realloc"
+        },
+        {
+            "name": "test_bin_rep_ucor"
+        },
+        {
+            "name": "test_bin_serial"
+        },
+        {
+            "name": "test_bin_ses"
+        },
+        {
+            "name": "test_bin_size"
+        },
+        {
+            "name": "test_bin_slot"
+        },
+        {
+            "name": "test_bin_smart"
+        },
+        {
+            "name": "test_bin_smart_test"
+        },
+        {
+            "name": "test_bin_smartx"
+        },
+        {
+            "name": "test_bin_temp"
+        },
+        {
+            "name": "test_bin_test_ended"
+        },
+        {
+            "name": "test_bin_test_progress"
+        },
+        {
+            "name": "test_bin_test_status"
+        },
+        {
+            "name": "test_bin_test_type"
+        },
+        {
+            "name": "test_bin_upath"
+        },
+        {
+            "name": "test_bin_vendor"
+        },
+        {
+            "name": "test_bin_w_proc"
+        },
+        {
+            "name": "test_bin_w_ucor"
+        },
+        {
+            "name": "test_bin_zpool_influxdb"
+        },
+        {
+            "name": "test_unit_zfs_import_cache"
+        },
+        {
+            "name": "test_unit_zfs_import_scan"
+        },
+        {
+            "name": "test_unit_zfs_import"
+        },
+        {
+            "name": "test_unit_zfs_load_key"
+        },
+        {
+            "name": "test_unit_zfs_mount"
+        },
+        {
+            "name": "test_unit_zfs_mount_2"
+        },
+        {
+            "name": "test_unit_zfs_scrub_monthly"
+        },
+        {
+            "name": "test_unit_zfs_scrub_weekly"
+        },
+        {
+            "name": "test_unit_zfs_scrub"
+        },
+        {
+            "name": "test_unit_zfs_share"
+        },
+        {
+            "name": "test_unit_zfs_trim_monthly"
+        },
+        {
+            "name": "test_unit_zfs_trim_weekly"
+        }
+    ]
+}

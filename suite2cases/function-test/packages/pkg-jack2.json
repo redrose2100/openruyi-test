@@ -7,10 +7,19 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_jack_control"
+        },
+        {
+            "name": "test_bin_jackd"
+        },
+        {
+            "name": "test_bin_jackdbus"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

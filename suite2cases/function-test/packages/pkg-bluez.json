@@ -7,10 +7,49 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_avinfo"
+        },
+        {
+            "name": "test_bin_bluemoon"
+        },
+        {
+            "name": "test_bin_bluetoothctl"
+        },
+        {
+            "name": "test_bin_btattach"
+        },
+        {
+            "name": "test_bin_btmgmt"
+        },
+        {
+            "name": "test_bin_btmon"
+        },
+        {
+            "name": "test_bin_hex2hcd"
+        },
+        {
+            "name": "test_bin_mpris_proxy"
+        },
+        {
+            "name": "test_bin_bluetoothd"
+        },
+        {
+            "name": "test_unit_bluetooth"
+        },
+        {
+            "name": "test_conf_input_conf"
+        },
+        {
+            "name": "test_conf_main_conf"
+        },
+        {
+            "name": "test_conf_network_conf"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

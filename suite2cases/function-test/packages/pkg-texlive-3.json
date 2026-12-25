@@ -1,0 +1,128 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/texlive",
+    "machine type": "kvm",
+    "machine num": 1,
+    "heavy": 1,
+    "cases": [
+        {
+            "name": "test_bin_hbf2gf"
+        },
+        {
+            "name": "test_bin_hilatex"
+        },
+        {
+            "name": "test_bin_hishrink"
+        },
+        {
+            "name": "test_bin_histretch"
+        },
+        {
+            "name": "test_bin_hitex"
+        },
+        {
+            "name": "test_bin_inimf"
+        },
+        {
+            "name": "test_bin_initex"
+        },
+        {
+            "name": "test_bin_jadetex"
+        },
+        {
+            "name": "test_bin_kpseaccess"
+        },
+        {
+            "name": "test_bin_kpsereadlink"
+        },
+        {
+            "name": "test_bin_kpsestat"
+        },
+        {
+            "name": "test_bin_kpsewhich"
+        },
+        {
+            "name": "test_bin_lacheck"
+        },
+        {
+            "name": "test_bin_latex"
+        },
+        {
+            "name": "test_bin_latex_dev"
+        },
+        {
+            "name": "test_bin_lollipop"
+        },
+        {
+            "name": "test_bin_luacsplain"
+        },
+        {
+            "name": "test_bin_luahbtex"
+        },
+        {
+            "name": "test_bin_luajithbtex"
+        },
+        {
+            "name": "test_bin_luajittex"
+        },
+        {
+            "name": "test_bin_lualatex"
+        },
+        {
+            "name": "test_bin_lualatex_dev"
+        },
+        {
+            "name": "test_bin_luatex"
+        },
+        {
+            "name": "test_bin_mag"
+        },
+        {
+            "name": "test_bin_makeindex"
+        },
+        {
+            "name": "test_bin_makejvf"
+        },
+        {
+            "name": "test_bin_mendex"
+        },
+        {
+            "name": "test_bin_mex"
+        },
+        {
+            "name": "test_bin_mf"
+        },
+        {
+            "name": "test_bin_mf_nowin"
+        },
+        {
+            "name": "test_bin_mflua"
+        },
+        {
+            "name": "test_bin_mflua_nowin"
+        },
+        {
+            "name": "test_bin_mfluajit"
+        },
+        {
+            "name": "test_bin_mfluajit_nowin"
+        },
+        {
+            "name": "test_bin_mfplain"
+        },
+        {
+            "name": "test_bin_mft"
+        },
+        {
+            "name": "test_bin_mkindex"
+        },
+        {
+            "name": "test_bin_mkocp"
+        },
+        {
+            "name": "test_bin_mkofm"
+        },
+        {
+            "name": "test_bin_mllatex"
+        }
+    ]
+}

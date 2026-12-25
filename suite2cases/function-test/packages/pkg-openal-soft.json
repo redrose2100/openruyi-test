@@ -7,10 +7,52 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_aldebug"
+        },
+        {
+            "name": "test_bin_aldirect"
+        },
+        {
+            "name": "test_bin_alhrtf"
+        },
+        {
+            "name": "test_bin_allafplay"
+        },
+        {
+            "name": "test_bin_allatency"
+        },
+        {
+            "name": "test_bin_almultireverb"
+        },
+        {
+            "name": "test_bin_alplay"
+        },
+        {
+            "name": "test_bin_alrecord"
+        },
+        {
+            "name": "test_bin_alreverb"
+        },
+        {
+            "name": "test_bin_alsoft_config"
+        },
+        {
+            "name": "test_bin_alstream"
+        },
+        {
+            "name": "test_bin_altonegen"
+        },
+        {
+            "name": "test_bin_openal_info"
+        },
+        {
+            "name": "test_conf_alsoft_conf"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

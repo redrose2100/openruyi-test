@@ -7,10 +7,40 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_gst_inspect_1_0"
+        },
+        {
+            "name": "test_bin_gst_launch_1_0"
+        },
+        {
+            "name": "test_bin_gst_stats_1_0"
+        },
+        {
+            "name": "test_bin_gst_tester_1_0"
+        },
+        {
+            "name": "test_bin_gst_typefind_1_0"
+        },
+        {
+            "name": "test_bin_gst_completion_helper"
+        },
+        {
+            "name": "test_bin_gst_hotdoc_plugins_scanner"
+        },
+        {
+            "name": "test_bin_gst_plugin_scanner"
+        },
+        {
+            "name": "test_bin_gst_plugins_doc_cache_generator"
+        },
+        {
+            "name": "test_bin_gst_ptp_helper"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

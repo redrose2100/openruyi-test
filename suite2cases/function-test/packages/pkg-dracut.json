@@ -7,10 +7,67 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_dracut"
+        },
+        {
+            "name": "test_bin_lsinitrd"
+        },
+        {
+            "name": "test_unit_dracut_cmdline"
+        },
+        {
+            "name": "test_unit_dracut_initqueue"
+        },
+        {
+            "name": "test_unit_dracut_mount"
+        },
+        {
+            "name": "test_unit_dracut_pre_mount"
+        },
+        {
+            "name": "test_unit_dracut_pre_pivot"
+        },
+        {
+            "name": "test_unit_dracut_pre_trigger"
+        },
+        {
+            "name": "test_unit_dracut_pre_udev"
+        },
+        {
+            "name": "test_unit_dracut_shutdown_onfailure"
+        },
+        {
+            "name": "test_unit_dracut_shutdown"
+        },
+        {
+            "name": "test_unit_dracut_cmdline_2"
+        },
+        {
+            "name": "test_unit_dracut_initqueue_2"
+        },
+        {
+            "name": "test_unit_dracut_mount_2"
+        },
+        {
+            "name": "test_unit_dracut_pre_mount_2"
+        },
+        {
+            "name": "test_unit_dracut_pre_pivot_2"
+        },
+        {
+            "name": "test_unit_dracut_pre_trigger_2"
+        },
+        {
+            "name": "test_unit_dracut_pre_udev_2"
+        },
+        {
+            "name": "test_unit_dracut_shutdown_2"
+        },
+        {
+            "name": "test_conf_dracut_conf"
         }
     ]
 }

@@ -7,10 +7,19 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_conf_fapi_config_json"
+        },
+        {
+            "name": "test_conf_p_eccp256sha256_high_range_json"
+        },
+        {
+            "name": "test_conf_p_eccp256sha256_legacy_json"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

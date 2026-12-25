@@ -7,10 +7,67 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_mariadb_access"
+        },
+        {
+            "name": "test_bin_mariadb_conv"
+        },
+        {
+            "name": "test_bin_mariadb_convert_table_format"
+        },
+        {
+            "name": "test_bin_mariadb_embedded"
+        },
+        {
+            "name": "test_bin_mariadb_find_rows"
+        },
+        {
+            "name": "test_bin_mariadb_hotcopy"
+        },
+        {
+            "name": "test_bin_mariadb_plugin"
+        },
+        {
+            "name": "test_bin_mariadb_setpermission"
+        },
+        {
+            "name": "test_bin_mariadb_tzinfo_to_sql"
+        },
+        {
+            "name": "test_bin_msql2mysql"
+        },
+        {
+            "name": "test_bin_mysql_convert_table_format"
+        },
+        {
+            "name": "test_bin_mysql_embedded"
+        },
+        {
+            "name": "test_bin_mysql_find_rows"
+        },
+        {
+            "name": "test_bin_mysql_plugin"
+        },
+        {
+            "name": "test_bin_mysql_setpermission"
+        },
+        {
+            "name": "test_bin_mysql_tzinfo_to_sql"
+        },
+        {
+            "name": "test_bin_mysqlaccess"
+        },
+        {
+            "name": "test_bin_mysqlhotcopy"
+        },
+        {
+            "name": "test_bin_perror"
+        },
+        {
+            "name": "test_bin_replace"
         }
     ]
 }

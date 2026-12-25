@@ -1,0 +1,127 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/git-core",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_bin_git_credential_cache"
+        },
+        {
+            "name": "test_bin_git_credential_cache_daemon"
+        },
+        {
+            "name": "test_bin_git_credential_store"
+        },
+        {
+            "name": "test_bin_git_describe"
+        },
+        {
+            "name": "test_bin_git_diagnose"
+        },
+        {
+            "name": "test_bin_git_diff"
+        },
+        {
+            "name": "test_bin_git_diff_files"
+        },
+        {
+            "name": "test_bin_git_diff_index"
+        },
+        {
+            "name": "test_bin_git_diff_pairs"
+        },
+        {
+            "name": "test_bin_git_diff_tree"
+        },
+        {
+            "name": "test_bin_git_difftool"
+        },
+        {
+            "name": "test_bin_git_difftool_helper"
+        },
+        {
+            "name": "test_bin_git_fast_export"
+        },
+        {
+            "name": "test_bin_git_fast_import"
+        },
+        {
+            "name": "test_bin_git_fetch"
+        },
+        {
+            "name": "test_bin_git_fetch_pack"
+        },
+        {
+            "name": "test_bin_git_fmt_merge_msg"
+        },
+        {
+            "name": "test_bin_git_for_each_ref"
+        },
+        {
+            "name": "test_bin_git_for_each_repo"
+        },
+        {
+            "name": "test_bin_git_format_patch"
+        },
+        {
+            "name": "test_bin_git_fsck"
+        },
+        {
+            "name": "test_bin_git_fsck_objects"
+        },
+        {
+            "name": "test_bin_git_fsmonitor_daemon"
+        },
+        {
+            "name": "test_bin_git_gc"
+        },
+        {
+            "name": "test_bin_git_get_tar_commit_id"
+        },
+        {
+            "name": "test_bin_git_grep"
+        },
+        {
+            "name": "test_bin_git_hash_object"
+        },
+        {
+            "name": "test_bin_git_help"
+        },
+        {
+            "name": "test_bin_git_history"
+        },
+        {
+            "name": "test_bin_git_hook"
+        },
+        {
+            "name": "test_bin_git_http_backend"
+        },
+        {
+            "name": "test_bin_git_http_fetch"
+        },
+        {
+            "name": "test_bin_git_http_push"
+        },
+        {
+            "name": "test_bin_git_imap_send"
+        },
+        {
+            "name": "test_bin_git_index_pack"
+        },
+        {
+            "name": "test_bin_git_init"
+        },
+        {
+            "name": "test_bin_git_init_db"
+        },
+        {
+            "name": "test_bin_git_interpret_trailers"
+        },
+        {
+            "name": "test_bin_git_last_modified"
+        },
+        {
+            "name": "test_bin_git_log"
+        }
+    ]
+}

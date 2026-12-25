@@ -1,0 +1,127 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/glusterfs",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_bin_logutils_cpython_315_opt_1_pyc"
+        },
+        {
+            "name": "test_bin_logutils_cpython_315_opt_2_pyc"
+        },
+        {
+            "name": "test_bin_logutils_cpython_315_pyc"
+        },
+        {
+            "name": "test_bin_monitor_cpython_315_opt_1_pyc"
+        },
+        {
+            "name": "test_bin_monitor_cpython_315_opt_2_pyc"
+        },
+        {
+            "name": "test_bin_monitor_cpython_315_pyc"
+        },
+        {
+            "name": "test_bin_primary_cpython_315_opt_1_pyc"
+        },
+        {
+            "name": "test_bin_primary_cpython_315_opt_2_pyc"
+        },
+        {
+            "name": "test_bin_primary_cpython_315_pyc"
+        },
+        {
+            "name": "test_bin_py2py3_cpython_315_opt_1_pyc"
+        },
+        {
+            "name": "test_bin_py2py3_cpython_315_opt_2_pyc"
+        },
+        {
+            "name": "test_bin_py2py3_cpython_315_pyc"
+        },
+        {
+            "name": "test_bin_rconf_cpython_315_opt_1_pyc"
+        },
+        {
+            "name": "test_bin_rconf_cpython_315_opt_2_pyc"
+        },
+        {
+            "name": "test_bin_rconf_cpython_315_pyc"
+        },
+        {
+            "name": "test_bin_repce_cpython_315_opt_1_pyc"
+        },
+        {
+            "name": "test_bin_repce_cpython_315_opt_2_pyc"
+        },
+        {
+            "name": "test_bin_repce_cpython_315_pyc"
+        },
+        {
+            "name": "test_bin_resource_cpython_315_opt_1_pyc"
+        },
+        {
+            "name": "test_bin_resource_cpython_315_opt_2_pyc"
+        },
+        {
+            "name": "test_bin_resource_cpython_315_pyc"
+        },
+        {
+            "name": "test_bin_subcmds_cpython_315_opt_1_pyc"
+        },
+        {
+            "name": "test_bin_subcmds_cpython_315_opt_2_pyc"
+        },
+        {
+            "name": "test_bin_subcmds_cpython_315_pyc"
+        },
+        {
+            "name": "test_bin_syncdutils_cpython_315_opt_1_pyc"
+        },
+        {
+            "name": "test_bin_syncdutils_cpython_315_opt_2_pyc"
+        },
+        {
+            "name": "test_bin_syncdutils_cpython_315_pyc"
+        },
+        {
+            "name": "test_bin_argsupgrade_py"
+        },
+        {
+            "name": "test_bin_conf_py_2"
+        },
+        {
+            "name": "test_bin_gsyncd_py"
+        },
+        {
+            "name": "test_bin_gsyncdconfig_py"
+        },
+        {
+            "name": "test_bin_gsyncdstatus_py"
+        },
+        {
+            "name": "test_bin_libcxattr_py"
+        },
+        {
+            "name": "test_bin_libgfchangelog_py_2"
+        },
+        {
+            "name": "test_bin_logutils_py"
+        },
+        {
+            "name": "test_bin_monitor_py"
+        },
+        {
+            "name": "test_bin_primary_py"
+        },
+        {
+            "name": "test_bin_py2py3_py"
+        },
+        {
+            "name": "test_bin_rconf_py"
+        },
+        {
+            "name": "test_bin_repce_py"
+        }
+    ]
+}

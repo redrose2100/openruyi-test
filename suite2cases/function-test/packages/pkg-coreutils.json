@@ -7,10 +7,121 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_x"
+        },
+        {
+            "name": "test_bin_b2sum"
+        },
+        {
+            "name": "test_bin_base32"
+        },
+        {
+            "name": "test_bin_base64"
+        },
+        {
+            "name": "test_bin_basename"
+        },
+        {
+            "name": "test_bin_basenc"
+        },
+        {
+            "name": "test_bin_cat"
+        },
+        {
+            "name": "test_bin_chgrp"
+        },
+        {
+            "name": "test_bin_chmod"
+        },
+        {
+            "name": "test_bin_chown"
+        },
+        {
+            "name": "test_bin_chroot"
+        },
+        {
+            "name": "test_bin_cksum"
+        },
+        {
+            "name": "test_bin_comm"
+        },
+        {
+            "name": "test_bin_cp"
+        },
+        {
+            "name": "test_bin_csplit"
+        },
+        {
+            "name": "test_bin_cut"
+        },
+        {
+            "name": "test_bin_date"
+        },
+        {
+            "name": "test_bin_dd"
+        },
+        {
+            "name": "test_bin_df"
+        },
+        {
+            "name": "test_bin_dir"
+        },
+        {
+            "name": "test_bin_dircolors"
+        },
+        {
+            "name": "test_bin_dirname"
+        },
+        {
+            "name": "test_bin_du"
+        },
+        {
+            "name": "test_bin_echo"
+        },
+        {
+            "name": "test_bin_env"
+        },
+        {
+            "name": "test_bin_expand"
+        },
+        {
+            "name": "test_bin_expr"
+        },
+        {
+            "name": "test_bin_factor"
+        },
+        {
+            "name": "test_bin_false"
+        },
+        {
+            "name": "test_bin_fmt"
+        },
+        {
+            "name": "test_bin_fold"
+        },
+        {
+            "name": "test_bin_groups"
+        },
+        {
+            "name": "test_bin_head"
+        },
+        {
+            "name": "test_bin_hostid"
+        },
+        {
+            "name": "test_bin_id"
+        },
+        {
+            "name": "test_bin_install"
+        },
+        {
+            "name": "test_bin_join"
+        },
+        {
+            "name": "test_bin_link"
         }
     ]
 }

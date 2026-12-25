@@ -7,10 +7,55 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_gendiff"
+        },
+        {
+            "name": "test_bin_rpm"
+        },
+        {
+            "name": "test_bin_rpm_setup_autosign"
+        },
+        {
+            "name": "test_bin_rpm2archive"
+        },
+        {
+            "name": "test_bin_rpm2cpio"
+        },
+        {
+            "name": "test_bin_rpmdb"
+        },
+        {
+            "name": "test_bin_rpmgraph"
+        },
+        {
+            "name": "test_bin_rpmkeys"
+        },
+        {
+            "name": "test_bin_rpmlua"
+        },
+        {
+            "name": "test_bin_rpmquery"
+        },
+        {
+            "name": "test_bin_rpmsign"
+        },
+        {
+            "name": "test_bin_rpmsort"
+        },
+        {
+            "name": "test_bin_rpmverify"
+        },
+        {
+            "name": "test_bin_rpmconfigcheck"
+        },
+        {
+            "name": "test_unit_rpmconfigcheck"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

@@ -7,10 +7,19 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_ceph_mds"
+        },
+        {
+            "name": "test_bin_cephfs_mirror"
+        },
+        {
+            "name": "test_unit_ceph_mds"
+        },
+        {
+            "name": "test_unit_cephfs_mirror"
         }
     ]
 }

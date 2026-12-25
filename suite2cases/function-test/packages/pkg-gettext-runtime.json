@@ -7,10 +7,19 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_gettext"
+        },
+        {
+            "name": "test_bin_gettext_sh"
+        },
+        {
+            "name": "test_bin_ngettext"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

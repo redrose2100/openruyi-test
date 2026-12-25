@@ -1,0 +1,28 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/zfs",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_unit_zfs_trim"
+        },
+        {
+            "name": "test_unit_zfs_volume_wait"
+        },
+        {
+            "name": "test_unit_zfs_zed"
+        },
+        {
+            "name": "test_conf_zfs"
+        },
+        {
+            "name": "test_conf_zpool"
+        },
+        {
+            "name": "test_conf_zfs_2"
+        },
+        {
+            "name": "test_lib_soname"
+        }
+    ]
+}

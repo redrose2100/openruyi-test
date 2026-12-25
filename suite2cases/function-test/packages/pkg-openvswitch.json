@@ -7,10 +7,79 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_ovs_appctl"
+        },
+        {
+            "name": "test_bin_ovs_bugtool"
+        },
+        {
+            "name": "test_bin_ovs_docker"
+        },
+        {
+            "name": "test_bin_ovs_dpctl"
+        },
+        {
+            "name": "test_bin_ovs_dpctl_top"
+        },
+        {
+            "name": "test_bin_ovs_l3ping"
+        },
+        {
+            "name": "test_bin_ovs_ofctl"
+        },
+        {
+            "name": "test_bin_ovs_parse_backtrace"
+        },
+        {
+            "name": "test_bin_ovs_pcap"
+        },
+        {
+            "name": "test_bin_ovs_pki"
+        },
+        {
+            "name": "test_bin_ovs_tcpdump"
+        },
+        {
+            "name": "test_bin_ovs_tcpundump"
+        },
+        {
+            "name": "test_bin_ovs_test"
+        },
+        {
+            "name": "test_bin_ovs_testcontroller"
+        },
+        {
+            "name": "test_bin_ovs_vlan_test"
+        },
+        {
+            "name": "test_bin_ovs_vsctl"
+        },
+        {
+            "name": "test_bin_ovs_vswitchd"
+        },
+        {
+            "name": "test_bin_ovsdb_client"
+        },
+        {
+            "name": "test_bin_ovsdb_server"
+        },
+        {
+            "name": "test_bin_ovsdb_tool"
+        },
+        {
+            "name": "test_bin_vtep_ctl"
+        },
+        {
+            "name": "test_unit_ovs_vswitchd"
+        },
+        {
+            "name": "test_unit_ovsdb_server"
+        },
+        {
+            "name": "test_conf_conf_db"
         }
     ]
 }

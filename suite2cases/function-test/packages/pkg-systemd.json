@@ -7,10 +7,121 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_busctl"
+        },
+        {
+            "name": "test_bin_coredumpctl"
+        },
+        {
+            "name": "test_bin_halt"
+        },
+        {
+            "name": "test_bin_hostnamectl"
+        },
+        {
+            "name": "test_bin_init"
+        },
+        {
+            "name": "test_bin_journalctl"
+        },
+        {
+            "name": "test_bin_localectl"
+        },
+        {
+            "name": "test_bin_loginctl"
+        },
+        {
+            "name": "test_bin_mount_storage"
+        },
+        {
+            "name": "test_bin_oomctl"
+        },
+        {
+            "name": "test_bin_poweroff"
+        },
+        {
+            "name": "test_bin_reboot"
+        },
+        {
+            "name": "test_bin_run0"
+        },
+        {
+            "name": "test_bin_shutdown"
+        },
+        {
+            "name": "test_bin_storagectl"
+        },
+        {
+            "name": "test_bin_systemctl"
+        },
+        {
+            "name": "test_bin_systemd_ac_power"
+        },
+        {
+            "name": "test_bin_systemd_analyze"
+        },
+        {
+            "name": "test_bin_systemd_ask_password"
+        },
+        {
+            "name": "test_bin_systemd_cat"
+        },
+        {
+            "name": "test_bin_systemd_cgls"
+        },
+        {
+            "name": "test_bin_systemd_cgtop"
+        },
+        {
+            "name": "test_bin_systemd_confext"
+        },
+        {
+            "name": "test_bin_systemd_creds"
+        },
+        {
+            "name": "test_bin_systemd_delta"
+        },
+        {
+            "name": "test_bin_systemd_detect_virt"
+        },
+        {
+            "name": "test_bin_systemd_escape"
+        },
+        {
+            "name": "test_bin_systemd_firstboot"
+        },
+        {
+            "name": "test_bin_systemd_id128"
+        },
+        {
+            "name": "test_bin_systemd_inhibit"
+        },
+        {
+            "name": "test_bin_systemd_machine_id_setup"
+        },
+        {
+            "name": "test_bin_systemd_mount"
+        },
+        {
+            "name": "test_bin_systemd_mute_console"
+        },
+        {
+            "name": "test_bin_systemd_notify"
+        },
+        {
+            "name": "test_bin_systemd_path"
+        },
+        {
+            "name": "test_bin_systemd_pty_forward"
+        },
+        {
+            "name": "test_bin_systemd_run"
+        },
+        {
+            "name": "test_bin_systemd_socket_activate"
         }
     ]
 }

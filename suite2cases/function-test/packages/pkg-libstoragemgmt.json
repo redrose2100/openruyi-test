@@ -7,10 +7,25 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_lsmcli"
+        },
+        {
+            "name": "test_bin_lsmd"
+        },
+        {
+            "name": "test_bin_simc_lsmplugin"
+        },
+        {
+            "name": "test_unit_libstoragemgmt"
+        },
+        {
+            "name": "test_conf_lsmd_conf"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

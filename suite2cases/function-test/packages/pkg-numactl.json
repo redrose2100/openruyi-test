@@ -7,10 +7,28 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_memhog"
+        },
+        {
+            "name": "test_bin_migratepages"
+        },
+        {
+            "name": "test_bin_migspeed"
+        },
+        {
+            "name": "test_bin_numactl"
+        },
+        {
+            "name": "test_bin_numademo"
+        },
+        {
+            "name": "test_bin_numastat"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

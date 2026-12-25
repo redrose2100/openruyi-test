@@ -7,10 +7,28 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_gif2rgb"
+        },
+        {
+            "name": "test_bin_gifbuild"
+        },
+        {
+            "name": "test_bin_gifclrmp"
+        },
+        {
+            "name": "test_bin_giffix"
+        },
+        {
+            "name": "test_bin_giftext"
+        },
+        {
+            "name": "test_bin_giftool"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

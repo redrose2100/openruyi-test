@@ -7,10 +7,19 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_openvpn"
+        },
+        {
+            "name": "test_bin_dns_updown"
+        },
+        {
+            "name": "test_unit_openvpn_client"
+        },
+        {
+            "name": "test_unit_openvpn_server"
         }
     ]
 }

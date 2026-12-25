@@ -7,10 +7,28 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_wpa_cli"
+        },
+        {
+            "name": "test_bin_wpa_passphrase"
+        },
+        {
+            "name": "test_bin_wpa_supplicant"
+        },
+        {
+            "name": "test_unit_wpa_supplicant"
+        },
+        {
+            "name": "test_conf_wpa_supplicant"
+        },
+        {
+            "name": "test_conf_wpa_supplicant_2"
+        },
+        {
+            "name": "test_conf_wpa_supplicant_conf"
         }
     ]
 }

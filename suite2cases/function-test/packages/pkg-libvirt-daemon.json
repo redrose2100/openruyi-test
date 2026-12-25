@@ -7,10 +7,22 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_libvirtd"
+        },
+        {
+            "name": "test_unit_libvirtd_admin"
+        },
+        {
+            "name": "test_unit_libvirtd_ro"
+        },
+        {
+            "name": "test_unit_libvirtd"
+        },
+        {
+            "name": "test_unit_libvirtd_2"
         }
     ]
 }

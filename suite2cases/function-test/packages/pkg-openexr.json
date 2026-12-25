@@ -7,10 +7,43 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_exr2aces"
+        },
+        {
+            "name": "test_bin_exrenvmap"
+        },
+        {
+            "name": "test_bin_exrheader"
+        },
+        {
+            "name": "test_bin_exrinfo"
+        },
+        {
+            "name": "test_bin_exrmakepreview"
+        },
+        {
+            "name": "test_bin_exrmaketiled"
+        },
+        {
+            "name": "test_bin_exrmanifest"
+        },
+        {
+            "name": "test_bin_exrmetrics"
+        },
+        {
+            "name": "test_bin_exrmultipart"
+        },
+        {
+            "name": "test_bin_exrmultiview"
+        },
+        {
+            "name": "test_bin_exrstdattr"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

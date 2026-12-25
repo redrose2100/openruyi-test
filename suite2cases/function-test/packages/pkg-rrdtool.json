@@ -7,10 +7,34 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_rrdcached"
+        },
+        {
+            "name": "test_bin_rrdcgi"
+        },
+        {
+            "name": "test_bin_rrdcreate"
+        },
+        {
+            "name": "test_bin_rrdinfo"
+        },
+        {
+            "name": "test_bin_rrdtool"
+        },
+        {
+            "name": "test_bin_rrdupdate"
+        },
+        {
+            "name": "test_unit_rrdcached"
+        },
+        {
+            "name": "test_unit_rrdcached_2"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

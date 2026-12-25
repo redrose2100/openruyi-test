@@ -7,10 +7,85 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_badblocks"
+        },
+        {
+            "name": "test_bin_chattr"
+        },
+        {
+            "name": "test_bin_debugfs"
+        },
+        {
+            "name": "test_bin_dumpe2fs"
+        },
+        {
+            "name": "test_bin_e2freefrag"
+        },
+        {
+            "name": "test_bin_e2fsck"
+        },
+        {
+            "name": "test_bin_e2image"
+        },
+        {
+            "name": "test_bin_e2label"
+        },
+        {
+            "name": "test_bin_e2mmpstatus"
+        },
+        {
+            "name": "test_bin_e2undo"
+        },
+        {
+            "name": "test_bin_e4crypt"
+        },
+        {
+            "name": "test_bin_e4defrag"
+        },
+        {
+            "name": "test_bin_filefrag"
+        },
+        {
+            "name": "test_bin_fsck_ext2"
+        },
+        {
+            "name": "test_bin_fsck_ext3"
+        },
+        {
+            "name": "test_bin_fsck_ext4"
+        },
+        {
+            "name": "test_bin_logsave"
+        },
+        {
+            "name": "test_bin_lsattr"
+        },
+        {
+            "name": "test_bin_mke2fs"
+        },
+        {
+            "name": "test_bin_mkfs_ext2"
+        },
+        {
+            "name": "test_bin_mkfs_ext3"
+        },
+        {
+            "name": "test_bin_mkfs_ext4"
+        },
+        {
+            "name": "test_bin_mklost_found"
+        },
+        {
+            "name": "test_bin_resize2fs"
+        },
+        {
+            "name": "test_bin_tune2fs"
+        },
+        {
+            "name": "test_conf_mke2fs_conf"
         }
     ]
 }

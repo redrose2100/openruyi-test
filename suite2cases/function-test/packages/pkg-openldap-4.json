@@ -1,0 +1,100 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/openldap",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_bin_smbk5pwd_so_0_0_0"
+        },
+        {
+            "name": "test_bin_sssvlv_so"
+        },
+        {
+            "name": "test_bin_sssvlv_so_2"
+        },
+        {
+            "name": "test_bin_sssvlv_so_2_0_201"
+        },
+        {
+            "name": "test_bin_syncprov_so"
+        },
+        {
+            "name": "test_bin_syncprov_so_2"
+        },
+        {
+            "name": "test_bin_syncprov_so_2_0_201"
+        },
+        {
+            "name": "test_bin_trace_so"
+        },
+        {
+            "name": "test_bin_trace_so_0"
+        },
+        {
+            "name": "test_bin_trace_so_0_0_0"
+        },
+        {
+            "name": "test_bin_translucent_so"
+        },
+        {
+            "name": "test_bin_translucent_so_2"
+        },
+        {
+            "name": "test_bin_translucent_so_2_0_201"
+        },
+        {
+            "name": "test_bin_unique_so"
+        },
+        {
+            "name": "test_bin_unique_so_2"
+        },
+        {
+            "name": "test_bin_unique_so_2_0_201"
+        },
+        {
+            "name": "test_bin_valsort_so"
+        },
+        {
+            "name": "test_bin_valsort_so_2"
+        },
+        {
+            "name": "test_bin_valsort_so_2_0_201"
+        },
+        {
+            "name": "test_bin_variant_so"
+        },
+        {
+            "name": "test_bin_variant_so_0"
+        },
+        {
+            "name": "test_bin_variant_so_0_0_0"
+        },
+        {
+            "name": "test_bin_vc_so"
+        },
+        {
+            "name": "test_bin_vc_so_0"
+        },
+        {
+            "name": "test_bin_vc_so_0_0_0"
+        },
+        {
+            "name": "test_bin_slapd_2"
+        },
+        {
+            "name": "test_unit_slapd"
+        },
+        {
+            "name": "test_conf_collective_ldif"
+        },
+        {
+            "name": "test_conf_collective_schema"
+        },
+        {
+            "name": "test_conf_corba_ldif"
+        },
+        {
+            "name": "test_lib_soname"
+        }
+    ]
+}

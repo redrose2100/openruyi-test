@@ -7,10 +7,28 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_dnsdomainname"
+        },
+        {
+            "name": "test_bin_domainname"
+        },
+        {
+            "name": "test_bin_hostname"
+        },
+        {
+            "name": "test_bin_nisdomainname"
+        },
+        {
+            "name": "test_bin_ypdomainname"
+        },
+        {
+            "name": "test_bin_nis_domainname"
+        },
+        {
+            "name": "test_unit_nis_domainname"
         }
     ]
 }

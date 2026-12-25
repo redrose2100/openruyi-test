@@ -7,10 +7,16 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_wg"
+        },
+        {
+            "name": "test_bin_wg_quick"
+        },
+        {
+            "name": "test_unit_wg_quick"
         }
     ]
 }

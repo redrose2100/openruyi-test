@@ -7,10 +7,37 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_btrfs"
+        },
+        {
+            "name": "test_bin_btrfs_convert"
+        },
+        {
+            "name": "test_bin_btrfs_find_root"
+        },
+        {
+            "name": "test_bin_btrfs_image"
+        },
+        {
+            "name": "test_bin_btrfs_map_logical"
+        },
+        {
+            "name": "test_bin_btrfs_select_super"
+        },
+        {
+            "name": "test_bin_btrfsck"
+        },
+        {
+            "name": "test_bin_btrfstune"
+        },
+        {
+            "name": "test_bin_fsck_btrfs"
+        },
+        {
+            "name": "test_bin_mkfs_btrfs"
         }
     ]
 }

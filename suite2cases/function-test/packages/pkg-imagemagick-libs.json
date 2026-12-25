@@ -7,10 +7,19 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_conf_colors_xml"
+        },
+        {
+            "name": "test_conf_delegates_xml"
+        },
+        {
+            "name": "test_conf_log_xml"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

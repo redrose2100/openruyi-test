@@ -7,10 +7,19 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_jupyter_kernel"
+        },
+        {
+            "name": "test_bin_jupyter_kernelspec"
+        },
+        {
+            "name": "test_bin_jupyter_run"
+        },
+        {
+            "name": "test_mod_import"
         }
     ]
 }

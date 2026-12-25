@@ -7,10 +7,16 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_ipython"
+        },
+        {
+            "name": "test_bin_ipython3"
+        },
+        {
+            "name": "test_mod_import"
         }
     ]
 }

@@ -8,10 +8,97 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_qemu_kvm"
+        },
+        {
+            "name": "test_bin_qemu_system_aarch64"
+        },
+        {
+            "name": "test_bin_qemu_system_alpha"
+        },
+        {
+            "name": "test_bin_qemu_system_arm"
+        },
+        {
+            "name": "test_bin_qemu_system_avr"
+        },
+        {
+            "name": "test_bin_qemu_system_hexagon"
+        },
+        {
+            "name": "test_bin_qemu_system_hppa"
+        },
+        {
+            "name": "test_bin_qemu_system_i386"
+        },
+        {
+            "name": "test_bin_qemu_system_loongarch64"
+        },
+        {
+            "name": "test_bin_qemu_system_m68k"
+        },
+        {
+            "name": "test_bin_qemu_system_microblaze"
+        },
+        {
+            "name": "test_bin_qemu_system_mips"
+        },
+        {
+            "name": "test_bin_qemu_system_mips64"
+        },
+        {
+            "name": "test_bin_qemu_system_mips64el"
+        },
+        {
+            "name": "test_bin_qemu_system_mipsel"
+        },
+        {
+            "name": "test_bin_qemu_system_or1k"
+        },
+        {
+            "name": "test_bin_qemu_system_ppc"
+        },
+        {
+            "name": "test_bin_qemu_system_ppc64"
+        },
+        {
+            "name": "test_bin_qemu_system_riscv32"
+        },
+        {
+            "name": "test_bin_qemu_system_riscv64"
+        },
+        {
+            "name": "test_bin_qemu_system_rx"
+        },
+        {
+            "name": "test_bin_qemu_system_s390x"
+        },
+        {
+            "name": "test_bin_qemu_system_sh4"
+        },
+        {
+            "name": "test_bin_qemu_system_sh4eb"
+        },
+        {
+            "name": "test_bin_qemu_system_sparc"
+        },
+        {
+            "name": "test_bin_qemu_system_sparc64"
+        },
+        {
+            "name": "test_bin_qemu_system_tricore"
+        },
+        {
+            "name": "test_bin_qemu_system_x86_64"
+        },
+        {
+            "name": "test_bin_qemu_system_xtensa"
+        },
+        {
+            "name": "test_bin_qemu_system_xtensaeb"
         }
     ]
 }

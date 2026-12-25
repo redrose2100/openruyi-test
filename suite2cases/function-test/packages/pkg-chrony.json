@@ -7,10 +7,31 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_chronyc"
+        },
+        {
+            "name": "test_bin_chronyd"
+        },
+        {
+            "name": "test_unit_chrony_wait"
+        },
+        {
+            "name": "test_unit_chronyd_restricted"
+        },
+        {
+            "name": "test_unit_chronyd"
+        },
+        {
+            "name": "test_conf_chrony_conf"
+        },
+        {
+            "name": "test_conf_chrony_keys"
+        },
+        {
+            "name": "test_conf_chrony_sh"
         }
     ]
 }

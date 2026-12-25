@@ -7,10 +7,22 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_lspci"
+        },
+        {
+            "name": "test_bin_pcilmr"
+        },
+        {
+            "name": "test_bin_setpci"
+        },
+        {
+            "name": "test_bin_update_pciids"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

@@ -7,10 +7,22 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_clang_23"
+        },
+        {
+            "name": "test_bin_clang_23_2"
+        },
+        {
+            "name": "test_bin_clang_cl_23"
+        },
+        {
+            "name": "test_bin_clang_cpp_23"
+        },
+        {
+            "name": "test_bin_clang_scan_deps_23"
         }
     ]
 }

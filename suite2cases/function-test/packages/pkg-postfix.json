@@ -7,10 +7,121 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_mailq"
+        },
+        {
+            "name": "test_bin_mailq_postfix"
+        },
+        {
+            "name": "test_bin_newaliases"
+        },
+        {
+            "name": "test_bin_newaliases_postfix"
+        },
+        {
+            "name": "test_bin_postalias"
+        },
+        {
+            "name": "test_bin_postcat"
+        },
+        {
+            "name": "test_bin_postconf"
+        },
+        {
+            "name": "test_bin_postdrop"
+        },
+        {
+            "name": "test_bin_postfix"
+        },
+        {
+            "name": "test_bin_postkick"
+        },
+        {
+            "name": "test_bin_postlock"
+        },
+        {
+            "name": "test_bin_postlog"
+        },
+        {
+            "name": "test_bin_postmap"
+        },
+        {
+            "name": "test_bin_postmulti"
+        },
+        {
+            "name": "test_bin_postqueue"
+        },
+        {
+            "name": "test_bin_postsuper"
+        },
+        {
+            "name": "test_bin_sendmail_postfix"
+        },
+        {
+            "name": "test_bin_anvil"
+        },
+        {
+            "name": "test_bin_bounce"
+        },
+        {
+            "name": "test_bin_cleanup"
+        },
+        {
+            "name": "test_bin_discard"
+        },
+        {
+            "name": "test_bin_dnsblog"
+        },
+        {
+            "name": "test_bin_error"
+        },
+        {
+            "name": "test_bin_flush"
+        },
+        {
+            "name": "test_bin_lmtp"
+        },
+        {
+            "name": "test_bin_local"
+        },
+        {
+            "name": "test_bin_master"
+        },
+        {
+            "name": "test_bin_nbdb_reindexd"
+        },
+        {
+            "name": "test_bin_nqmgr"
+        },
+        {
+            "name": "test_bin_oqmgr"
+        },
+        {
+            "name": "test_bin_pickup"
+        },
+        {
+            "name": "test_bin_pipe"
+        },
+        {
+            "name": "test_bin_post_install"
+        },
+        {
+            "name": "test_bin_postfix_non_bdb_script"
+        },
+        {
+            "name": "test_bin_postfix_script"
+        },
+        {
+            "name": "test_bin_postfix_tls_script"
+        },
+        {
+            "name": "test_bin_postfix_wrapper"
+        },
+        {
+            "name": "test_bin_postlogd"
         }
     ]
 }

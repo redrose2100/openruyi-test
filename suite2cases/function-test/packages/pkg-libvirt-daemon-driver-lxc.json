@@ -7,10 +7,34 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_virtlxcd"
+        },
+        {
+            "name": "test_bin_libvirt_lxc"
+        },
+        {
+            "name": "test_unit_virtlxcd_admin"
+        },
+        {
+            "name": "test_unit_virtlxcd_ro"
+        },
+        {
+            "name": "test_unit_virtlxcd"
+        },
+        {
+            "name": "test_unit_virtlxcd_2"
+        },
+        {
+            "name": "test_conf_lxc_conf"
+        },
+        {
+            "name": "test_conf_virtlxcd_conf"
+        },
+        {
+            "name": "test_conf_libvirtd_lxc"
         }
     ]
 }

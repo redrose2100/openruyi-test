@@ -7,10 +7,31 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_convert_dtsv0"
+        },
+        {
+            "name": "test_bin_dtc"
+        },
+        {
+            "name": "test_bin_dtdiff"
+        },
+        {
+            "name": "test_bin_fdtdump"
+        },
+        {
+            "name": "test_bin_fdtget"
+        },
+        {
+            "name": "test_bin_fdtoverlay"
+        },
+        {
+            "name": "test_bin_fdtput"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

@@ -7,10 +7,121 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_rescan_scsi_bus_sh"
+        },
+        {
+            "name": "test_bin_scsi_logging_level"
+        },
+        {
+            "name": "test_bin_scsi_mandat"
+        },
+        {
+            "name": "test_bin_scsi_readcap"
+        },
+        {
+            "name": "test_bin_scsi_ready"
+        },
+        {
+            "name": "test_bin_scsi_satl"
+        },
+        {
+            "name": "test_bin_scsi_start"
+        },
+        {
+            "name": "test_bin_scsi_stop"
+        },
+        {
+            "name": "test_bin_scsi_temperature"
+        },
+        {
+            "name": "test_bin_sg_bg_ctl"
+        },
+        {
+            "name": "test_bin_sg_compare_and_write"
+        },
+        {
+            "name": "test_bin_sg_copy_results"
+        },
+        {
+            "name": "test_bin_sg_dd"
+        },
+        {
+            "name": "test_bin_sg_decode_sense"
+        },
+        {
+            "name": "test_bin_sg_emc_trespass"
+        },
+        {
+            "name": "test_bin_sg_format"
+        },
+        {
+            "name": "test_bin_sg_get_config"
+        },
+        {
+            "name": "test_bin_sg_get_elem_status"
+        },
+        {
+            "name": "test_bin_sg_get_lba_status"
+        },
+        {
+            "name": "test_bin_sg_ident"
+        },
+        {
+            "name": "test_bin_sg_inq"
+        },
+        {
+            "name": "test_bin_sg_logs"
+        },
+        {
+            "name": "test_bin_sg_luns"
+        },
+        {
+            "name": "test_bin_sg_map"
+        },
+        {
+            "name": "test_bin_sg_map26"
+        },
+        {
+            "name": "test_bin_sg_modes"
+        },
+        {
+            "name": "test_bin_sg_opcodes"
+        },
+        {
+            "name": "test_bin_sg_persist"
+        },
+        {
+            "name": "test_bin_sg_prevent"
+        },
+        {
+            "name": "test_bin_sg_raw"
+        },
+        {
+            "name": "test_bin_sg_rbuf"
+        },
+        {
+            "name": "test_bin_sg_rdac"
+        },
+        {
+            "name": "test_bin_sg_read"
+        },
+        {
+            "name": "test_bin_sg_read_attr"
+        },
+        {
+            "name": "test_bin_sg_read_block_limits"
+        },
+        {
+            "name": "test_bin_sg_read_buffer"
+        },
+        {
+            "name": "test_bin_sg_read_long"
+        },
+        {
+            "name": "test_bin_sg_readcap"
         }
     ]
 }

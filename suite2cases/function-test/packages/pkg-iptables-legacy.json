@@ -7,10 +7,49 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_ip6tables"
+        },
+        {
+            "name": "test_bin_ip6tables_legacy"
+        },
+        {
+            "name": "test_bin_ip6tables_legacy_restore"
+        },
+        {
+            "name": "test_bin_ip6tables_legacy_save"
+        },
+        {
+            "name": "test_bin_ip6tables_restore"
+        },
+        {
+            "name": "test_bin_ip6tables_save"
+        },
+        {
+            "name": "test_bin_iptables"
+        },
+        {
+            "name": "test_bin_iptables_legacy"
+        },
+        {
+            "name": "test_bin_iptables_legacy_restore"
+        },
+        {
+            "name": "test_bin_iptables_legacy_save"
+        },
+        {
+            "name": "test_bin_iptables_restore"
+        },
+        {
+            "name": "test_bin_iptables_save"
+        },
+        {
+            "name": "test_bin_iptables_xml"
+        },
+        {
+            "name": "test_bin_xtables_legacy_multi"
         }
     ]
 }

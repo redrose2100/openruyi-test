@@ -7,10 +7,121 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_dbufstat"
+        },
+        {
+            "name": "test_bin_raidz_test"
+        },
+        {
+            "name": "test_bin_zarcstat"
+        },
+        {
+            "name": "test_bin_zarcsummary"
+        },
+        {
+            "name": "test_bin_zilstat"
+        },
+        {
+            "name": "test_bin_zvol_wait"
+        },
+        {
+            "name": "test_bin_all_debug_sh"
+        },
+        {
+            "name": "test_bin_all_syslog_sh"
+        },
+        {
+            "name": "test_bin_data_notify_sh"
+        },
+        {
+            "name": "test_bin_deadman_sync_slot_off_sh"
+        },
+        {
+            "name": "test_bin_generic_notify_sh"
+        },
+        {
+            "name": "test_bin_history_event_zfs_list_cacher_sh"
+        },
+        {
+            "name": "test_bin_pool_import_sync_led_sh"
+        },
+        {
+            "name": "test_bin_resilver_finish_notify_sh"
+        },
+        {
+            "name": "test_bin_resilver_finish_start_scrub_sh"
+        },
+        {
+            "name": "test_bin_scrub_finish_notify_sh"
+        },
+        {
+            "name": "test_bin_statechange_notify_sh"
+        },
+        {
+            "name": "test_bin_statechange_sync_led_sh"
+        },
+        {
+            "name": "test_bin_statechange_sync_slot_off_sh"
+        },
+        {
+            "name": "test_bin_trim_finish_notify_sh"
+        },
+        {
+            "name": "test_bin_vdev_attach_sync_led_sh"
+        },
+        {
+            "name": "test_bin_vdev_clear_sync_led_sh"
+        },
+        {
+            "name": "test_bin_zfs_prepare_disk"
+        },
+        {
+            "name": "test_bin_ata_err"
+        },
+        {
+            "name": "test_bin_cmd_to"
+        },
+        {
+            "name": "test_bin_defect"
+        },
+        {
+            "name": "test_bin_dm_deps"
+        },
+        {
+            "name": "test_bin_enc"
+        },
+        {
+            "name": "test_bin_encdev"
+        },
+        {
+            "name": "test_bin_fault_led"
+        },
+        {
+            "name": "test_bin_health"
+        },
+        {
+            "name": "test_bin_hours_on"
+        },
+        {
+            "name": "test_bin_iostat"
+        },
+        {
+            "name": "test_bin_iostat_10s"
+        },
+        {
+            "name": "test_bin_iostat_1s"
+        },
+        {
+            "name": "test_bin_label"
+        },
+        {
+            "name": "test_bin_locate_led"
+        },
+        {
+            "name": "test_bin_lsblk"
         }
     ]
 }

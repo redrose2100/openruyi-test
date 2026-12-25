@@ -1,0 +1,127 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/systemd",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_bin_systemd_stdio_bridge"
+        },
+        {
+            "name": "test_bin_systemd_sysext"
+        },
+        {
+            "name": "test_bin_systemd_sysinstall"
+        },
+        {
+            "name": "test_bin_systemd_tmpfiles"
+        },
+        {
+            "name": "test_bin_systemd_tty_ask_password_agent"
+        },
+        {
+            "name": "test_bin_systemd_umount"
+        },
+        {
+            "name": "test_bin_systemd_vpick"
+        },
+        {
+            "name": "test_bin_timedatectl"
+        },
+        {
+            "name": "test_bin_userdbctl"
+        },
+        {
+            "name": "test_bin_varlinkctl"
+        },
+        {
+            "name": "test_unit_breakpoint_pre_basic"
+        },
+        {
+            "name": "test_unit_breakpoint_pre_mount"
+        },
+        {
+            "name": "test_unit_breakpoint_pre_switch_root"
+        },
+        {
+            "name": "test_unit_breakpoint_pre_udev"
+        },
+        {
+            "name": "test_unit_capsule"
+        },
+        {
+            "name": "test_unit_console_getty"
+        },
+        {
+            "name": "test_unit_container_getty"
+        },
+        {
+            "name": "test_unit_dbus_org_freedesktop_hostname1"
+        },
+        {
+            "name": "test_unit_dbus_org_freedesktop_import1"
+        },
+        {
+            "name": "test_unit_dbus_org_freedesktop_locale1"
+        },
+        {
+            "name": "test_unit_dbus_org_freedesktop_login1"
+        },
+        {
+            "name": "test_unit_dbus_org_freedesktop_machine1"
+        },
+        {
+            "name": "test_unit_dbus_org_freedesktop_portable1"
+        },
+        {
+            "name": "test_unit_debug_shell"
+        },
+        {
+            "name": "test_unit_emergency"
+        },
+        {
+            "name": "test_unit_systemd_factory_reset_request"
+        },
+        {
+            "name": "test_unit_getty"
+        },
+        {
+            "name": "test_unit_initrd_cleanup"
+        },
+        {
+            "name": "test_unit_initrd_parse_etc"
+        },
+        {
+            "name": "test_unit_systemd_repart"
+        },
+        {
+            "name": "test_unit_initrd_switch_root"
+        },
+        {
+            "name": "test_unit_initrd_udevadm_cleanup_db"
+        },
+        {
+            "name": "test_unit_systemd_battery_check"
+        },
+        {
+            "name": "test_unit_systemd_confext_initrd"
+        },
+        {
+            "name": "test_unit_systemd_cryptenroll_firstboot"
+        },
+        {
+            "name": "test_unit_systemd_sysext_initrd"
+        },
+        {
+            "name": "test_unit_kmod_static_nodes"
+        },
+        {
+            "name": "test_unit_ldconfig"
+        },
+        {
+            "name": "test_unit_modprobe"
+        },
+        {
+            "name": "test_unit_systemd_ask_password_wall"
+        }
+    ]
+}

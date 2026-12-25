@@ -7,10 +7,49 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_initdb"
+        },
+        {
+            "name": "test_bin_pg_basebackup"
+        },
+        {
+            "name": "test_bin_pg_checksums"
+        },
+        {
+            "name": "test_bin_pg_controldata"
+        },
+        {
+            "name": "test_bin_pg_createsubscriber"
+        },
+        {
+            "name": "test_bin_pg_ctl"
+        },
+        {
+            "name": "test_bin_pg_receivewal"
+        },
+        {
+            "name": "test_bin_pg_recvlogical"
+        },
+        {
+            "name": "test_bin_pg_resetwal"
+        },
+        {
+            "name": "test_bin_pg_rewind"
+        },
+        {
+            "name": "test_bin_pg_verifybackup"
+        },
+        {
+            "name": "test_bin_postgres"
+        },
+        {
+            "name": "test_unit_postgresql"
+        },
+        {
+            "name": "test_conf_postgresql"
         }
     ]
 }

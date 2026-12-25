@@ -7,10 +7,46 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_dnf"
+        },
+        {
+            "name": "test_bin_dnf_automatic"
+        },
+        {
+            "name": "test_bin_dnf5"
+        },
+        {
+            "name": "test_unit_dnf_automatic"
+        },
+        {
+            "name": "test_unit_dnf_automatic_2"
+        },
+        {
+            "name": "test_unit_dnf5_automatic"
+        },
+        {
+            "name": "test_unit_dnf5_automatic_2"
+        },
+        {
+            "name": "test_unit_dnf5_makecache"
+        },
+        {
+            "name": "test_unit_dnf5_makecache_2"
+        },
+        {
+            "name": "test_unit_dnf5_offline_transaction_cleanup"
+        },
+        {
+            "name": "test_unit_dnf5_offline_transaction"
+        },
+        {
+            "name": "test_conf_dnf5"
+        },
+        {
+            "name": "test_conf_readme"
         }
     ]
 }

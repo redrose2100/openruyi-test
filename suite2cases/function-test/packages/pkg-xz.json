@@ -7,10 +7,82 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_lzcat"
+        },
+        {
+            "name": "test_bin_lzcmp"
+        },
+        {
+            "name": "test_bin_lzdiff"
+        },
+        {
+            "name": "test_bin_lzegrep"
+        },
+        {
+            "name": "test_bin_lzfgrep"
+        },
+        {
+            "name": "test_bin_lzgrep"
+        },
+        {
+            "name": "test_bin_lzless"
+        },
+        {
+            "name": "test_bin_lzma"
+        },
+        {
+            "name": "test_bin_lzmadec"
+        },
+        {
+            "name": "test_bin_lzmainfo"
+        },
+        {
+            "name": "test_bin_lzmore"
+        },
+        {
+            "name": "test_bin_unlzma"
+        },
+        {
+            "name": "test_bin_unxz"
+        },
+        {
+            "name": "test_bin_xz"
+        },
+        {
+            "name": "test_bin_xzcat"
+        },
+        {
+            "name": "test_bin_xzcmp"
+        },
+        {
+            "name": "test_bin_xzdec"
+        },
+        {
+            "name": "test_bin_xzdiff"
+        },
+        {
+            "name": "test_bin_xzegrep"
+        },
+        {
+            "name": "test_bin_xzfgrep"
+        },
+        {
+            "name": "test_bin_xzgrep"
+        },
+        {
+            "name": "test_bin_xzless"
+        },
+        {
+            "name": "test_bin_xzmore"
+        },
+        {
+            "name": "test_bin_xznew"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

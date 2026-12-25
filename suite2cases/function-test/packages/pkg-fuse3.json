@@ -7,10 +7,19 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_fusermount"
+        },
+        {
+            "name": "test_bin_fusermount3"
+        },
+        {
+            "name": "test_bin_mount_fuse3"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

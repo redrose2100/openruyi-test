@@ -7,10 +7,121 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_virtinterfaced"
+        },
+        {
+            "name": "test_bin_virtlockd"
+        },
+        {
+            "name": "test_bin_virtlogd"
+        },
+        {
+            "name": "test_bin_virtnetworkd"
+        },
+        {
+            "name": "test_bin_virtnodedevd"
+        },
+        {
+            "name": "test_bin_virtnwfilterd"
+        },
+        {
+            "name": "test_bin_virtproxyd"
+        },
+        {
+            "name": "test_bin_virtsecretd"
+        },
+        {
+            "name": "test_bin_libvirt_guests_sh"
+        },
+        {
+            "name": "test_bin_libvirt_ssh_proxy"
+        },
+        {
+            "name": "test_bin_libvirt_iohelper"
+        },
+        {
+            "name": "test_bin_libvirt_leaseshelper"
+        },
+        {
+            "name": "test_unit_libvirt_guests"
+        },
+        {
+            "name": "test_unit_libvirtd_tcp"
+        },
+        {
+            "name": "test_unit_libvirtd_tls"
+        },
+        {
+            "name": "test_unit_virt_secret_init_encryption"
+        },
+        {
+            "name": "test_unit_virtinterfaced_admin"
+        },
+        {
+            "name": "test_unit_virtinterfaced_ro"
+        },
+        {
+            "name": "test_unit_virtinterfaced"
+        },
+        {
+            "name": "test_unit_virtinterfaced_2"
+        },
+        {
+            "name": "test_unit_virtlockd_admin"
+        },
+        {
+            "name": "test_unit_virtlockd"
+        },
+        {
+            "name": "test_unit_virtlockd_2"
+        },
+        {
+            "name": "test_unit_virtlogd_admin"
+        },
+        {
+            "name": "test_unit_virtlogd"
+        },
+        {
+            "name": "test_unit_virtlogd_2"
+        },
+        {
+            "name": "test_unit_virtnetworkd_admin"
+        },
+        {
+            "name": "test_unit_virtnetworkd_ro"
+        },
+        {
+            "name": "test_unit_virtnetworkd"
+        },
+        {
+            "name": "test_unit_virtnetworkd_2"
+        },
+        {
+            "name": "test_unit_virtnodedevd_admin"
+        },
+        {
+            "name": "test_unit_virtnodedevd_ro"
+        },
+        {
+            "name": "test_unit_virtnodedevd"
+        },
+        {
+            "name": "test_unit_virtnodedevd_2"
+        },
+        {
+            "name": "test_unit_virtnwfilterd_admin"
+        },
+        {
+            "name": "test_unit_virtnwfilterd_ro"
+        },
+        {
+            "name": "test_unit_virtnwfilterd"
+        },
+        {
+            "name": "test_unit_virtnwfilterd_2"
         }
     ]
 }

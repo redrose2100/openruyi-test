@@ -7,10 +7,25 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_fuser"
+        },
+        {
+            "name": "test_bin_killall"
+        },
+        {
+            "name": "test_bin_prtstat"
+        },
+        {
+            "name": "test_bin_pslog"
+        },
+        {
+            "name": "test_bin_pstree"
+        },
+        {
+            "name": "test_bin_pstree_x11"
         }
     ]
 }

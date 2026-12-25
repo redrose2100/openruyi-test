@@ -7,10 +7,58 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_elf2dmp"
+        },
+        {
+            "name": "test_bin_qemu_edid"
+        },
+        {
+            "name": "test_bin_qemu_ga"
+        },
+        {
+            "name": "test_bin_qemu_img"
+        },
+        {
+            "name": "test_bin_qemu_io"
+        },
+        {
+            "name": "test_bin_qemu_keymap"
+        },
+        {
+            "name": "test_bin_qemu_nbd"
+        },
+        {
+            "name": "test_bin_qemu_pr_helper"
+        },
+        {
+            "name": "test_bin_qemu_storage_daemon"
+        },
+        {
+            "name": "test_bin_qemu_bridge_helper"
+        },
+        {
+            "name": "test_bin_vhost_user_gpu"
+        },
+        {
+            "name": "test_unit_qemu_guest_agent"
+        },
+        {
+            "name": "test_unit_qemu_pr_helper"
+        },
+        {
+            "name": "test_unit_qemu_pr_helper_2"
+        },
+        {
+            "name": "test_conf_kvm_conf"
+        },
+        {
+            "name": "test_conf_vhost_conf"
+        },
+        {
+            "name": "test_conf_fsfreeze_hook"
         }
     ]
 }

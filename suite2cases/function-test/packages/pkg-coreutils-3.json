@@ -1,0 +1,82 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/coreutils",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_bin_stty"
+        },
+        {
+            "name": "test_bin_sum"
+        },
+        {
+            "name": "test_bin_sync"
+        },
+        {
+            "name": "test_bin_tac"
+        },
+        {
+            "name": "test_bin_tail"
+        },
+        {
+            "name": "test_bin_tee"
+        },
+        {
+            "name": "test_bin_test"
+        },
+        {
+            "name": "test_bin_timeout"
+        },
+        {
+            "name": "test_bin_touch"
+        },
+        {
+            "name": "test_bin_tr"
+        },
+        {
+            "name": "test_bin_true"
+        },
+        {
+            "name": "test_bin_truncate"
+        },
+        {
+            "name": "test_bin_tsort"
+        },
+        {
+            "name": "test_bin_tty"
+        },
+        {
+            "name": "test_bin_uname"
+        },
+        {
+            "name": "test_bin_unexpand"
+        },
+        {
+            "name": "test_bin_uniq"
+        },
+        {
+            "name": "test_bin_unlink"
+        },
+        {
+            "name": "test_bin_users"
+        },
+        {
+            "name": "test_bin_vdir"
+        },
+        {
+            "name": "test_bin_wc"
+        },
+        {
+            "name": "test_bin_who"
+        },
+        {
+            "name": "test_bin_whoami"
+        },
+        {
+            "name": "test_bin_yes"
+        },
+        {
+            "name": "test_bin_libstdbuf_so"
+        }
+    ]
+}

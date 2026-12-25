@@ -7,10 +7,49 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_pkcon"
+        },
+        {
+            "name": "test_bin_pkgcli"
+        },
+        {
+            "name": "test_bin_pkmon"
+        },
+        {
+            "name": "test_bin_gst_install_plugins_helper"
+        },
+        {
+            "name": "test_bin_packagekit_direct"
+        },
+        {
+            "name": "test_bin_packagekitd"
+        },
+        {
+            "name": "test_bin_pk_offline_update"
+        },
+        {
+            "name": "test_unit_packagekit_offline_update"
+        },
+        {
+            "name": "test_unit_packagekit"
+        },
+        {
+            "name": "test_unit_packagekit_offline_update_2"
+        },
+        {
+            "name": "test_conf_packagekit_conf"
+        },
+        {
+            "name": "test_conf_vendor_conf"
+        },
+        {
+            "name": "test_conf_packagekit_background_cron"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

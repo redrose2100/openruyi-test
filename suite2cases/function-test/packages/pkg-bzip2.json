@@ -7,10 +7,43 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_bunzip2"
+        },
+        {
+            "name": "test_bin_bzcat"
+        },
+        {
+            "name": "test_bin_bzcmp"
+        },
+        {
+            "name": "test_bin_bzdiff"
+        },
+        {
+            "name": "test_bin_bzegrep"
+        },
+        {
+            "name": "test_bin_bzfgrep"
+        },
+        {
+            "name": "test_bin_bzgrep"
+        },
+        {
+            "name": "test_bin_bzip2"
+        },
+        {
+            "name": "test_bin_bzip2recover"
+        },
+        {
+            "name": "test_bin_bzless"
+        },
+        {
+            "name": "test_bin_bzmore"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

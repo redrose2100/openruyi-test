@@ -7,10 +7,19 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_containerd_shim_kata_v2"
+        },
+        {
+            "name": "test_bin_kata_collect_data_sh"
+        },
+        {
+            "name": "test_bin_kata_monitor"
+        },
+        {
+            "name": "test_bin_kata_runtime"
         }
     ]
 }

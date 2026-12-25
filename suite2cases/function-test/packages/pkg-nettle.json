@@ -7,10 +7,25 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_nettle_hash"
+        },
+        {
+            "name": "test_bin_nettle_lfib_stream"
+        },
+        {
+            "name": "test_bin_nettle_pbkdf2"
+        },
+        {
+            "name": "test_bin_pkcs1_conv"
+        },
+        {
+            "name": "test_bin_sexp_conv"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

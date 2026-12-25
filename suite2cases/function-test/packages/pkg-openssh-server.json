@@ -7,10 +7,43 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_sshd"
+        },
+        {
+            "name": "test_bin_sftp_server"
+        },
+        {
+            "name": "test_bin_sshd_auth"
+        },
+        {
+            "name": "test_bin_sshd_keygen"
+        },
+        {
+            "name": "test_bin_sshd_session"
+        },
+        {
+            "name": "test_unit_sshd_keygen"
+        },
+        {
+            "name": "test_unit_sshd"
+        },
+        {
+            "name": "test_unit_sshd_2"
+        },
+        {
+            "name": "test_unit_sshd_3"
+        },
+        {
+            "name": "test_conf_sshd"
+        },
+        {
+            "name": "test_conf_sshd_config"
+        },
+        {
+            "name": "test_conf_50_openruyi_conf"
         }
     ]
 }

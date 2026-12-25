@@ -7,10 +7,40 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_autotailor"
+        },
+        {
+            "name": "test_bin_oscap"
+        },
+        {
+            "name": "test_bin_oscap_chroot"
+        },
+        {
+            "name": "test_bin_oscap_docker"
+        },
+        {
+            "name": "test_bin_oscap_im"
+        },
+        {
+            "name": "test_bin_oscap_podman"
+        },
+        {
+            "name": "test_bin_oscap_run_sce_script"
+        },
+        {
+            "name": "test_bin_oscap_ssh"
+        },
+        {
+            "name": "test_bin_oscap_vm"
+        },
+        {
+            "name": "test_bin_scap_as_rpm"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

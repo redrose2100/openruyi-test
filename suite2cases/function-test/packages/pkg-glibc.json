@@ -7,10 +7,61 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_gencat"
+        },
+        {
+            "name": "test_bin_getconf"
+        },
+        {
+            "name": "test_bin_getent"
+        },
+        {
+            "name": "test_bin_iconv"
+        },
+        {
+            "name": "test_bin_iconvconfig"
+        },
+        {
+            "name": "test_bin_ld_so"
+        },
+        {
+            "name": "test_bin_ldconfig"
+        },
+        {
+            "name": "test_bin_ldd"
+        },
+        {
+            "name": "test_bin_locale"
+        },
+        {
+            "name": "test_bin_localedef"
+        },
+        {
+            "name": "test_bin_posix_v6_lp64_off64"
+        },
+        {
+            "name": "test_bin_posix_v7_lp64_off64"
+        },
+        {
+            "name": "test_bin_xbs5_lp64_off64"
+        },
+        {
+            "name": "test_bin_getconf_2"
+        },
+        {
+            "name": "test_conf_gai_conf"
+        },
+        {
+            "name": "test_conf_ld_so_cache"
+        },
+        {
+            "name": "test_conf_ld_so_conf"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

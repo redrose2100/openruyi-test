@@ -7,10 +7,40 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_captoinfo"
+        },
+        {
+            "name": "test_bin_clear"
+        },
+        {
+            "name": "test_bin_infocmp"
+        },
+        {
+            "name": "test_bin_infotocap"
+        },
+        {
+            "name": "test_bin_reset"
+        },
+        {
+            "name": "test_bin_tabs"
+        },
+        {
+            "name": "test_bin_tic"
+        },
+        {
+            "name": "test_bin_toe"
+        },
+        {
+            "name": "test_bin_tput"
+        },
+        {
+            "name": "test_bin_tset"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

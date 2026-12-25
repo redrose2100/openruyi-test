@@ -7,10 +7,46 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_virsh"
+        },
+        {
+            "name": "test_bin_virt_admin"
+        },
+        {
+            "name": "test_bin_virt_host_validate"
+        },
+        {
+            "name": "test_bin_virt_login_shell"
+        },
+        {
+            "name": "test_bin_virt_pki_query_dn"
+        },
+        {
+            "name": "test_bin_virt_pki_validate"
+        },
+        {
+            "name": "test_bin_virt_ssh_helper"
+        },
+        {
+            "name": "test_bin_virt_xml_validate"
+        },
+        {
+            "name": "test_bin_virt_login_shell_helper"
+        },
+        {
+            "name": "test_conf_libvirt_conf"
+        },
+        {
+            "name": "test_conf_virt_login_shell_conf"
+        },
+        {
+            "name": "test_conf_30_libvirt_ssh_proxy_conf"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

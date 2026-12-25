@@ -7,10 +7,55 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_networkmanager"
+        },
+        {
+            "name": "test_bin_nm_online"
+        },
+        {
+            "name": "test_bin_nmcli"
+        },
+        {
+            "name": "test_bin_nm_daemon_helper"
+        },
+        {
+            "name": "test_bin_nm_dhcp_helper"
+        },
+        {
+            "name": "test_bin_nm_dispatcher"
+        },
+        {
+            "name": "test_bin_nm_initrd_generator"
+        },
+        {
+            "name": "test_bin_nm_libnm_helper"
+        },
+        {
+            "name": "test_bin_nm_priv_helper"
+        },
+        {
+            "name": "test_unit_networkmanager_config_initrd"
+        },
+        {
+            "name": "test_unit_networkmanager_dispatcher"
+        },
+        {
+            "name": "test_unit_networkmanager_initrd"
+        },
+        {
+            "name": "test_unit_networkmanager_wait_online_initrd"
+        },
+        {
+            "name": "test_unit_networkmanager_wait_online"
+        },
+        {
+            "name": "test_unit_networkmanager"
+        },
+        {
+            "name": "test_unit_nm_priv_helper"
         }
     ]
 }

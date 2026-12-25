@@ -7,10 +7,22 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_lvm_cache_stats"
+        },
+        {
+            "name": "test_bin_vfat_resize"
+        },
+        {
+            "name": "test_conf_00_default_cfg"
+        },
+        {
+            "name": "test_conf_10_lvm_dbus_cfg"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

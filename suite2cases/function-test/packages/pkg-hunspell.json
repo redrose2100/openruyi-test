@@ -7,10 +7,46 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_affixcompress"
+        },
+        {
+            "name": "test_bin_analyze"
+        },
+        {
+            "name": "test_bin_chmorph"
+        },
+        {
+            "name": "test_bin_hunspell"
+        },
+        {
+            "name": "test_bin_hunzip"
+        },
+        {
+            "name": "test_bin_hzip"
+        },
+        {
+            "name": "test_bin_ispellaff2myspell"
+        },
+        {
+            "name": "test_bin_makealias"
+        },
+        {
+            "name": "test_bin_munch"
+        },
+        {
+            "name": "test_bin_unmunch"
+        },
+        {
+            "name": "test_bin_wordforms"
+        },
+        {
+            "name": "test_bin_wordlist2hunspell"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

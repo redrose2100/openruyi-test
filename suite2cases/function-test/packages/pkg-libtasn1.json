@@ -7,10 +7,19 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_asn1coding"
+        },
+        {
+            "name": "test_bin_asn1decoding"
+        },
+        {
+            "name": "test_bin_asn1parser"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

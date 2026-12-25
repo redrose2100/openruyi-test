@@ -1,0 +1,10 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/sssd",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_mod_import"
+        }
+    ]
+}

@@ -7,10 +7,25 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_at_spi_bus_launcher"
+        },
+        {
+            "name": "test_bin_at_spi2_registryd"
+        },
+        {
+            "name": "test_conf_00_at_spi"
+        },
+        {
+            "name": "test_conf_at_spi_dbus_bus_desktop"
+        },
+        {
+            "name": "test_lib_soname"
+        },
+        {
+            "name": "test_mod_import"
         }
     ]
 }

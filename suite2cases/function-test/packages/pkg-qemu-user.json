@@ -7,10 +7,106 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_qemu_aarch64"
+        },
+        {
+            "name": "test_bin_qemu_aarch64_be"
+        },
+        {
+            "name": "test_bin_qemu_alpha"
+        },
+        {
+            "name": "test_bin_qemu_arm"
+        },
+        {
+            "name": "test_bin_qemu_armeb"
+        },
+        {
+            "name": "test_bin_qemu_hexagon"
+        },
+        {
+            "name": "test_bin_qemu_hppa"
+        },
+        {
+            "name": "test_bin_qemu_i386"
+        },
+        {
+            "name": "test_bin_qemu_loongarch64"
+        },
+        {
+            "name": "test_bin_qemu_m68k"
+        },
+        {
+            "name": "test_bin_qemu_microblaze"
+        },
+        {
+            "name": "test_bin_qemu_microblazeel"
+        },
+        {
+            "name": "test_bin_qemu_mips"
+        },
+        {
+            "name": "test_bin_qemu_mips64"
+        },
+        {
+            "name": "test_bin_qemu_mips64el"
+        },
+        {
+            "name": "test_bin_qemu_mipsel"
+        },
+        {
+            "name": "test_bin_qemu_mipsn32"
+        },
+        {
+            "name": "test_bin_qemu_mipsn32el"
+        },
+        {
+            "name": "test_bin_qemu_or1k"
+        },
+        {
+            "name": "test_bin_qemu_ppc"
+        },
+        {
+            "name": "test_bin_qemu_ppc64"
+        },
+        {
+            "name": "test_bin_qemu_ppc64le"
+        },
+        {
+            "name": "test_bin_qemu_riscv32"
+        },
+        {
+            "name": "test_bin_qemu_riscv64"
+        },
+        {
+            "name": "test_bin_qemu_s390x"
+        },
+        {
+            "name": "test_bin_qemu_sh4"
+        },
+        {
+            "name": "test_bin_qemu_sh4eb"
+        },
+        {
+            "name": "test_bin_qemu_sparc"
+        },
+        {
+            "name": "test_bin_qemu_sparc32plus"
+        },
+        {
+            "name": "test_bin_qemu_sparc64"
+        },
+        {
+            "name": "test_bin_qemu_x86_64"
+        },
+        {
+            "name": "test_bin_qemu_xtensa"
+        },
+        {
+            "name": "test_bin_qemu_xtensaeb"
         }
     ]
 }

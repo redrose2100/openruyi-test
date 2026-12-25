@@ -7,10 +7,16 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_anacron"
+        },
+        {
+            "name": "test_conf_anacrontab"
+        },
+        {
+            "name": "test_conf_0anacron"
         }
     ]
 }

@@ -7,10 +7,28 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_nvme"
+        },
+        {
+            "name": "test_unit_nvmefc_boot_connections"
+        },
+        {
+            "name": "test_unit_nvmf_autoconnect"
+        },
+        {
+            "name": "test_unit_nvmf_connect_nbft"
+        },
+        {
+            "name": "test_unit_nvmf_connect"
+        },
+        {
+            "name": "test_conf_nvme_fabrics_conf_sample"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

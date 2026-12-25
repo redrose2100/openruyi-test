@@ -7,10 +7,34 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_flite"
+        },
+        {
+            "name": "test_bin_flite_cmu_time_awb"
+        },
+        {
+            "name": "test_bin_flite_cmu_us_awb"
+        },
+        {
+            "name": "test_bin_flite_cmu_us_kal"
+        },
+        {
+            "name": "test_bin_flite_cmu_us_kal16"
+        },
+        {
+            "name": "test_bin_flite_cmu_us_rms"
+        },
+        {
+            "name": "test_bin_flite_cmu_us_slt"
+        },
+        {
+            "name": "test_bin_flite_time"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

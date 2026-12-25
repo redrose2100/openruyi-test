@@ -7,10 +7,61 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_charon_cmd"
+        },
+        {
+            "name": "test_bin_charon_systemd"
+        },
+        {
+            "name": "test_bin_strongswan"
+        },
+        {
+            "name": "test_bin_swanctl"
+        },
+        {
+            "name": "test_bin_imv_policy"
+        },
+        {
+            "name": "test_bin_updown"
+        },
+        {
+            "name": "test_bin_charon"
+        },
+        {
+            "name": "test_bin_imv_policy_manager"
+        },
+        {
+            "name": "test_bin_pki"
+        },
+        {
+            "name": "test_bin_starter"
+        },
+        {
+            "name": "test_bin_stroke"
+        },
+        {
+            "name": "test_bin_tpm_extendpcr"
+        },
+        {
+            "name": "test_bin_xfrmi"
+        },
+        {
+            "name": "test_unit_strongswan_starter"
+        },
+        {
+            "name": "test_unit_strongswan"
+        },
+        {
+            "name": "test_conf_ipsec_conf"
+        },
+        {
+            "name": "test_conf_ipsec_secrets"
+        },
+        {
+            "name": "test_conf_strongswan_conf"
         }
     ]
 }

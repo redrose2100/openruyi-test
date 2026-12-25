@@ -7,10 +7,46 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_podman"
+        },
+        {
+            "name": "test_bin_podman_remote"
+        },
+        {
+            "name": "test_bin_podmansh"
+        },
+        {
+            "name": "test_bin_catatonit"
+        },
+        {
+            "name": "test_bin_quadlet"
+        },
+        {
+            "name": "test_bin_rootlessport"
+        },
+        {
+            "name": "test_unit_podman_auto_update"
+        },
+        {
+            "name": "test_unit_podman_auto_update_2"
+        },
+        {
+            "name": "test_unit_podman_clean_transient"
+        },
+        {
+            "name": "test_unit_podman_kube"
+        },
+        {
+            "name": "test_unit_podman_restart"
+        },
+        {
+            "name": "test_unit_podman"
+        },
+        {
+            "name": "test_unit_podman_2"
         }
     ]
 }

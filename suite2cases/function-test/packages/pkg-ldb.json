@@ -7,10 +7,28 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_ldbadd"
+        },
+        {
+            "name": "test_bin_ldbdel"
+        },
+        {
+            "name": "test_bin_ldbedit"
+        },
+        {
+            "name": "test_bin_ldbmodify"
+        },
+        {
+            "name": "test_bin_ldbrename"
+        },
+        {
+            "name": "test_bin_ldbsearch"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

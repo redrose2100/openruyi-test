@@ -7,10 +7,40 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_virt_qemu_qmp_proxy"
+        },
+        {
+            "name": "test_bin_virt_qemu_run"
+        },
+        {
+            "name": "test_bin_virt_qemu_sev_validate"
+        },
+        {
+            "name": "test_bin_virtqemud"
+        },
+        {
+            "name": "test_unit_virtqemud_admin"
+        },
+        {
+            "name": "test_unit_virtqemud_ro"
+        },
+        {
+            "name": "test_unit_virtqemud"
+        },
+        {
+            "name": "test_unit_virtqemud_2"
+        },
+        {
+            "name": "test_conf_qemu_lockd_conf"
+        },
+        {
+            "name": "test_conf_qemu_conf"
+        },
+        {
+            "name": "test_conf_virtqemud_conf"
         }
     ]
 }

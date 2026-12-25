@@ -7,10 +7,121 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_ceph_client_debug"
+        },
+        {
+            "name": "test_bin_ceph_coverage"
+        },
+        {
+            "name": "test_bin_ceph_debugpack"
+        },
+        {
+            "name": "test_bin_ceph_dedup_daemon"
+        },
+        {
+            "name": "test_bin_ceph_dedup_tool"
+        },
+        {
+            "name": "test_bin_ceph_bench_log"
+        },
+        {
+            "name": "test_bin_ceph_ec_consistency_checker"
+        },
+        {
+            "name": "test_bin_ceph_erasure_code_benchmark"
+        },
+        {
+            "name": "test_bin_ceph_multi_stress_watch"
+        },
+        {
+            "name": "test_bin_ceph_objectstore_bench"
+        },
+        {
+            "name": "test_bin_ceph_omapbench"
+        },
+        {
+            "name": "test_bin_ceph_perf_local"
+        },
+        {
+            "name": "test_bin_ceph_perf_msgr_client"
+        },
+        {
+            "name": "test_bin_ceph_perf_msgr_server"
+        },
+        {
+            "name": "test_bin_ceph_perf_objectstore"
+        },
+        {
+            "name": "test_bin_ceph_psim"
+        },
+        {
+            "name": "test_bin_ceph_rgw_jsonparser"
+        },
+        {
+            "name": "test_bin_ceph_rgw_multiparser"
+        },
+        {
+            "name": "test_bin_ceph_scratchtool"
+        },
+        {
+            "name": "test_bin_ceph_scratchtoolpp"
+        },
+        {
+            "name": "test_bin_ceph_test_admin_socket_output"
+        },
+        {
+            "name": "test_bin_ceph_test_alloc_replay"
+        },
+        {
+            "name": "test_bin_ceph_test_async_driver"
+        },
+        {
+            "name": "test_bin_ceph_test_async_networkstack"
+        },
+        {
+            "name": "test_bin_ceph_test_bilog"
+        },
+        {
+            "name": "test_bin_ceph_test_bluefs"
+        },
+        {
+            "name": "test_bin_ceph_test_bluestore_vselector"
+        },
+        {
+            "name": "test_bin_ceph_test_c2c"
+        },
+        {
+            "name": "test_bin_ceph_test_client"
+        },
+        {
+            "name": "test_bin_ceph_test_client_async_full"
+        },
+        {
+            "name": "test_bin_ceph_test_client_fscrypt"
+        },
+        {
+            "name": "test_bin_ceph_test_cls_2pc_queue"
+        },
+        {
+            "name": "test_bin_ceph_test_cls_cas"
+        },
+        {
+            "name": "test_bin_ceph_test_cls_cmpomap"
+        },
+        {
+            "name": "test_bin_ceph_test_cls_hello"
+        },
+        {
+            "name": "test_bin_ceph_test_cls_journal"
+        },
+        {
+            "name": "test_bin_ceph_test_cls_lock"
+        },
+        {
+            "name": "test_bin_ceph_test_cls_log"
         }
     ]
 }

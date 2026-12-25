@@ -7,10 +7,16 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_dmeventd"
+        },
+        {
+            "name": "test_unit_dm_event"
+        },
+        {
+            "name": "test_unit_dm_event_2"
         }
     ]
 }

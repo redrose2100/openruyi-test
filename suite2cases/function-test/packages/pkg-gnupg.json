@@ -7,10 +7,85 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_addgnupghome"
+        },
+        {
+            "name": "test_bin_applygnupgdefaults"
+        },
+        {
+            "name": "test_bin_g13"
+        },
+        {
+            "name": "test_bin_g13_syshelp"
+        },
+        {
+            "name": "test_bin_gpg"
+        },
+        {
+            "name": "test_bin_gpg_agent"
+        },
+        {
+            "name": "test_bin_gpg_authcode_sign_sh"
+        },
+        {
+            "name": "test_bin_gpg_connect_agent"
+        },
+        {
+            "name": "test_bin_gpg_mail_tube"
+        },
+        {
+            "name": "test_bin_gpg_wks_client"
+        },
+        {
+            "name": "test_bin_gpg_wks_server"
+        },
+        {
+            "name": "test_bin_gpgconf"
+        },
+        {
+            "name": "test_bin_gpgparsemail"
+        },
+        {
+            "name": "test_bin_gpgscm"
+        },
+        {
+            "name": "test_bin_gpgsm"
+        },
+        {
+            "name": "test_bin_gpgsplit"
+        },
+        {
+            "name": "test_bin_gpgtar"
+        },
+        {
+            "name": "test_bin_gpgv"
+        },
+        {
+            "name": "test_bin_kbxutil"
+        },
+        {
+            "name": "test_bin_watchgnupg"
+        },
+        {
+            "name": "test_bin_gpg_check_pattern"
+        },
+        {
+            "name": "test_bin_gpg_pair_tool"
+        },
+        {
+            "name": "test_bin_gpg_preset_passphrase"
+        },
+        {
+            "name": "test_bin_gpg_protect_tool"
+        },
+        {
+            "name": "test_bin_gpg_wks_client_2"
+        },
+        {
+            "name": "test_bin_keyboxd"
         }
     ]
 }

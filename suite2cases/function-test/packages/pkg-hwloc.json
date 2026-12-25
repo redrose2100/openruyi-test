@@ -7,10 +7,49 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_hwloc_annotate"
+        },
+        {
+            "name": "test_bin_hwloc_bind"
+        },
+        {
+            "name": "test_bin_hwloc_calc"
+        },
+        {
+            "name": "test_bin_hwloc_compress_dir"
+        },
+        {
+            "name": "test_bin_hwloc_diff"
+        },
+        {
+            "name": "test_bin_hwloc_distrib"
+        },
+        {
+            "name": "test_bin_hwloc_gather_topology"
+        },
+        {
+            "name": "test_bin_hwloc_info"
+        },
+        {
+            "name": "test_bin_hwloc_ls"
+        },
+        {
+            "name": "test_bin_hwloc_patch"
+        },
+        {
+            "name": "test_bin_hwloc_ps"
+        },
+        {
+            "name": "test_bin_lstopo"
+        },
+        {
+            "name": "test_bin_lstopo_no_graphics"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

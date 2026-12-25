@@ -7,10 +7,22 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_gtk_launch"
+        },
+        {
+            "name": "test_bin_gtk_query_immodules_3_0"
+        },
+        {
+            "name": "test_bin_gtk_update_icon_cache"
+        },
+        {
+            "name": "test_conf_im_multipress_conf"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

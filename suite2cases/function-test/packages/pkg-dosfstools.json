@@ -7,10 +7,37 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_dosfsck"
+        },
+        {
+            "name": "test_bin_dosfslabel"
+        },
+        {
+            "name": "test_bin_fatlabel"
+        },
+        {
+            "name": "test_bin_fsck_fat"
+        },
+        {
+            "name": "test_bin_fsck_msdos"
+        },
+        {
+            "name": "test_bin_fsck_vfat"
+        },
+        {
+            "name": "test_bin_mkdosfs"
+        },
+        {
+            "name": "test_bin_mkfs_fat"
+        },
+        {
+            "name": "test_bin_mkfs_msdos"
+        },
+        {
+            "name": "test_bin_mkfs_vfat"
         }
     ]
 }

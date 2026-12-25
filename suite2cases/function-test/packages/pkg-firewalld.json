@@ -7,10 +7,28 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_firewall_cmd"
+        },
+        {
+            "name": "test_bin_firewall_offline_cmd"
+        },
+        {
+            "name": "test_bin_firewalld"
+        },
+        {
+            "name": "test_unit_firewalld"
+        },
+        {
+            "name": "test_conf_firewalld_conf"
+        },
+        {
+            "name": "test_conf_firewalld"
+        },
+        {
+            "name": "test_conf_firewalld_sysctls_conf"
         }
     ]
 }

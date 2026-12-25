@@ -1,0 +1,127 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/coreutils",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_bin_ln"
+        },
+        {
+            "name": "test_bin_logname"
+        },
+        {
+            "name": "test_bin_ls"
+        },
+        {
+            "name": "test_bin_md5sum"
+        },
+        {
+            "name": "test_bin_mkdir"
+        },
+        {
+            "name": "test_bin_mkfifo"
+        },
+        {
+            "name": "test_bin_mknod"
+        },
+        {
+            "name": "test_bin_mktemp"
+        },
+        {
+            "name": "test_bin_mv"
+        },
+        {
+            "name": "test_bin_nice"
+        },
+        {
+            "name": "test_bin_nl"
+        },
+        {
+            "name": "test_bin_nohup"
+        },
+        {
+            "name": "test_bin_nproc"
+        },
+        {
+            "name": "test_bin_numfmt"
+        },
+        {
+            "name": "test_bin_od"
+        },
+        {
+            "name": "test_bin_paste"
+        },
+        {
+            "name": "test_bin_pathchk"
+        },
+        {
+            "name": "test_bin_pinky"
+        },
+        {
+            "name": "test_bin_pr"
+        },
+        {
+            "name": "test_bin_printenv"
+        },
+        {
+            "name": "test_bin_printf"
+        },
+        {
+            "name": "test_bin_ptx"
+        },
+        {
+            "name": "test_bin_pwd"
+        },
+        {
+            "name": "test_bin_readlink"
+        },
+        {
+            "name": "test_bin_realpath"
+        },
+        {
+            "name": "test_bin_rm"
+        },
+        {
+            "name": "test_bin_rmdir"
+        },
+        {
+            "name": "test_bin_seq"
+        },
+        {
+            "name": "test_bin_sha1sum"
+        },
+        {
+            "name": "test_bin_sha224sum"
+        },
+        {
+            "name": "test_bin_sha256sum"
+        },
+        {
+            "name": "test_bin_sha384sum"
+        },
+        {
+            "name": "test_bin_sha512sum"
+        },
+        {
+            "name": "test_bin_shred"
+        },
+        {
+            "name": "test_bin_shuf"
+        },
+        {
+            "name": "test_bin_sleep"
+        },
+        {
+            "name": "test_bin_sort"
+        },
+        {
+            "name": "test_bin_split"
+        },
+        {
+            "name": "test_bin_stat"
+        },
+        {
+            "name": "test_bin_stdbuf"
+        }
+    ]
+}

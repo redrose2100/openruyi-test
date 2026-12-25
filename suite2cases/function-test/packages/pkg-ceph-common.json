@@ -7,10 +7,115 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_ceph"
+        },
+        {
+            "name": "test_bin_ceph_authtool"
+        },
+        {
+            "name": "test_bin_ceph_conf"
+        },
+        {
+            "name": "test_bin_ceph_dencoder"
+        },
+        {
+            "name": "test_bin_ceph_post_file"
+        },
+        {
+            "name": "test_bin_ceph_rbdnamer"
+        },
+        {
+            "name": "test_bin_ceph_syn"
+        },
+        {
+            "name": "test_bin_cephfs_data_scan"
+        },
+        {
+            "name": "test_bin_cephfs_journal_tool"
+        },
+        {
+            "name": "test_bin_cephfs_table_tool"
+        },
+        {
+            "name": "test_bin_cephfs_tool"
+        },
+        {
+            "name": "test_bin_cephfs_top"
+        },
+        {
+            "name": "test_bin_crushdiff"
+        },
+        {
+            "name": "test_bin_libcephfsd"
+        },
+        {
+            "name": "test_bin_mount_ceph"
+        },
+        {
+            "name": "test_bin_rados"
+        },
+        {
+            "name": "test_bin_radosgw_admin"
+        },
+        {
+            "name": "test_bin_rbd"
+        },
+        {
+            "name": "test_bin_rbd_fuse"
+        },
+        {
+            "name": "test_bin_rbd_nbd"
+        },
+        {
+            "name": "test_bin_rbd_replay"
+        },
+        {
+            "name": "test_bin_rbd_replay_many"
+        },
+        {
+            "name": "test_bin_rbd_replay_prep"
+        },
+        {
+            "name": "test_bin_rbdmap"
+        },
+        {
+            "name": "test_bin_rgw_export_bucket_usage"
+        },
+        {
+            "name": "test_bin_rgw_format_bucket_usage"
+        },
+        {
+            "name": "test_bin_rgw_gap_list"
+        },
+        {
+            "name": "test_bin_rgw_gap_list_comparator"
+        },
+        {
+            "name": "test_bin_rgw_orphan_list"
+        },
+        {
+            "name": "test_bin_rgw_restore_bucket_index"
+        },
+        {
+            "name": "test_bin_rbd_nbd_quiesce"
+        },
+        {
+            "name": "test_unit_rbdmap"
+        },
+        {
+            "name": "test_conf_ceph"
+        },
+        {
+            "name": "test_conf_rados"
+        },
+        {
+            "name": "test_conf_radosgw_admin"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

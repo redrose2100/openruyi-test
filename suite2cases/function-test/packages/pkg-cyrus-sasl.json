@@ -7,10 +7,25 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_pluginviewer"
+        },
+        {
+            "name": "test_bin_saslauthd"
+        },
+        {
+            "name": "test_bin_sasldblistusers2"
+        },
+        {
+            "name": "test_bin_saslpasswd2"
+        },
+        {
+            "name": "test_bin_testsaslauthd"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

@@ -1,0 +1,28 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/sg3_utils",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_bin_sg_xcopy"
+        },
+        {
+            "name": "test_bin_sg_z_act_query"
+        },
+        {
+            "name": "test_bin_sg_zone"
+        },
+        {
+            "name": "test_bin_sginfo"
+        },
+        {
+            "name": "test_bin_sgm_dd"
+        },
+        {
+            "name": "test_bin_sgp_dd"
+        },
+        {
+            "name": "test_lib_soname"
+        }
+    ]
+}

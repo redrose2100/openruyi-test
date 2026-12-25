@@ -7,10 +7,40 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_valkey_benchmark"
+        },
+        {
+            "name": "test_bin_valkey_check_aof"
+        },
+        {
+            "name": "test_bin_valkey_check_rdb"
+        },
+        {
+            "name": "test_bin_valkey_cli"
+        },
+        {
+            "name": "test_bin_valkey_sentinel"
+        },
+        {
+            "name": "test_bin_valkey_server"
+        },
+        {
+            "name": "test_unit_valkey_sentinel"
+        },
+        {
+            "name": "test_unit_valkey"
+        },
+        {
+            "name": "test_conf_valkey"
+        },
+        {
+            "name": "test_conf_sentinel_conf"
+        },
+        {
+            "name": "test_conf_valkey_conf"
         }
     ]
 }

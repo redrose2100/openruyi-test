@@ -1,0 +1,128 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/texlive",
+    "machine type": "kvm",
+    "machine num": 1,
+    "heavy": 1,
+    "cases": [
+        {
+            "name": "test_bin_pooltype"
+        },
+        {
+            "name": "test_bin_ppltotf"
+        },
+        {
+            "name": "test_bin_prepmx"
+        },
+        {
+            "name": "test_bin_ps2pk"
+        },
+        {
+            "name": "test_bin_ptekf"
+        },
+        {
+            "name": "test_bin_ptex"
+        },
+        {
+            "name": "test_bin_ptftopl"
+        },
+        {
+            "name": "test_bin_r_mpost"
+        },
+        {
+            "name": "test_bin_r_pmpost"
+        },
+        {
+            "name": "test_bin_r_upmpost"
+        },
+        {
+            "name": "test_bin_scor2prt"
+        },
+        {
+            "name": "test_bin_sjisconv"
+        },
+        {
+            "name": "test_bin_sjislatex"
+        },
+        {
+            "name": "test_bin_sjispdflatex"
+        },
+        {
+            "name": "test_bin_synctex"
+        },
+        {
+            "name": "test_bin_t1dotlessj"
+        },
+        {
+            "name": "test_bin_t1lint"
+        },
+        {
+            "name": "test_bin_t1rawafm"
+        },
+        {
+            "name": "test_bin_t1reencode"
+        },
+        {
+            "name": "test_bin_t1testpage"
+        },
+        {
+            "name": "test_bin_t4ht"
+        },
+        {
+            "name": "test_bin_tangle"
+        },
+        {
+            "name": "test_bin_teckit_compile"
+        },
+        {
+            "name": "test_bin_tex"
+        },
+        {
+            "name": "test_bin_tex2aspc"
+        },
+        {
+            "name": "test_bin_tex4ht"
+        },
+        {
+            "name": "test_bin_texlua"
+        },
+        {
+            "name": "test_bin_texluac"
+        },
+        {
+            "name": "test_bin_texluajit"
+        },
+        {
+            "name": "test_bin_texluajitc"
+        },
+        {
+            "name": "test_bin_texprof"
+        },
+        {
+            "name": "test_bin_texprofile"
+        },
+        {
+            "name": "test_bin_texsis"
+        },
+        {
+            "name": "test_bin_tftopl"
+        },
+        {
+            "name": "test_bin_tie"
+        },
+        {
+            "name": "test_bin_tpic2pdftex"
+        },
+        {
+            "name": "test_bin_ttf2afm"
+        },
+        {
+            "name": "test_bin_ttf2pk"
+        },
+        {
+            "name": "test_bin_ttf2tfm"
+        },
+        {
+            "name": "test_bin_ttfdump"
+        }
+    ]
+}

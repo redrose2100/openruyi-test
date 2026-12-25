@@ -7,10 +7,121 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_addbuiltin"
+        },
+        {
+            "name": "test_bin_atob"
+        },
+        {
+            "name": "test_bin_baddbdir"
+        },
+        {
+            "name": "test_bin_base_gtest"
+        },
+        {
+            "name": "test_bin_bltest"
+        },
+        {
+            "name": "test_bin_btoa"
+        },
+        {
+            "name": "test_bin_certdb_gtest"
+        },
+        {
+            "name": "test_bin_certhigh_gtest"
+        },
+        {
+            "name": "test_bin_certutil"
+        },
+        {
+            "name": "test_bin_chktest"
+        },
+        {
+            "name": "test_bin_cmsutil"
+        },
+        {
+            "name": "test_bin_crlutil"
+        },
+        {
+            "name": "test_bin_cryptohi_gtest"
+        },
+        {
+            "name": "test_bin_dbtest"
+        },
+        {
+            "name": "test_bin_dbtool"
+        },
+        {
+            "name": "test_bin_der_gtest"
+        },
+        {
+            "name": "test_bin_derdump"
+        },
+        {
+            "name": "test_bin_dertimetest"
+        },
+        {
+            "name": "test_bin_digest"
+        },
+        {
+            "name": "test_bin_ecperf"
+        },
+        {
+            "name": "test_bin_encodeinttest"
+        },
+        {
+            "name": "test_bin_fbectest"
+        },
+        {
+            "name": "test_bin_fipstest"
+        },
+        {
+            "name": "test_bin_freebl_gtest"
+        },
+        {
+            "name": "test_bin_httpserv"
+        },
+        {
+            "name": "test_bin_listsuites"
+        },
+        {
+            "name": "test_bin_lowhashtest"
+        },
+        {
+            "name": "test_bin_makepqg"
+        },
+        {
+            "name": "test_bin_mangle"
+        },
+        {
+            "name": "test_bin_modutil"
+        },
+        {
+            "name": "test_bin_multinit"
+        },
+        {
+            "name": "test_bin_nonspr10"
+        },
+        {
+            "name": "test_bin_nss_policy_check"
+        },
+        {
+            "name": "test_bin_nss_bogo_shim"
+        },
+        {
+            "name": "test_bin_nssdefaults"
+        },
+        {
+            "name": "test_bin_ocspclnt"
+        },
+        {
+            "name": "test_bin_ocspresp"
+        },
+        {
+            "name": "test_bin_oidcalc"
         }
     ]
 }

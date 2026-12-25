@@ -7,10 +7,61 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_derb"
+        },
+        {
+            "name": "test_bin_escapesrc"
+        },
+        {
+            "name": "test_bin_genbrk"
+        },
+        {
+            "name": "test_bin_genccode"
+        },
+        {
+            "name": "test_bin_gencfu"
+        },
+        {
+            "name": "test_bin_gencmn"
+        },
+        {
+            "name": "test_bin_gencnval"
+        },
+        {
+            "name": "test_bin_gendict"
+        },
+        {
+            "name": "test_bin_gennorm2"
+        },
+        {
+            "name": "test_bin_genrb"
+        },
+        {
+            "name": "test_bin_gensprep"
+        },
+        {
+            "name": "test_bin_icuexportdata"
+        },
+        {
+            "name": "test_bin_icuinfo"
+        },
+        {
+            "name": "test_bin_icupkg"
+        },
+        {
+            "name": "test_bin_makeconv"
+        },
+        {
+            "name": "test_bin_pkgdata"
+        },
+        {
+            "name": "test_bin_uconv"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

@@ -7,10 +7,22 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_mupdf"
+        },
+        {
+            "name": "test_bin_mupdf_gl"
+        },
+        {
+            "name": "test_bin_mupdf_x11"
+        },
+        {
+            "name": "test_bin_mutool"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

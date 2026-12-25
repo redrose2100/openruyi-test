@@ -7,10 +7,28 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_virtstoraged"
+        },
+        {
+            "name": "test_bin_libvirt_parthelper"
+        },
+        {
+            "name": "test_unit_virtstoraged_admin"
+        },
+        {
+            "name": "test_unit_virtstoraged_ro"
+        },
+        {
+            "name": "test_unit_virtstoraged"
+        },
+        {
+            "name": "test_unit_virtstoraged_2"
+        },
+        {
+            "name": "test_conf_virtstoraged_conf"
         }
     ]
 }

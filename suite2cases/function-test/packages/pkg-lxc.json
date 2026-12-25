@@ -7,10 +7,121 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_init_lxc"
+        },
+        {
+            "name": "test_bin_lxc_attach"
+        },
+        {
+            "name": "test_bin_lxc_autostart"
+        },
+        {
+            "name": "test_bin_lxc_cgroup"
+        },
+        {
+            "name": "test_bin_lxc_checkconfig"
+        },
+        {
+            "name": "test_bin_lxc_checkpoint"
+        },
+        {
+            "name": "test_bin_lxc_config"
+        },
+        {
+            "name": "test_bin_lxc_console"
+        },
+        {
+            "name": "test_bin_lxc_copy"
+        },
+        {
+            "name": "test_bin_lxc_create"
+        },
+        {
+            "name": "test_bin_lxc_destroy"
+        },
+        {
+            "name": "test_bin_lxc_device"
+        },
+        {
+            "name": "test_bin_lxc_execute"
+        },
+        {
+            "name": "test_bin_lxc_freeze"
+        },
+        {
+            "name": "test_bin_lxc_info"
+        },
+        {
+            "name": "test_bin_lxc_ls"
+        },
+        {
+            "name": "test_bin_lxc_monitor"
+        },
+        {
+            "name": "test_bin_lxc_snapshot"
+        },
+        {
+            "name": "test_bin_lxc_start"
+        },
+        {
+            "name": "test_bin_lxc_stop"
+        },
+        {
+            "name": "test_bin_lxc_top"
+        },
+        {
+            "name": "test_bin_lxc_unfreeze"
+        },
+        {
+            "name": "test_bin_lxc_unshare"
+        },
+        {
+            "name": "test_bin_lxc_update_config"
+        },
+        {
+            "name": "test_bin_lxc_usernsexec"
+        },
+        {
+            "name": "test_bin_lxc_wait"
+        },
+        {
+            "name": "test_bin_unmount_namespace"
+        },
+        {
+            "name": "test_bin_lxc_apparmor_load"
+        },
+        {
+            "name": "test_bin_lxc_containers"
+        },
+        {
+            "name": "test_bin_lxc_monitord"
+        },
+        {
+            "name": "test_bin_lxc_net"
+        },
+        {
+            "name": "test_bin_lxc_user_nic"
+        },
+        {
+            "name": "test_unit_lxc_monitord"
+        },
+        {
+            "name": "test_unit_lxc_net"
+        },
+        {
+            "name": "test_unit_lxc"
+        },
+        {
+            "name": "test_unit_lxc_2"
+        },
+        {
+            "name": "test_conf_default_conf"
+        },
+        {
+            "name": "test_conf_lxc"
         }
     ]
 }

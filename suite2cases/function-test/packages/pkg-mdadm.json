@@ -7,10 +7,61 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_mdadm"
+        },
+        {
+            "name": "test_bin_mdmon"
+        },
+        {
+            "name": "test_bin_raid_check"
+        },
+        {
+            "name": "test_bin_raid6check"
+        },
+        {
+            "name": "test_unit_mdadm_grow_continue"
+        },
+        {
+            "name": "test_unit_mdadm_last_resort"
+        },
+        {
+            "name": "test_unit_mdadm_last_resort_2"
+        },
+        {
+            "name": "test_unit_mdcheck_continue"
+        },
+        {
+            "name": "test_unit_mdcheck_continue_2"
+        },
+        {
+            "name": "test_unit_mdcheck_start"
+        },
+        {
+            "name": "test_unit_mdcheck_start_2"
+        },
+        {
+            "name": "test_unit_mdmon"
+        },
+        {
+            "name": "test_unit_mdmonitor_oneshot"
+        },
+        {
+            "name": "test_unit_mdmonitor_oneshot_2"
+        },
+        {
+            "name": "test_unit_mdmonitor"
+        },
+        {
+            "name": "test_unit_raid_check"
+        },
+        {
+            "name": "test_unit_raid_check_2"
+        },
+        {
+            "name": "test_conf_raid_check"
         }
     ]
 }

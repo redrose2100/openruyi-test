@@ -7,10 +7,25 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_dhcp_lease_time"
+        },
+        {
+            "name": "test_bin_dhcp_release"
+        },
+        {
+            "name": "test_bin_dhcp_release6"
+        },
+        {
+            "name": "test_bin_dnsmasq"
+        },
+        {
+            "name": "test_unit_dnsmasq"
+        },
+        {
+            "name": "test_conf_dnsmasq_conf"
         }
     ]
 }

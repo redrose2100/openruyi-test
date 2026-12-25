@@ -7,10 +7,25 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_systemd_hwdb"
+        },
+        {
+            "name": "test_bin_udevadm"
+        },
+        {
+            "name": "test_conf_coredump_conf"
+        },
+        {
+            "name": "test_conf_pstore_conf"
+        },
+        {
+            "name": "test_conf_sleep_conf"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

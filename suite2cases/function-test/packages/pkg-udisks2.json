@@ -7,10 +7,28 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_udisksctl"
+        },
+        {
+            "name": "test_bin_umount_udisks2"
+        },
+        {
+            "name": "test_bin_udisksd"
+        },
+        {
+            "name": "test_unit_udisks2"
+        },
+        {
+            "name": "test_conf_mount_options_conf_example"
+        },
+        {
+            "name": "test_conf_udisks2_conf"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

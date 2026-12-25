@@ -7,10 +7,40 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_arptables_helper"
+        },
+        {
+            "name": "test_bin_ebtables_helper"
+        },
+        {
+            "name": "test_bin_ip6tables_init"
+        },
+        {
+            "name": "test_bin_iptables_init"
+        },
+        {
+            "name": "test_unit_arptables"
+        },
+        {
+            "name": "test_unit_ebtables"
+        },
+        {
+            "name": "test_unit_ip6tables"
+        },
+        {
+            "name": "test_unit_iptables"
+        },
+        {
+            "name": "test_conf_arptables"
+        },
+        {
+            "name": "test_conf_ebtables"
+        },
+        {
+            "name": "test_conf_ip6tables"
         }
     ]
 }

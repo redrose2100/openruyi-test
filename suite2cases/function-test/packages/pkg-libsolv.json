@@ -7,10 +7,58 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_comps2solv"
+        },
+        {
+            "name": "test_bin_conda2solv"
+        },
+        {
+            "name": "test_bin_deltainfoxml2solv"
+        },
+        {
+            "name": "test_bin_dumpsolv"
+        },
+        {
+            "name": "test_bin_helix2solv"
+        },
+        {
+            "name": "test_bin_installcheck"
+        },
+        {
+            "name": "test_bin_mergesolv"
+        },
+        {
+            "name": "test_bin_repo2solv"
+        },
+        {
+            "name": "test_bin_repomdxml2solv"
+        },
+        {
+            "name": "test_bin_rpmdb2solv"
+        },
+        {
+            "name": "test_bin_rpmmd2solv"
+        },
+        {
+            "name": "test_bin_rpms2solv"
+        },
+        {
+            "name": "test_bin_solv"
+        },
+        {
+            "name": "test_bin_susetags2solv"
+        },
+        {
+            "name": "test_bin_testsolv"
+        },
+        {
+            "name": "test_bin_updateinfoxml2solv"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

@@ -7,10 +7,121 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_aria_chk"
+        },
+        {
+            "name": "test_bin_aria_dump_log"
+        },
+        {
+            "name": "test_bin_aria_ftdump"
+        },
+        {
+            "name": "test_bin_aria_pack"
+        },
+        {
+            "name": "test_bin_aria_read_log"
+        },
+        {
+            "name": "test_bin_innochecksum"
+        },
+        {
+            "name": "test_bin_mariabackup"
+        },
+        {
+            "name": "test_bin_mariadb_backup"
+        },
+        {
+            "name": "test_bin_mariadb_binlog"
+        },
+        {
+            "name": "test_bin_mariadb_dumpslow"
+        },
+        {
+            "name": "test_bin_mariadb_fix_extensions"
+        },
+        {
+            "name": "test_bin_mariadb_install_db"
+        },
+        {
+            "name": "test_bin_mariadb_secure_installation"
+        },
+        {
+            "name": "test_bin_mariadb_service_convert"
+        },
+        {
+            "name": "test_bin_mariadb_upgrade"
+        },
+        {
+            "name": "test_bin_mariadbd"
+        },
+        {
+            "name": "test_bin_mariadbd_multi"
+        },
+        {
+            "name": "test_bin_mariadbd_safe"
+        },
+        {
+            "name": "test_bin_mbstream"
+        },
+        {
+            "name": "test_bin_my_print_defaults"
+        },
+        {
+            "name": "test_bin_myisam_ftdump"
+        },
+        {
+            "name": "test_bin_myisamchk"
+        },
+        {
+            "name": "test_bin_myisamlog"
+        },
+        {
+            "name": "test_bin_myisampack"
+        },
+        {
+            "name": "test_bin_mysql_fix_extensions"
+        },
+        {
+            "name": "test_bin_mysql_install_db"
+        },
+        {
+            "name": "test_bin_mysql_secure_installation"
+        },
+        {
+            "name": "test_bin_mysql_upgrade"
+        },
+        {
+            "name": "test_bin_mysqlbinlog"
+        },
+        {
+            "name": "test_bin_mysqld"
+        },
+        {
+            "name": "test_bin_mysqld_multi"
+        },
+        {
+            "name": "test_bin_mysqld_safe"
+        },
+        {
+            "name": "test_bin_mysqldumpslow"
+        },
+        {
+            "name": "test_bin_rcmariadb"
+        },
+        {
+            "name": "test_bin_rcmysql"
+        },
+        {
+            "name": "test_bin_resolve_stack_dump"
+        },
+        {
+            "name": "test_bin_resolveip"
+        },
+        {
+            "name": "test_bin_mysql_systemd_helper"
         }
     ]
 }

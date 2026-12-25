@@ -7,10 +7,121 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_git"
+        },
+        {
+            "name": "test_bin_git_receive_pack"
+        },
+        {
+            "name": "test_bin_git_shell"
+        },
+        {
+            "name": "test_bin_git_upload_archive"
+        },
+        {
+            "name": "test_bin_git_upload_pack"
+        },
+        {
+            "name": "test_bin_scalar"
+        },
+        {
+            "name": "test_bin_git_2"
+        },
+        {
+            "name": "test_bin_git_add"
+        },
+        {
+            "name": "test_bin_git_am"
+        },
+        {
+            "name": "test_bin_git_annotate"
+        },
+        {
+            "name": "test_bin_git_apply"
+        },
+        {
+            "name": "test_bin_git_archimport"
+        },
+        {
+            "name": "test_bin_git_archive"
+        },
+        {
+            "name": "test_bin_git_backfill"
+        },
+        {
+            "name": "test_bin_git_bisect"
+        },
+        {
+            "name": "test_bin_git_blame"
+        },
+        {
+            "name": "test_bin_git_branch"
+        },
+        {
+            "name": "test_bin_git_bugreport"
+        },
+        {
+            "name": "test_bin_git_bundle"
+        },
+        {
+            "name": "test_bin_git_cat_file"
+        },
+        {
+            "name": "test_bin_git_check_attr"
+        },
+        {
+            "name": "test_bin_git_check_ignore"
+        },
+        {
+            "name": "test_bin_git_check_mailmap"
+        },
+        {
+            "name": "test_bin_git_check_ref_format"
+        },
+        {
+            "name": "test_bin_git_checkout"
+        },
+        {
+            "name": "test_bin_git_checkout_worker"
+        },
+        {
+            "name": "test_bin_git_checkout_index"
+        },
+        {
+            "name": "test_bin_git_cherry"
+        },
+        {
+            "name": "test_bin_git_cherry_pick"
+        },
+        {
+            "name": "test_bin_git_clean"
+        },
+        {
+            "name": "test_bin_git_clone"
+        },
+        {
+            "name": "test_bin_git_column"
+        },
+        {
+            "name": "test_bin_git_commit"
+        },
+        {
+            "name": "test_bin_git_commit_graph"
+        },
+        {
+            "name": "test_bin_git_commit_tree"
+        },
+        {
+            "name": "test_bin_git_config"
+        },
+        {
+            "name": "test_bin_git_count_objects"
+        },
+        {
+            "name": "test_bin_git_credential"
         }
     ]
 }

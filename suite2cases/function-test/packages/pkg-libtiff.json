@@ -7,10 +7,64 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_fax2ps"
+        },
+        {
+            "name": "test_bin_fax2tiff"
+        },
+        {
+            "name": "test_bin_pal2rgb"
+        },
+        {
+            "name": "test_bin_ppm2tiff"
+        },
+        {
+            "name": "test_bin_raw2tiff"
+        },
+        {
+            "name": "test_bin_tiff2bw"
+        },
+        {
+            "name": "test_bin_tiff2pdf"
+        },
+        {
+            "name": "test_bin_tiff2ps"
+        },
+        {
+            "name": "test_bin_tiff2rgba"
+        },
+        {
+            "name": "test_bin_tiffcmp"
+        },
+        {
+            "name": "test_bin_tiffcp"
+        },
+        {
+            "name": "test_bin_tiffcrop"
+        },
+        {
+            "name": "test_bin_tiffdither"
+        },
+        {
+            "name": "test_bin_tiffdump"
+        },
+        {
+            "name": "test_bin_tiffinfo"
+        },
+        {
+            "name": "test_bin_tiffmedian"
+        },
+        {
+            "name": "test_bin_tiffset"
+        },
+        {
+            "name": "test_bin_tiffsplit"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

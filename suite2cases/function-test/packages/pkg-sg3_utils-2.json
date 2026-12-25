@@ -1,0 +1,127 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/sg3_utils",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_bin_sg_reassign"
+        },
+        {
+            "name": "test_bin_sg_referrals"
+        },
+        {
+            "name": "test_bin_sg_rem_rest_elem"
+        },
+        {
+            "name": "test_bin_sg_rep_density"
+        },
+        {
+            "name": "test_bin_sg_rep_pip"
+        },
+        {
+            "name": "test_bin_sg_rep_zones"
+        },
+        {
+            "name": "test_bin_sg_requests"
+        },
+        {
+            "name": "test_bin_sg_reset"
+        },
+        {
+            "name": "test_bin_sg_reset_wp"
+        },
+        {
+            "name": "test_bin_sg_rmsn"
+        },
+        {
+            "name": "test_bin_sg_rtpg"
+        },
+        {
+            "name": "test_bin_sg_safte"
+        },
+        {
+            "name": "test_bin_sg_sanitize"
+        },
+        {
+            "name": "test_bin_sg_sat_datetime"
+        },
+        {
+            "name": "test_bin_sg_sat_identify"
+        },
+        {
+            "name": "test_bin_sg_sat_phy_event"
+        },
+        {
+            "name": "test_bin_sg_sat_read_gplog"
+        },
+        {
+            "name": "test_bin_sg_sat_set_features"
+        },
+        {
+            "name": "test_bin_sg_scan"
+        },
+        {
+            "name": "test_bin_sg_seek"
+        },
+        {
+            "name": "test_bin_sg_senddiag"
+        },
+        {
+            "name": "test_bin_sg_ses"
+        },
+        {
+            "name": "test_bin_sg_ses_microcode"
+        },
+        {
+            "name": "test_bin_sg_start"
+        },
+        {
+            "name": "test_bin_sg_stpg"
+        },
+        {
+            "name": "test_bin_sg_stream_ctl"
+        },
+        {
+            "name": "test_bin_sg_sync"
+        },
+        {
+            "name": "test_bin_sg_test_rwbuf"
+        },
+        {
+            "name": "test_bin_sg_timestamp"
+        },
+        {
+            "name": "test_bin_sg_turs"
+        },
+        {
+            "name": "test_bin_sg_unmap"
+        },
+        {
+            "name": "test_bin_sg_verify"
+        },
+        {
+            "name": "test_bin_sg_vpd"
+        },
+        {
+            "name": "test_bin_sg_wr_mode"
+        },
+        {
+            "name": "test_bin_sg_write_attr"
+        },
+        {
+            "name": "test_bin_sg_write_buffer"
+        },
+        {
+            "name": "test_bin_sg_write_long"
+        },
+        {
+            "name": "test_bin_sg_write_same"
+        },
+        {
+            "name": "test_bin_sg_write_verify"
+        },
+        {
+            "name": "test_bin_sg_write_x"
+        }
+    ]
+}

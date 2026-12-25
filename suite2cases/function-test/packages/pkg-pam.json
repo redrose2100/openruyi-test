@@ -7,10 +7,43 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_faillock"
+        },
+        {
+            "name": "test_bin_mkhomedir_helper"
+        },
+        {
+            "name": "test_bin_pam_namespace_helper"
+        },
+        {
+            "name": "test_bin_pam_timestamp_check"
+        },
+        {
+            "name": "test_bin_pwhistory_helper"
+        },
+        {
+            "name": "test_bin_unix_chkpwd"
+        },
+        {
+            "name": "test_bin_unix_update"
+        },
+        {
+            "name": "test_unit_pam_namespace"
+        },
+        {
+            "name": "test_conf_other"
+        },
+        {
+            "name": "test_conf_su"
+        },
+        {
+            "name": "test_conf_access_conf"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

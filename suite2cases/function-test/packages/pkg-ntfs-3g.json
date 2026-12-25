@@ -7,10 +7,100 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_lowntfs_3g"
+        },
+        {
+            "name": "test_bin_mkfs_ntfs"
+        },
+        {
+            "name": "test_bin_mkntfs"
+        },
+        {
+            "name": "test_bin_mount_lowntfs_3g"
+        },
+        {
+            "name": "test_bin_mount_ntfs"
+        },
+        {
+            "name": "test_bin_mount_ntfs_3g"
+        },
+        {
+            "name": "test_bin_ntfs_3g"
+        },
+        {
+            "name": "test_bin_ntfs_3g_probe"
+        },
+        {
+            "name": "test_bin_ntfscat"
+        },
+        {
+            "name": "test_bin_ntfsck"
+        },
+        {
+            "name": "test_bin_ntfsclone"
+        },
+        {
+            "name": "test_bin_ntfscluster"
+        },
+        {
+            "name": "test_bin_ntfscmp"
+        },
+        {
+            "name": "test_bin_ntfscp"
+        },
+        {
+            "name": "test_bin_ntfsdecrypt"
+        },
+        {
+            "name": "test_bin_ntfsdump_logfile"
+        },
+        {
+            "name": "test_bin_ntfsfallocate"
+        },
+        {
+            "name": "test_bin_ntfsfix"
+        },
+        {
+            "name": "test_bin_ntfsinfo"
+        },
+        {
+            "name": "test_bin_ntfslabel"
+        },
+        {
+            "name": "test_bin_ntfsls"
+        },
+        {
+            "name": "test_bin_ntfsmftalloc"
+        },
+        {
+            "name": "test_bin_ntfsmove"
+        },
+        {
+            "name": "test_bin_ntfsrecover"
+        },
+        {
+            "name": "test_bin_ntfsresize"
+        },
+        {
+            "name": "test_bin_ntfssecaudit"
+        },
+        {
+            "name": "test_bin_ntfstruncate"
+        },
+        {
+            "name": "test_bin_ntfsundelete"
+        },
+        {
+            "name": "test_bin_ntfsusermap"
+        },
+        {
+            "name": "test_bin_ntfswipe"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

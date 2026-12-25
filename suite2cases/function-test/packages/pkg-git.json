@@ -7,10 +7,19 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_git_contacts"
+        },
+        {
+            "name": "test_bin_git_credential_netrc"
+        },
+        {
+            "name": "test_bin_git_filter_branch"
+        },
+        {
+            "name": "test_bin_git_request_pull"
         }
     ]
 }

@@ -7,10 +7,64 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_ceph_crash"
+        },
+        {
+            "name": "test_bin_ceph_create_keys"
+        },
+        {
+            "name": "test_bin_ceph_exporter"
+        },
+        {
+            "name": "test_bin_ceph_immutable_object_cache"
+        },
+        {
+            "name": "test_bin_ceph_kvstore_tool"
+        },
+        {
+            "name": "test_bin_ceph_node_proxy"
+        },
+        {
+            "name": "test_bin_ceph_run"
+        },
+        {
+            "name": "test_bin_crushtool"
+        },
+        {
+            "name": "test_bin_monmaptool"
+        },
+        {
+            "name": "test_bin_osdmaptool"
+        },
+        {
+            "name": "test_bin_block_device_health"
+        },
+        {
+            "name": "test_bin_ceph_common_sh"
+        },
+        {
+            "name": "test_unit_ceph_crash"
+        },
+        {
+            "name": "test_unit_ceph_exporter"
+        },
+        {
+            "name": "test_unit_ceph_immutable_object_cache"
+        },
+        {
+            "name": "test_conf_ceph"
+        },
+        {
+            "name": "test_conf_ceph_smartctl"
+        },
+        {
+            "name": "test_lib_soname"
+        },
+        {
+            "name": "test_mod_import"
         }
     ]
 }

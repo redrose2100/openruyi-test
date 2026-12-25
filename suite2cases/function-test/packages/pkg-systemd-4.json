@@ -1,0 +1,127 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/systemd",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_unit_systemd_random_seed"
+        },
+        {
+            "name": "test_unit_systemd_repart_3"
+        },
+        {
+            "name": "test_unit_systemd_sysctl"
+        },
+        {
+            "name": "test_unit_systemd_tmpfiles_setup_dev_early"
+        },
+        {
+            "name": "test_unit_systemd_tmpfiles_setup_dev"
+        },
+        {
+            "name": "test_unit_systemd_tmpfiles_setup"
+        },
+        {
+            "name": "test_unit_systemd_udev_trigger"
+        },
+        {
+            "name": "test_unit_systemd_udevd"
+        },
+        {
+            "name": "test_unit_systemd_update_done"
+        },
+        {
+            "name": "test_unit_systemd_update_utmp"
+        },
+        {
+            "name": "test_unit_syslog"
+        },
+        {
+            "name": "test_unit_systemd_sysinstall_2"
+        },
+        {
+            "name": "test_unit_system_update_cleanup"
+        },
+        {
+            "name": "test_unit_systemd_coredump_2"
+        },
+        {
+            "name": "test_unit_systemd_ask_password_console_2"
+        },
+        {
+            "name": "test_unit_systemd_ask_password_console_3"
+        },
+        {
+            "name": "test_unit_systemd_ask_password_wall_2"
+        },
+        {
+            "name": "test_unit_systemd_ask_password_wall_3"
+        },
+        {
+            "name": "test_unit_systemd_ask_password_2"
+        },
+        {
+            "name": "test_unit_systemd_ask_password_3"
+        },
+        {
+            "name": "test_unit_systemd_backlight"
+        },
+        {
+            "name": "test_unit_systemd_battery_check_2"
+        },
+        {
+            "name": "test_unit_systemd_binfmt_2"
+        },
+        {
+            "name": "test_unit_systemd_bless_boot"
+        },
+        {
+            "name": "test_unit_systemd_boot_check_no_failures"
+        },
+        {
+            "name": "test_unit_systemd_boot_clear_sysfail"
+        },
+        {
+            "name": "test_unit_systemd_boot_random_seed_2"
+        },
+        {
+            "name": "test_unit_systemd_confext_initrd_2"
+        },
+        {
+            "name": "test_unit_systemd_confext_sysroot"
+        },
+        {
+            "name": "test_unit_systemd_confext"
+        },
+        {
+            "name": "test_unit_systemd_coredump_register"
+        },
+        {
+            "name": "test_unit_systemd_coredump_3"
+        },
+        {
+            "name": "test_unit_systemd_coredump_4"
+        },
+        {
+            "name": "test_unit_systemd_coredumpd"
+        },
+        {
+            "name": "test_unit_systemd_creds_2"
+        },
+        {
+            "name": "test_unit_systemd_creds_3"
+        },
+        {
+            "name": "test_unit_systemd_cryptenroll_firstboot_2"
+        },
+        {
+            "name": "test_unit_systemd_cryptenroll_2"
+        },
+        {
+            "name": "test_unit_systemd_cryptenroll_3"
+        },
+        {
+            "name": "test_unit_systemd_exit"
+        }
+    ]
+}

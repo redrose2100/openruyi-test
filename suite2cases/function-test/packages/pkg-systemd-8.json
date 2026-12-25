@@ -1,0 +1,82 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/systemd",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_unit_systemd_tmpfiles_setup_dev_2"
+        },
+        {
+            "name": "test_unit_systemd_tmpfiles_setup_2"
+        },
+        {
+            "name": "test_unit_systemd_udev_load_credentials"
+        },
+        {
+            "name": "test_unit_systemd_udev_settle"
+        },
+        {
+            "name": "test_unit_systemd_udev_trigger_2"
+        },
+        {
+            "name": "test_unit_systemd_udevd_control"
+        },
+        {
+            "name": "test_unit_systemd_udevd_kernel_2"
+        },
+        {
+            "name": "test_unit_systemd_udevd_varlink_2"
+        },
+        {
+            "name": "test_unit_systemd_udevd_2"
+        },
+        {
+            "name": "test_unit_systemd_update_done_2"
+        },
+        {
+            "name": "test_unit_systemd_update_utmp_2"
+        },
+        {
+            "name": "test_unit_systemd_user_sessions_2"
+        },
+        {
+            "name": "test_unit_systemd_userdb_load_credentials"
+        },
+        {
+            "name": "test_unit_systemd_userdbd"
+        },
+        {
+            "name": "test_unit_systemd_userdbd_2"
+        },
+        {
+            "name": "test_unit_systemd_validatefs"
+        },
+        {
+            "name": "test_unit_systemd_vconsole_setup"
+        },
+        {
+            "name": "test_unit_systemd_vmspawn"
+        },
+        {
+            "name": "test_unit_systemd_volatile_root"
+        },
+        {
+            "name": "test_unit_systemd_tmpfiles_clean_3"
+        },
+        {
+            "name": "test_unit_user_runtime_dir"
+        },
+        {
+            "name": "test_unit_user"
+        },
+        {
+            "name": "test_conf_50_systemd_user_sh"
+        },
+        {
+            "name": "test_conf_00_keyboard_conf"
+        },
+        {
+            "name": "test_conf_crypttab"
+        }
+    ]
+}

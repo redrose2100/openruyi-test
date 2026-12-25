@@ -7,10 +7,31 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_libime_history"
+        },
+        {
+            "name": "test_bin_libime_migrate_fcitx4_pinyin"
+        },
+        {
+            "name": "test_bin_libime_migrate_fcitx4_table"
+        },
+        {
+            "name": "test_bin_libime_pinyindict"
+        },
+        {
+            "name": "test_bin_libime_prediction"
+        },
+        {
+            "name": "test_bin_libime_slm_build_binary"
+        },
+        {
+            "name": "test_bin_libime_tabledict"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

@@ -7,10 +7,31 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_tuned"
+        },
+        {
+            "name": "test_bin_tuned_adm"
+        },
+        {
+            "name": "test_bin_defirqaffinity_py"
+        },
+        {
+            "name": "test_unit_tuned"
+        },
+        {
+            "name": "test_conf_00_tuned"
+        },
+        {
+            "name": "test_conf_tuned_conf"
+        },
+        {
+            "name": "test_conf_active_profile"
+        },
+        {
+            "name": "test_mod_import"
         }
     ]
 }

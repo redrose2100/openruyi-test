@@ -7,10 +7,34 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_cc"
+        },
+        {
+            "name": "test_bin_gcc"
+        },
+        {
+            "name": "test_bin_gcc_ar"
+        },
+        {
+            "name": "test_bin_gcc_nm"
+        },
+        {
+            "name": "test_bin_gcc_ranlib"
+        },
+        {
+            "name": "test_bin_gcov"
+        },
+        {
+            "name": "test_bin_gcov_dump"
+        },
+        {
+            "name": "test_bin_gcov_tool"
+        },
+        {
+            "name": "test_bin_lto_dump"
         }
     ]
 }

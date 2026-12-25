@@ -1,0 +1,43 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/util-linux",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_bin_uuidparse"
+        },
+        {
+            "name": "test_bin_waitpid"
+        },
+        {
+            "name": "test_bin_wall"
+        },
+        {
+            "name": "test_bin_wdctl"
+        },
+        {
+            "name": "test_bin_whereis"
+        },
+        {
+            "name": "test_bin_wipefs"
+        },
+        {
+            "name": "test_bin_zramctl"
+        },
+        {
+            "name": "test_unit_fstrim"
+        },
+        {
+            "name": "test_unit_fstrim_2"
+        },
+        {
+            "name": "test_conf_mtab"
+        },
+        {
+            "name": "test_conf_chfn"
+        },
+        {
+            "name": "test_conf_login"
+        }
+    ]
+}

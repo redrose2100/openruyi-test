@@ -7,10 +7,85 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_cups_config"
+        },
+        {
+            "name": "test_bin_cupsaccept"
+        },
+        {
+            "name": "test_bin_cupsctl"
+        },
+        {
+            "name": "test_bin_cupsd"
+        },
+        {
+            "name": "test_bin_cupsdisable"
+        },
+        {
+            "name": "test_bin_cupsenable"
+        },
+        {
+            "name": "test_bin_cupsfilter"
+        },
+        {
+            "name": "test_bin_cupsreject"
+        },
+        {
+            "name": "test_bin_cupstestppd"
+        },
+        {
+            "name": "test_bin_ippfind"
+        },
+        {
+            "name": "test_bin_lpadmin"
+        },
+        {
+            "name": "test_bin_lpc_cups"
+        },
+        {
+            "name": "test_bin_lpinfo"
+        },
+        {
+            "name": "test_bin_lpmove"
+        },
+        {
+            "name": "test_bin_ppdc"
+        },
+        {
+            "name": "test_bin_ppdhtml"
+        },
+        {
+            "name": "test_bin_ppdi"
+        },
+        {
+            "name": "test_bin_ppdmerge"
+        },
+        {
+            "name": "test_bin_ppdpo"
+        },
+        {
+            "name": "test_unit_cups"
+        },
+        {
+            "name": "test_unit_cups_2"
+        },
+        {
+            "name": "test_unit_cups_3"
+        },
+        {
+            "name": "test_conf_cups_files_conf"
+        },
+        {
+            "name": "test_conf_cups_files_conf_default"
+        },
+        {
+            "name": "test_conf_cupsd_conf"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

@@ -7,10 +7,40 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_dbxtool"
+        },
+        {
+            "name": "test_bin_fwupdmgr"
+        },
+        {
+            "name": "test_bin_fwupdtool"
+        },
+        {
+            "name": "test_bin_fwupd"
+        },
+        {
+            "name": "test_unit_fwupd_refresh"
+        },
+        {
+            "name": "test_unit_fwupd_refresh_2"
+        },
+        {
+            "name": "test_unit_fwupd"
+        },
+        {
+            "name": "test_conf_readme_md"
+        },
+        {
+            "name": "test_conf_fwupd_conf"
+        },
+        {
+            "name": "test_conf_lvfs_embargo_conf"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

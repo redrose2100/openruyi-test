@@ -7,10 +7,28 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_cracklib_check"
+        },
+        {
+            "name": "test_bin_cracklib_format"
+        },
+        {
+            "name": "test_bin_cracklib_packer"
+        },
+        {
+            "name": "test_bin_cracklib_unpacker"
+        },
+        {
+            "name": "test_bin_cracklib_update"
+        },
+        {
+            "name": "test_bin_create_cracklib_dict"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

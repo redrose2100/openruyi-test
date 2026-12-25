@@ -7,10 +7,40 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_sndfile_cmp"
+        },
+        {
+            "name": "test_bin_sndfile_concat"
+        },
+        {
+            "name": "test_bin_sndfile_convert"
+        },
+        {
+            "name": "test_bin_sndfile_deinterleave"
+        },
+        {
+            "name": "test_bin_sndfile_info"
+        },
+        {
+            "name": "test_bin_sndfile_interleave"
+        },
+        {
+            "name": "test_bin_sndfile_metadata_get"
+        },
+        {
+            "name": "test_bin_sndfile_metadata_set"
+        },
+        {
+            "name": "test_bin_sndfile_play"
+        },
+        {
+            "name": "test_bin_sndfile_salvage"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

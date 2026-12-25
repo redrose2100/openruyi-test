@@ -1,0 +1,49 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/libvirt-daemon-driver-others",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_unit_virtproxyd_admin"
+        },
+        {
+            "name": "test_unit_virtproxyd_ro"
+        },
+        {
+            "name": "test_unit_virtproxyd_tcp"
+        },
+        {
+            "name": "test_unit_virtproxyd_tls"
+        },
+        {
+            "name": "test_unit_virtproxyd"
+        },
+        {
+            "name": "test_unit_virtproxyd_2"
+        },
+        {
+            "name": "test_unit_virtsecretd_admin"
+        },
+        {
+            "name": "test_unit_virtsecretd_ro"
+        },
+        {
+            "name": "test_unit_virtsecretd"
+        },
+        {
+            "name": "test_unit_virtsecretd_2"
+        },
+        {
+            "name": "test_conf_libvirt_admin_conf"
+        },
+        {
+            "name": "test_conf_libvirtd_conf"
+        },
+        {
+            "name": "test_conf_network_conf"
+        },
+        {
+            "name": "test_lib_soname"
+        }
+    ]
+}

@@ -7,10 +7,25 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_audit2allow"
+        },
+        {
+            "name": "test_bin_audit2why"
+        },
+        {
+            "name": "test_bin_chcat"
+        },
+        {
+            "name": "test_bin_semanage"
+        },
+        {
+            "name": "test_conf_org_selinux_conf"
+        },
+        {
+            "name": "test_mod_import"
         }
     ]
 }

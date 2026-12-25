@@ -8,10 +8,22 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_qtwebengineprocess"
+        },
+        {
+            "name": "test_bin_gn"
+        },
+        {
+            "name": "test_bin_qwebengine_convert_dict"
+        },
+        {
+            "name": "test_bin_webenginedriver"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

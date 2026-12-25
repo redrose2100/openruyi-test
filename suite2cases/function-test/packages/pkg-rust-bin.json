@@ -8,10 +8,34 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_cargo"
+        },
+        {
+            "name": "test_bin_rust_gdb"
+        },
+        {
+            "name": "test_bin_rust_gdbgui"
+        },
+        {
+            "name": "test_bin_rust_lldb"
+        },
+        {
+            "name": "test_bin_rustc"
+        },
+        {
+            "name": "test_bin_rustdoc"
+        },
+        {
+            "name": "test_bin_rust_analyzer_proc_macro_srv"
+        },
+        {
+            "name": "test_conf_cargo"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

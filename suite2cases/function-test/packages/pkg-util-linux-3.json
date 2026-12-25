@@ -1,0 +1,127 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/util-linux",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_bin_more"
+        },
+        {
+            "name": "test_bin_mount"
+        },
+        {
+            "name": "test_bin_mountpoint"
+        },
+        {
+            "name": "test_bin_namei"
+        },
+        {
+            "name": "test_bin_nologin"
+        },
+        {
+            "name": "test_bin_nsenter"
+        },
+        {
+            "name": "test_bin_partx"
+        },
+        {
+            "name": "test_bin_pipesz"
+        },
+        {
+            "name": "test_bin_pivot_root"
+        },
+        {
+            "name": "test_bin_prlimit"
+        },
+        {
+            "name": "test_bin_readprofile"
+        },
+        {
+            "name": "test_bin_rename"
+        },
+        {
+            "name": "test_bin_renice"
+        },
+        {
+            "name": "test_bin_resizepart"
+        },
+        {
+            "name": "test_bin_rev"
+        },
+        {
+            "name": "test_bin_rfkill"
+        },
+        {
+            "name": "test_bin_rtcwake"
+        },
+        {
+            "name": "test_bin_runuser"
+        },
+        {
+            "name": "test_bin_script"
+        },
+        {
+            "name": "test_bin_scriptlive"
+        },
+        {
+            "name": "test_bin_scriptreplay"
+        },
+        {
+            "name": "test_bin_setarch"
+        },
+        {
+            "name": "test_bin_setpgid"
+        },
+        {
+            "name": "test_bin_setpriv"
+        },
+        {
+            "name": "test_bin_setsid"
+        },
+        {
+            "name": "test_bin_setterm"
+        },
+        {
+            "name": "test_bin_sfdisk"
+        },
+        {
+            "name": "test_bin_su"
+        },
+        {
+            "name": "test_bin_sulogin"
+        },
+        {
+            "name": "test_bin_swaplabel"
+        },
+        {
+            "name": "test_bin_swapoff"
+        },
+        {
+            "name": "test_bin_swapon"
+        },
+        {
+            "name": "test_bin_switch_root"
+        },
+        {
+            "name": "test_bin_taskset"
+        },
+        {
+            "name": "test_bin_uclampset"
+        },
+        {
+            "name": "test_bin_ul"
+        },
+        {
+            "name": "test_bin_umount"
+        },
+        {
+            "name": "test_bin_uname26"
+        },
+        {
+            "name": "test_bin_unshare"
+        },
+        {
+            "name": "test_bin_utmpdump"
+        }
+    ]
+}

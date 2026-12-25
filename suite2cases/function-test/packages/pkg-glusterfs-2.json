@@ -1,0 +1,127 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/glusterfs",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_bin_utils_cpython_315_pyc"
+        },
+        {
+            "name": "test_bin_eventsapiconf_py"
+        },
+        {
+            "name": "test_bin_eventtypes_py"
+        },
+        {
+            "name": "test_bin_gf_event_py"
+        },
+        {
+            "name": "test_bin_glustereventsd_py"
+        },
+        {
+            "name": "test_bin_handlers_py"
+        },
+        {
+            "name": "test_bin_utils_py"
+        },
+        {
+            "name": "test_bin_gcrawler"
+        },
+        {
+            "name": "test_bin_gfid_to_path_py"
+        },
+        {
+            "name": "test_bin_gfid_to_path_sh"
+        },
+        {
+            "name": "test_bin_gfind_missing_files_sh"
+        },
+        {
+            "name": "test_bin_glfsheal"
+        },
+        {
+            "name": "test_bin_s57glusterfind_delete_post_py"
+        },
+        {
+            "name": "test_bin_init_py_2"
+        },
+        {
+            "name": "test_bin_init_cpython_315_opt_1_pyc_2"
+        },
+        {
+            "name": "test_bin_init_cpython_315_opt_2_pyc_2"
+        },
+        {
+            "name": "test_bin_init_cpython_315_pyc_2"
+        },
+        {
+            "name": "test_bin_changelogdata_cpython_315_opt_1_pyc"
+        },
+        {
+            "name": "test_bin_changelogdata_cpython_315_opt_2_pyc"
+        },
+        {
+            "name": "test_bin_changelogdata_cpython_315_pyc"
+        },
+        {
+            "name": "test_bin_conf_cpython_315_opt_1_pyc"
+        },
+        {
+            "name": "test_bin_conf_cpython_315_opt_2_pyc"
+        },
+        {
+            "name": "test_bin_conf_cpython_315_pyc"
+        },
+        {
+            "name": "test_bin_gfind_py2py3_cpython_315_opt_1_pyc"
+        },
+        {
+            "name": "test_bin_gfind_py2py3_cpython_315_opt_2_pyc"
+        },
+        {
+            "name": "test_bin_gfind_py2py3_cpython_315_pyc"
+        },
+        {
+            "name": "test_bin_libgfchangelog_cpython_315_opt_1_pyc"
+        },
+        {
+            "name": "test_bin_libgfchangelog_cpython_315_opt_2_pyc"
+        },
+        {
+            "name": "test_bin_libgfchangelog_cpython_315_pyc"
+        },
+        {
+            "name": "test_bin_main_cpython_315_opt_1_pyc"
+        },
+        {
+            "name": "test_bin_main_cpython_315_opt_2_pyc"
+        },
+        {
+            "name": "test_bin_main_cpython_315_pyc"
+        },
+        {
+            "name": "test_bin_utils_cpython_315_opt_1_pyc_2"
+        },
+        {
+            "name": "test_bin_utils_cpython_315_opt_2_pyc_2"
+        },
+        {
+            "name": "test_bin_utils_cpython_315_pyc_2"
+        },
+        {
+            "name": "test_bin_brickfind_py"
+        },
+        {
+            "name": "test_bin_changelog_py"
+        },
+        {
+            "name": "test_bin_changelogdata_py"
+        },
+        {
+            "name": "test_bin_conf_py"
+        },
+        {
+            "name": "test_bin_gfind_py2py3_py"
+        }
+    ]
+}

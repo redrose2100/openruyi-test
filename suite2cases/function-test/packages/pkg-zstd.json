@@ -7,10 +7,28 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_unzstd"
+        },
+        {
+            "name": "test_bin_zstd"
+        },
+        {
+            "name": "test_bin_zstdcat"
+        },
+        {
+            "name": "test_bin_zstdgrep"
+        },
+        {
+            "name": "test_bin_zstdless"
+        },
+        {
+            "name": "test_bin_zstdmt"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

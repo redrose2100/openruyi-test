@@ -7,10 +7,103 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_gss_client"
+        },
+        {
+            "name": "test_bin_gss_server"
+        },
+        {
+            "name": "test_bin_k5srvutil"
+        },
+        {
+            "name": "test_bin_kadmin"
+        },
+        {
+            "name": "test_bin_kadmin_local"
+        },
+        {
+            "name": "test_bin_kadmind"
+        },
+        {
+            "name": "test_bin_kdb5_util"
+        },
+        {
+            "name": "test_bin_kdestroy"
+        },
+        {
+            "name": "test_bin_kinit"
+        },
+        {
+            "name": "test_bin_klist"
+        },
+        {
+            "name": "test_bin_kpasswd"
+        },
+        {
+            "name": "test_bin_kprop"
+        },
+        {
+            "name": "test_bin_kpropd"
+        },
+        {
+            "name": "test_bin_kproplog"
+        },
+        {
+            "name": "test_bin_krb5_send_pr"
+        },
+        {
+            "name": "test_bin_krb5kdc"
+        },
+        {
+            "name": "test_bin_ksu"
+        },
+        {
+            "name": "test_bin_kswitch"
+        },
+        {
+            "name": "test_bin_ktutil"
+        },
+        {
+            "name": "test_bin_kvno"
+        },
+        {
+            "name": "test_bin_sclient"
+        },
+        {
+            "name": "test_bin_sim_client"
+        },
+        {
+            "name": "test_bin_sim_server"
+        },
+        {
+            "name": "test_bin_sserver"
+        },
+        {
+            "name": "test_bin_uuclient"
+        },
+        {
+            "name": "test_bin_uuserver"
+        },
+        {
+            "name": "test_unit_kadmind"
+        },
+        {
+            "name": "test_unit_kpropd"
+        },
+        {
+            "name": "test_unit_krb5kdc"
+        },
+        {
+            "name": "test_conf_kdc_conf"
+        },
+        {
+            "name": "test_conf_krb5_conf"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

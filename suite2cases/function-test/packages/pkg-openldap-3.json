@@ -1,0 +1,127 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/openldap",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_bin_memberof_so_2"
+        },
+        {
+            "name": "test_bin_memberof_so_2_0_201"
+        },
+        {
+            "name": "test_bin_nestgroup_so"
+        },
+        {
+            "name": "test_bin_nestgroup_so_2"
+        },
+        {
+            "name": "test_bin_nestgroup_so_2_0_201"
+        },
+        {
+            "name": "test_bin_noopsrch_so"
+        },
+        {
+            "name": "test_bin_noopsrch_so_0"
+        },
+        {
+            "name": "test_bin_noopsrch_so_0_0_0"
+        },
+        {
+            "name": "test_bin_otp_so"
+        },
+        {
+            "name": "test_bin_otp_so_2"
+        },
+        {
+            "name": "test_bin_otp_so_2_0_201"
+        },
+        {
+            "name": "test_bin_pcache_so"
+        },
+        {
+            "name": "test_bin_pcache_so_2"
+        },
+        {
+            "name": "test_bin_pcache_so_2_0_201"
+        },
+        {
+            "name": "test_bin_ppolicy_so"
+        },
+        {
+            "name": "test_bin_ppolicy_so_2"
+        },
+        {
+            "name": "test_bin_ppolicy_so_2_0_201"
+        },
+        {
+            "name": "test_bin_pw_pbkdf2_so"
+        },
+        {
+            "name": "test_bin_pw_pbkdf2_so_0"
+        },
+        {
+            "name": "test_bin_pw_pbkdf2_so_0_0_0"
+        },
+        {
+            "name": "test_bin_pw_sha2_so"
+        },
+        {
+            "name": "test_bin_pw_sha2_so_0"
+        },
+        {
+            "name": "test_bin_pw_sha2_so_0_0_0"
+        },
+        {
+            "name": "test_bin_refint_so"
+        },
+        {
+            "name": "test_bin_refint_so_2"
+        },
+        {
+            "name": "test_bin_refint_so_2_0_201"
+        },
+        {
+            "name": "test_bin_remoteauth_so"
+        },
+        {
+            "name": "test_bin_remoteauth_so_2"
+        },
+        {
+            "name": "test_bin_remoteauth_so_2_0_201"
+        },
+        {
+            "name": "test_bin_retcode_so"
+        },
+        {
+            "name": "test_bin_retcode_so_2"
+        },
+        {
+            "name": "test_bin_retcode_so_2_0_201"
+        },
+        {
+            "name": "test_bin_rwm_so"
+        },
+        {
+            "name": "test_bin_rwm_so_2"
+        },
+        {
+            "name": "test_bin_rwm_so_2_0_201"
+        },
+        {
+            "name": "test_bin_seqmod_so"
+        },
+        {
+            "name": "test_bin_seqmod_so_2"
+        },
+        {
+            "name": "test_bin_seqmod_so_2_0_201"
+        },
+        {
+            "name": "test_bin_smbk5pwd_so"
+        },
+        {
+            "name": "test_bin_smbk5pwd_so_0"
+        }
+    ]
+}

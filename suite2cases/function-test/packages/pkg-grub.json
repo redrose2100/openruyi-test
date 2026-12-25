@@ -7,10 +7,91 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_grub_editenv"
+        },
+        {
+            "name": "test_bin_grub_file"
+        },
+        {
+            "name": "test_bin_grub_fstest"
+        },
+        {
+            "name": "test_bin_grub_glue_efi"
+        },
+        {
+            "name": "test_bin_grub_install"
+        },
+        {
+            "name": "test_bin_grub_kbdcomp"
+        },
+        {
+            "name": "test_bin_grub_macbless"
+        },
+        {
+            "name": "test_bin_grub_menulst2cfg"
+        },
+        {
+            "name": "test_bin_grub_mkconfig"
+        },
+        {
+            "name": "test_bin_grub_mkfont"
+        },
+        {
+            "name": "test_bin_grub_mkimage"
+        },
+        {
+            "name": "test_bin_grub_mklayout"
+        },
+        {
+            "name": "test_bin_grub_mknetdir"
+        },
+        {
+            "name": "test_bin_grub_mkpasswd_pbkdf2"
+        },
+        {
+            "name": "test_bin_grub_mkrelpath"
+        },
+        {
+            "name": "test_bin_grub_mkrescue"
+        },
+        {
+            "name": "test_bin_grub_mkstandalone"
+        },
+        {
+            "name": "test_bin_grub_mount"
+        },
+        {
+            "name": "test_bin_grub_probe"
+        },
+        {
+            "name": "test_bin_grub_protect"
+        },
+        {
+            "name": "test_bin_grub_reboot"
+        },
+        {
+            "name": "test_bin_grub_render_label"
+        },
+        {
+            "name": "test_bin_grub_script_check"
+        },
+        {
+            "name": "test_bin_grub_set_default"
+        },
+        {
+            "name": "test_bin_grub_syslinux2cfg"
+        },
+        {
+            "name": "test_conf_grub"
+        },
+        {
+            "name": "test_conf_00_header"
+        },
+        {
+            "name": "test_conf_10_linux"
         }
     ]
 }

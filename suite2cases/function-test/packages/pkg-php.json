@@ -7,10 +7,31 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_phar"
+        },
+        {
+            "name": "test_bin_phar_phar"
+        },
+        {
+            "name": "test_bin_php"
+        },
+        {
+            "name": "test_bin_php_cgi"
+        },
+        {
+            "name": "test_bin_php_config"
+        },
+        {
+            "name": "test_bin_phpdbg"
+        },
+        {
+            "name": "test_bin_phpize"
+        },
+        {
+            "name": "test_conf_php_ini"
         }
     ]
 }

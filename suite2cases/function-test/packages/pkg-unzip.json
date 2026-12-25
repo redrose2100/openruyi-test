@@ -7,10 +7,22 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_funzip"
+        },
+        {
+            "name": "test_bin_unzip"
+        },
+        {
+            "name": "test_bin_unzipsfx"
+        },
+        {
+            "name": "test_bin_zipgrep"
+        },
+        {
+            "name": "test_bin_zipinfo"
         }
     ]
 }

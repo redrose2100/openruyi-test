@@ -7,10 +7,19 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_rpmbuild"
+        },
+        {
+            "name": "test_bin_rpmspec"
+        },
+        {
+            "name": "test_bin_rpmuncompress"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

@@ -7,10 +7,19 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_cmp"
+        },
+        {
+            "name": "test_bin_diff"
+        },
+        {
+            "name": "test_bin_diff3"
+        },
+        {
+            "name": "test_bin_sdiff"
         }
     ]
 }

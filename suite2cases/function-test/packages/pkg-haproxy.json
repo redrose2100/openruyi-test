@@ -7,10 +7,37 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_halog"
+        },
+        {
+            "name": "test_bin_haproxy"
+        },
+        {
+            "name": "test_bin_haproxy_dump_certs"
+        },
+        {
+            "name": "test_bin_haproxy_reload"
+        },
+        {
+            "name": "test_bin_ip6range"
+        },
+        {
+            "name": "test_bin_iprange"
+        },
+        {
+            "name": "test_unit_haproxy"
+        },
+        {
+            "name": "test_conf_haproxy_cfg"
+        },
+        {
+            "name": "test_conf_haproxy"
+        },
+        {
+            "name": "test_conf_haproxy_2"
         }
     ]
 }

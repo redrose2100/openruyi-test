@@ -7,10 +7,31 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_ocf_tester"
+        },
+        {
+            "name": "test_bin_ocft"
+        },
+        {
+            "name": "test_bin_findif"
+        },
+        {
+            "name": "test_bin_send_arp"
+        },
+        {
+            "name": "test_bin_send_ua"
+        },
+        {
+            "name": "test_bin_storage_mon"
+        },
+        {
+            "name": "test_bin_tickle_tcp"
+        },
+        {
+            "name": "test_conf_shellfuncs"
         }
     ]
 }

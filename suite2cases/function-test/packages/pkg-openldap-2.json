@@ -1,0 +1,127 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/openldap",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_bin_back_mdb_so"
+        },
+        {
+            "name": "test_bin_back_mdb_so_2"
+        },
+        {
+            "name": "test_bin_back_mdb_so_2_0_201"
+        },
+        {
+            "name": "test_bin_back_relay_so"
+        },
+        {
+            "name": "test_bin_back_relay_so_2"
+        },
+        {
+            "name": "test_bin_back_relay_so_2_0_201"
+        },
+        {
+            "name": "test_bin_cloak_so"
+        },
+        {
+            "name": "test_bin_cloak_so_0"
+        },
+        {
+            "name": "test_bin_cloak_so_0_0_0"
+        },
+        {
+            "name": "test_bin_collect_so"
+        },
+        {
+            "name": "test_bin_collect_so_2"
+        },
+        {
+            "name": "test_bin_collect_so_2_0_201"
+        },
+        {
+            "name": "test_bin_constraint_so"
+        },
+        {
+            "name": "test_bin_constraint_so_2"
+        },
+        {
+            "name": "test_bin_constraint_so_2_0_201"
+        },
+        {
+            "name": "test_bin_datamorph_so"
+        },
+        {
+            "name": "test_bin_datamorph_so_0"
+        },
+        {
+            "name": "test_bin_datamorph_so_0_0_0"
+        },
+        {
+            "name": "test_bin_dds_so"
+        },
+        {
+            "name": "test_bin_dds_so_2"
+        },
+        {
+            "name": "test_bin_dds_so_2_0_201"
+        },
+        {
+            "name": "test_bin_denyop_so"
+        },
+        {
+            "name": "test_bin_denyop_so_0"
+        },
+        {
+            "name": "test_bin_denyop_so_0_0_0"
+        },
+        {
+            "name": "test_bin_deref_so"
+        },
+        {
+            "name": "test_bin_deref_so_2"
+        },
+        {
+            "name": "test_bin_deref_so_2_0_201"
+        },
+        {
+            "name": "test_bin_dyngroup_so"
+        },
+        {
+            "name": "test_bin_dyngroup_so_2"
+        },
+        {
+            "name": "test_bin_dyngroup_so_2_0_201"
+        },
+        {
+            "name": "test_bin_dynlist_so"
+        },
+        {
+            "name": "test_bin_dynlist_so_2"
+        },
+        {
+            "name": "test_bin_dynlist_so_2_0_201"
+        },
+        {
+            "name": "test_bin_homedir_so"
+        },
+        {
+            "name": "test_bin_homedir_so_2"
+        },
+        {
+            "name": "test_bin_homedir_so_2_0_201"
+        },
+        {
+            "name": "test_bin_lastbind_so"
+        },
+        {
+            "name": "test_bin_lastbind_so_0"
+        },
+        {
+            "name": "test_bin_lastbind_so_0_0_0"
+        },
+        {
+            "name": "test_bin_memberof_so"
+        }
+    ]
+}

@@ -7,10 +7,103 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_corelist"
+        },
+        {
+            "name": "test_bin_cpan"
+        },
+        {
+            "name": "test_bin_enc2xs"
+        },
+        {
+            "name": "test_bin_encguess"
+        },
+        {
+            "name": "test_bin_h2ph"
+        },
+        {
+            "name": "test_bin_h2xs"
+        },
+        {
+            "name": "test_bin_instmodsh"
+        },
+        {
+            "name": "test_bin_json_pp"
+        },
+        {
+            "name": "test_bin_libnetcfg"
+        },
+        {
+            "name": "test_bin_perl"
+        },
+        {
+            "name": "test_bin_perl5_42_0"
+        },
+        {
+            "name": "test_bin_perlbug"
+        },
+        {
+            "name": "test_bin_perldoc"
+        },
+        {
+            "name": "test_bin_perlivp"
+        },
+        {
+            "name": "test_bin_perlthanks"
+        },
+        {
+            "name": "test_bin_piconv"
+        },
+        {
+            "name": "test_bin_pl2pm"
+        },
+        {
+            "name": "test_bin_pod2html"
+        },
+        {
+            "name": "test_bin_pod2man"
+        },
+        {
+            "name": "test_bin_pod2text"
+        },
+        {
+            "name": "test_bin_pod2usage"
+        },
+        {
+            "name": "test_bin_podchecker"
+        },
+        {
+            "name": "test_bin_prove"
+        },
+        {
+            "name": "test_bin_ptar"
+        },
+        {
+            "name": "test_bin_ptardiff"
+        },
+        {
+            "name": "test_bin_ptargrep"
+        },
+        {
+            "name": "test_bin_shasum"
+        },
+        {
+            "name": "test_bin_splain"
+        },
+        {
+            "name": "test_bin_streamzip"
+        },
+        {
+            "name": "test_bin_xsubpp"
+        },
+        {
+            "name": "test_bin_zipdetails"
+        },
+        {
+            "name": "test_mod_import"
         }
     ]
 }

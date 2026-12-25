@@ -7,10 +7,34 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_unbound"
+        },
+        {
+            "name": "test_bin_unbound_checkconf"
+        },
+        {
+            "name": "test_bin_unbound_control"
+        },
+        {
+            "name": "test_bin_unbound_control_setup"
+        },
+        {
+            "name": "test_unit_unbound_keygen"
+        },
+        {
+            "name": "test_unit_unbound"
+        },
+        {
+            "name": "test_conf_example_com_conf"
+        },
+        {
+            "name": "test_conf_example_com_key"
+        },
+        {
+            "name": "test_conf_block_example_com_conf"
         }
     ]
 }

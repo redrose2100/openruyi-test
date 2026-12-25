@@ -7,10 +7,16 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_nfs4_editfacl"
+        },
+        {
+            "name": "test_bin_nfs4_getfacl"
+        },
+        {
+            "name": "test_bin_nfs4_setfacl"
         }
     ]
 }

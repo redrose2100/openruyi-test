@@ -7,10 +7,28 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_crond"
+        },
+        {
+            "name": "test_bin_cronnext"
+        },
+        {
+            "name": "test_bin_crontab"
+        },
+        {
+            "name": "test_unit_crond"
+        },
+        {
+            "name": "test_conf_0hourly"
+        },
+        {
+            "name": "test_conf_cron_deny"
+        },
+        {
+            "name": "test_conf_crond"
         }
     ]
 }

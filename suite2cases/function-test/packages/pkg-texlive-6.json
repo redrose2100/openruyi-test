@@ -1,0 +1,98 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/texlive",
+    "machine type": "kvm",
+    "machine num": 1,
+    "heavy": 1,
+    "cases": [
+        {
+            "name": "test_bin_ttftotype42"
+        },
+        {
+            "name": "test_bin_twill"
+        },
+        {
+            "name": "test_bin_twill_refsort"
+        },
+        {
+            "name": "test_bin_upbibtex"
+        },
+        {
+            "name": "test_bin_updvitomp"
+        },
+        {
+            "name": "test_bin_updvitype"
+        },
+        {
+            "name": "test_bin_uplatex"
+        },
+        {
+            "name": "test_bin_uplatex_dev"
+        },
+        {
+            "name": "test_bin_upmendex"
+        },
+        {
+            "name": "test_bin_upmpost"
+        },
+        {
+            "name": "test_bin_uppltotf"
+        },
+        {
+            "name": "test_bin_uptex"
+        },
+        {
+            "name": "test_bin_uptftopl"
+        },
+        {
+            "name": "test_bin_utf8mex"
+        },
+        {
+            "name": "test_bin_vftovp"
+        },
+        {
+            "name": "test_bin_vlna"
+        },
+        {
+            "name": "test_bin_vptovf"
+        },
+        {
+            "name": "test_bin_weave"
+        },
+        {
+            "name": "test_bin_wofm2opl"
+        },
+        {
+            "name": "test_bin_wopl2ofm"
+        },
+        {
+            "name": "test_bin_wovf2ovp"
+        },
+        {
+            "name": "test_bin_wovp2ovf"
+        },
+        {
+            "name": "test_bin_xdvipdfmx"
+        },
+        {
+            "name": "test_bin_xdvipsk"
+        },
+        {
+            "name": "test_bin_xelatex"
+        },
+        {
+            "name": "test_bin_xelatex_dev"
+        },
+        {
+            "name": "test_bin_xetex"
+        },
+        {
+            "name": "test_bin_xml2pmx"
+        },
+        {
+            "name": "test_bin_xmltex"
+        },
+        {
+            "name": "test_lib_soname"
+        }
+    ]
+}

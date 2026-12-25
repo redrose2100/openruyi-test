@@ -7,10 +7,64 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_pa_info"
+        },
+        {
+            "name": "test_bin_pacat"
+        },
+        {
+            "name": "test_bin_pacmd"
+        },
+        {
+            "name": "test_bin_pactl"
+        },
+        {
+            "name": "test_bin_padsp"
+        },
+        {
+            "name": "test_bin_pamon"
+        },
+        {
+            "name": "test_bin_paplay"
+        },
+        {
+            "name": "test_bin_parec"
+        },
+        {
+            "name": "test_bin_parecord"
+        },
+        {
+            "name": "test_bin_pasuspender"
+        },
+        {
+            "name": "test_bin_pax11publish"
+        },
+        {
+            "name": "test_bin_pulseaudio"
+        },
+        {
+            "name": "test_bin_qpaeq"
+        },
+        {
+            "name": "test_bin_start_pulseaudio_x11"
+        },
+        {
+            "name": "test_bin_gsettings_helper"
+        },
+        {
+            "name": "test_conf_client_conf"
+        },
+        {
+            "name": "test_conf_daemon_conf"
+        },
+        {
+            "name": "test_conf_default_pa"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

@@ -7,10 +7,73 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_avahi_browse"
+        },
+        {
+            "name": "test_bin_avahi_browse_domains"
+        },
+        {
+            "name": "test_bin_avahi_daemon"
+        },
+        {
+            "name": "test_bin_avahi_discover_standalone"
+        },
+        {
+            "name": "test_bin_avahi_dnsconfd"
+        },
+        {
+            "name": "test_bin_avahi_publish"
+        },
+        {
+            "name": "test_bin_avahi_publish_address"
+        },
+        {
+            "name": "test_bin_avahi_publish_service"
+        },
+        {
+            "name": "test_bin_avahi_resolve"
+        },
+        {
+            "name": "test_bin_avahi_resolve_address"
+        },
+        {
+            "name": "test_bin_avahi_resolve_host_name"
+        },
+        {
+            "name": "test_bin_avahi_set_host_name"
+        },
+        {
+            "name": "test_bin_bshell"
+        },
+        {
+            "name": "test_bin_bssh"
+        },
+        {
+            "name": "test_bin_bvnc"
+        },
+        {
+            "name": "test_unit_avahi_daemon"
+        },
+        {
+            "name": "test_unit_avahi_daemon_2"
+        },
+        {
+            "name": "test_unit_avahi_dnsconfd"
+        },
+        {
+            "name": "test_conf_avahi_daemon_conf"
+        },
+        {
+            "name": "test_conf_avahi_dnsconfd_action"
+        },
+        {
+            "name": "test_conf_localtime"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

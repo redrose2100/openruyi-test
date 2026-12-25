@@ -7,10 +7,67 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_butteraugli_main"
+        },
+        {
+            "name": "test_bin_cjxl"
+        },
+        {
+            "name": "test_bin_decode_and_encode"
+        },
+        {
+            "name": "test_bin_display_to_hlg"
+        },
+        {
+            "name": "test_bin_djxl"
+        },
+        {
+            "name": "test_bin_djxl_fuzzer_corpus"
+        },
+        {
+            "name": "test_bin_exr_to_pq"
+        },
+        {
+            "name": "test_bin_generate_lut_template"
+        },
+        {
+            "name": "test_bin_icc_simplify"
+        },
+        {
+            "name": "test_bin_jxl_from_tree"
+        },
+        {
+            "name": "test_bin_jxlinfo"
+        },
+        {
+            "name": "test_bin_local_tone_map"
+        },
+        {
+            "name": "test_bin_pq_to_hlg"
+        },
+        {
+            "name": "test_bin_render_hlg"
+        },
+        {
+            "name": "test_bin_ssimulacra2"
+        },
+        {
+            "name": "test_bin_ssimulacra_main"
+        },
+        {
+            "name": "test_bin_texture_to_cube"
+        },
+        {
+            "name": "test_bin_tone_map"
+        },
+        {
+            "name": "test_bin_xyb_range"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

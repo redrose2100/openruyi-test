@@ -7,10 +7,13 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_conf_000_bash_completion_compat_bash"
+        },
+        {
+            "name": "test_conf_bash_completion_sh"
         }
     ]
 }

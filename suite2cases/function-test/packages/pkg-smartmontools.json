@@ -7,10 +7,28 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_smartctl"
+        },
+        {
+            "name": "test_bin_smartd"
+        },
+        {
+            "name": "test_bin_update_smart_drivedb"
+        },
+        {
+            "name": "test_unit_smartd"
+        },
+        {
+            "name": "test_conf_smartd_conf"
+        },
+        {
+            "name": "test_conf_smartd_warning_sh"
+        },
+        {
+            "name": "test_conf_smartmontools"
         }
     ]
 }

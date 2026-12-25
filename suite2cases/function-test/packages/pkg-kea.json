@@ -7,10 +7,58 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_kea_admin"
+        },
+        {
+            "name": "test_bin_kea_dhcp_ddns"
+        },
+        {
+            "name": "test_bin_kea_dhcp4"
+        },
+        {
+            "name": "test_bin_kea_dhcp6"
+        },
+        {
+            "name": "test_bin_kea_lfc"
+        },
+        {
+            "name": "test_bin_kea_msg_compiler"
+        },
+        {
+            "name": "test_bin_kea_shell"
+        },
+        {
+            "name": "test_bin_keactrl"
+        },
+        {
+            "name": "test_bin_perfdhcp"
+        },
+        {
+            "name": "test_unit_kea_dhcp_ddns"
+        },
+        {
+            "name": "test_unit_kea_dhcp4"
+        },
+        {
+            "name": "test_unit_kea_dhcp6"
+        },
+        {
+            "name": "test_conf_kea_api_password"
+        },
+        {
+            "name": "test_conf_kea_dhcp_ddns_conf"
+        },
+        {
+            "name": "test_conf_kea_dhcp4_conf"
+        },
+        {
+            "name": "test_lib_soname"
+        },
+        {
+            "name": "test_mod_import"
         }
     ]
 }

@@ -7,10 +7,25 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_p11_kit"
+        },
+        {
+            "name": "test_bin_trust"
+        },
+        {
+            "name": "test_bin_p11_kit_remote"
+        },
+        {
+            "name": "test_bin_p11_kit_server"
+        },
+        {
+            "name": "test_bin_trust_extract_compat"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

@@ -7,10 +7,67 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_convertquota"
+        },
+        {
+            "name": "test_bin_edquota"
+        },
+        {
+            "name": "test_bin_quota"
+        },
+        {
+            "name": "test_bin_quota_nld"
+        },
+        {
+            "name": "test_bin_quotacheck"
+        },
+        {
+            "name": "test_bin_quotaoff"
+        },
+        {
+            "name": "test_bin_quotaon"
+        },
+        {
+            "name": "test_bin_quotastats"
+        },
+        {
+            "name": "test_bin_quotasync"
+        },
+        {
+            "name": "test_bin_repquota"
+        },
+        {
+            "name": "test_bin_rpc_rquotad"
+        },
+        {
+            "name": "test_bin_setproject"
+        },
+        {
+            "name": "test_bin_setquota"
+        },
+        {
+            "name": "test_bin_warnquota"
+        },
+        {
+            "name": "test_bin_xqmstats"
+        },
+        {
+            "name": "test_unit_quota_nld"
+        },
+        {
+            "name": "test_unit_rpc_rquotad"
+        },
+        {
+            "name": "test_conf_quotagrpadmins"
+        },
+        {
+            "name": "test_conf_quotatab"
+        },
+        {
+            "name": "test_conf_quota_nld"
         }
     ]
 }

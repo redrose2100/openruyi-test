@@ -7,10 +7,28 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_csv2rdf"
+        },
+        {
+            "name": "test_bin_rdf2dot"
+        },
+        {
+            "name": "test_bin_rdfgraphisomorphism"
+        },
+        {
+            "name": "test_bin_rdfpipe"
+        },
+        {
+            "name": "test_bin_rdfs2dot"
+        },
+        {
+            "name": "test_bin_sq"
+        },
+        {
+            "name": "test_mod_import"
         }
     ]
 }

@@ -7,10 +7,58 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_cvtsudoers"
+        },
+        {
+            "name": "test_bin_sudo"
+        },
+        {
+            "name": "test_bin_sudoedit"
+        },
+        {
+            "name": "test_bin_sudoreplay"
+        },
+        {
+            "name": "test_bin_visudo"
+        },
+        {
+            "name": "test_bin_audit_json_so"
+        },
+        {
+            "name": "test_bin_group_file_so"
+        },
+        {
+            "name": "test_bin_libsudo_util_so"
+        },
+        {
+            "name": "test_bin_libsudo_util_so_0"
+        },
+        {
+            "name": "test_bin_libsudo_util_so_0_0_0"
+        },
+        {
+            "name": "test_bin_sesh"
+        },
+        {
+            "name": "test_bin_sudo_noexec_so"
+        },
+        {
+            "name": "test_bin_sudoers_so"
+        },
+        {
+            "name": "test_bin_system_group_so"
+        },
+        {
+            "name": "test_conf_sudo_conf"
+        },
+        {
+            "name": "test_conf_sudo_riscv64_conf"
+        },
+        {
+            "name": "test_conf_sudo"
         }
     ]
 }

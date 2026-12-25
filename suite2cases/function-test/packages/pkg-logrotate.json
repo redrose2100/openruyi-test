@@ -7,10 +7,25 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_logrotate"
+        },
+        {
+            "name": "test_unit_logrotate"
+        },
+        {
+            "name": "test_unit_logrotate_2"
+        },
+        {
+            "name": "test_conf_logrotate_conf"
+        },
+        {
+            "name": "test_conf_btmp"
+        },
+        {
+            "name": "test_conf_wtmp"
         }
     ]
 }

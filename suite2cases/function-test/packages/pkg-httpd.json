@@ -7,10 +7,46 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_apachectl"
+        },
+        {
+            "name": "test_bin_checkgid"
+        },
+        {
+            "name": "test_bin_envvars"
+        },
+        {
+            "name": "test_bin_envvars_std"
+        },
+        {
+            "name": "test_bin_fcgistarter"
+        },
+        {
+            "name": "test_bin_htcacheclean"
+        },
+        {
+            "name": "test_bin_httpd"
+        },
+        {
+            "name": "test_bin_rotatelogs"
+        },
+        {
+            "name": "test_bin_suexec"
+        },
+        {
+            "name": "test_unit_httpd"
+        },
+        {
+            "name": "test_conf_httpd_autoindex_conf"
+        },
+        {
+            "name": "test_conf_httpd_dav_conf"
+        },
+        {
+            "name": "test_conf_httpd_default_conf"
         }
     ]
 }

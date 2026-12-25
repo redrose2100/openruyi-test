@@ -7,10 +7,22 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_pydoc"
+        },
+        {
+            "name": "test_bin_pydoc3"
+        },
+        {
+            "name": "test_bin_pydoc3_15"
+        },
+        {
+            "name": "test_bin_python3"
+        },
+        {
+            "name": "test_bin_python3_15"
         }
     ]
 }

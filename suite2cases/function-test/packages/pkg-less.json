@@ -7,10 +7,19 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_less"
+        },
+        {
+            "name": "test_bin_lesskey"
+        },
+        {
+            "name": "test_bin_less_osc8_open"
+        },
+        {
+            "name": "test_bin_lessecho"
         }
     ]
 }

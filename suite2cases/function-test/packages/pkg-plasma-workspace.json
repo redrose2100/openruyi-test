@@ -7,10 +7,121 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_gmenudbusmenuproxy"
+        },
+        {
+            "name": "test_bin_kcolorschemeeditor"
+        },
+        {
+            "name": "test_bin_kde_systemd_start_condition"
+        },
+        {
+            "name": "test_bin_kfontinst"
+        },
+        {
+            "name": "test_bin_kfontview"
+        },
+        {
+            "name": "test_bin_krunner"
+        },
+        {
+            "name": "test_bin_ksmserver"
+        },
+        {
+            "name": "test_bin_ksplashqml"
+        },
+        {
+            "name": "test_bin_lookandfeeltool"
+        },
+        {
+            "name": "test_bin_plasma_apply_colorscheme"
+        },
+        {
+            "name": "test_bin_plasma_apply_cursortheme"
+        },
+        {
+            "name": "test_bin_plasma_apply_desktoptheme"
+        },
+        {
+            "name": "test_bin_plasma_apply_lookandfeel"
+        },
+        {
+            "name": "test_bin_plasma_apply_wallpaperimage"
+        },
+        {
+            "name": "test_bin_plasma_interactiveconsole"
+        },
+        {
+            "name": "test_bin_plasma_shutdown"
+        },
+        {
+            "name": "test_bin_plasma_session"
+        },
+        {
+            "name": "test_bin_plasma_waitforname"
+        },
+        {
+            "name": "test_bin_plasmashell"
+        },
+        {
+            "name": "test_bin_plasmawindowed"
+        },
+        {
+            "name": "test_bin_startplasma_wayland"
+        },
+        {
+            "name": "test_bin_baloorunner"
+        },
+        {
+            "name": "test_bin_fontinst"
+        },
+        {
+            "name": "test_bin_fontinst_helper"
+        },
+        {
+            "name": "test_bin_kfontprint"
+        },
+        {
+            "name": "test_bin_ksecretprompter"
+        },
+        {
+            "name": "test_bin_ksmserver_logout_greeter"
+        },
+        {
+            "name": "test_bin_plasma_changeicons"
+        },
+        {
+            "name": "test_bin_plasma_dbus_run_session_if_needed"
+        },
+        {
+            "name": "test_bin_plasma_fallback_session_restore"
+        },
+        {
+            "name": "test_bin_plasma_fallback_session_save"
+        },
+        {
+            "name": "test_bin_plasma_setup_xwayland"
+        },
+        {
+            "name": "test_bin_plasma_sourceenv_sh"
+        },
+        {
+            "name": "test_bin_plasma_startup_sound"
+        },
+        {
+            "name": "test_conf_gmenudbusmenuproxy_desktop"
+        },
+        {
+            "name": "test_conf_org_kde_plasma_fallback_session_restore_desktop"
+        },
+        {
+            "name": "test_conf_org_kde_plasmashell_desktop"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

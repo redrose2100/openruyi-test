@@ -7,10 +7,34 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_mock"
+        },
+        {
+            "name": "test_bin_mock_hermetic_repo"
+        },
+        {
+            "name": "test_bin_mock_parse_buildlog"
+        },
+        {
+            "name": "test_bin_mockchain"
+        },
+        {
+            "name": "test_bin_mock_2"
+        },
+        {
+            "name": "test_conf_hermetic_build_cfg"
+        },
+        {
+            "name": "test_conf_logging_ini"
+        },
+        {
+            "name": "test_conf_mock"
+        },
+        {
+            "name": "test_mod_import"
         }
     ]
 }

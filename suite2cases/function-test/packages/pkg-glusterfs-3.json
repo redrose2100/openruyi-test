@@ -1,0 +1,127 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/glusterfs",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_bin_libgfchangelog_py"
+        },
+        {
+            "name": "test_bin_main_py"
+        },
+        {
+            "name": "test_bin_nodeagent_py"
+        },
+        {
+            "name": "test_bin_tool_conf"
+        },
+        {
+            "name": "test_bin_utils_py_2"
+        },
+        {
+            "name": "test_bin_gsyncd"
+        },
+        {
+            "name": "test_bin_gverify_sh"
+        },
+        {
+            "name": "test_bin_mount_shared_storage_sh"
+        },
+        {
+            "name": "test_bin_peer_add_secret_pub"
+        },
+        {
+            "name": "test_bin_peer_eventsapi_py"
+        },
+        {
+            "name": "test_bin_peer_georep_sshkey_py"
+        },
+        {
+            "name": "test_bin_peer_gsec_create"
+        },
+        {
+            "name": "test_bin_peer_mountbroker"
+        },
+        {
+            "name": "test_bin_peer_mountbroker_py"
+        },
+        {
+            "name": "test_bin_readme_md"
+        },
+        {
+            "name": "test_bin_init_py_3"
+        },
+        {
+            "name": "test_bin_init_cpython_315_opt_1_pyc_3"
+        },
+        {
+            "name": "test_bin_init_cpython_315_opt_2_pyc_3"
+        },
+        {
+            "name": "test_bin_init_cpython_315_pyc_3"
+        },
+        {
+            "name": "test_bin_argsupgrade_cpython_315_opt_1_pyc"
+        },
+        {
+            "name": "test_bin_argsupgrade_cpython_315_opt_2_pyc"
+        },
+        {
+            "name": "test_bin_argsupgrade_cpython_315_pyc"
+        },
+        {
+            "name": "test_bin_conf_cpython_315_opt_1_pyc_2"
+        },
+        {
+            "name": "test_bin_conf_cpython_315_opt_2_pyc_2"
+        },
+        {
+            "name": "test_bin_conf_cpython_315_pyc_2"
+        },
+        {
+            "name": "test_bin_gsyncd_cpython_315_opt_1_pyc"
+        },
+        {
+            "name": "test_bin_gsyncd_cpython_315_opt_2_pyc"
+        },
+        {
+            "name": "test_bin_gsyncd_cpython_315_pyc"
+        },
+        {
+            "name": "test_bin_gsyncdconfig_cpython_315_opt_1_pyc"
+        },
+        {
+            "name": "test_bin_gsyncdconfig_cpython_315_opt_2_pyc"
+        },
+        {
+            "name": "test_bin_gsyncdconfig_cpython_315_pyc"
+        },
+        {
+            "name": "test_bin_gsyncdstatus_cpython_315_opt_1_pyc"
+        },
+        {
+            "name": "test_bin_gsyncdstatus_cpython_315_opt_2_pyc"
+        },
+        {
+            "name": "test_bin_gsyncdstatus_cpython_315_pyc"
+        },
+        {
+            "name": "test_bin_libcxattr_cpython_315_opt_1_pyc"
+        },
+        {
+            "name": "test_bin_libcxattr_cpython_315_opt_2_pyc"
+        },
+        {
+            "name": "test_bin_libcxattr_cpython_315_pyc"
+        },
+        {
+            "name": "test_bin_libgfchangelog_cpython_315_opt_1_pyc_2"
+        },
+        {
+            "name": "test_bin_libgfchangelog_cpython_315_opt_2_pyc_2"
+        },
+        {
+            "name": "test_bin_libgfchangelog_cpython_315_pyc_2"
+        }
+    ]
+}

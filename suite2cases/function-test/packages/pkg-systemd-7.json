@@ -1,0 +1,127 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/systemd",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_unit_systemd_report"
+        },
+        {
+            "name": "test_unit_systemd_report_2"
+        },
+        {
+            "name": "test_unit_systemd_resolved_monitor"
+        },
+        {
+            "name": "test_unit_systemd_resolved_varlink"
+        },
+        {
+            "name": "test_unit_systemd_resolved"
+        },
+        {
+            "name": "test_unit_systemd_rfkill"
+        },
+        {
+            "name": "test_unit_systemd_rfkill_2"
+        },
+        {
+            "name": "test_unit_systemd_soft_reboot"
+        },
+        {
+            "name": "test_unit_systemd_storage_block_2"
+        },
+        {
+            "name": "test_unit_systemd_storage_block_3"
+        },
+        {
+            "name": "test_unit_systemd_storage_fs_2"
+        },
+        {
+            "name": "test_unit_systemd_storage_fs_3"
+        },
+        {
+            "name": "test_unit_systemd_storagetm"
+        },
+        {
+            "name": "test_unit_systemd_suspend_then_hibernate"
+        },
+        {
+            "name": "test_unit_systemd_suspend"
+        },
+        {
+            "name": "test_unit_systemd_sysctl_2"
+        },
+        {
+            "name": "test_unit_systemd_sysext_initrd_2"
+        },
+        {
+            "name": "test_unit_systemd_sysext_sysroot"
+        },
+        {
+            "name": "test_unit_systemd_sysext_2"
+        },
+        {
+            "name": "test_unit_systemd_sysext_3"
+        },
+        {
+            "name": "test_unit_systemd_sysext_4"
+        },
+        {
+            "name": "test_unit_systemd_sysinstall_3"
+        },
+        {
+            "name": "test_unit_systemd_sysinstall_4"
+        },
+        {
+            "name": "test_unit_systemd_sysinstall_5"
+        },
+        {
+            "name": "test_unit_systemd_sysupdate_auto_enable"
+        },
+        {
+            "name": "test_unit_systemd_sysupdate_notify_bootctl"
+        },
+        {
+            "name": "test_unit_systemd_sysupdate_notify_bootctl_2"
+        },
+        {
+            "name": "test_unit_systemd_sysupdate_notify_sysext"
+        },
+        {
+            "name": "test_unit_systemd_sysupdate_notify_sysext_2"
+        },
+        {
+            "name": "test_unit_systemd_sysupdate_reboot"
+        },
+        {
+            "name": "test_unit_systemd_sysupdate_reboot_2"
+        },
+        {
+            "name": "test_unit_systemd_sysupdate_update"
+        },
+        {
+            "name": "test_unit_systemd_sysupdate_update_2"
+        },
+        {
+            "name": "test_unit_systemd_sysupdate_2"
+        },
+        {
+            "name": "test_unit_systemd_sysupdate_3"
+        },
+        {
+            "name": "test_unit_systemd_sysupdate_4"
+        },
+        {
+            "name": "test_unit_systemd_sysupdate_5"
+        },
+        {
+            "name": "test_unit_systemd_tmpfiles_clean"
+        },
+        {
+            "name": "test_unit_systemd_tmpfiles_clean_2"
+        },
+        {
+            "name": "test_unit_systemd_tmpfiles_setup_dev_early_2"
+        }
+    ]
+}

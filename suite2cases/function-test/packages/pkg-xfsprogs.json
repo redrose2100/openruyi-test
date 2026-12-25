@@ -7,10 +7,88 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_fsck_xfs"
+        },
+        {
+            "name": "test_bin_mkfs_xfs"
+        },
+        {
+            "name": "test_bin_xfs_admin"
+        },
+        {
+            "name": "test_bin_xfs_bmap"
+        },
+        {
+            "name": "test_bin_xfs_copy"
+        },
+        {
+            "name": "test_bin_xfs_db"
+        },
+        {
+            "name": "test_bin_xfs_estimate"
+        },
+        {
+            "name": "test_bin_xfs_freeze"
+        },
+        {
+            "name": "test_bin_xfs_fsr"
+        },
+        {
+            "name": "test_bin_xfs_growfs"
+        },
+        {
+            "name": "test_bin_xfs_info"
+        },
+        {
+            "name": "test_bin_xfs_io"
+        },
+        {
+            "name": "test_bin_xfs_logprint"
+        },
+        {
+            "name": "test_bin_xfs_mdrestore"
+        },
+        {
+            "name": "test_bin_xfs_metadump"
+        },
+        {
+            "name": "test_bin_xfs_mkfile"
+        },
+        {
+            "name": "test_bin_xfs_ncheck"
+        },
+        {
+            "name": "test_bin_xfs_property"
+        },
+        {
+            "name": "test_bin_xfs_protofile"
+        },
+        {
+            "name": "test_bin_xfs_quota"
+        },
+        {
+            "name": "test_bin_xfs_repair"
+        },
+        {
+            "name": "test_bin_xfs_rtcp"
+        },
+        {
+            "name": "test_bin_xfs_scrub"
+        },
+        {
+            "name": "test_bin_xfs_scrub_all"
+        },
+        {
+            "name": "test_bin_xfs_spaceman"
+        },
+        {
+            "name": "test_bin_xfs_healer"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

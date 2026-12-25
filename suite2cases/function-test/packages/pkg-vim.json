@@ -7,10 +7,31 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_ex"
+        },
+        {
+            "name": "test_bin_rview"
+        },
+        {
+            "name": "test_bin_rvim"
+        },
+        {
+            "name": "test_bin_vi"
+        },
+        {
+            "name": "test_bin_view"
+        },
+        {
+            "name": "test_bin_vim"
+        },
+        {
+            "name": "test_bin_vimdiff"
+        },
+        {
+            "name": "test_bin_vimtutor"
         }
     ]
 }

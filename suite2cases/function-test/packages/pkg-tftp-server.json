@@ -7,10 +7,16 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_in_tftpd"
+        },
+        {
+            "name": "test_unit_tftp"
+        },
+        {
+            "name": "test_unit_tftp_2"
         }
     ]
 }

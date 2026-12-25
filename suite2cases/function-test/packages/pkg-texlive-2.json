@@ -1,0 +1,128 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/texlive",
+    "machine type": "kvm",
+    "machine num": 1,
+    "heavy": 1,
+    "cases": [
+        {
+            "name": "test_bin_dt2dv"
+        },
+        {
+            "name": "test_bin_dv2dt"
+        },
+        {
+            "name": "test_bin_dvi2tty"
+        },
+        {
+            "name": "test_bin_dvibook"
+        },
+        {
+            "name": "test_bin_dviconcat"
+        },
+        {
+            "name": "test_bin_dvicopy"
+        },
+        {
+            "name": "test_bin_dvidvi"
+        },
+        {
+            "name": "test_bin_dvigif"
+        },
+        {
+            "name": "test_bin_dvihp"
+        },
+        {
+            "name": "test_bin_dvilj"
+        },
+        {
+            "name": "test_bin_dvilj2p"
+        },
+        {
+            "name": "test_bin_dvilj4"
+        },
+        {
+            "name": "test_bin_dvilj4l"
+        },
+        {
+            "name": "test_bin_dvilj6"
+        },
+        {
+            "name": "test_bin_dvilualatex"
+        },
+        {
+            "name": "test_bin_dvilualatex_dev"
+        },
+        {
+            "name": "test_bin_dviluatex"
+        },
+        {
+            "name": "test_bin_dvipdfm"
+        },
+        {
+            "name": "test_bin_dvipdfmx"
+        },
+        {
+            "name": "test_bin_dvipdft"
+        },
+        {
+            "name": "test_bin_dvipng"
+        },
+        {
+            "name": "test_bin_dvipos"
+        },
+        {
+            "name": "test_bin_dvips"
+        },
+        {
+            "name": "test_bin_dviselect"
+        },
+        {
+            "name": "test_bin_dvispc"
+        },
+        {
+            "name": "test_bin_dvitodvi"
+        },
+        {
+            "name": "test_bin_dvitomp"
+        },
+        {
+            "name": "test_bin_dvitype"
+        },
+        {
+            "name": "test_bin_eplain"
+        },
+        {
+            "name": "test_bin_eptex"
+        },
+        {
+            "name": "test_bin_etex"
+        },
+        {
+            "name": "test_bin_euptex"
+        },
+        {
+            "name": "test_bin_extconv"
+        },
+        {
+            "name": "test_bin_gbklatex"
+        },
+        {
+            "name": "test_bin_gbkpdflatex"
+        },
+        {
+            "name": "test_bin_gftodvi"
+        },
+        {
+            "name": "test_bin_gftopk"
+        },
+        {
+            "name": "test_bin_gftype"
+        },
+        {
+            "name": "test_bin_gregorio"
+        },
+        {
+            "name": "test_bin_gsftopk"
+        }
+    ]
+}

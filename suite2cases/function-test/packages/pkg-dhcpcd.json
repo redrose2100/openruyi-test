@@ -7,10 +7,31 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_dhcpcd"
+        },
+        {
+            "name": "test_bin_01_test"
+        },
+        {
+            "name": "test_bin_20_resolv_conf"
+        },
+        {
+            "name": "test_bin_30_hostname"
+        },
+        {
+            "name": "test_bin_dhcpcd_run_hooks"
+        },
+        {
+            "name": "test_unit_dhcpcd"
+        },
+        {
+            "name": "test_unit_dhcpcd_2"
+        },
+        {
+            "name": "test_conf_dhcpcd_conf"
         }
     ]
 }

@@ -1,0 +1,127 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/systemd",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_unit_systemd_logind"
+        },
+        {
+            "name": "test_unit_systemd_user_sessions"
+        },
+        {
+            "name": "test_unit_quotaon_root"
+        },
+        {
+            "name": "test_unit_quotaon"
+        },
+        {
+            "name": "test_unit_rescue"
+        },
+        {
+            "name": "test_unit_serial_getty"
+        },
+        {
+            "name": "test_unit_systemd_ask_password"
+        },
+        {
+            "name": "test_unit_systemd_coredump"
+        },
+        {
+            "name": "test_unit_systemd_creds"
+        },
+        {
+            "name": "test_unit_systemd_cryptenroll"
+        },
+        {
+            "name": "test_unit_systemd_factory_reset"
+        },
+        {
+            "name": "test_unit_systemd_hostnamed"
+        },
+        {
+            "name": "test_unit_systemd_importd"
+        },
+        {
+            "name": "test_unit_systemd_journalctl"
+        },
+        {
+            "name": "test_unit_systemd_journald_dev_log"
+        },
+        {
+            "name": "test_unit_systemd_journald"
+        },
+        {
+            "name": "test_unit_systemd_logind_varlink"
+        },
+        {
+            "name": "test_unit_systemd_machined"
+        },
+        {
+            "name": "test_unit_systemd_mute_console"
+        },
+        {
+            "name": "test_unit_systemd_repart_2"
+        },
+        {
+            "name": "test_unit_systemd_storage_block"
+        },
+        {
+            "name": "test_unit_systemd_storage_fs"
+        },
+        {
+            "name": "test_unit_systemd_sysext"
+        },
+        {
+            "name": "test_unit_systemd_sysinstall"
+        },
+        {
+            "name": "test_unit_systemd_sysupdate"
+        },
+        {
+            "name": "test_unit_systemd_udevd_kernel"
+        },
+        {
+            "name": "test_unit_systemd_udevd_varlink"
+        },
+        {
+            "name": "test_unit_kmod_static_nodes_2"
+        },
+        {
+            "name": "test_unit_ldconfig_2"
+        },
+        {
+            "name": "test_unit_systemd_ask_password_console"
+        },
+        {
+            "name": "test_unit_systemd_binfmt"
+        },
+        {
+            "name": "test_unit_systemd_boot_random_seed"
+        },
+        {
+            "name": "test_unit_systemd_firstboot"
+        },
+        {
+            "name": "test_unit_systemd_hibernate_clear"
+        },
+        {
+            "name": "test_unit_systemd_hwdb_update"
+        },
+        {
+            "name": "test_unit_systemd_journal_catalog_update"
+        },
+        {
+            "name": "test_unit_systemd_journal_flush"
+        },
+        {
+            "name": "test_unit_systemd_journald_2"
+        },
+        {
+            "name": "test_unit_systemd_machine_id_commit"
+        },
+        {
+            "name": "test_unit_systemd_modules_load"
+        }
+    ]
+}

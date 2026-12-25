@@ -7,10 +7,22 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_lwp_download"
+        },
+        {
+            "name": "test_bin_lwp_dump"
+        },
+        {
+            "name": "test_bin_lwp_mirror"
+        },
+        {
+            "name": "test_bin_lwp_request"
+        },
+        {
+            "name": "test_mod_import"
         }
     ]
 }

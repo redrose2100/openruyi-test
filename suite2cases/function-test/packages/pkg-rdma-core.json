@@ -7,10 +7,31 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_rdma_topo"
+        },
+        {
+            "name": "test_bin_mlx4_setup_sh"
+        },
+        {
+            "name": "test_bin_truescale_serdes_cmds"
+        },
+        {
+            "name": "test_unit_rdma_load_modules"
+        },
+        {
+            "name": "test_conf_bnxt_re_driver"
+        },
+        {
+            "name": "test_conf_cxgb4_driver"
+        },
+        {
+            "name": "test_conf_efa_driver"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

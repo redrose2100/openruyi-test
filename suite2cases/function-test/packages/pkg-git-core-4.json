@@ -1,0 +1,127 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/git-core",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_bin_git_remote"
+        },
+        {
+            "name": "test_bin_git_remote_ext"
+        },
+        {
+            "name": "test_bin_git_remote_fd"
+        },
+        {
+            "name": "test_bin_git_remote_ftp"
+        },
+        {
+            "name": "test_bin_git_remote_ftps"
+        },
+        {
+            "name": "test_bin_git_remote_http"
+        },
+        {
+            "name": "test_bin_git_remote_https"
+        },
+        {
+            "name": "test_bin_git_repack"
+        },
+        {
+            "name": "test_bin_git_replace"
+        },
+        {
+            "name": "test_bin_git_replay"
+        },
+        {
+            "name": "test_bin_git_repo"
+        },
+        {
+            "name": "test_bin_git_rerere"
+        },
+        {
+            "name": "test_bin_git_reset"
+        },
+        {
+            "name": "test_bin_git_restore"
+        },
+        {
+            "name": "test_bin_git_rev_list"
+        },
+        {
+            "name": "test_bin_git_rev_parse"
+        },
+        {
+            "name": "test_bin_git_revert"
+        },
+        {
+            "name": "test_bin_git_rm"
+        },
+        {
+            "name": "test_bin_git_send_pack"
+        },
+        {
+            "name": "test_bin_git_sh_i18n"
+        },
+        {
+            "name": "test_bin_git_sh_i18n_envsubst"
+        },
+        {
+            "name": "test_bin_git_sh_setup"
+        },
+        {
+            "name": "test_bin_git_shell_2"
+        },
+        {
+            "name": "test_bin_git_shortlog"
+        },
+        {
+            "name": "test_bin_git_show"
+        },
+        {
+            "name": "test_bin_git_show_branch"
+        },
+        {
+            "name": "test_bin_git_show_index"
+        },
+        {
+            "name": "test_bin_git_show_ref"
+        },
+        {
+            "name": "test_bin_git_sparse_checkout"
+        },
+        {
+            "name": "test_bin_git_stage"
+        },
+        {
+            "name": "test_bin_git_stash"
+        },
+        {
+            "name": "test_bin_git_status"
+        },
+        {
+            "name": "test_bin_git_stripspace"
+        },
+        {
+            "name": "test_bin_git_submodule"
+        },
+        {
+            "name": "test_bin_git_submodule_helper"
+        },
+        {
+            "name": "test_bin_git_switch"
+        },
+        {
+            "name": "test_bin_git_symbolic_ref"
+        },
+        {
+            "name": "test_bin_git_tag"
+        },
+        {
+            "name": "test_bin_git_unpack_file"
+        },
+        {
+            "name": "test_bin_git_unpack_objects"
+        }
+    ]
+}

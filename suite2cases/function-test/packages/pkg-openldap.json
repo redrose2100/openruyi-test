@@ -7,10 +7,121 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_slapacl"
+        },
+        {
+            "name": "test_bin_slapadd"
+        },
+        {
+            "name": "test_bin_slapauth"
+        },
+        {
+            "name": "test_bin_slapcat"
+        },
+        {
+            "name": "test_bin_slapd"
+        },
+        {
+            "name": "test_bin_slapdn"
+        },
+        {
+            "name": "test_bin_slapindex"
+        },
+        {
+            "name": "test_bin_slapmodify"
+        },
+        {
+            "name": "test_bin_slappasswd"
+        },
+        {
+            "name": "test_bin_slapschema"
+        },
+        {
+            "name": "test_bin_slaptest"
+        },
+        {
+            "name": "test_bin_accesslog_so"
+        },
+        {
+            "name": "test_bin_accesslog_so_2"
+        },
+        {
+            "name": "test_bin_accesslog_so_2_0_201"
+        },
+        {
+            "name": "test_bin_addpartial_so"
+        },
+        {
+            "name": "test_bin_addpartial_so_0"
+        },
+        {
+            "name": "test_bin_addpartial_so_0_0_0"
+        },
+        {
+            "name": "test_bin_allop_so"
+        },
+        {
+            "name": "test_bin_allop_so_0"
+        },
+        {
+            "name": "test_bin_allop_so_0_0_0"
+        },
+        {
+            "name": "test_bin_allowed_so"
+        },
+        {
+            "name": "test_bin_allowed_so_0"
+        },
+        {
+            "name": "test_bin_allowed_so_0_0_0"
+        },
+        {
+            "name": "test_bin_auditlog_so"
+        },
+        {
+            "name": "test_bin_auditlog_so_2"
+        },
+        {
+            "name": "test_bin_auditlog_so_2_0_201"
+        },
+        {
+            "name": "test_bin_authzid_so"
+        },
+        {
+            "name": "test_bin_authzid_so_0"
+        },
+        {
+            "name": "test_bin_authzid_so_0_0_0"
+        },
+        {
+            "name": "test_bin_autoca_so"
+        },
+        {
+            "name": "test_bin_autoca_so_2"
+        },
+        {
+            "name": "test_bin_autoca_so_2_0_201"
+        },
+        {
+            "name": "test_bin_autogroup_so"
+        },
+        {
+            "name": "test_bin_autogroup_so_0"
+        },
+        {
+            "name": "test_bin_autogroup_so_0_0_0"
+        },
+        {
+            "name": "test_bin_back_ldap_so"
+        },
+        {
+            "name": "test_bin_back_ldap_so_2"
+        },
+        {
+            "name": "test_bin_back_ldap_so_2_0_201"
         }
     ]
 }

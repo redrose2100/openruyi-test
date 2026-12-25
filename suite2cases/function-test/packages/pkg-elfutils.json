@@ -7,10 +7,64 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_eu_addr2line"
+        },
+        {
+            "name": "test_bin_eu_ar"
+        },
+        {
+            "name": "test_bin_eu_elfclassify"
+        },
+        {
+            "name": "test_bin_eu_elfcmp"
+        },
+        {
+            "name": "test_bin_eu_elfcompress"
+        },
+        {
+            "name": "test_bin_eu_elflint"
+        },
+        {
+            "name": "test_bin_eu_findtextrel"
+        },
+        {
+            "name": "test_bin_eu_make_debug_archive"
+        },
+        {
+            "name": "test_bin_eu_nm"
+        },
+        {
+            "name": "test_bin_eu_objdump"
+        },
+        {
+            "name": "test_bin_eu_ranlib"
+        },
+        {
+            "name": "test_bin_eu_readelf"
+        },
+        {
+            "name": "test_bin_eu_size"
+        },
+        {
+            "name": "test_bin_eu_srcfiles"
+        },
+        {
+            "name": "test_bin_eu_stack"
+        },
+        {
+            "name": "test_bin_eu_strings"
+        },
+        {
+            "name": "test_bin_eu_strip"
+        },
+        {
+            "name": "test_bin_eu_unstrip"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

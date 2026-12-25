@@ -8,10 +8,7 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
-        },
-        {
-            "name": "test_pkgcheck_conf"
+            "name": "test_pkgcheck_meta"
         }
     ]
 }

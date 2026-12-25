@@ -7,10 +7,52 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_amd_smi"
+        },
+        {
+            "name": "test_bin_bdf_py"
+        },
+        {
+            "name": "test_bin_readme_md"
+        },
+        {
+            "name": "test_bin_release_notes_md"
+        },
+        {
+            "name": "test_bin_init_py"
+        },
+        {
+            "name": "test_bin_version_py"
+        },
+        {
+            "name": "test_bin_amdsmi_cli_py"
+        },
+        {
+            "name": "test_bin_amdsmi_cli_exceptions_py"
+        },
+        {
+            "name": "test_bin_amdsmi_commands_py"
+        },
+        {
+            "name": "test_bin_amdsmi_helpers_py"
+        },
+        {
+            "name": "test_bin_amdsmi_init_py"
+        },
+        {
+            "name": "test_bin_amdsmi_logger_py"
+        },
+        {
+            "name": "test_bin_amdsmi_parser_py"
+        },
+        {
+            "name": "test_lib_soname"
+        },
+        {
+            "name": "test_mod_import"
         }
     ]
 }

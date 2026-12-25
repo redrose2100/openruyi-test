@@ -1,0 +1,67 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/lvm2",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_bin_vgextend"
+        },
+        {
+            "name": "test_bin_vgimport"
+        },
+        {
+            "name": "test_bin_vgimportclone"
+        },
+        {
+            "name": "test_bin_vgimportdevices"
+        },
+        {
+            "name": "test_bin_vgmerge"
+        },
+        {
+            "name": "test_bin_vgmknodes"
+        },
+        {
+            "name": "test_bin_vgreduce"
+        },
+        {
+            "name": "test_bin_vgremove"
+        },
+        {
+            "name": "test_bin_vgrename"
+        },
+        {
+            "name": "test_bin_vgs"
+        },
+        {
+            "name": "test_bin_vgscan"
+        },
+        {
+            "name": "test_bin_vgsplit"
+        },
+        {
+            "name": "test_bin_lvresize_fs_helper"
+        },
+        {
+            "name": "test_unit_blk_availability"
+        },
+        {
+            "name": "test_unit_lvm_devices_import"
+        },
+        {
+            "name": "test_unit_lvm_devices_import_2"
+        },
+        {
+            "name": "test_unit_lvm2_monitor"
+        },
+        {
+            "name": "test_conf_cache"
+        },
+        {
+            "name": "test_conf_lvm_conf"
+        },
+        {
+            "name": "test_conf_lvmlocal_conf"
+        }
+    ]
+}

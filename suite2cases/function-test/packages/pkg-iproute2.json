@@ -7,10 +7,67 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_bridge"
+        },
+        {
+            "name": "test_bin_ctstat"
+        },
+        {
+            "name": "test_bin_dcb"
+        },
+        {
+            "name": "test_bin_devlink"
+        },
+        {
+            "name": "test_bin_dpll"
+        },
+        {
+            "name": "test_bin_genl"
+        },
+        {
+            "name": "test_bin_ifstat"
+        },
+        {
+            "name": "test_bin_ip"
+        },
+        {
+            "name": "test_bin_lnstat"
+        },
+        {
+            "name": "test_bin_netshaper"
+        },
+        {
+            "name": "test_bin_nstat"
+        },
+        {
+            "name": "test_bin_rdma"
+        },
+        {
+            "name": "test_bin_routel"
+        },
+        {
+            "name": "test_bin_rtacct"
+        },
+        {
+            "name": "test_bin_rtmon"
+        },
+        {
+            "name": "test_bin_rtstat"
+        },
+        {
+            "name": "test_bin_ss"
+        },
+        {
+            "name": "test_bin_tc"
+        },
+        {
+            "name": "test_bin_tipc"
+        },
+        {
+            "name": "test_bin_vdpa"
         }
     ]
 }

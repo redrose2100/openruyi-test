@@ -7,10 +7,34 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_fcitx5"
+        },
+        {
+            "name": "test_bin_fcitx5_configtool"
+        },
+        {
+            "name": "test_bin_fcitx5_diagnose"
+        },
+        {
+            "name": "test_bin_fcitx5_remote"
+        },
+        {
+            "name": "test_bin_fcitx5_wayland_launcher"
+        },
+        {
+            "name": "test_conf_fcitx5_conf"
+        },
+        {
+            "name": "test_conf_fcitx5_sh"
+        },
+        {
+            "name": "test_conf_20_fcitx_x11"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

@@ -7,10 +7,25 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_gensquashfs"
+        },
+        {
+            "name": "test_bin_rdsquashfs"
+        },
+        {
+            "name": "test_bin_sqfs2tar"
+        },
+        {
+            "name": "test_bin_sqfsdiff"
+        },
+        {
+            "name": "test_bin_tar2sqfs"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

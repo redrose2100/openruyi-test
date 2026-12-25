@@ -1,0 +1,127 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/util-linux",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_bin_fsfreeze"
+        },
+        {
+            "name": "test_bin_fstrim"
+        },
+        {
+            "name": "test_bin_getino"
+        },
+        {
+            "name": "test_bin_getopt"
+        },
+        {
+            "name": "test_bin_hardlink"
+        },
+        {
+            "name": "test_bin_hexdump"
+        },
+        {
+            "name": "test_bin_hwclock"
+        },
+        {
+            "name": "test_bin_ionice"
+        },
+        {
+            "name": "test_bin_ipcmk"
+        },
+        {
+            "name": "test_bin_ipcrm"
+        },
+        {
+            "name": "test_bin_ipcs"
+        },
+        {
+            "name": "test_bin_irqtop"
+        },
+        {
+            "name": "test_bin_isosize"
+        },
+        {
+            "name": "test_bin_kill"
+        },
+        {
+            "name": "test_bin_last"
+        },
+        {
+            "name": "test_bin_lastb"
+        },
+        {
+            "name": "test_bin_lastlog2"
+        },
+        {
+            "name": "test_bin_ldattach"
+        },
+        {
+            "name": "test_bin_linux32"
+        },
+        {
+            "name": "test_bin_linux64"
+        },
+        {
+            "name": "test_bin_login"
+        },
+        {
+            "name": "test_bin_look"
+        },
+        {
+            "name": "test_bin_losetup"
+        },
+        {
+            "name": "test_bin_lsblk"
+        },
+        {
+            "name": "test_bin_lsclocks"
+        },
+        {
+            "name": "test_bin_lscpu"
+        },
+        {
+            "name": "test_bin_lsfd"
+        },
+        {
+            "name": "test_bin_lsipc"
+        },
+        {
+            "name": "test_bin_lsirq"
+        },
+        {
+            "name": "test_bin_lslocks"
+        },
+        {
+            "name": "test_bin_lslogins"
+        },
+        {
+            "name": "test_bin_lsmem"
+        },
+        {
+            "name": "test_bin_lsns"
+        },
+        {
+            "name": "test_bin_mcookie"
+        },
+        {
+            "name": "test_bin_mesg"
+        },
+        {
+            "name": "test_bin_mkfs"
+        },
+        {
+            "name": "test_bin_mkfs_bfs"
+        },
+        {
+            "name": "test_bin_mkfs_cramfs"
+        },
+        {
+            "name": "test_bin_mkfs_minix"
+        },
+        {
+            "name": "test_bin_mkswap"
+        }
+    ]
+}

@@ -1,0 +1,128 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/texlive",
+    "machine type": "kvm",
+    "machine num": 1,
+    "heavy": 1,
+    "cases": [
+        {
+            "name": "test_bin_mltex"
+        },
+        {
+            "name": "test_bin_mmafm"
+        },
+        {
+            "name": "test_bin_mmpfb"
+        },
+        {
+            "name": "test_bin_mpost"
+        },
+        {
+            "name": "test_bin_msxlint"
+        },
+        {
+            "name": "test_bin_odvicopy"
+        },
+        {
+            "name": "test_bin_odvitype"
+        },
+        {
+            "name": "test_bin_ofm2opl"
+        },
+        {
+            "name": "test_bin_omfonts"
+        },
+        {
+            "name": "test_bin_opl2ofm"
+        },
+        {
+            "name": "test_bin_optex"
+        },
+        {
+            "name": "test_bin_otangle"
+        },
+        {
+            "name": "test_bin_otfinfo"
+        },
+        {
+            "name": "test_bin_otftotfm"
+        },
+        {
+            "name": "test_bin_otp2ocp"
+        },
+        {
+            "name": "test_bin_outocp"
+        },
+        {
+            "name": "test_bin_ovf2ovp"
+        },
+        {
+            "name": "test_bin_ovp2ovf"
+        },
+        {
+            "name": "test_bin_patgen"
+        },
+        {
+            "name": "test_bin_pbibtex"
+        },
+        {
+            "name": "test_bin_pdfcsplain"
+        },
+        {
+            "name": "test_bin_pdfetex"
+        },
+        {
+            "name": "test_bin_pdfjadetex"
+        },
+        {
+            "name": "test_bin_pdflatex"
+        },
+        {
+            "name": "test_bin_pdflatex_dev"
+        },
+        {
+            "name": "test_bin_pdfmex"
+        },
+        {
+            "name": "test_bin_pdftex"
+        },
+        {
+            "name": "test_bin_pdftosrc"
+        },
+        {
+            "name": "test_bin_pdfxmltex"
+        },
+        {
+            "name": "test_bin_pdvitomp"
+        },
+        {
+            "name": "test_bin_pdvitype"
+        },
+        {
+            "name": "test_bin_pfb2pfa"
+        },
+        {
+            "name": "test_bin_pk2bm"
+        },
+        {
+            "name": "test_bin_pktogf"
+        },
+        {
+            "name": "test_bin_pktype"
+        },
+        {
+            "name": "test_bin_platex"
+        },
+        {
+            "name": "test_bin_platex_dev"
+        },
+        {
+            "name": "test_bin_pltotf"
+        },
+        {
+            "name": "test_bin_pmpost"
+        },
+        {
+            "name": "test_bin_pmxab"
+        }
+    ]
+}

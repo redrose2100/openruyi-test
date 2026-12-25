@@ -7,10 +7,19 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_dbus_launch"
+        },
+        {
+            "name": "test_bin_dbus_launch_nox11"
+        },
+        {
+            "name": "test_bin_dbus_daemon_launch_helper"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

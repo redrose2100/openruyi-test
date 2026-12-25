@@ -1,0 +1,127 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/ceph-test",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_bin_ceph_test_mon_memory_target"
+        },
+        {
+            "name": "test_bin_ceph_test_mon_msg"
+        },
+        {
+            "name": "test_bin_ceph_test_mon_rss_usage"
+        },
+        {
+            "name": "test_bin_ceph_test_mon_workloadgen"
+        },
+        {
+            "name": "test_bin_ceph_test_msgr"
+        },
+        {
+            "name": "test_bin_ceph_test_neocls_fifo"
+        },
+        {
+            "name": "test_bin_ceph_test_neocls_log"
+        },
+        {
+            "name": "test_bin_ceph_test_neocls_sem_set"
+        },
+        {
+            "name": "test_bin_ceph_test_neocls_version"
+        },
+        {
+            "name": "test_bin_ceph_test_neorados_cls"
+        },
+        {
+            "name": "test_bin_ceph_test_neorados_cmd"
+        },
+        {
+            "name": "test_bin_ceph_test_neorados_completions"
+        },
+        {
+            "name": "test_bin_ceph_test_neorados_ec_io"
+        },
+        {
+            "name": "test_bin_ceph_test_neorados_ec_list"
+        },
+        {
+            "name": "test_bin_ceph_test_neorados_handler_error"
+        },
+        {
+            "name": "test_bin_ceph_test_neorados_io"
+        },
+        {
+            "name": "test_bin_ceph_test_neorados_leak_watch_notify"
+        },
+        {
+            "name": "test_bin_ceph_test_neorados_list"
+        },
+        {
+            "name": "test_bin_ceph_test_neorados_misc"
+        },
+        {
+            "name": "test_bin_ceph_test_neorados_pool"
+        },
+        {
+            "name": "test_bin_ceph_test_neorados_read_operations"
+        },
+        {
+            "name": "test_bin_ceph_test_neorados_snapshots"
+        },
+        {
+            "name": "test_bin_ceph_test_neorados_watch_notify"
+        },
+        {
+            "name": "test_bin_ceph_test_neorados_write_operations"
+        },
+        {
+            "name": "test_bin_ceph_test_objectcacher_misc"
+        },
+        {
+            "name": "test_bin_ceph_test_objectcacher_stress"
+        },
+        {
+            "name": "test_bin_ceph_test_objectstore"
+        },
+        {
+            "name": "test_bin_ceph_test_osd_stale_read"
+        },
+        {
+            "name": "test_bin_ceph_test_rados"
+        },
+        {
+            "name": "test_bin_ceph_test_rados_api_aio"
+        },
+        {
+            "name": "test_bin_ceph_test_rados_api_aio_pp"
+        },
+        {
+            "name": "test_bin_ceph_test_rados_api_asio"
+        },
+        {
+            "name": "test_bin_ceph_test_rados_api_c_read_operations"
+        },
+        {
+            "name": "test_bin_ceph_test_rados_api_c_write_operations"
+        },
+        {
+            "name": "test_bin_ceph_test_rados_api_cmd"
+        },
+        {
+            "name": "test_bin_ceph_test_rados_api_cmd_pp"
+        },
+        {
+            "name": "test_bin_ceph_test_rados_api_io"
+        },
+        {
+            "name": "test_bin_ceph_test_rados_api_io_pp"
+        },
+        {
+            "name": "test_bin_ceph_test_rados_api_list"
+        },
+        {
+            "name": "test_bin_ceph_test_rados_api_lock"
+        }
+    ]
+}

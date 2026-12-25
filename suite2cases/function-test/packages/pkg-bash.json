@@ -7,10 +7,25 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_bash"
+        },
+        {
+            "name": "test_bin_bashbug"
+        },
+        {
+            "name": "test_bin_sh"
+        },
+        {
+            "name": "test_conf_bash_logout"
+        },
+        {
+            "name": "test_conf_bash_profile"
+        },
+        {
+            "name": "test_conf_bashrc"
         }
     ]
 }

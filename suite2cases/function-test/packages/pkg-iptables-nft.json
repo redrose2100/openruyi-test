@@ -7,10 +7,103 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_arptables"
+        },
+        {
+            "name": "test_bin_arptables_nft"
+        },
+        {
+            "name": "test_bin_arptables_nft_restore"
+        },
+        {
+            "name": "test_bin_arptables_nft_save"
+        },
+        {
+            "name": "test_bin_arptables_restore"
+        },
+        {
+            "name": "test_bin_arptables_save"
+        },
+        {
+            "name": "test_bin_arptables_translate"
+        },
+        {
+            "name": "test_bin_ebtables"
+        },
+        {
+            "name": "test_bin_ebtables_nft"
+        },
+        {
+            "name": "test_bin_ebtables_nft_restore"
+        },
+        {
+            "name": "test_bin_ebtables_nft_save"
+        },
+        {
+            "name": "test_bin_ebtables_restore"
+        },
+        {
+            "name": "test_bin_ebtables_save"
+        },
+        {
+            "name": "test_bin_ebtables_translate"
+        },
+        {
+            "name": "test_bin_ip6tables"
+        },
+        {
+            "name": "test_bin_ip6tables_nft"
+        },
+        {
+            "name": "test_bin_ip6tables_nft_restore"
+        },
+        {
+            "name": "test_bin_ip6tables_nft_save"
+        },
+        {
+            "name": "test_bin_ip6tables_restore"
+        },
+        {
+            "name": "test_bin_ip6tables_restore_translate"
+        },
+        {
+            "name": "test_bin_ip6tables_save"
+        },
+        {
+            "name": "test_bin_ip6tables_translate"
+        },
+        {
+            "name": "test_bin_iptables"
+        },
+        {
+            "name": "test_bin_iptables_nft"
+        },
+        {
+            "name": "test_bin_iptables_nft_restore"
+        },
+        {
+            "name": "test_bin_iptables_nft_save"
+        },
+        {
+            "name": "test_bin_iptables_restore"
+        },
+        {
+            "name": "test_bin_iptables_restore_translate"
+        },
+        {
+            "name": "test_bin_iptables_save"
+        },
+        {
+            "name": "test_bin_iptables_translate"
+        },
+        {
+            "name": "test_bin_xtables_monitor"
+        },
+        {
+            "name": "test_bin_xtables_nft_multi"
         }
     ]
 }

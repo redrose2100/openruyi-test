@@ -7,10 +7,121 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_sss_cache"
+        },
+        {
+            "name": "test_bin_sss_debuglevel"
+        },
+        {
+            "name": "test_bin_sss_obfuscate"
+        },
+        {
+            "name": "test_bin_sss_override"
+        },
+        {
+            "name": "test_bin_sss_seed"
+        },
+        {
+            "name": "test_bin_sss_ssh_authorizedkeys"
+        },
+        {
+            "name": "test_bin_sss_ssh_knownhosts"
+        },
+        {
+            "name": "test_bin_sss_ssh_knownhostsproxy"
+        },
+        {
+            "name": "test_bin_sssctl"
+        },
+        {
+            "name": "test_bin_sssd"
+        },
+        {
+            "name": "test_bin_p11_child"
+        },
+        {
+            "name": "test_bin_sss_analyze"
+        },
+        {
+            "name": "test_bin_sss_signal"
+        },
+        {
+            "name": "test_bin_sssd_autofs"
+        },
+        {
+            "name": "test_bin_sssd_be"
+        },
+        {
+            "name": "test_bin_sssd_check_socket_activated_responders"
+        },
+        {
+            "name": "test_bin_sssd_nss"
+        },
+        {
+            "name": "test_bin_sssd_pac"
+        },
+        {
+            "name": "test_bin_sssd_pam"
+        },
+        {
+            "name": "test_bin_sssd_ssh"
+        },
+        {
+            "name": "test_bin_sssd_sudo"
+        },
+        {
+            "name": "test_unit_sssd_autofs"
+        },
+        {
+            "name": "test_unit_sssd_autofs_2"
+        },
+        {
+            "name": "test_unit_sssd_nss"
+        },
+        {
+            "name": "test_unit_sssd_nss_2"
+        },
+        {
+            "name": "test_unit_sssd_pac"
+        },
+        {
+            "name": "test_unit_sssd_pac_2"
+        },
+        {
+            "name": "test_unit_sssd_pam"
+        },
+        {
+            "name": "test_unit_sssd_pam_2"
+        },
+        {
+            "name": "test_unit_sssd_ssh"
+        },
+        {
+            "name": "test_unit_sssd_ssh_2"
+        },
+        {
+            "name": "test_unit_sssd_sudo"
+        },
+        {
+            "name": "test_unit_sssd_sudo_2"
+        },
+        {
+            "name": "test_unit_sssd"
+        },
+        {
+            "name": "test_conf_idmap_plugin"
+        },
+        {
+            "name": "test_conf_sssd"
+        },
+        {
+            "name": "test_conf_sssd_shadowutils"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

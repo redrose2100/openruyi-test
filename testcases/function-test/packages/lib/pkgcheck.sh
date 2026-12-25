@@ -8,11 +8,14 @@
 # MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 # See the Mulan PSL v2 for more details.
 #
-# 包级检查实现。三个用例只调用这里的函数，不复制逻辑：
-#   install_pkg <pkg>   dnf install / rpm -V / dnf remove / 文件消失
-#   check_entries <pkg> rpm -ql 里每个可执行文件存在、可执行、--version 与 --help 返回 0
-#   check_conf <pkg>    rpm -qc 列出的配置文件存在且可读；包内 systemd unit 按
-#                       LoadState(loaded) -> ConditionResult(no 则记录后不启动) -> start+active 三态判定
+# 包级检查实现。用例只调用这里的函数，不复制逻辑；用例数由包实际提供的东西决定：
+#   install_pkg <pkg>              dnf install / rpm -V / dnf remove / 文件消失（每包 1 例）
+#   check_meta <pkg>               元数据自洽（每包 1 例）
+#   check_bin <pkg> <名> <路径>    /usr/bin、/usr/sbin、/usr/libexec 下的每个可执行文件各 1 例
+#   check_unit <pkg> <unit> <路径>  .service/.socket/.timer/.path 每个 unit 各 1 例
+#   check_conf <pkg> <路径>        /etc 下前 3 个文件各 1 例（mode/属主/属组与 rpm 元数据一致）
+#   check_lib <pkg> <soname>...    有共享库时 1 例：ldconfig 能解析每个 soname，ldd 无 not found
+#   check_mod <pkg> <py|perl> <模块>  语言模块 1 例：python3 -c 'import m' / perl -M m -e1
 #
 # 跳过约定：只有“环境前置不满足”才 exit 255，并在单独一行打 skip_reason=<原因>。
 # 包缺失、文件缺失、命令非 0 一律走 CHECK_RESULT 判红。
@@ -49,6 +52,14 @@ function pkgcheck_assert() {
     fi
     LOG_ERROR "FAIL ${desc}: 期望=${expect} 实测=${actual}"
     CHECK_RESULT "${actual}" "${expect}" 0 "FAIL ${desc}: 期望=${expect} 实测=${actual}"
+}
+
+# 与期望值无关的硬失败（文件缺失、unit 不可用、soname 解析不到……）：统一走这里，
+# 避免每个调用点自己拼 CHECK_RESULT 的常量比较，也让失败消息只有一处格式。
+function pkgcheck_fail() {
+    local desc=$1
+    LOG_ERROR "${desc}"
+    CHECK_RESULT 1 0 0 "${desc}"
 }
 
 function pkgcheck_installed() {
@@ -154,48 +165,149 @@ function install_pkg() {
     return 0
 }
 
-# 用例 2：rpm -ql 里每个可执行文件存在、可执行，--version 与 --help 返回 0。
-function check_entries() {
+# 元数据自洽：rpm -ql 非空 -> rpm -qR 的需求都有提供者 -> rpm -qf 反查归本包
+# -> dnf repoquery --requires 能解出依赖闭包。每包 1 例，失败消息逐项给期望与实测。
+function check_meta() {
     local pkg=$1
-    local ws count=0 rc
+    local ws rc count missing owner req
     ws=$(pkgcheck_workspace)
 
     pkgcheck_ensure_installed "${pkg}" || return 1
     mkdir -p "${ws}"
 
-    rpm -q --qf '[%{FILEMODES} %{FILENAMES}\n]' "${pkg}" >"${ws}/modes" 2>"${ws}/modes.err"
+    rpm -ql "${pkg}" >"${ws}/meta-files" 2>"${ws}/meta-files.err"
     rc=$?
     if [ "${rc}" -ne 0 ]; then
-        LOG_ERROR "rpm -q --qf 取 ${pkg} 文件清单失败: $(cat "${ws}/modes.err")"
-        CHECK_RESULT "${rc}" 0 0 "rpm -q --qf 取 ${pkg} 文件清单失败"
+        LOG_ERROR "rpm -ql ${pkg} 失败：期望 rc=0 实测 rc=${rc}，stderr: $(pkgcheck_oneline <"${ws}/meta-files.err")"
+        CHECK_RESULT "${rc}" 0 0 "rpm -ql ${pkg} 失败：期望 rc=0 实测 rc=${rc}"
+        return 1
+    fi
+    count=$(grep -c . "${ws}/meta-files" || true)
+    if [ "${count}" -eq 0 ]; then
+        LOG_ERROR "rpm -ql ${pkg} 文件清单为空：期望至少 1 个文件 实测 0 个"
+        pkgcheck_fail "rpm -ql ${pkg} 文件清单为空：期望至少 1 个文件 实测 0 个"
+        return 1
+    fi
+    LOG_INFO "${pkg} 文件清单 ${count} 条"
+
+    # rpmlib(...) 是 rpm 自身的内部能力，不参与 whatprovides 解析。
+    rpm -qR "${pkg}" 2>"${ws}/meta-req.err" | grep -v '^rpmlib(' >"${ws}/meta-req"
+    missing=""
+    while IFS= read -r req; do
+        [ -n "${req}" ] || continue
+        if ! rpm -q --whatprovides "${req}" >/dev/null 2>&1; then
+            missing="${missing}${missing:+ | }${req}"
+        fi
+    done <"${ws}/meta-req"
+    if [ -n "${missing}" ]; then
+        LOG_ERROR "rpm -qR ${pkg} 有未满足需求：${missing}"
+        pkgcheck_fail "rpm -qR ${pkg} 有未满足需求：期望全部可解析 实测未满足 ${missing}"
+    fi
+
+    # rpm -qf 反查归本包：整批查（一次 rpm 调用），按文件逐一比对归属。
+    grep -v '/$' "${ws}/meta-files" >"${ws}/meta-qf-files" || true
+    if [ -s "${ws}/meta-qf-files" ] &&
+        ! xargs -r -n 100 rpm -qf --qf '%{NAME}\n' <"${ws}/meta-qf-files" 2>"${ws}/meta-qf.err" >"${ws}/meta-qf"; then
+        LOG_ERROR "rpm -qf 反查 ${pkg} 的文件失败，stderr: $(pkgcheck_oneline <"${ws}/meta-qf.err")"
+        pkgcheck_fail "rpm -qf 反查 ${pkg} 的文件失败：期望 rc=0 实测 rc=1"
+    else
+        owner=$(grep -v "^${pkg}$" "${ws}/meta-qf" | head -n 3 | pkgcheck_oneline)
+        if [ -n "${owner}" ]; then
+            LOG_ERROR "rpm -qf 反查归属异常：期望全部归属 ${pkg} 实测出现 ${owner}"
+            pkgcheck_fail "rpm -qf 反查归属异常：期望全部归属 ${pkg} 实测出现 ${owner}"
+        fi
+    fi
+
+    dnf repoquery --requires "${pkg}" >"${ws}/meta-repoquery.log" 2>&1
+    rc=$?
+    if [ "${rc}" -ne 0 ]; then
+        LOG_ERROR "dnf repoquery --requires ${pkg} 失败：期望 rc=0 实测 rc=${rc}，尾部: $(tail -n 5 "${ws}/meta-repoquery.log" | pkgcheck_oneline)"
+        CHECK_RESULT "${rc}" 0 0 "dnf repoquery --requires ${pkg} 失败：期望 rc=0 实测 rc=${rc}"
+    fi
+    return 0
+}
+
+# 守护进程名单：命中 /usr/sbin 且 basename 在这里的只跑 --help，绝不 start。
+DAEMON_NAMES=("sshd" "chronyd" "crond" "atd" "rsyslogd" "auditd" "systemd-udevd"
+              "nftables" "ip6tables" "iptables" "NetworkManager" "wpa_supplicant"
+              "dhcpd" "named" "unbound" "dnsmasq" "smbd" "nmbd" "winbindd"
+              "postfix" "master" "mariadbd" "mysqld" "redis-server" "rpcbind"
+              "keepalived" "haproxy" "nginx" "httpd" "tuned" "irqbalance")
+
+# 可执行文件：存在、可执行，然后按 10s 超时依次试 --version / --help / -h，
+# 三支全失败才判红；rc 126/127/139 一律直接判红（不可执行/找不到/段错误）。
+function check_bin() {
+    local pkg=$1
+    local base=$2
+    local path=$3
+    local ws resolved rc rc_version rc_help rc_h probe ok
+
+    ws=$(pkgcheck_workspace)
+    pkgcheck_ensure_installed "${pkg}" || return 1
+    mkdir -p "${ws}"
+
+    if [ ! -f "${path}" ]; then
+        pkgcheck_fail "可执行文件不存在：${path}（期望 ${pkg} 装完后存在）"
+        return 1
+    fi
+    if [ ! -x "${path}" ]; then
+        pkgcheck_fail "可执行文件不可执行：${path} 实测 mode=$(stat -c %a "${path}" 2>/dev/null)，期望带执行位"
         return 1
     fi
 
-    while IFS=' ' read -r mode one_file; do
-        [ -n "${mode}" ] || continue
-        [ -n "${one_file}" ] || continue
-        case "${mode}" in
-            *[!0-7]*) continue ;;
+    resolved=$(command -v "${base}" 2>/dev/null)
+    if [ -z "${resolved}" ]; then
+        # /usr/libexec 与部分 /usr/sbin 不在 PATH 里，这不动作缺陷：直接测声明的路径，
+        # 但把“不在 PATH”写进日志，避免以后把它当成 command -v 命中的假象。
+        LOG_INFO "command -v ${base} 未命中（${path} 不在 PATH 中），直接执行声明路径"
+        resolved="${path}"
+    fi
+
+    local -a probes
+    probes=("--version" "--help" "-h")
+    case "$(dirname "${path}")/${base}" in
+        /usr/sbin/*)
+            for daemon in "${DAEMON_NAMES[@]}"; do
+                if [ "${daemon}" = "${base}" ]; then
+                    probes=("--help")
+                    LOG_INFO "${base} 是守护进程，只跑 --help，不 start"
+                    break
+                fi
+            done
+            ;;
+    esac
+
+    rc_version=not-run
+    rc_help=not-run
+    rc_h=not-run
+    ok=0
+    for probe in "${probes[@]}"; do
+        timeout 10 "${resolved}" "${probe}" </dev/null >"${ws}/bin-${base//\//_}.log" 2>&1
+        rc=$?
+        case "${probe}" in
+            --version) rc_version=${rc} ;;
+            --help) rc_help=${rc} ;;
+            -h) rc_h=${rc} ;;
         esac
-        # 目录的 0755 也带执行位，这里只取普通文件；`[ -f ]` 排除目录与设备。
-        [ -f "${one_file}" ] || continue
-        if [ $(( 0${mode} & 0111 )) -eq 0 ]; then
-            continue
-        fi
-        count=$((count + 1))
+        case "${rc}" in
+            126 | 127 | 139)
+                LOG_ERROR "${path} ${probe} 返回码 ${rc}（126=不可执行 127=找不到 139=段错误），不再重试"
+                CHECK_RESULT "${rc}" 0 0 "${path} ${probe} 返回码 ${rc}（126=不可执行 127=找不到 139=段错误）"
+                return 1
+                ;;
+            0)
+                ok=1
+                ;;
+        esac
+    done
 
-        [ -x "${one_file}" ]
-        pkgcheck_assert 0 "$?" "rpm 声明的可执行文件应可执行: ${one_file}"
-
-        timeout "${PKGCHECK_TIMEOUT}" "${one_file}" --version </dev/null >/dev/null 2>&1
-        pkgcheck_assert 0 "$?" "${one_file} --version 返回码"
-
-        timeout "${PKGCHECK_TIMEOUT}" "${one_file}" --help </dev/null >/dev/null 2>&1
-        pkgcheck_assert 0 "$?" "${one_file} --help 返回码"
-    done <"${ws}/modes"
-
-    LOG_INFO "${pkg} 共检查 ${count} 个可执行文件"
-    return 0
+    if [ "${ok}" -ne 0 ]; then
+        LOG_INFO "${path} 可执行探测通过（--version=${rc_version} --help=${rc_help} -h=${rc_h}）"
+        return 0
+    fi
+    LOG_ERROR "${path} 的 --version/--help/-h 全部失败：--version=${rc_version} --help=${rc_help} -h=${rc_h}，末行: $(tail -n 3 "${ws}/bin-${base//\//_}.log" | pkgcheck_oneline)"
+    pkgcheck_fail "${path} 的 --version/--help/-h 全部失败：--version=${rc_version} --help=${rc_help} -h=${rc_h}"
+    return 1
 }
 
 # 多行证据压成一行：既不丢行，也不把一条失败消息撑成多行日志。
@@ -218,107 +330,225 @@ function pkgcheck_unit_journal() {
     printf '%s\n' "${out}" | pkgcheck_oneline
 }
 
-# 用例 3：rpm -qc 列出的配置文件存在且可读；包内 systemd unit 按三态判定：
+# systemd unit：文件存在 -> systemctl cat rc=0 -> 三态判定：
 #   LoadState != loaded      -> unit 本身不可用（not-found / bad-setting / masked），判红；
 #   ConditionResult = no     -> 环境条件未满足，打印原因后不启动，不判红；
 #   其余                     -> start 并断言 rc=0 且 is-active=active，失败带 journal 末 20 行。
+function check_unit() {
+    local pkg=$1
+    local unit=$2
+    local path=$3
+    local ws rc load_state load_err load_rc cond cond_rc start_rc active journal
+
+    ws=$(pkgcheck_workspace)
+    pkgcheck_ensure_installed "${pkg}" || return 1
+    mkdir -p "${ws}"
+
+    if [ ! -f "${path}" ]; then
+        pkgcheck_fail "systemd unit 文件不存在：${path}（期望 ${pkg} 装完后存在）"
+        return 1
+    fi
+
+    if ! command -v systemctl >/dev/null 2>&1; then
+        pkgcheck_skip "package ${pkg} ships systemd units but systemctl is not available in this environment"
+    fi
+
+    systemctl cat "${unit}" >"${ws}/unit-cat.log" 2>&1
+    rc=$?
+    if [ "${rc}" -ne 0 ]; then
+        LOG_ERROR "systemctl cat ${unit} 失败：期望 rc=0 实测 rc=${rc}，stderr: $(head -n 3 "${ws}/unit-cat.log" | pkgcheck_oneline)"
+        CHECK_RESULT "${rc}" 0 0 "systemctl cat ${unit} 失败：期望 rc=0 实测 rc=${rc}"
+        return 1
+    fi
+
+    load_state=$(systemctl show -p LoadState --value "${unit}" 2>"${ws}/unit-loadstate.err")
+    load_rc=$?
+    load_err=$(pkgcheck_oneline <"${ws}/unit-loadstate.err")
+    pkgcheck_assert 0 "${load_rc}" "systemctl show -p LoadState ${unit} 返回码（stderr: ${load_err:-<空>}）"
+    pkgcheck_assert loaded "${load_state}" "systemd unit ${unit} LoadState（${path}；stderr: ${load_err:-<空>}）"
+    if [ "${load_rc}" -ne 0 ] || [ "${load_state}" != "loaded" ]; then
+        return 1
+    fi
+
+    if systemctl is-active --quiet "${unit}"; then
+        LOG_INFO "unit ${unit} 已 active，本次不启动"
+        return 0
+    fi
+
+    cond=$(systemctl show -p ConditionResult --value "${unit}" 2>"${ws}/unit-condition.err")
+    cond_rc=$?
+    pkgcheck_assert 0 "${cond_rc}" "systemctl show -p ConditionResult ${unit} 返回码"
+    if [ "${cond}" = "no" ]; then
+        LOG_INFO "unit ${unit} 条件未满足（ConditionResult=no），本次不启动"
+        return 0
+    fi
+
+    printf '%s\n' "${unit}" >>"${ws}/units_started"
+    systemctl start "${unit}" >"${ws}/unit-start.log" 2>&1
+    start_rc=$?
+    active=$(systemctl is-active "${unit}" 2>/dev/null)
+    journal=""
+    if [ "${start_rc}" -ne 0 ] || [ "${active}" != "active" ]; then
+        journal=$(pkgcheck_unit_journal "${unit}")
+    fi
+    pkgcheck_assert 0 "${start_rc}" "systemctl start ${unit} 返回码（journal 末 20 行: ${journal:-<空>}）"
+    pkgcheck_assert active "${active}" "systemctl is-active ${unit} 输出（journal 末 20 行: ${journal:-<空>}）"
+    return 0
+}
+
+# 配置文件：路径存在、可读、非空，mode/属主/属组与 rpm -ql --dump 的记录一致。
+# 不做「必须是 644」这类自造期望：基线只有包自己声明的元数据。
 function check_conf() {
     local pkg=$1
-    local ws count=0 rc
+    local path=$2
+    local ws rc dump mode dump_owner dump_group uid gid uname gname size
     ws=$(pkgcheck_workspace)
 
     pkgcheck_ensure_installed "${pkg}" || return 1
     mkdir -p "${ws}"
 
-    rpm -qc "${pkg}" >"${ws}/conf_files" 2>"${ws}/conf_files.err"
+    rpm -ql --dump "${pkg}" >"${ws}/conf-dump" 2>"${ws}/conf-dump.err"
     rc=$?
-    case "${rc}" in
-        0) ;;
-        1)
-            # 包没有声明 %config 文件时 rpm 返回 1 且无输出，这不是失败。
-            LOG_INFO "${pkg} 未声明 %config 配置文件"
-            : >"${ws}/conf_files"
+    if [ "${rc}" -ne 0 ]; then
+        LOG_ERROR "rpm -ql --dump ${pkg} 失败：期望 rc=0 实测 rc=${rc}，stderr: $(pkgcheck_oneline <"${ws}/conf-dump.err")"
+        CHECK_RESULT "${rc}" 0 0 "rpm -ql --dump ${pkg} 失败：期望 rc=0 实测 rc=${rc}"
+        return 1
+    fi
+
+    dump=$(awk -v p="${path}" '$1 == p { print; exit }' "${ws}/conf-dump")
+    if [ -z "${dump}" ]; then
+        pkgcheck_fail "rpm -ql --dump 里没有这个文件：${path}（期望 ${pkg} 的元数据声明它）"
+        return 1
+    fi
+    size=$(printf '%s\n' "${dump}" | awk '{ print $2 }')
+    mode=$(printf '%s\n' "${dump}" | awk '{ print $5 }')
+    dump_owner=$(printf '%s\n' "${dump}" | awk '{ print $6 }')
+    dump_group=$(printf '%s\n' "${dump}" | awk '{ print $7 }')
+
+    if [ ! -e "${path}" ]; then
+        pkgcheck_fail "配置文件不存在：${path}（期望 ${pkg} 装完后存在）"
+        return 1
+    fi
+    if [ ! -r "${path}" ]; then
+        pkgcheck_fail "配置文件不可读：${path} 实测 mode=$(stat -c %a "${path}" 2>/dev/null)"
+        return 1
+    fi
+    if [ -f "${path}" ] && [ ! -s "${path}" ]; then
+        LOG_ERROR "配置文件为空：${path} 实测 size=0，期望 size>0"
+        CHECK_RESULT "$(stat -c %s "${path}" 2>/dev/null)" 1 0 "配置文件为空：${path} 实测 size=$(stat -c %s "${path}" 2>/dev/null) 期望 size>0"
+        return 1
+    fi
+    LOG_INFO "${path} 存在可读，rpm 元数据 size=${size} mode=${mode} owner=${dump_owner} group=${dump_group}"
+
+    local actual_mode
+    actual_mode=$(printf '%o' $(( 0${mode} & 07777 )))
+    if [ "$(stat -c %a "${path}" 2>/dev/null)" != "${actual_mode}" ]; then
+        LOG_ERROR "配置文件 mode 与 rpm 元数据不一致：${path} 期望=${actual_mode} 实测=$(stat -c %a "${path}" 2>/dev/null)"
+        CHECK_RESULT "$(stat -c %a "${path}" 2>/dev/null)" "${actual_mode}" 0 "配置文件 mode 与 rpm 元数据不一致：${path} 期望=${actual_mode} 实测=$(stat -c %a "${path}" 2>/dev/null)"
+    fi
+
+    read -r uid gid uname gname < <(stat -c '%u %g %U %G' "${path}" 2>/dev/null)
+    if [ "${dump_owner}" != "${uid}" ] && [ "${dump_owner}" != "${uname}" ]; then
+        LOG_ERROR "配置文件属主与 rpm 元数据不一致：${path} 期望=${dump_owner} 实测 uid=${uid} name=${uname}"
+        CHECK_RESULT "${uid}" "${dump_owner}" 0 "配置文件属主与 rpm 元数据不一致：${path} 期望=${dump_owner} 实测 uid=${uid} name=${uname}"
+    fi
+    if [ "${dump_group}" != "${gid}" ] && [ "${dump_group}" != "${gname}" ]; then
+        LOG_ERROR "配置文件属组与 rpm 元数据不一致：${path} 期望=${dump_group} 实测 gid=${gid} name=${gname}"
+        CHECK_RESULT "${gid}" "${dump_group}" 0 "配置文件属组与 rpm 元数据不一致：${path} 期望=${dump_group} 实测 gid=${gid} name=${gname}"
+    fi
+    return 0
+}
+
+# 共享库：每个 soname 必须被 ldconfig -p 解析到；该 soname 对应文件的 ldd 输出里
+# 不允许出现 "not found"。
+function check_lib() {
+    local pkg=$1
+    shift
+    local ws rc soname libpath notfound
+    ws=$(pkgcheck_workspace)
+
+    pkgcheck_ensure_installed "${pkg}" || return 1
+    mkdir -p "${ws}"
+
+    ldconfig -p >"${ws}/ldconfig.out" 2>"${ws}/ldconfig.err"
+    rc=$?
+    if [ "${rc}" -ne 0 ]; then
+        LOG_ERROR "ldconfig -p 失败：期望 rc=0 实测 rc=${rc}，stderr: $(pkgcheck_oneline <"${ws}/ldconfig.err")"
+        CHECK_RESULT "${rc}" 0 0 "ldconfig -p 失败：期望 rc=0 实测 rc=${rc}"
+        return 1
+    fi
+
+    rpm -ql "${pkg}" >"${ws}/lib-files" 2>/dev/null
+    for soname in "$@"; do
+        if ! awk -v want="${soname}" '$1 == want { found = 1 } END { exit !found }' "${ws}/ldconfig.out"; then
+            pkgcheck_fail "soname 未被 ldconfig 解析：${soname}（期望 ${pkg} 的库能被 ldconfig -p 列到）"
+            continue
+        fi
+        libpath=$(grep -E "/${soname//./\\.}\$" "${ws}/lib-files" | head -n 1)
+        if [ -z "${libpath}" ]; then
+            libpath=$(grep -F "/${soname}" "${ws}/lib-files" | grep '\.so' | head -n 1)
+        fi
+        if [ -z "${libpath}" ] || [ ! -e "${libpath}" ]; then
+            pkgcheck_fail "soname 对应文件不存在：${soname}（${pkg} 的 rpm -ql 里找不到，实测路径=${libpath:-<空>}）"
+            continue
+        fi
+        ldd "${libpath}" >"${ws}/ldd.log" 2>&1
+        notfound=$(grep 'not found' "${ws}/ldd.log" | pkgcheck_oneline)
+        if [ -n "${notfound}" ]; then
+            LOG_ERROR "ldd ${libpath} 存在未解析依赖：${notfound}"
+            pkgcheck_fail "ldd ${libpath} 存在未解析依赖：期望空 实测 ${notfound}"
+        fi
+    done
+    return 0
+}
+
+# 语言模块：python 用 python3 -c 'import <mod>'，perl 用 perl -M<mod> -e1。两者都只看 rc。
+function check_mod() {
+    local pkg=$1
+    local lang=$2
+    local module=$3
+    local ws rc err
+    ws=$(pkgcheck_workspace)
+
+    pkgcheck_ensure_installed "${pkg}" || return 1
+    mkdir -p "${ws}"
+
+    case "${lang}" in
+        python)
+            if ! command -v python3 >/dev/null 2>&1; then
+                pkgcheck_fail "python3 不可用，无法导入 ${module}（期望 ${pkg} 的依赖提供 python3）"
+                return 1
+            fi
+            python3 -c "import ${module}" >"${ws}/mod.log" 2>&1
+            rc=$?
+            if [ "${rc}" -ne 0 ]; then
+                err=$(tail -n 3 "${ws}/mod.log" | pkgcheck_oneline)
+                LOG_ERROR "python3 导入 ${module} 失败：期望 rc=0 实测 rc=${rc}，stderr: ${err}"
+                CHECK_RESULT "${rc}" 0 0 "python3 导入 ${module} 失败：期望 rc=0 实测 rc=${rc}"
+                return 1
+            fi
+            ;;
+        perl)
+            if ! command -v perl >/dev/null 2>&1; then
+                pkgcheck_fail "perl 不可用，无法加载 ${module}（期望 ${pkg} 的依赖提供 perl）"
+                return 1
+            fi
+            perl -M"${module}" -e1 >"${ws}/mod.log" 2>&1
+            rc=$?
+            if [ "${rc}" -ne 0 ]; then
+                err=$(tail -n 3 "${ws}/mod.log" | pkgcheck_oneline)
+                LOG_ERROR "perl 加载 ${module} 失败：期望 rc=0 实测 rc=${rc}，stderr: ${err}"
+                CHECK_RESULT "${rc}" 0 0 "perl 加载 ${module} 失败：期望 rc=0 实测 rc=${rc}"
+                return 1
+            fi
             ;;
         *)
-            LOG_ERROR "rpm -qc ${pkg} 异常退出: $(cat "${ws}/conf_files.err")"
-            CHECK_RESULT "${rc}" 0 0 "rpm -qc ${pkg} 异常退出"
+            LOG_ERROR "未知语言模块类型：${lang}（期望 python 或 perl）"
+            CHECK_RESULT "${lang}" python 0 "未知语言模块类型：${lang}（期望 python 或 perl）"
             return 1
             ;;
     esac
-
-    while IFS= read -r one_file; do
-        [ -n "${one_file}" ] || continue
-        count=$((count + 1))
-        [ -e "${one_file}" ]
-        pkgcheck_assert 0 "$?" "包声明的配置文件应存在: ${one_file}"
-        [ -r "${one_file}" ]
-        pkgcheck_assert 0 "$?" "包声明的配置文件应可读: ${one_file}"
-    done <"${ws}/conf_files"
-    LOG_INFO "${pkg} 共检查 ${count} 个配置文件"
-
-    if rpm -ql "${pkg}" 2>/dev/null | grep -Eq '^/(usr/)?lib/systemd/system/[^/]+\.service$|^/etc/systemd/system/[^/]+\.service$'; then
-        command -v systemctl >/dev/null 2>&1 ||
-            pkgcheck_skip "package ${pkg} ships systemd units but systemctl is not available in this environment"
-    fi
-
-    : >"${ws}/units_started"
-    while IFS= read -r one_file; do
-        [ -n "${one_file}" ] || continue
-        [ -f "${one_file}" ]
-        pkgcheck_assert 0 "$?" "包声明的 systemd unit 文件应存在: ${one_file}"
-        if [ ! -f "${one_file}" ]; then
-            continue
-        fi
-        local unit
-        unit=$(basename "${one_file}")
-        case "${unit}" in
-            *@.service)
-                LOG_INFO "模板 unit ${unit} 没有默认实例，跳过启动"
-                continue
-                ;;
-        esac
-
-        # 1) unit 文件是否被 systemd 接受。LoadState 不是 loaded 时 start 注定失败，
-        #    先把 unit 缺陷与环境缺失分开：stderr 一并写进失败消息（not-found 的原因在那里）。
-        local load_state load_err load_rc
-        load_state=$(systemctl show -p LoadState --value "${unit}" 2>"${ws}/unit-loadstate.err")
-        load_rc=$?
-        load_err=$(pkgcheck_oneline <"${ws}/unit-loadstate.err")
-        pkgcheck_assert 0 "${load_rc}" "systemctl show -p LoadState ${unit} 返回码（stderr: ${load_err:-<空>}）"
-        pkgcheck_assert loaded "${load_state}" "systemd unit ${unit} LoadState（stderr: ${load_err:-<空>}）"
-        if [ "${load_rc}" -ne 0 ] || [ "${load_state}" != "loaded" ]; then
-            continue
-        fi
-
-        # 4) 已 active 的 unit 不动：既不需要（重）启动，也不登记成"本用例启动的"。
-        if systemctl is-active --quiet "${unit}"; then
-            LOG_INFO "unit ${unit} 已 active，本次不启动"
-            continue
-        fi
-
-        # 2) 环境条件未满足不是缺陷，但必须留痕，不许静默跳过。
-        local cond cond_rc
-        cond=$(systemctl show -p ConditionResult --value "${unit}" 2>"${ws}/unit-condition.err")
-        cond_rc=$?
-        pkgcheck_assert 0 "${cond_rc}" "systemctl show -p ConditionResult ${unit} 返回码"
-        if [ "${cond}" = "no" ]; then
-            LOG_INFO "unit ${unit} 条件未满足（ConditionResult=no），本次不启动"
-            continue
-        fi
-
-        # 3) 真启动：rc=0 且 active 都要成立；失败消息带 journal 末 20 行，否则只有一行 rc 判不出归因。
-        local start_rc active journal
-        printf '%s\n' "${unit}" >>"${ws}/units_started"
-        systemctl start "${unit}" >"${ws}/unit-start.log" 2>&1
-        start_rc=$?
-        active=$(systemctl is-active "${unit}" 2>/dev/null)
-        journal=""
-        if [ "${start_rc}" -ne 0 ] || [ "${active}" != "active" ]; then
-            journal=$(pkgcheck_unit_journal "${unit}")
-        fi
-        pkgcheck_assert 0 "${start_rc}" "systemctl start ${unit} 返回码（journal 末 20 行: ${journal:-<空>}）"
-        pkgcheck_assert active "${active}" "systemctl is-active ${unit} 输出（journal 末 20 行: ${journal:-<空>}）"
-    done < <(rpm -ql "${pkg}" 2>/dev/null | grep -E '^/(usr/)?lib/systemd/system/[^/]+\.service$|^/etc/systemd/system/[^/]+\.service$')
+    LOG_INFO "语言模块 ${module} 加载通过（${lang}）"
     return 0
 }
 

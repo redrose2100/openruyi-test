@@ -7,10 +7,73 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_cifsdd"
+        },
+        {
+            "name": "test_bin_dbwrap_tool"
+        },
+        {
+            "name": "test_bin_dumpmscat"
+        },
+        {
+            "name": "test_bin_mdsearch"
+        },
+        {
+            "name": "test_bin_mvxattr"
+        },
+        {
+            "name": "test_bin_nmblookup"
+        },
+        {
+            "name": "test_bin_olschema2ldif"
+        },
+        {
+            "name": "test_bin_regdiff"
+        },
+        {
+            "name": "test_bin_regpatch"
+        },
+        {
+            "name": "test_bin_regshell"
+        },
+        {
+            "name": "test_bin_regtree"
+        },
+        {
+            "name": "test_bin_rpcclient"
+        },
+        {
+            "name": "test_bin_samba_regedit"
+        },
+        {
+            "name": "test_bin_sharesec"
+        },
+        {
+            "name": "test_bin_smbcacls"
+        },
+        {
+            "name": "test_bin_smbclient"
+        },
+        {
+            "name": "test_bin_smbcquotas"
+        },
+        {
+            "name": "test_bin_smbget"
+        },
+        {
+            "name": "test_bin_smbspool"
+        },
+        {
+            "name": "test_bin_smbtar"
+        },
+        {
+            "name": "test_bin_smbtree"
+        },
+        {
+            "name": "test_bin_wspsearch"
         }
     ]
 }

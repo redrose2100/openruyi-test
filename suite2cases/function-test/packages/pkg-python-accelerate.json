@@ -7,10 +7,25 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_accelerate"
+        },
+        {
+            "name": "test_bin_accelerate_config"
+        },
+        {
+            "name": "test_bin_accelerate_estimate_memory"
+        },
+        {
+            "name": "test_bin_accelerate_launch"
+        },
+        {
+            "name": "test_bin_accelerate_merge_weights"
+        },
+        {
+            "name": "test_mod_import"
         }
     ]
 }

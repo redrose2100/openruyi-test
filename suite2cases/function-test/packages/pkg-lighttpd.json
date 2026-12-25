@@ -7,10 +7,25 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_lighttpd"
+        },
+        {
+            "name": "test_bin_lighttpd_angel"
+        },
+        {
+            "name": "test_unit_lighttpd"
+        },
+        {
+            "name": "test_conf_access_log_conf"
+        },
+        {
+            "name": "test_conf_auth_conf"
+        },
+        {
+            "name": "test_conf_cgi_conf"
         }
     ]
 }

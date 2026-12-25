@@ -7,10 +7,82 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_audisp_af_unix"
+        },
+        {
+            "name": "test_bin_audisp_filter"
+        },
+        {
+            "name": "test_bin_audisp_remote"
+        },
+        {
+            "name": "test_bin_audisp_syslog"
+        },
+        {
+            "name": "test_bin_auditctl"
+        },
+        {
+            "name": "test_bin_auditd"
+        },
+        {
+            "name": "test_bin_augenrules"
+        },
+        {
+            "name": "test_bin_aulast"
+        },
+        {
+            "name": "test_bin_aulastlog"
+        },
+        {
+            "name": "test_bin_aureport"
+        },
+        {
+            "name": "test_bin_ausearch"
+        },
+        {
+            "name": "test_bin_ausyscall"
+        },
+        {
+            "name": "test_bin_condrestart"
+        },
+        {
+            "name": "test_bin_reload"
+        },
+        {
+            "name": "test_bin_restart"
+        },
+        {
+            "name": "test_bin_resume"
+        },
+        {
+            "name": "test_bin_rotate"
+        },
+        {
+            "name": "test_bin_state"
+        },
+        {
+            "name": "test_bin_stop"
+        },
+        {
+            "name": "test_unit_audit_rules"
+        },
+        {
+            "name": "test_unit_auditd"
+        },
+        {
+            "name": "test_conf_audisp_filter_conf"
+        },
+        {
+            "name": "test_conf_audisp_remote_conf"
+        },
+        {
+            "name": "test_conf_audit_stop_rules"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

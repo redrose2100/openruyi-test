@@ -7,10 +7,52 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_corosync"
+        },
+        {
+            "name": "test_bin_corosync_blackbox"
+        },
+        {
+            "name": "test_bin_corosync_cfgtool"
+        },
+        {
+            "name": "test_bin_corosync_cmapctl"
+        },
+        {
+            "name": "test_bin_corosync_cpgtool"
+        },
+        {
+            "name": "test_bin_corosync_keygen"
+        },
+        {
+            "name": "test_bin_corosync_notifyd"
+        },
+        {
+            "name": "test_bin_corosync_quorumtool"
+        },
+        {
+            "name": "test_bin_corosync_xmlproc"
+        },
+        {
+            "name": "test_unit_corosync_notifyd"
+        },
+        {
+            "name": "test_unit_corosync"
+        },
+        {
+            "name": "test_conf_corosync_conf_example"
+        },
+        {
+            "name": "test_conf_corosync"
+        },
+        {
+            "name": "test_conf_corosync_2"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

@@ -7,10 +7,19 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_update_ca_trust"
+        },
+        {
+            "name": "test_conf_readme"
+        },
+        {
+            "name": "test_conf_readme_2"
+        },
+        {
+            "name": "test_conf_cacerts_bin"
         }
     ]
 }

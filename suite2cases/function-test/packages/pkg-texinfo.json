@@ -7,10 +7,34 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_info"
+        },
+        {
+            "name": "test_bin_install_info"
+        },
+        {
+            "name": "test_bin_makeinfo"
+        },
+        {
+            "name": "test_bin_pdftexi2dvi"
+        },
+        {
+            "name": "test_bin_pod2texi"
+        },
+        {
+            "name": "test_bin_texi2any"
+        },
+        {
+            "name": "test_bin_texi2dvi"
+        },
+        {
+            "name": "test_bin_texi2pdf"
+        },
+        {
+            "name": "test_bin_texindex"
         }
     ]
 }

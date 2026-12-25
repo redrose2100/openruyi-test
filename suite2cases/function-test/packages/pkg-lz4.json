@@ -7,10 +7,22 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_lz4"
+        },
+        {
+            "name": "test_bin_lz4c"
+        },
+        {
+            "name": "test_bin_lz4cat"
+        },
+        {
+            "name": "test_bin_unlz4"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

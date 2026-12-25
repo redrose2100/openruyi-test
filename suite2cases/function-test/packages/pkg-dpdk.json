@@ -7,10 +7,16 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_dpdk_proc_info"
+        },
+        {
+            "name": "test_bin_dpdk_testpmd"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

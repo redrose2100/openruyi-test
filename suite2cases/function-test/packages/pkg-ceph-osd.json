@@ -7,10 +7,40 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_ceph_bluestore_tool"
+        },
+        {
+            "name": "test_bin_ceph_clsinfo"
+        },
+        {
+            "name": "test_bin_ceph_erasure_code_tool"
+        },
+        {
+            "name": "test_bin_ceph_objectstore_tool"
+        },
+        {
+            "name": "test_bin_ceph_osd"
+        },
+        {
+            "name": "test_bin_ceph_volume"
+        },
+        {
+            "name": "test_bin_ceph_volume_systemd"
+        },
+        {
+            "name": "test_bin_ceph_osd_prestart_sh"
+        },
+        {
+            "name": "test_unit_ceph_osd"
+        },
+        {
+            "name": "test_unit_ceph_volume"
+        },
+        {
+            "name": "test_mod_import"
         }
     ]
 }

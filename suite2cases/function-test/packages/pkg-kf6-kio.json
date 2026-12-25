@@ -7,10 +7,25 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_ktelnetservice6"
+        },
+        {
+            "name": "test_bin_ktrash6"
+        },
+        {
+            "name": "test_bin_kiod6"
+        },
+        {
+            "name": "test_bin_kioexec"
+        },
+        {
+            "name": "test_bin_kioworker"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

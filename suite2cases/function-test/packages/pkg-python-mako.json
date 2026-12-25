@@ -7,10 +7,19 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_mako_render"
+        },
+        {
+            "name": "test_bin_mako_render_3"
+        },
+        {
+            "name": "test_bin_mako_render_3_15"
+        },
+        {
+            "name": "test_mod_import"
         }
     ]
 }

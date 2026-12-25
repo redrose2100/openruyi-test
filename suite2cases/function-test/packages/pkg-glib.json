@@ -7,10 +7,28 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_gapplication"
+        },
+        {
+            "name": "test_bin_gdbus"
+        },
+        {
+            "name": "test_bin_gio"
+        },
+        {
+            "name": "test_bin_gio_querymodules"
+        },
+        {
+            "name": "test_bin_glib_compile_schemas"
+        },
+        {
+            "name": "test_bin_gsettings"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

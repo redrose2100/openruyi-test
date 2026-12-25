@@ -1,0 +1,121 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/git-core",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_bin_git_update_index"
+        },
+        {
+            "name": "test_bin_git_update_ref"
+        },
+        {
+            "name": "test_bin_git_update_server_info"
+        },
+        {
+            "name": "test_bin_git_upload_archive_2"
+        },
+        {
+            "name": "test_bin_git_upload_pack_2"
+        },
+        {
+            "name": "test_bin_git_var"
+        },
+        {
+            "name": "test_bin_git_verify_commit"
+        },
+        {
+            "name": "test_bin_git_verify_pack"
+        },
+        {
+            "name": "test_bin_git_verify_tag"
+        },
+        {
+            "name": "test_bin_git_version"
+        },
+        {
+            "name": "test_bin_git_web_browse"
+        },
+        {
+            "name": "test_bin_git_whatchanged"
+        },
+        {
+            "name": "test_bin_git_worktree"
+        },
+        {
+            "name": "test_bin_git_write_tree"
+        },
+        {
+            "name": "test_bin_araxis"
+        },
+        {
+            "name": "test_bin_bc"
+        },
+        {
+            "name": "test_bin_codecompare"
+        },
+        {
+            "name": "test_bin_deltawalker"
+        },
+        {
+            "name": "test_bin_diffmerge"
+        },
+        {
+            "name": "test_bin_diffuse"
+        },
+        {
+            "name": "test_bin_ecmerge"
+        },
+        {
+            "name": "test_bin_emerge"
+        },
+        {
+            "name": "test_bin_examdiff"
+        },
+        {
+            "name": "test_bin_guiffy"
+        },
+        {
+            "name": "test_bin_gvimdiff"
+        },
+        {
+            "name": "test_bin_kdiff3"
+        },
+        {
+            "name": "test_bin_kompare"
+        },
+        {
+            "name": "test_bin_meld"
+        },
+        {
+            "name": "test_bin_nvimdiff"
+        },
+        {
+            "name": "test_bin_opendiff"
+        },
+        {
+            "name": "test_bin_smerge"
+        },
+        {
+            "name": "test_bin_tkdiff"
+        },
+        {
+            "name": "test_bin_tortoisemerge"
+        },
+        {
+            "name": "test_bin_vimdiff"
+        },
+        {
+            "name": "test_bin_vscode"
+        },
+        {
+            "name": "test_bin_winmerge"
+        },
+        {
+            "name": "test_bin_xxdiff"
+        },
+        {
+            "name": "test_bin_scalar_2"
+        }
+    ]
+}

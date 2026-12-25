@@ -8,10 +8,121 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_afm2pl"
+        },
+        {
+            "name": "test_bin_afm2tfm"
+        },
+        {
+            "name": "test_bin_aleph"
+        },
+        {
+            "name": "test_bin_amstex"
+        },
+        {
+            "name": "test_bin_autosp"
+        },
+        {
+            "name": "test_bin_axohelp"
+        },
+        {
+            "name": "test_bin_bbox"
+        },
+        {
+            "name": "test_bin_bg5_latex"
+        },
+        {
+            "name": "test_bin_bg5_pdflatex"
+        },
+        {
+            "name": "test_bin_bg5conv"
+        },
+        {
+            "name": "test_bin_bg5latex"
+        },
+        {
+            "name": "test_bin_bg5pdflatex"
+        },
+        {
+            "name": "test_bin_bibtex"
+        },
+        {
+            "name": "test_bin_bibtex8"
+        },
+        {
+            "name": "test_bin_bibtexu"
+        },
+        {
+            "name": "test_bin_cef5conv"
+        },
+        {
+            "name": "test_bin_cef5latex"
+        },
+        {
+            "name": "test_bin_cef5pdflatex"
+        },
+        {
+            "name": "test_bin_cefconv"
+        },
+        {
+            "name": "test_bin_ceflatex"
+        },
+        {
+            "name": "test_bin_cefpdflatex"
+        },
+        {
+            "name": "test_bin_cefsconv"
+        },
+        {
+            "name": "test_bin_cefslatex"
+        },
+        {
+            "name": "test_bin_cefspdflatex"
+        },
+        {
+            "name": "test_bin_cfftot1"
+        },
+        {
+            "name": "test_bin_chkdvifont"
+        },
+        {
+            "name": "test_bin_chktex"
+        },
+        {
+            "name": "test_bin_csplain"
+        },
+        {
+            "name": "test_bin_ctangle"
+        },
+        {
+            "name": "test_bin_ctie"
+        },
+        {
+            "name": "test_bin_ctwill"
+        },
+        {
+            "name": "test_bin_ctwill_proofsort"
+        },
+        {
+            "name": "test_bin_ctwill_refsort"
+        },
+        {
+            "name": "test_bin_ctwill_twinx"
+        },
+        {
+            "name": "test_bin_cweave"
+        },
+        {
+            "name": "test_bin_detex"
+        },
+        {
+            "name": "test_bin_devnag"
+        },
+        {
+            "name": "test_bin_disdvi"
         }
     ]
 }

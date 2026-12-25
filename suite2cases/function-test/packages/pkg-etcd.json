@@ -7,10 +7,19 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_etcd"
+        },
+        {
+            "name": "test_bin_etcdctl"
+        },
+        {
+            "name": "test_bin_etcdutl"
+        },
+        {
+            "name": "test_unit_etcd"
         }
     ]
 }

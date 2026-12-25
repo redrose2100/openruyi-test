@@ -1,0 +1,61 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/glusterfs",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_bin_resource_py"
+        },
+        {
+            "name": "test_bin_subcmds_py"
+        },
+        {
+            "name": "test_bin_syncdutils_py"
+        },
+        {
+            "name": "test_bin_generate_gfid_file_sh"
+        },
+        {
+            "name": "test_bin_get_gfid_sh"
+        },
+        {
+            "name": "test_bin_gsync_sync_gfid"
+        },
+        {
+            "name": "test_bin_gsync_upgrade_sh"
+        },
+        {
+            "name": "test_bin_schedule_georep_py"
+        },
+        {
+            "name": "test_bin_secondary_upgrade_sh"
+        },
+        {
+            "name": "test_bin_set_geo_rep_pem_keys_sh"
+        },
+        {
+            "name": "test_unit_gluster_ta_volume"
+        },
+        {
+            "name": "test_unit_glusterd"
+        },
+        {
+            "name": "test_unit_glustereventsd"
+        },
+        {
+            "name": "test_unit_glusterfssharedstorage"
+        },
+        {
+            "name": "test_conf_ganesha_ha_conf_sample"
+        },
+        {
+            "name": "test_conf_eventsconfig_json"
+        },
+        {
+            "name": "test_conf_gluster_rsyslog_5_8_conf"
+        },
+        {
+            "name": "test_lib_soname"
+        }
+    ]
+}

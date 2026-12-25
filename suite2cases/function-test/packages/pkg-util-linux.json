@@ -7,10 +7,121 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_addpart"
+        },
+        {
+            "name": "test_bin_agetty"
+        },
+        {
+            "name": "test_bin_bits"
+        },
+        {
+            "name": "test_bin_blkdiscard"
+        },
+        {
+            "name": "test_bin_blkid"
+        },
+        {
+            "name": "test_bin_blkpr"
+        },
+        {
+            "name": "test_bin_blkzone"
+        },
+        {
+            "name": "test_bin_blockdev"
+        },
+        {
+            "name": "test_bin_cal"
+        },
+        {
+            "name": "test_bin_cfdisk"
+        },
+        {
+            "name": "test_bin_chcpu"
+        },
+        {
+            "name": "test_bin_chfn"
+        },
+        {
+            "name": "test_bin_chmem"
+        },
+        {
+            "name": "test_bin_choom"
+        },
+        {
+            "name": "test_bin_chrt"
+        },
+        {
+            "name": "test_bin_chsh"
+        },
+        {
+            "name": "test_bin_col"
+        },
+        {
+            "name": "test_bin_colcrt"
+        },
+        {
+            "name": "test_bin_colrm"
+        },
+        {
+            "name": "test_bin_column"
+        },
+        {
+            "name": "test_bin_copyfilerange"
+        },
+        {
+            "name": "test_bin_coresched"
+        },
+        {
+            "name": "test_bin_ctrlaltdel"
+        },
+        {
+            "name": "test_bin_delpart"
+        },
+        {
+            "name": "test_bin_dmesg"
+        },
+        {
+            "name": "test_bin_eject"
+        },
+        {
+            "name": "test_bin_enosys"
+        },
+        {
+            "name": "test_bin_exch"
+        },
+        {
+            "name": "test_bin_fadvise"
+        },
+        {
+            "name": "test_bin_fallocate"
+        },
+        {
+            "name": "test_bin_fdisk"
+        },
+        {
+            "name": "test_bin_fincore"
+        },
+        {
+            "name": "test_bin_findfs"
+        },
+        {
+            "name": "test_bin_findmnt"
+        },
+        {
+            "name": "test_bin_flock"
+        },
+        {
+            "name": "test_bin_fsck"
+        },
+        {
+            "name": "test_bin_fsck_cramfs"
+        },
+        {
+            "name": "test_bin_fsck_minix"
         }
     ]
 }

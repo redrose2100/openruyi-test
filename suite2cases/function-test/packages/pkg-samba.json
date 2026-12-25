@@ -7,10 +7,79 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_eventlogadm"
+        },
+        {
+            "name": "test_bin_gentest"
+        },
+        {
+            "name": "test_bin_locktest"
+        },
+        {
+            "name": "test_bin_masktest"
+        },
+        {
+            "name": "test_bin_ndrdump"
+        },
+        {
+            "name": "test_bin_net"
+        },
+        {
+            "name": "test_bin_nmbd"
+        },
+        {
+            "name": "test_bin_pdbedit"
+        },
+        {
+            "name": "test_bin_profiles"
+        },
+        {
+            "name": "test_bin_samba_gpupdate"
+        },
+        {
+            "name": "test_bin_samba_log_parser"
+        },
+        {
+            "name": "test_bin_samba_tool"
+        },
+        {
+            "name": "test_bin_smbcontrol"
+        },
+        {
+            "name": "test_bin_smbd"
+        },
+        {
+            "name": "test_bin_smbpasswd"
+        },
+        {
+            "name": "test_bin_smbstatus"
+        },
+        {
+            "name": "test_bin_smbtorture"
+        },
+        {
+            "name": "test_bin_testparm"
+        },
+        {
+            "name": "test_unit_nmb"
+        },
+        {
+            "name": "test_unit_samba_bgqd"
+        },
+        {
+            "name": "test_unit_smb"
+        },
+        {
+            "name": "test_conf_samba_schema"
+        },
+        {
+            "name": "test_conf_lmhosts"
+        },
+        {
+            "name": "test_conf_smb_conf"
         }
     ]
 }

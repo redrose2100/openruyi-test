@@ -7,10 +7,13 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_pw_jack"
+        },
+        {
+            "name": "test_conf_pipewire_jack_conf"
         }
     ]
 }

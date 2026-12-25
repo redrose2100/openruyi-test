@@ -7,10 +7,34 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_e2scrub"
+        },
+        {
+            "name": "test_bin_e2scrub_all"
+        },
+        {
+            "name": "test_bin_e2scrub_fail"
+        },
+        {
+            "name": "test_unit_e2scrub"
+        },
+        {
+            "name": "test_unit_e2scrub_all"
+        },
+        {
+            "name": "test_unit_e2scrub_all_2"
+        },
+        {
+            "name": "test_unit_e2scrub_fail"
+        },
+        {
+            "name": "test_unit_e2scrub_reap"
+        },
+        {
+            "name": "test_conf_e2scrub_conf"
         }
     ]
 }

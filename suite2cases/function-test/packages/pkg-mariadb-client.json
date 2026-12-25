@@ -7,10 +7,52 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_mariadb"
+        },
+        {
+            "name": "test_bin_mariadb_admin"
+        },
+        {
+            "name": "test_bin_mariadb_check"
+        },
+        {
+            "name": "test_bin_mariadb_dump"
+        },
+        {
+            "name": "test_bin_mariadb_import"
+        },
+        {
+            "name": "test_bin_mariadb_show"
+        },
+        {
+            "name": "test_bin_mariadbd_safe_helper"
+        },
+        {
+            "name": "test_bin_mysql"
+        },
+        {
+            "name": "test_bin_mysqladmin"
+        },
+        {
+            "name": "test_bin_mysqlcheck"
+        },
+        {
+            "name": "test_bin_mysqld_safe_helper"
+        },
+        {
+            "name": "test_bin_mysqldump"
+        },
+        {
+            "name": "test_bin_mysqlimport"
+        },
+        {
+            "name": "test_bin_mysqlshow"
+        },
+        {
+            "name": "test_conf_mysqlaccess_conf"
         }
     ]
 }

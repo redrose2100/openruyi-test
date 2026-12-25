@@ -7,10 +7,22 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_fftw_wisdom"
+        },
+        {
+            "name": "test_bin_fftw_wisdom_to_conf"
+        },
+        {
+            "name": "test_bin_fftwf_wisdom"
+        },
+        {
+            "name": "test_bin_fftwl_wisdom"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

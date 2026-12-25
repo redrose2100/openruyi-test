@@ -7,10 +7,79 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_arpaname"
+        },
+        {
+            "name": "test_bin_ddns_confgen"
+        },
+        {
+            "name": "test_bin_delv"
+        },
+        {
+            "name": "test_bin_dig"
+        },
+        {
+            "name": "test_bin_dnssec_cds"
+        },
+        {
+            "name": "test_bin_dnssec_dsfromkey"
+        },
+        {
+            "name": "test_bin_dnssec_importkey"
+        },
+        {
+            "name": "test_bin_dnssec_keyfromlabel"
+        },
+        {
+            "name": "test_bin_dnssec_keygen"
+        },
+        {
+            "name": "test_bin_dnssec_ksr"
+        },
+        {
+            "name": "test_bin_dnssec_revoke"
+        },
+        {
+            "name": "test_bin_dnssec_settime"
+        },
+        {
+            "name": "test_bin_dnssec_signzone"
+        },
+        {
+            "name": "test_bin_dnssec_verify"
+        },
+        {
+            "name": "test_bin_host"
+        },
+        {
+            "name": "test_bin_mdig"
+        },
+        {
+            "name": "test_bin_named_nzd2nzf"
+        },
+        {
+            "name": "test_bin_nsec3hash"
+        },
+        {
+            "name": "test_bin_nslookup"
+        },
+        {
+            "name": "test_bin_nsupdate"
+        },
+        {
+            "name": "test_bin_rndc"
+        },
+        {
+            "name": "test_bin_rndc_confgen"
+        },
+        {
+            "name": "test_bin_tsig_keygen"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

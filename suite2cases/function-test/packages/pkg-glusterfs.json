@@ -7,10 +7,121 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_fusermount_glusterfs"
+        },
+        {
+            "name": "test_bin_gcron_py"
+        },
+        {
+            "name": "test_bin_gf_attach"
+        },
+        {
+            "name": "test_bin_gfind_missing_files"
+        },
+        {
+            "name": "test_bin_gluster"
+        },
+        {
+            "name": "test_bin_gluster_eventsapi"
+        },
+        {
+            "name": "test_bin_gluster_georep_sshkey"
+        },
+        {
+            "name": "test_bin_gluster_mountbroker"
+        },
+        {
+            "name": "test_bin_gluster_setgfid2path"
+        },
+        {
+            "name": "test_bin_glusterd"
+        },
+        {
+            "name": "test_bin_glustereventsd"
+        },
+        {
+            "name": "test_bin_glusterfind"
+        },
+        {
+            "name": "test_bin_glusterfs"
+        },
+        {
+            "name": "test_bin_glusterfsd"
+        },
+        {
+            "name": "test_bin_mount_glusterfs"
+        },
+        {
+            "name": "test_bin_snap_scheduler_py"
+        },
+        {
+            "name": "test_bin_create_export_ganesha_sh"
+        },
+        {
+            "name": "test_bin_dbus_send_sh"
+        },
+        {
+            "name": "test_bin_ganesha_ha_sh"
+        },
+        {
+            "name": "test_bin_generate_epoch_py"
+        },
+        {
+            "name": "test_bin_init_py"
+        },
+        {
+            "name": "test_bin_init_cpython_315_opt_1_pyc"
+        },
+        {
+            "name": "test_bin_init_cpython_315_opt_2_pyc"
+        },
+        {
+            "name": "test_bin_init_cpython_315_pyc"
+        },
+        {
+            "name": "test_bin_eventsapiconf_cpython_315_opt_1_pyc"
+        },
+        {
+            "name": "test_bin_eventsapiconf_cpython_315_opt_2_pyc"
+        },
+        {
+            "name": "test_bin_eventsapiconf_cpython_315_pyc"
+        },
+        {
+            "name": "test_bin_eventtypes_cpython_315_opt_1_pyc"
+        },
+        {
+            "name": "test_bin_eventtypes_cpython_315_opt_2_pyc"
+        },
+        {
+            "name": "test_bin_eventtypes_cpython_315_pyc"
+        },
+        {
+            "name": "test_bin_gf_event_cpython_315_opt_1_pyc"
+        },
+        {
+            "name": "test_bin_gf_event_cpython_315_opt_2_pyc"
+        },
+        {
+            "name": "test_bin_gf_event_cpython_315_pyc"
+        },
+        {
+            "name": "test_bin_handlers_cpython_315_opt_1_pyc"
+        },
+        {
+            "name": "test_bin_handlers_cpython_315_opt_2_pyc"
+        },
+        {
+            "name": "test_bin_handlers_cpython_315_pyc"
+        },
+        {
+            "name": "test_bin_utils_cpython_315_opt_1_pyc"
+        },
+        {
+            "name": "test_bin_utils_cpython_315_opt_2_pyc"
         }
     ]
 }

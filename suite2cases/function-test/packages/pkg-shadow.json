@@ -7,10 +7,91 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_chage"
+        },
+        {
+            "name": "test_bin_chgpasswd"
+        },
+        {
+            "name": "test_bin_chpasswd"
+        },
+        {
+            "name": "test_bin_gpasswd"
+        },
+        {
+            "name": "test_bin_groupadd"
+        },
+        {
+            "name": "test_bin_groupdel"
+        },
+        {
+            "name": "test_bin_groupmems"
+        },
+        {
+            "name": "test_bin_groupmod"
+        },
+        {
+            "name": "test_bin_grpck"
+        },
+        {
+            "name": "test_bin_grpconv"
+        },
+        {
+            "name": "test_bin_grpunconv"
+        },
+        {
+            "name": "test_bin_lastlog"
+        },
+        {
+            "name": "test_bin_newgidmap"
+        },
+        {
+            "name": "test_bin_newuidmap"
+        },
+        {
+            "name": "test_bin_newusers"
+        },
+        {
+            "name": "test_bin_passwd"
+        },
+        {
+            "name": "test_bin_pwck"
+        },
+        {
+            "name": "test_bin_pwconv"
+        },
+        {
+            "name": "test_bin_pwunconv"
+        },
+        {
+            "name": "test_bin_sg"
+        },
+        {
+            "name": "test_bin_useradd"
+        },
+        {
+            "name": "test_bin_userdel"
+        },
+        {
+            "name": "test_bin_usermod"
+        },
+        {
+            "name": "test_unit_shadow"
+        },
+        {
+            "name": "test_unit_shadow_2"
+        },
+        {
+            "name": "test_conf_useradd"
+        },
+        {
+            "name": "test_conf_login_defs"
+        },
+        {
+            "name": "test_conf_chpasswd"
         }
     ]
 }

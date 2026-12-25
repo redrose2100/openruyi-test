@@ -7,10 +7,49 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_lchage"
+        },
+        {
+            "name": "test_bin_lchfn"
+        },
+        {
+            "name": "test_bin_lchsh"
+        },
+        {
+            "name": "test_bin_lgroupadd"
+        },
+        {
+            "name": "test_bin_lgroupdel"
+        },
+        {
+            "name": "test_bin_lgroupmod"
+        },
+        {
+            "name": "test_bin_lid"
+        },
+        {
+            "name": "test_bin_lnewusers"
+        },
+        {
+            "name": "test_bin_lpasswd"
+        },
+        {
+            "name": "test_bin_luseradd"
+        },
+        {
+            "name": "test_bin_luserdel"
+        },
+        {
+            "name": "test_bin_lusermod"
+        },
+        {
+            "name": "test_conf_libuser_conf"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

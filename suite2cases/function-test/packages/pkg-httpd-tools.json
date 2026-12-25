@@ -7,10 +7,25 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_ab"
+        },
+        {
+            "name": "test_bin_htdbm"
+        },
+        {
+            "name": "test_bin_htdigest"
+        },
+        {
+            "name": "test_bin_htpasswd"
+        },
+        {
+            "name": "test_bin_httxt2dbm"
+        },
+        {
+            "name": "test_bin_logresolve"
         }
     ]
 }

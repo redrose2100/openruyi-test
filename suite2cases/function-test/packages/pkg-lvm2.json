@@ -7,10 +7,121 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_fsadm"
+        },
+        {
+            "name": "test_bin_lvchange"
+        },
+        {
+            "name": "test_bin_lvconvert"
+        },
+        {
+            "name": "test_bin_lvcreate"
+        },
+        {
+            "name": "test_bin_lvdisplay"
+        },
+        {
+            "name": "test_bin_lvextend"
+        },
+        {
+            "name": "test_bin_lvm"
+        },
+        {
+            "name": "test_bin_lvm_import_vdo"
+        },
+        {
+            "name": "test_bin_lvmconfig"
+        },
+        {
+            "name": "test_bin_lvmdevices"
+        },
+        {
+            "name": "test_bin_lvmdiskscan"
+        },
+        {
+            "name": "test_bin_lvmdump"
+        },
+        {
+            "name": "test_bin_lvmpersist"
+        },
+        {
+            "name": "test_bin_lvmsadc"
+        },
+        {
+            "name": "test_bin_lvmsar"
+        },
+        {
+            "name": "test_bin_lvreduce"
+        },
+        {
+            "name": "test_bin_lvremove"
+        },
+        {
+            "name": "test_bin_lvrename"
+        },
+        {
+            "name": "test_bin_lvresize"
+        },
+        {
+            "name": "test_bin_lvs"
+        },
+        {
+            "name": "test_bin_lvscan"
+        },
+        {
+            "name": "test_bin_pvchange"
+        },
+        {
+            "name": "test_bin_pvck"
+        },
+        {
+            "name": "test_bin_pvcreate"
+        },
+        {
+            "name": "test_bin_pvdisplay"
+        },
+        {
+            "name": "test_bin_pvmove"
+        },
+        {
+            "name": "test_bin_pvremove"
+        },
+        {
+            "name": "test_bin_pvresize"
+        },
+        {
+            "name": "test_bin_pvs"
+        },
+        {
+            "name": "test_bin_pvscan"
+        },
+        {
+            "name": "test_bin_vgcfgbackup"
+        },
+        {
+            "name": "test_bin_vgcfgrestore"
+        },
+        {
+            "name": "test_bin_vgchange"
+        },
+        {
+            "name": "test_bin_vgck"
+        },
+        {
+            "name": "test_bin_vgconvert"
+        },
+        {
+            "name": "test_bin_vgcreate"
+        },
+        {
+            "name": "test_bin_vgdisplay"
+        },
+        {
+            "name": "test_bin_vgexport"
         }
     ]
 }

@@ -7,10 +7,37 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_oid2name"
+        },
+        {
+            "name": "test_bin_pg_amcheck"
+        },
+        {
+            "name": "test_bin_pg_archivecleanup"
+        },
+        {
+            "name": "test_bin_pg_combinebackup"
+        },
+        {
+            "name": "test_bin_pg_test_fsync"
+        },
+        {
+            "name": "test_bin_pg_test_timing"
+        },
+        {
+            "name": "test_bin_pg_waldump"
+        },
+        {
+            "name": "test_bin_pg_walsummary"
+        },
+        {
+            "name": "test_bin_pgbench"
+        },
+        {
+            "name": "test_bin_vacuumlo"
         }
     ]
 }

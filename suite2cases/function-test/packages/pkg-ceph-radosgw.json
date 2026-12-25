@@ -7,10 +7,31 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_ceph_diff_sorted"
+        },
+        {
+            "name": "test_bin_radosgw"
+        },
+        {
+            "name": "test_bin_radosgw_es"
+        },
+        {
+            "name": "test_bin_radosgw_object_expirer"
+        },
+        {
+            "name": "test_bin_radosgw_token"
+        },
+        {
+            "name": "test_bin_rgw_policy_check"
+        },
+        {
+            "name": "test_bin_rgw_policy_test"
+        },
+        {
+            "name": "test_unit_ceph_radosgw"
         }
     ]
 }

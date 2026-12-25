@@ -7,10 +7,25 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_dump_exfat"
+        },
+        {
+            "name": "test_bin_exfat2img"
+        },
+        {
+            "name": "test_bin_exfatlabel"
+        },
+        {
+            "name": "test_bin_fsck_exfat"
+        },
+        {
+            "name": "test_bin_mkfs_exfat"
+        },
+        {
+            "name": "test_bin_tune_exfat"
         }
     ]
 }

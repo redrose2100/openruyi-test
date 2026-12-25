@@ -7,10 +7,31 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_awk"
+        },
+        {
+            "name": "test_bin_gawk"
+        },
+        {
+            "name": "test_bin_gawk_5_4_0"
+        },
+        {
+            "name": "test_bin_gawkbug"
+        },
+        {
+            "name": "test_bin_grcat"
+        },
+        {
+            "name": "test_bin_pwcat"
+        },
+        {
+            "name": "test_conf_gawk_csh"
+        },
+        {
+            "name": "test_conf_gawk_sh"
         }
     ]
 }

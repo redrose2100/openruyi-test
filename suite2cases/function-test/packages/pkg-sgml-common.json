@@ -7,10 +7,19 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_install_catalog"
+        },
+        {
+            "name": "test_bin_sgmlwhich"
+        },
+        {
+            "name": "test_conf_catalog"
+        },
+        {
+            "name": "test_conf_sgml_conf"
         }
     ]
 }

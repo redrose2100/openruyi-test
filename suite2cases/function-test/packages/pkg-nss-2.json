@@ -1,0 +1,118 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/nss",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_bin_p7content"
+        },
+        {
+            "name": "test_bin_p7env"
+        },
+        {
+            "name": "test_bin_p7sign"
+        },
+        {
+            "name": "test_bin_p7verify"
+        },
+        {
+            "name": "test_bin_pk11_gtest"
+        },
+        {
+            "name": "test_bin_pk11ectest"
+        },
+        {
+            "name": "test_bin_pk11gcmtest"
+        },
+        {
+            "name": "test_bin_pk11importtest"
+        },
+        {
+            "name": "test_bin_pk11mode"
+        },
+        {
+            "name": "test_bin_pk12util"
+        },
+        {
+            "name": "test_bin_pk1sign"
+        },
+        {
+            "name": "test_bin_pkix_errcodes"
+        },
+        {
+            "name": "test_bin_pp"
+        },
+        {
+            "name": "test_bin_pwdecrypt"
+        },
+        {
+            "name": "test_bin_remtest"
+        },
+        {
+            "name": "test_bin_rsaperf"
+        },
+        {
+            "name": "test_bin_rsapoptst"
+        },
+        {
+            "name": "test_bin_sdbthreadtst"
+        },
+        {
+            "name": "test_bin_sdrtest"
+        },
+        {
+            "name": "test_bin_secmodtest"
+        },
+        {
+            "name": "test_bin_selfserv"
+        },
+        {
+            "name": "test_bin_shlibsign"
+        },
+        {
+            "name": "test_bin_signtool"
+        },
+        {
+            "name": "test_bin_signver"
+        },
+        {
+            "name": "test_bin_smime_gtest"
+        },
+        {
+            "name": "test_bin_softoken_gtest"
+        },
+        {
+            "name": "test_bin_ssl_gtest"
+        },
+        {
+            "name": "test_bin_ssltap"
+        },
+        {
+            "name": "test_bin_strsclnt"
+        },
+        {
+            "name": "test_bin_symkeyutil"
+        },
+        {
+            "name": "test_bin_sysinit_gtest"
+        },
+        {
+            "name": "test_bin_tstclnt"
+        },
+        {
+            "name": "test_bin_util_gtest"
+        },
+        {
+            "name": "test_bin_validation"
+        },
+        {
+            "name": "test_bin_vfychain"
+        },
+        {
+            "name": "test_bin_vfyserv"
+        },
+        {
+            "name": "test_lib_soname"
+        }
+    ]
+}

@@ -1,0 +1,127 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/git-core",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_bin_git_ls_files"
+        },
+        {
+            "name": "test_bin_git_ls_remote"
+        },
+        {
+            "name": "test_bin_git_ls_tree"
+        },
+        {
+            "name": "test_bin_git_mailinfo"
+        },
+        {
+            "name": "test_bin_git_mailsplit"
+        },
+        {
+            "name": "test_bin_git_maintenance"
+        },
+        {
+            "name": "test_bin_git_merge"
+        },
+        {
+            "name": "test_bin_git_merge_base"
+        },
+        {
+            "name": "test_bin_git_merge_file"
+        },
+        {
+            "name": "test_bin_git_merge_index"
+        },
+        {
+            "name": "test_bin_git_merge_octopus"
+        },
+        {
+            "name": "test_bin_git_merge_one_file"
+        },
+        {
+            "name": "test_bin_git_merge_ours"
+        },
+        {
+            "name": "test_bin_git_merge_recursive"
+        },
+        {
+            "name": "test_bin_git_merge_resolve"
+        },
+        {
+            "name": "test_bin_git_merge_subtree"
+        },
+        {
+            "name": "test_bin_git_merge_tree"
+        },
+        {
+            "name": "test_bin_git_mergetool"
+        },
+        {
+            "name": "test_bin_git_mergetool_lib"
+        },
+        {
+            "name": "test_bin_git_mktag"
+        },
+        {
+            "name": "test_bin_git_mktree"
+        },
+        {
+            "name": "test_bin_git_multi_pack_index"
+        },
+        {
+            "name": "test_bin_git_mv"
+        },
+        {
+            "name": "test_bin_git_name_rev"
+        },
+        {
+            "name": "test_bin_git_notes"
+        },
+        {
+            "name": "test_bin_git_pack_objects"
+        },
+        {
+            "name": "test_bin_git_pack_redundant"
+        },
+        {
+            "name": "test_bin_git_pack_refs"
+        },
+        {
+            "name": "test_bin_git_patch_id"
+        },
+        {
+            "name": "test_bin_git_prune"
+        },
+        {
+            "name": "test_bin_git_prune_packed"
+        },
+        {
+            "name": "test_bin_git_pull"
+        },
+        {
+            "name": "test_bin_git_push"
+        },
+        {
+            "name": "test_bin_git_quiltimport"
+        },
+        {
+            "name": "test_bin_git_range_diff"
+        },
+        {
+            "name": "test_bin_git_read_tree"
+        },
+        {
+            "name": "test_bin_git_rebase"
+        },
+        {
+            "name": "test_bin_git_receive_pack_2"
+        },
+        {
+            "name": "test_bin_git_reflog"
+        },
+        {
+            "name": "test_bin_git_refs"
+        }
+    ]
+}

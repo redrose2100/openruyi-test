@@ -8,10 +8,55 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_fmtutil"
+        },
+        {
+            "name": "test_bin_fmtutil_sys"
+        },
+        {
+            "name": "test_bin_fmtutil_user"
+        },
+        {
+            "name": "test_bin_mktexfmt"
+        },
+        {
+            "name": "test_bin_mktexlsr"
+        },
+        {
+            "name": "test_bin_mktexmf"
+        },
+        {
+            "name": "test_bin_mktexpk"
+        },
+        {
+            "name": "test_bin_mktextfm"
+        },
+        {
+            "name": "test_bin_texhash"
+        },
+        {
+            "name": "test_bin_updmap"
+        },
+        {
+            "name": "test_bin_updmap_sys"
+        },
+        {
+            "name": "test_bin_updmap_user"
+        },
+        {
+            "name": "test_bin_rebuild_configs"
+        },
+        {
+            "name": "test_conf_09_texlive_fonts_conf"
+        },
+        {
+            "name": "test_conf_language_dat"
+        },
+        {
+            "name": "test_conf_language_dat_lua"
         }
     ]
 }

@@ -7,10 +7,40 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_mariadb_client_test"
+        },
+        {
+            "name": "test_bin_mariadb_client_test_embedded"
+        },
+        {
+            "name": "test_bin_mariadb_test"
+        },
+        {
+            "name": "test_bin_mariadb_test_embedded"
+        },
+        {
+            "name": "test_bin_mariadb_waitpid"
+        },
+        {
+            "name": "test_bin_mysql_client_test"
+        },
+        {
+            "name": "test_bin_mysql_client_test_embedded"
+        },
+        {
+            "name": "test_bin_mysql_waitpid"
+        },
+        {
+            "name": "test_bin_mysqltest"
+        },
+        {
+            "name": "test_bin_mysqltest_embedded"
+        },
+        {
+            "name": "test_bin_test_connect_t"
         }
     ]
 }

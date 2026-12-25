@@ -7,10 +7,49 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_fc_cache"
+        },
+        {
+            "name": "test_bin_fc_cat"
+        },
+        {
+            "name": "test_bin_fc_conflist"
+        },
+        {
+            "name": "test_bin_fc_genconf"
+        },
+        {
+            "name": "test_bin_fc_list"
+        },
+        {
+            "name": "test_bin_fc_match"
+        },
+        {
+            "name": "test_bin_fc_pattern"
+        },
+        {
+            "name": "test_bin_fc_query"
+        },
+        {
+            "name": "test_bin_fc_scan"
+        },
+        {
+            "name": "test_bin_fc_validate"
+        },
+        {
+            "name": "test_conf_10_hinting_slight_conf"
+        },
+        {
+            "name": "test_conf_10_scale_bitmap_fonts_conf"
+        },
+        {
+            "name": "test_conf_10_sub_pixel_none_conf"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

@@ -1,0 +1,67 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/postfix",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_bin_postmulti_script"
+        },
+        {
+            "name": "test_bin_postscreen"
+        },
+        {
+            "name": "test_bin_proxymap"
+        },
+        {
+            "name": "test_bin_qmgr"
+        },
+        {
+            "name": "test_bin_qmqpd"
+        },
+        {
+            "name": "test_bin_scache"
+        },
+        {
+            "name": "test_bin_showq"
+        },
+        {
+            "name": "test_bin_smtp"
+        },
+        {
+            "name": "test_bin_smtpd"
+        },
+        {
+            "name": "test_bin_spawn"
+        },
+        {
+            "name": "test_bin_tlsmgr"
+        },
+        {
+            "name": "test_bin_tlsproxy"
+        },
+        {
+            "name": "test_bin_trivial_rewrite"
+        },
+        {
+            "name": "test_bin_verify"
+        },
+        {
+            "name": "test_bin_virtual"
+        },
+        {
+            "name": "test_bin_sendmail"
+        },
+        {
+            "name": "test_unit_postfix"
+        },
+        {
+            "name": "test_conf_access"
+        },
+        {
+            "name": "test_conf_aliases"
+        },
+        {
+            "name": "test_conf_bounce_cf_default"
+        }
+    ]
+}

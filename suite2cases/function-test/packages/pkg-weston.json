@@ -7,10 +7,40 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_wcap_decode"
+        },
+        {
+            "name": "test_bin_weston"
+        },
+        {
+            "name": "test_bin_weston_debug"
+        },
+        {
+            "name": "test_bin_weston_screenshooter"
+        },
+        {
+            "name": "test_bin_weston_tablet"
+        },
+        {
+            "name": "test_bin_weston_terminal"
+        },
+        {
+            "name": "test_bin_weston_desktop_shell"
+        },
+        {
+            "name": "test_bin_weston_ivi_shell_user_interface"
+        },
+        {
+            "name": "test_bin_weston_keyboard"
+        },
+        {
+            "name": "test_bin_weston_simple_im"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

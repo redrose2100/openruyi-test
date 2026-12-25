@@ -7,10 +7,37 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_scp"
+        },
+        {
+            "name": "test_bin_sftp"
+        },
+        {
+            "name": "test_bin_ssh"
+        },
+        {
+            "name": "test_bin_ssh_add"
+        },
+        {
+            "name": "test_bin_ssh_agent"
+        },
+        {
+            "name": "test_bin_ssh_copy_id"
+        },
+        {
+            "name": "test_bin_ssh_keyscan"
+        },
+        {
+            "name": "test_bin_ssh_pkcs11_helper"
+        },
+        {
+            "name": "test_bin_ssh_sk_helper"
+        },
+        {
+            "name": "test_conf_ssh_config"
         }
     ]
 }

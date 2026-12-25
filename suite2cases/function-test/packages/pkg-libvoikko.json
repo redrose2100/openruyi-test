@@ -7,10 +7,22 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_voikkogc"
+        },
+        {
+            "name": "test_bin_voikkohyphenate"
+        },
+        {
+            "name": "test_bin_voikkospell"
+        },
+        {
+            "name": "test_bin_voikkovfstc"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

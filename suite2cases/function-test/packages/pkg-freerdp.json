@@ -7,10 +7,28 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_sfreerdp"
+        },
+        {
+            "name": "test_bin_sfreerdp_server"
+        },
+        {
+            "name": "test_bin_winpr_hash"
+        },
+        {
+            "name": "test_bin_winpr_makecert"
+        },
+        {
+            "name": "test_bin_wlfreerdp"
+        },
+        {
+            "name": "test_bin_xfreerdp"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

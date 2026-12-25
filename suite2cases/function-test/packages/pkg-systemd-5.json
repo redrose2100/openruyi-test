@@ -1,0 +1,127 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages/systemd",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_unit_systemd_factory_reset_complete"
+        },
+        {
+            "name": "test_unit_systemd_factory_reset_reboot"
+        },
+        {
+            "name": "test_unit_systemd_factory_reset_request_2"
+        },
+        {
+            "name": "test_unit_systemd_factory_reset_2"
+        },
+        {
+            "name": "test_unit_systemd_factory_reset_3"
+        },
+        {
+            "name": "test_unit_systemd_firstboot_2"
+        },
+        {
+            "name": "test_unit_systemd_fsck_root"
+        },
+        {
+            "name": "test_unit_systemd_fsck"
+        },
+        {
+            "name": "test_unit_systemd_growfs_root"
+        },
+        {
+            "name": "test_unit_systemd_growfs"
+        },
+        {
+            "name": "test_unit_systemd_halt"
+        },
+        {
+            "name": "test_unit_systemd_hibernate_clear_2"
+        },
+        {
+            "name": "test_unit_systemd_hibernate_resume"
+        },
+        {
+            "name": "test_unit_systemd_hibernate"
+        },
+        {
+            "name": "test_unit_systemd_hostnamed_2"
+        },
+        {
+            "name": "test_unit_systemd_hostnamed_3"
+        },
+        {
+            "name": "test_unit_systemd_hwdb_update_2"
+        },
+        {
+            "name": "test_unit_systemd_hybrid_sleep"
+        },
+        {
+            "name": "test_unit_systemd_imds_early_network"
+        },
+        {
+            "name": "test_unit_systemd_imds_import"
+        },
+        {
+            "name": "test_unit_systemd_imds_metrics"
+        },
+        {
+            "name": "test_unit_systemd_imds_metrics_2"
+        },
+        {
+            "name": "test_unit_systemd_imdsd"
+        },
+        {
+            "name": "test_unit_systemd_imdsd_2"
+        },
+        {
+            "name": "test_unit_systemd_importd_2"
+        },
+        {
+            "name": "test_unit_systemd_importd_3"
+        },
+        {
+            "name": "test_unit_systemd_journal_catalog_update_2"
+        },
+        {
+            "name": "test_unit_systemd_journal_flush_2"
+        },
+        {
+            "name": "test_unit_systemd_journalctl_metrics"
+        },
+        {
+            "name": "test_unit_systemd_journalctl_metrics_2"
+        },
+        {
+            "name": "test_unit_systemd_journalctl_2"
+        },
+        {
+            "name": "test_unit_systemd_journalctl_3"
+        },
+        {
+            "name": "test_unit_systemd_journald_audit"
+        },
+        {
+            "name": "test_unit_systemd_journald_dev_log_2"
+        },
+        {
+            "name": "test_unit_systemd_journald_sync"
+        },
+        {
+            "name": "test_unit_systemd_journald_varlink"
+        },
+        {
+            "name": "test_unit_systemd_journald_3"
+        },
+        {
+            "name": "test_unit_systemd_journald_4"
+        },
+        {
+            "name": "test_unit_systemd_journald_5"
+        },
+        {
+            "name": "test_unit_systemd_journald_6"
+        }
+    ]
+}

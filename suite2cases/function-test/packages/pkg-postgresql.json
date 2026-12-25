@@ -7,10 +7,49 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_clusterdb"
+        },
+        {
+            "name": "test_bin_createdb"
+        },
+        {
+            "name": "test_bin_createuser"
+        },
+        {
+            "name": "test_bin_dropdb"
+        },
+        {
+            "name": "test_bin_dropuser"
+        },
+        {
+            "name": "test_bin_pg_dump"
+        },
+        {
+            "name": "test_bin_pg_dumpall"
+        },
+        {
+            "name": "test_bin_pg_isready"
+        },
+        {
+            "name": "test_bin_pg_restore"
+        },
+        {
+            "name": "test_bin_pg_upgrade"
+        },
+        {
+            "name": "test_bin_psql"
+        },
+        {
+            "name": "test_bin_reindexdb"
+        },
+        {
+            "name": "test_bin_vacuumdb"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

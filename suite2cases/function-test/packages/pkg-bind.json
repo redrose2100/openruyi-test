@@ -7,10 +7,31 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_named"
+        },
+        {
+            "name": "test_bin_named_checkconf"
+        },
+        {
+            "name": "test_bin_named_checkzone"
+        },
+        {
+            "name": "test_bin_named_compilezone"
+        },
+        {
+            "name": "test_bin_named_journalprint"
+        },
+        {
+            "name": "test_bin_named_rrchecker"
+        },
+        {
+            "name": "test_unit_named"
+        },
+        {
+            "name": "test_conf_named_conf"
         }
     ]
 }

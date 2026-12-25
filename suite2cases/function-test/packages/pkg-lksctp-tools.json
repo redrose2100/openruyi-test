@@ -7,10 +7,25 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_checksctp"
+        },
+        {
+            "name": "test_bin_sctp_darn"
+        },
+        {
+            "name": "test_bin_sctp_status"
+        },
+        {
+            "name": "test_bin_sctp_test"
+        },
+        {
+            "name": "test_bin_withsctp"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

@@ -7,10 +7,25 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_ntlm_auth"
+        },
+        {
+            "name": "test_bin_wbinfo"
+        },
+        {
+            "name": "test_bin_winbindd"
+        },
+        {
+            "name": "test_unit_winbind"
+        },
+        {
+            "name": "test_conf_pam_winbind_conf"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

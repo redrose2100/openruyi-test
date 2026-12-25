@@ -7,10 +7,61 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_free"
+        },
+        {
+            "name": "test_bin_hugetop"
+        },
+        {
+            "name": "test_bin_pgrep"
+        },
+        {
+            "name": "test_bin_pidof"
+        },
+        {
+            "name": "test_bin_pidwait"
+        },
+        {
+            "name": "test_bin_pkill"
+        },
+        {
+            "name": "test_bin_pmap"
+        },
+        {
+            "name": "test_bin_ps"
+        },
+        {
+            "name": "test_bin_pwdx"
+        },
+        {
+            "name": "test_bin_slabtop"
+        },
+        {
+            "name": "test_bin_sysctl"
+        },
+        {
+            "name": "test_bin_tload"
+        },
+        {
+            "name": "test_bin_top"
+        },
+        {
+            "name": "test_bin_uptime"
+        },
+        {
+            "name": "test_bin_vmstat"
+        },
+        {
+            "name": "test_bin_w"
+        },
+        {
+            "name": "test_bin_watch"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

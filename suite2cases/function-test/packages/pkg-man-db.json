@@ -7,10 +7,61 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_accessdb"
+        },
+        {
+            "name": "test_bin_apropos"
+        },
+        {
+            "name": "test_bin_apropos_man_db"
+        },
+        {
+            "name": "test_bin_catman"
+        },
+        {
+            "name": "test_bin_lexgrog"
+        },
+        {
+            "name": "test_bin_man"
+        },
+        {
+            "name": "test_bin_man_recode"
+        },
+        {
+            "name": "test_bin_man_man_db"
+        },
+        {
+            "name": "test_bin_mandb"
+        },
+        {
+            "name": "test_bin_manpath"
+        },
+        {
+            "name": "test_bin_whatis"
+        },
+        {
+            "name": "test_bin_whatis_man_db"
+        },
+        {
+            "name": "test_bin_globbing"
+        },
+        {
+            "name": "test_bin_manconv"
+        },
+        {
+            "name": "test_bin_zsoelim"
+        },
+        {
+            "name": "test_unit_man_db"
+        },
+        {
+            "name": "test_unit_man_db_2"
+        },
+        {
+            "name": "test_conf_man_db_conf"
         }
     ]
 }

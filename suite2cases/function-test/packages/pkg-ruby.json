@@ -7,10 +7,58 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_bundle"
+        },
+        {
+            "name": "test_bin_bundler"
+        },
+        {
+            "name": "test_bin_erb"
+        },
+        {
+            "name": "test_bin_gem"
+        },
+        {
+            "name": "test_bin_irb"
+        },
+        {
+            "name": "test_bin_minitest"
+        },
+        {
+            "name": "test_bin_racc"
+        },
+        {
+            "name": "test_bin_rake"
+        },
+        {
+            "name": "test_bin_rbs"
+        },
+        {
+            "name": "test_bin_rdbg"
+        },
+        {
+            "name": "test_bin_rdoc"
+        },
+        {
+            "name": "test_bin_ri"
+        },
+        {
+            "name": "test_bin_ruby"
+        },
+        {
+            "name": "test_bin_syntax_suggest"
+        },
+        {
+            "name": "test_bin_test_unit"
+        },
+        {
+            "name": "test_bin_typeprof"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

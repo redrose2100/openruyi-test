@@ -7,10 +7,43 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_spirv_as"
+        },
+        {
+            "name": "test_bin_spirv_cfg"
+        },
+        {
+            "name": "test_bin_spirv_diff"
+        },
+        {
+            "name": "test_bin_spirv_dis"
+        },
+        {
+            "name": "test_bin_spirv_lesspipe_sh"
+        },
+        {
+            "name": "test_bin_spirv_link"
+        },
+        {
+            "name": "test_bin_spirv_lint"
+        },
+        {
+            "name": "test_bin_spirv_objdump"
+        },
+        {
+            "name": "test_bin_spirv_opt"
+        },
+        {
+            "name": "test_bin_spirv_reduce"
+        },
+        {
+            "name": "test_bin_spirv_val"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

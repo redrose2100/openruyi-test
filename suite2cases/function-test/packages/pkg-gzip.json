@@ -7,10 +7,49 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_gunzip"
+        },
+        {
+            "name": "test_bin_gzexe"
+        },
+        {
+            "name": "test_bin_gzip"
+        },
+        {
+            "name": "test_bin_uncompress"
+        },
+        {
+            "name": "test_bin_zcat"
+        },
+        {
+            "name": "test_bin_zcmp"
+        },
+        {
+            "name": "test_bin_zdiff"
+        },
+        {
+            "name": "test_bin_zegrep"
+        },
+        {
+            "name": "test_bin_zfgrep"
+        },
+        {
+            "name": "test_bin_zforce"
+        },
+        {
+            "name": "test_bin_zgrep"
+        },
+        {
+            "name": "test_bin_zless"
+        },
+        {
+            "name": "test_bin_zmore"
+        },
+        {
+            "name": "test_bin_znew"
         }
     ]
 }

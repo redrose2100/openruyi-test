@@ -7,10 +7,22 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_opencv_camera_enumerate"
+        },
+        {
+            "name": "test_bin_opencv_interactive_calibration"
+        },
+        {
+            "name": "test_bin_opencv_model_diagnostics"
+        },
+        {
+            "name": "test_bin_opencv_version"
+        },
+        {
+            "name": "test_lib_soname"
         }
     ]
 }

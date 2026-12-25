@@ -7,10 +7,19 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_lsusb"
+        },
+        {
+            "name": "test_bin_lsusb_py"
+        },
+        {
+            "name": "test_bin_usb_devices"
+        },
+        {
+            "name": "test_bin_usbhid_dump"
         }
     ]
 }

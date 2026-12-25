@@ -7,10 +7,22 @@
             "name": "test_pkgcheck_install"
         },
         {
-            "name": "test_pkgcheck_entries"
+            "name": "test_pkgcheck_meta"
         },
         {
-            "name": "test_pkgcheck_conf"
+            "name": "test_bin_containerd"
+        },
+        {
+            "name": "test_bin_containerd_shim_runc_v2"
+        },
+        {
+            "name": "test_bin_ctr"
+        },
+        {
+            "name": "test_unit_containerd"
+        },
+        {
+            "name": "test_conf_config_toml"
         }
     ]
 }
