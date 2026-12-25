@@ -1,74 +1,98 @@
-# `os` 分支 —— 自由新增的自动化用例
+# `os` 分支 —— 保障企业级操作系统质量自动化测试
 
-从 `mugen` 拉出、清空过 `suite2cases/` 与 `testcases/` 的自有测试集，用例从零写，不受上游组织方式约束。
+从 `mugen` 拉出、清空过 `suite2cases/` 与 `testcases/` 的自有测试集。目标不是"跑通一堆脚本"，而是**用可重复执行的证据回答：这个发行版能不能当企业级操作系统用**。
 
-## 体系文档
+- 黑盒：结论只来自被测机器上可观察的行为，不读发行版源码作判据、不依赖构建中间产物。
+- 缺陷驱动：发现的发行版问题提 issue，对应用例**保持红**作为回归驱动（不因"已知"而跳过）。
+- 一份测试类型一份方案：覆盖内容、脚本分布、逐例说明三节固定，方案先行、开工在后。
 
-- [总体架构与目录](test-architecture.md) —— 分层、6 大类目录、规模、执行集、门禁、实测成本
-- [测试标准](test-standards.md) —— 断言、255 边界、命名、12 小时上限、失败归因六分类
-- [发行版契约矩阵](contract-matrix.md) —— 69 条契约与覆盖状态（"够不够"的唯一判据）
-- [function-test 规划](function-test-plan.md) —— behavior 11 套 / matrix 9 套
-- [包级测试规划](package-test-plan.md) —— T1/T2/T3 三档、生成器、命名与成本
-- [smoke 设计](smoke-test设计.md)、[安全测试设计](安全测试设计.md)
+取数时刻 **2026-12-25**，`os` 分支 `7ff1b0d4d`。
 
-## 规模（取数 2026-12-22）
+---
 
-```
-suite2cases/smoke-test/*.json        10 套 /  100 例（已验证）
-suite2cases/security-test/*.json     11 套 /  151 例（W1–W3 已落地，平台跑过）
+## 一、测试类型清单
 
-规划总量（见 test-architecture.md）
-  1074 套 / 5201 例，其中包级 1000 套 / 3000 例
-```
+六类测试，各自一份方案。**状态**列写的是"代码是否已落地"和"真机是否已跑过"两件事，不要把它们混成一句"已完成"。
 
-## 目录布局
+| # | 测试类型 | 回答什么问题 | 规模 | 代码 | 真机 | 方案文档 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 冒烟测试 | 装完能不能用（基本盘有没有塌） | 10 套 / 100 例 | 已落地 | 多轮已跑 | [冒烟测试方案](冒烟测试方案.md) |
+| 2 | 安全测试 | 默认配置够不够企业基线 | 32 套 / 370 例 | 已落地 | 跑过 2 轮 | [安全测试方案](安全测试方案.md) |
+| 3 | 功能测试 | 发行版契约配对没有（behavior + matrix） | 25 套 / 617 例 | 已落地 | 部分套已跑 | [功能测试方案](功能测试方案.md) |
+| 4 | 包级测试 | 每个包装得上、入口能跑、卸得干净 | 1000 套 / 3000 例 | 已落地 | 未全量跑 | [包级测试方案](包级测试方案.md) |
+| 5 | 上游套件 | 内核行为是否回归（LTP/blktests/kselftest） | 3 套 / 31 例 | 已落地 | 试点已跑 | [上游套件方案](上游套件方案.md) |
+| 6 | 性能测试 | 我们有没有把自己弄慢 | 13 套（设计） | **未实现** | — | [性能测试方案](性能测试方案.md) |
+
+合计已落地 **1070 套 / 4118 例**（含包级 1000 套 / 3000 例）。
+
+## 二、六类各自管什么、不管什么
+
+**① 冒烟测试** — 十个模块各 10 个检查点：启动与身份、基础命令、文件系统、日志与权限、网络、包管理、进程视图、运行时、服务状态、文本工具。任何一条红都阻断发布。深度不在这里，它是门槛不是覆盖率指标。
+
+**② 安全测试** — 十个目录覆盖企业级六类：身份与访问控制（`auth`）、启动链与根文件系统完整性（`boot`、`rootfs-integrity`）、审计与日志防篡改（`audit`）、密码学与静态数据（`crypto`）、漏洞管理与供应链（`cve`、`supply`）、运行时隔离与恶意代码（`runtime`、`endpoint`、硬化域）。对标 CIS / OpenSCAP+SSG / 等保 2.0 / NIST 800-53 的分类，但**产物是可复现证据，不是合规结论**。
+
+**③ 功能测试** — `behavior` 14 套按"发行版必须配对的事"切（包管理事务、服务与 cgroup、认证与时间、内核接口、存储、网络、容器、命名空间、日志审计、时钟语义、安装升级入口、MD/LVM、两组多机）；`matrix` 11 套把一条逻辑展开成参数族（文件系统 × 操作、信号 × 行为、防火墙表链 × 动作、启动目标 × 检查、cgroup 控制器 × 场景、协议 × 场景、存储驱动 × 场景…）。
+
+**④ 包级测试** — 对仓库里 1000 个可安装包生成 3 例（装/入口/配置与 unit），加 1 套 4 例的全仓一致性检查（依赖闭合、文件冲突、抽样装卸往返、ABI 符号）。判据只到"装得上、入口能跑"，**不证明功能正确**。
+
+**⑤ 上游套件** — LTP 的 23 个 runtest 组、blktests 的 7 个 category、kselftest 的试点组。判据用"基线外新失败才红"，不是"全绿"——上游在 riscv 上必然有长期失败项。xfstests 缺源码，未接入。
+
+**⑥ 性能测试** — 13 套设计、16 个工具，判据地基是四类比较对象（回归/门限/对标/规模）与三档 verdict。QEMU 上只出 `SCRIPT_ONLY`，跨环境（QEMU/物理机）禁止比较。**当前是讨论稿，未实现**。
+
+## 三、横切文档（所有测试类型都适用）
+
+| 文档 | 内容 |
+| --- | --- |
+| [总体架构与目录](test-architecture.md) | 分层 L0–L4、目录与平台 `suiteTestType` 的对应、执行集、门禁、实测成本与硬约束 |
+| [测试标准](test-standards.md) | 断言 10 条、`255` 边界、命名、12 小时上限、失败归因六分类、报告口径 |
+| [发行版契约矩阵](contract-matrix.md) | 69 条契约与覆盖状态——"够不够"的唯一判据，功能测试从这里取活 |
+
+## 四、目录布局
 
 ```
 testcases/
-├── smoke-test/
-│   ├── smoke-boot/
-│   ├── smoke-cmd/
-│   ├── smoke-fs/
-│   ├── smoke-log/
-│   ├── smoke-net/
-│   ├── smoke-pkg/
-│   ├── smoke-proc/
-│   ├── smoke-runtime/
-│   ├── smoke-service/
-│   └── smoke-text/
-└── security-test/            ← 安全用例（W1 实施中）
-    ├── kernel-hardening/
-    ├── file-permission/
-    ├── auth-remote/
-    ├── binary-hardening/
-    └── …（见安全测试设计）
-suite2cases/smoke-test/*.json      ← 与 smoke 逐目录同构
-suite2cases/security-test/*.json   ← 与 security-test 逐目录同构
+├── smoke-test/      smoke-boot/ smoke-cmd/ smoke-fs/ smoke-log/ smoke-net/
+│                    smoke-pkg/ smoke-proc/ smoke-runtime/ smoke-service/ smoke-text/
+├── security-test/   audit/ auth/ boot/ crypto/ cve/ endpoint/ hardening/
+│                    network/ runtime/ supply/
+├── function-test/   behavior/ matrix/ packages/ upstream/
+├── perf-test/       （未实现）
+└── lib/             共享断言、夹具、恢复、matrix 工具、pkgcheck
+
+suite2cases/         与 testcases/ 逐层同构，一套一份 json
 ```
 
-每套 10 条用例，共 100 条。
+每套件的用例数必须等于其 json 里 `cases[]` 的长度（`check_suite_cases.py` 校验，0 error 才能合）。
 
-## 用例写法（本分支的约定）
+## 五、用例写法（本分支的约定）
 
-- 文件名 `test_<模块>_<短名>.sh`，**不带 `oe_` 前缀**（与 `mugen` 区分）
-- **一条用例只做一个检查点**：失败时看用例名就知道哪个对象出了问题
-- 每条用例自带 `pre_test` / `run_test` / `post_test`，不依赖其它用例留下的状态
-- 缺依赖就装并断言（`DNF_INSTALL` + `rpm -q`），不许用「探测不到就跳过」掩盖
-- 断言必须可失败：落在「已保证成立」分支里的断言不写
+- 文件名 `test_<模块>_<短名>.sh`，**不带 `oe_` 前缀**（与 `mugen` 区分）。
+- **一条用例只做一个检查点**：失败时看用例名就知道哪个对象出了问题。
+- 每条用例自带 `pre_test` / `run_test` / `post_test`，不依赖其它用例留下的状态。
+- 缺依赖就装并断言（`DNF_INSTALL` + `rpm -q` 复核），不许用"探测不到就跳过"掩盖。
+- 断言必须可失败：落在"已保证成立"分支里的断言不写。
+- 前置缺失（缺 `sysctl` 键、缺包、缺 unit）**判红、不判跳过**：发行版声明了却没提供，本身就是被测问题。
 
-## smoke 设计
+通用规则仍适用：[测试用例架构](../common/测试用例架构.md)、[测试用例检视规范](../common/测试用例检视规范.md)、[外部依赖跳过规范](../common/外部依赖跳过规范.md)、[非 root 用户支持说明](../common/非root用户支持说明.md)。
 
-10 个套件按模块切分、每套 10 例的理由与完整清单见 [smoke-test设计.md](smoke-test设计.md)。
+## 六、执行集与门禁
 
-## 安全测试
+```
+smoke      10 套 / 100 例    每次提交镜像后
+功能+安全   按套跑            每夜（分批，见各方案）
+包级        增量每天、全量每周 4 片轮替
+上游        每周
+性能        哨兵 2 套每夜（实现后）、13 套每周
+```
 
-12 个测试域、分 W1–W4 四波推进；W1 为静态/单机、11 套 / 106 例，一条用例一个检查点。
+提交前必须全绿：`check_suite_cases.py --all`（0 error / 0 orphan）、`check_false_green.py`（gating errors 0）、`check_trap_override.py`、`check_commit_msg.py`、全部改动 blob 的 `bash -n`。
 
-- 域划分、对标体系（CIS / OpenSCAP+SSG / 等保 2.0）、逐套检查点、判据示例与覆盖状态见 [安全测试设计.md](安全测试设计.md)
-- W1 十一个域：`kernel-hardening`、`file-permission`、`account-identity`、`auth-pam`、`auth-remote`、`auth-privilege`、`crypto-tls`、`runtime-sandbox`、`binary-hardening`、`network-firewall`、`supply-chain`
-- 安全用例与 smoke 遵循同一套门禁（`check_suite_cases.py`、`check_false_green.py`、`check_commit_msg.py`），且**断言"生效值"而非配置文件文本**
-- 前置缺失（缺 `sysctl` 键、缺包、缺 unit）判红、不判跳过：发行版声明了却没提供，本身就是要抓的问题
+## 七、怎么复核本文的数字
 
-通用规则仍适用：[../common/测试用例架构.md](../common/测试用例架构.md)、
-[../common/测试用例检视规范.md](../common/测试用例检视规范.md)、
-[../common/外部依赖跳过规范.md](../common/外部依赖跳过规范.md)。
+```bash
+H=$(git rev-parse gitlab/os)
+git ls-tree -r --name-only $H -- suite2cases | grep -c '\.json$'      # 套数（减 testsuite.json）
+python .github/scripts/check_suite_cases.py --all                     # 例数 + 0 error 自证
+```
+
+本文的规模随实现变化，**取数时刻写在开头**；数字变了就重新取数并同步修订，不沿用旧快照。

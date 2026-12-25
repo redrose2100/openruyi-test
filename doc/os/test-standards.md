@@ -97,4 +97,4 @@ UPSTREAM_RESULT tool=<工具> group=<组> total=N pass=N fail=N skip=N brok=N ne
 
 约束：字段固定、顺序固定、值内不许空格；解析失败必须 `verdict=UNKNOWN`（不得判 PASS）；
 跳过路径也必须打印（`verdict=SKIP` + `skip_reason`）；摘要是用例输出的最后一段。
-完整格式与实现约束见 `upstream-plan.md` §3。
+完整格式与实现约束见 `上游套件方案.md` §4。

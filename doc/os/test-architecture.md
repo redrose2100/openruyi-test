@@ -1,8 +1,8 @@
 # os 分支测试体系：总体架构
 
 本文件是 `os` 分支自动化测试的总纲：分层、目录、规模、执行集、门禁、成本与判据。
-配套文件：`test-standards.md`（用例标准）、`contract-matrix.md`（契约覆盖表）、
-`function-test-plan.md`、`package-test-plan.md`、`upstream-plan.md`。
+配套文件：`test-standards.md`（用例标准）、`contract-matrix.md`（契约覆盖表），
+以及六份测试方案：`冒烟测试方案.md`、`安全测试方案.md`、`功能测试方案.md`、`包级测试方案.md`、`上游套件方案.md`、`性能测试方案.md`。
 
 ## 1 定位
 

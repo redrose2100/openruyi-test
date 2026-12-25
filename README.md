@@ -14,10 +14,10 @@ openRuyi 发行版的黑盒测试仓库：测试团队用可重复执行的脚�
 | --- | --- | --- | --- |
 | **`master`** | 文档主干，只有 `README.md` + `doc/` | — | **[→ master 文档](doc/master/README.md)** |
 | **`mugen`** | 继承上游 mugen 社区的用例集，目录带 `-mugen` 后缀 | 446 套 / 3571 例 | **[→ mugen 文档](doc/mugen/README.md)** |
-| **`os`** | 自有自动化用例，从零写，`test_<模块>_<短名>.sh` | 10 套 / 100 例（smoke）<br>+ 11 套 / 106 例（安全，实现中） | **[→ os 文档](doc/os/README.md)**<br>[→ smoke 设计](doc/os/smoke-test设计.md)<br>[→ 安全测试设计](doc/os/安全测试设计.md) |
+| **`os`** | 保障企业级操作系统质量自动化测试 | 六类测试 / 1070 套 / 4118 例<br>（含包级 1000 套 / 3000 例） | **[→ os 测试方案总览](doc/os/README.md)** |
 | **`openruyi`** | 按上游 testcases 清单逐条实现的用例 | 13 套 / 53 例 | **[→ openruyi 文档](doc/openruyi/README.md)** |
 
-规模取数时刻 **2026-12-21**（`git ls-tree -r --name-only origin/<分支>` 计数）。仓库内容变化后请重新取数，不要沿用旧快照当现状。
+规模取数时刻 **2026-12-21**（`os` 行取数 **2026-12-25**，`git ls-tree -r --name-only origin/<分支>` 计数）。仓库内容变化后请重新取数，不要沿用旧快照当现状。
 
 ## 按分支找文档
 
@@ -29,9 +29,20 @@ openRuyi 发行版的黑盒测试仓库：测试团队用可重复执行的脚�
 
 四个类别目录 `function-test-mugen` / `reliability-test-mugen` / `security-test-mugen` / `smoke-test-mugen`，`testcases` 与 `suite2cases` 逐层同构；用例沿用上游 `oe_test_*.sh` 命名。分工、与上游的同步方式见 **[doc/mugen/README.md](doc/mugen/README.md)**。
 
-### `os` —— 自有自动化用例
+### `os` —— 保障企业级操作系统质量自动化测试
 
-两类用例：**smoke**（10 个套件、每套 10 例，已验证）与**安全**（12 个测试域、W1 11 套 / 106 例，实现中）。一条用例一个检查点，文件名 `test_<模块>_<短名>.sh`（不带 `oe_` 前缀）。布局与写法见 **[doc/os/README.md](doc/os/README.md)**，smoke 的设计理由见 **[doc/os/smoke-test设计.md](doc/os/smoke-test设计.md)**，安全的域划分、判据与覆盖状态见 **[doc/os/安全测试设计.md](doc/os/安全测试设计.md)**。
+从零写、`test_<模块>_<短名>.sh` 命名，不受上游组织方式约束。**一份测试类型一份方案**，每份方案固定三节：覆盖内容、脚本分布、逐例说明。总览见 **[doc/os/README.md](doc/os/README.md)**。
+
+| # | 测试类型 | 回答什么问题 | 规模 | 方案 |
+| --- | --- | --- | --- | --- |
+| 1 | 冒烟测试 | 装完能不能用（基本盘有没有塌） | 10 套 / 100 例 | [冒烟测试方案](doc/os/冒烟测试方案.md) |
+| 2 | 安全测试 | 默认配置够不够企业基线 | 32 套 / 370 例 | [安全测试方案](doc/os/安全测试方案.md) |
+| 3 | 功能测试 | 发行版契约配对没有（behavior + matrix） | 25 套 / 617 例 | [功能测试方案](doc/os/功能测试方案.md) |
+| 4 | 包级测试 | 每个包装得上、入口能跑、卸得干净 | 1000 套 / 3000 例 | [包级测试方案](doc/os/包级测试方案.md) |
+| 5 | 上游套件 | 内核行为是否回归（LTP/blktests/kselftest） | 3 套 / 31 例 | [上游套件方案](doc/os/上游套件方案.md) |
+| 6 | 性能测试 | 我们有没有把自己弄慢 | 13 套（设计，未实现） | [性能测试方案](doc/os/性能测试方案.md) |
+
+横切文档：[总体架构与目录](doc/os/test-architecture.md)、[测试标准](doc/os/test-standards.md)、[发行版契约矩阵](doc/os/contract-matrix.md)。
 
 ### `openruyi` —— 测试人员新增用例
 
