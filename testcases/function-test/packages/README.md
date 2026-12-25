@@ -32,13 +32,19 @@ suite2cases/function-test/packages/pkg-<pkg>.json
 | --- | --- | --- |
 | `test_pkgcheck_install` | `dnf install` 返回 0；`rpm -V` 返回 0 且无输出；`dnf remove` 返回 0；卸载后 `rpm -q` 非 0；卸载前包内存在的每个普通文件卸载后都不存在 | 打出期望值与实测值（返回码、`rpm -V` 输出、残留文件路径） |
 | `test_pkgcheck_entries` | `rpm -q --qf '[%{FILEMODES} %{FILENAMES}\n]'` 里每个带执行位的普通文件存在、可执行；每个文件 `--version` 返回 0；每个文件 `--help` 返回 0 | 按返回码判，不要求输出非空；失败打出路径与实测返回码 |
-| `test_pkgcheck_conf` | `rpm -qc` 列出的配置文件存在且可读；`rpm -ql` 里 `/usr/lib/systemd/system`（或 `/lib/systemd/system`、`/etc/systemd/system`）下的 `.service` 能 `systemctl start`，且 `systemctl is-active` 输出 `active` | 配置文件缺失/不可读、`start` 非 0、`is-active` 非 `active` 都判红 |
+| `test_pkgcheck_conf` | `rpm -qc` 列出的配置文件存在且可读；`rpm -ql` 里 `/usr/lib/systemd/system`（或 `/lib/systemd/system`、`/etc/systemd/system`）下的 `.service` 先 `LoadState=loaded`，条件满足（`ConditionResult≠no`）才 `systemctl start`，且 `systemctl is-active` 输出 `active` | 配置文件缺失/不可读、`LoadState` 非 `loaded`、`start` 非 0、`is-active` 非 `active` 都判红；`ConditionResult=no` 只打印原因、不启动、不判红 |
 
 ### 2.1 「基线」的取法
 
 `test_pkgcheck_conf` 的基线就是包自身声明的元数据：配置文件取 `rpm -qc`（即 spec 里的 `%config`），systemd unit 取 `rpm -ql` 里包自己装的 unit 文件。两者都不需要额外维护的基线文件，换了 repo revision 也不会漂。包没有 `%config` 或没有 unit 时该子项没有断言，不算失败；基线里列了但文件缺失、unit 起不来一律判红。
 
-模板 unit（`foo@.service`）没有默认实例，跳过启动并在日志里说明；除此之外不跳过任何 unit。
+模板 unit（`foo@.service`）没有默认实例，跳过启动并在日志里说明。unit 判定是三态，不把「装了但起不来」一律算红：
+
+1. `systemctl show -p LoadState --value <unit>` 必须是 `loaded`。`not-found` / `bad-setting` / `masked` 判红，失败消息带实测值与 `systemctl show` 的 stderr：这是 unit 文件本身的缺陷。
+2. `systemctl show -p ConditionResult --value <unit>` 为 `no` 时打印 `unit <u> 条件未满足（ConditionResult=no），本次不启动` 并跳过该 unit：这是环境没满足（缺配置、缺内核模块、需要集群），不是缺陷，但必须留痕，不许静默跳过。
+3. 其余情况 `systemctl start` 并断言 `rc=0` 且 `is-active=active`；失败消息附 `journalctl -u <unit> -n 20 --no-pager` 的末 20 行，用于区分配置错与 unit 写错。
+
+启动前已经 `active` 的 unit 不重启、也不登记成用例启动的（`post_test` 不会停它）。模板 unit 与 `ConditionResult=no` 之外不跳过任何 unit。
 
 ### 2.2 跳过约定
 
@@ -47,7 +53,7 @@ suite2cases/function-test/packages/pkg-<pkg>.json
 - `test_pkgcheck_install`：包已在基线镜像里装好。此时卸载会破坏镜像，且安装/卸载的增量观测不到，故整例跳过。
 - `test_pkgcheck_conf`：包声明了 unit，但环境里没有 `systemctl`。
 
-包不存在、仓库里装不上、配置文件缺失、unit 起不来，全部走 `CHECK_RESULT` 判红，不跳过。
+包不存在、仓库里装不上、配置文件缺失、`LoadState` 非 `loaded`、`start` 失败或 `is-active` 非 `active`，全部走 `CHECK_RESULT` 判红，不跳过。`ConditionResult=no` 不是跳过（不改退出码），只打印原因后不启动该 unit。
 
 ### 2.3 重包标记（`heavy=1`）
 

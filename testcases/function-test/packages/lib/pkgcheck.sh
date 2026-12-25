@@ -11,7 +11,8 @@
 # 包级检查实现。三个用例只调用这里的函数，不复制逻辑：
 #   install_pkg <pkg>   dnf install / rpm -V / dnf remove / 文件消失
 #   check_entries <pkg> rpm -ql 里每个可执行文件存在、可执行、--version 与 --help 返回 0
-#   check_conf <pkg>    rpm -qc 列出的配置文件存在且可读；包内 systemd unit 能 start 且 active
+#   check_conf <pkg>    rpm -qc 列出的配置文件存在且可读；包内 systemd unit 按
+#                       LoadState(loaded) -> ConditionResult(no 则记录后不启动) -> start+active 三态判定
 #
 # 跳过约定：只有“环境前置不满足”才 exit 255，并在单独一行打 skip_reason=<原因>。
 # 包缺失、文件缺失、命令非 0 一律走 CHECK_RESULT 判红。
@@ -197,7 +198,30 @@ function check_entries() {
     return 0
 }
 
-# 用例 3：rpm -qc 列出的配置文件存在且可读；包内 systemd unit 能 start 且 active。
+# 多行证据压成一行：既不丢行，也不把一条失败消息撑成多行日志。
+function pkgcheck_oneline() {
+    awk '{ printf "%s%s", sep, $0; sep=" | " }'
+}
+
+# unit 启动失败的证据：journalctl 末 20 行（由 -n 20 截断，不在本地再截一次）。
+function pkgcheck_unit_journal() {
+    local unit=$1 out
+    if ! command -v journalctl >/dev/null 2>&1; then
+        printf 'journalctl 不可用'
+        return 0
+    fi
+    out=$(journalctl -u "${unit}" -n 20 --no-pager 2>&1)
+    if [ -z "${out}" ]; then
+        printf 'journalctl 无输出'
+        return 0
+    fi
+    printf '%s\n' "${out}" | pkgcheck_oneline
+}
+
+# 用例 3：rpm -qc 列出的配置文件存在且可读；包内 systemd unit 按三态判定：
+#   LoadState != loaded      -> unit 本身不可用（not-found / bad-setting / masked），判红；
+#   ConditionResult = no     -> 环境条件未满足，打印原因后不启动，不判红；
+#   其余                     -> start 并断言 rc=0 且 is-active=active，失败带 journal 末 20 行。
 function check_conf() {
     local pkg=$1
     local ws count=0 rc
@@ -254,17 +278,46 @@ function check_conf() {
                 ;;
         esac
 
-        systemctl is-active --quiet "${unit}"
-        if [ "$?" -ne 0 ]; then
-            printf '%s\n' "${unit}" >>"${ws}/units_started"
+        # 1) unit 文件是否被 systemd 接受。LoadState 不是 loaded 时 start 注定失败，
+        #    先把 unit 缺陷与环境缺失分开：stderr 一并写进失败消息（not-found 的原因在那里）。
+        local load_state load_err load_rc
+        load_state=$(systemctl show -p LoadState --value "${unit}" 2>"${ws}/unit-loadstate.err")
+        load_rc=$?
+        load_err=$(pkgcheck_oneline <"${ws}/unit-loadstate.err")
+        pkgcheck_assert 0 "${load_rc}" "systemctl show -p LoadState ${unit} 返回码（stderr: ${load_err:-<空>}）"
+        pkgcheck_assert loaded "${load_state}" "systemd unit ${unit} LoadState（stderr: ${load_err:-<空>}）"
+        if [ "${load_rc}" -ne 0 ] || [ "${load_state}" != "loaded" ]; then
+            continue
         fi
 
-        systemctl start "${unit}" >/dev/null 2>&1
-        pkgcheck_assert 0 "$?" "systemctl start ${unit} 返回码"
+        # 4) 已 active 的 unit 不动：既不需要（重）启动，也不登记成"本用例启动的"。
+        if systemctl is-active --quiet "${unit}"; then
+            LOG_INFO "unit ${unit} 已 active，本次不启动"
+            continue
+        fi
 
-        local active
+        # 2) 环境条件未满足不是缺陷，但必须留痕，不许静默跳过。
+        local cond cond_rc
+        cond=$(systemctl show -p ConditionResult --value "${unit}" 2>"${ws}/unit-condition.err")
+        cond_rc=$?
+        pkgcheck_assert 0 "${cond_rc}" "systemctl show -p ConditionResult ${unit} 返回码"
+        if [ "${cond}" = "no" ]; then
+            LOG_INFO "unit ${unit} 条件未满足（ConditionResult=no），本次不启动"
+            continue
+        fi
+
+        # 3) 真启动：rc=0 且 active 都要成立；失败消息带 journal 末 20 行，否则只有一行 rc 判不出归因。
+        local start_rc active journal
+        printf '%s\n' "${unit}" >>"${ws}/units_started"
+        systemctl start "${unit}" >"${ws}/unit-start.log" 2>&1
+        start_rc=$?
         active=$(systemctl is-active "${unit}" 2>/dev/null)
-        pkgcheck_assert active "${active}" "systemctl is-active ${unit} 输出"
+        journal=""
+        if [ "${start_rc}" -ne 0 ] || [ "${active}" != "active" ]; then
+            journal=$(pkgcheck_unit_journal "${unit}")
+        fi
+        pkgcheck_assert 0 "${start_rc}" "systemctl start ${unit} 返回码（journal 末 20 行: ${journal:-<空>}）"
+        pkgcheck_assert active "${active}" "systemctl is-active ${unit} 输出（journal 末 20 行: ${journal:-<空>}）"
     done < <(rpm -ql "${pkg}" 2>/dev/null | grep -E '^/(usr/)?lib/systemd/system/[^/]+\.service$|^/etc/systemd/system/[^/]+\.service$')
     return 0
 }
