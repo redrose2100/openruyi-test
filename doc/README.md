@@ -37,4 +37,4 @@
 | [os/性能测试方案.md](os/性能测试方案.md) | 13 套设计（未实现）：判据模型、环境分层、架构、逐工具结果形态、分期 |
 | [os/test-architecture.md](os/test-architecture.md) | 横切：分层、目录与平台 `suiteTestType` 对应、执行集、门禁、实测成本 |
 | [os/test-standards.md](os/test-standards.md) | 横切：断言、`255` 边界、命名、失败归因六分类、报告口径 |
-| [os/contract-matrix.md](os/contract-matrix.md) | 横切：69 条发行版契约与覆盖状态 |
+

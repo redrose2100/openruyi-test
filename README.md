@@ -42,7 +42,7 @@ openRuyi 发行版的黑盒测试仓库：测试团队用可重复执行的脚�
 | 5 | 上游套件 | 内核行为是否回归（LTP/blktests/kselftest） | 3 套 / 31 例 | [上游套件方案](doc/os/上游套件方案.md) |
 | 6 | 性能测试 | 我们有没有把自己弄慢 | 13 套（设计，未实现） | [性能测试方案](doc/os/性能测试方案.md) |
 
-横切文档：[总体架构与目录](doc/os/test-architecture.md)、[测试标准](doc/os/test-standards.md)、[发行版契约矩阵](doc/os/contract-matrix.md)。
+横切文档：[总体架构与目录](doc/os/test-architecture.md)、[测试标准](doc/os/test-standards.md)。
 
 ### `openruyi` —— 测试人员新增用例
 
