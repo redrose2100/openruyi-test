@@ -198,6 +198,13 @@ function _upstream_parse() {
             args+=(--results "${UPSTREAM_WORKDIR}/results")
             args+=(--expected-dir "/usr/lib/blktests/tests/${UPSTREAM_GROUP}")
             ;;
+        kselftest)
+            # The group manifest pins the TAP plan of the shipped binary, so a
+            # plan/history drift (new or dropped subtest) is a red UNKNOWN, not
+            # a quietly narrower run.
+            args+=(--expected "${UPSTREAM_EXPECTED}")
+            args+=(--duration "${UPSTREAM_DURATION:-0}")
+            ;;
     esac
     [ -f "${UPSTREAM_WORKDIR}/console.log" ] && args+=(--console "${UPSTREAM_WORKDIR}/console.log")
 
@@ -220,8 +227,18 @@ function _upstream_assert_verdict() {
 }
 
 # ---------------------------------------------------------------------------
-# LTP
+# kselftest
 # ---------------------------------------------------------------------------
+
+# Shared by every kselftest case. The test binary is a build product committed
+# under upstream/kselftest/bin/ and shipped by this repository: no download, no
+# compilation on the test machine. See kselftest/README.md for provenance.
+function _ksft_init() {
+    _upstream_init_workdir
+    UPSTREAM_EXPECTED="${KSFT_PLAN:-}"
+    KSFT_BIN="${UPSTREAM_ROOT}/kselftest/bin/${KSFT_GROUP}/${KSFT_TEST}"
+    UPSTREAM_VERSION="${KSFT_PROVENANCE:-}"
+}
 
 function _upstream_ltp_run() {
     _upstream_init_workdir

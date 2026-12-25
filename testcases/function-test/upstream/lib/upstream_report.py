@@ -14,6 +14,12 @@
 #   * a broken (TBROK) test always turns the case red;
 #   * a report that is missing, empty, malformed, or does not cover every test
 #     of the group is UNKNOWN, which is also red. Never PASS without evidence.
+#
+# kselftest groups are TAP streams (tools/testing/selftests/kselftest.h): a plan
+# line "1..N" followed by "ok N name" / "not ok N name" and TAP directives
+# (# SKIP, # XFAIL, # XPASS, # TODO, # error). The plan is the coverage contract:
+# a run whose result count does not reach the plan was killed or truncated and
+# is UNKNOWN, never PASS.
 
 import argparse
 import fnmatch
@@ -59,13 +65,22 @@ def parse_baseline(path):
     return entries
 
 
+def _baseline_field_match(value, pattern):
+    # Literal rows must win over glob interpretation: kselftest TAP names carry
+    # characters like "[dontunnmap]" that fnmatch would read as a character
+    # class, silently never matching the very failure they describe.
+    if value == pattern:
+        return True
+    return fnmatch.fnmatchcase(value, pattern)
+
+
 def baseline_hit(entries, tool, group, test, kernel):
     for b_tool, b_group, b_test, b_kernel, b_reason in entries:
         if b_tool not in ("*", tool):
             continue
-        if not fnmatch.fnmatchcase(group, b_group):
+        if not _baseline_field_match(group, b_group):
             continue
-        if not fnmatch.fnmatchcase(test, b_test):
+        if not _baseline_field_match(test, b_test):
             continue
         if not re.search(b_kernel, kernel):
             continue
@@ -96,6 +111,95 @@ class Failure:
         self.broken = broken
         self.log = log
         self.note = note
+
+
+
+TAP_PLAN_RE = re.compile(r"^1\.\.(\d+)\s*$")
+TAP_RESULT_RE = re.compile(r"^(not ok|ok)\s+(\d+)(?:\s+(.*))?$")
+TAP_DIRECTIVE_RE = re.compile(r"#\s*(SKIP|XFAIL|XPASS|TODO|error)\b\s*(.*)$", re.IGNORECASE)
+
+
+def parse_kselftest(path, expected):
+    """Turn a kselftest TAP console into counts plus per-test failures."""
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as handle:
+            lines = handle.read().splitlines()
+    except OSError as err:
+        raise ReportError("cannot read kselftest console %s: %s" % (path, err))
+
+    for line in lines:
+        if line.startswith("Bail out!"):
+            raise ReportError("kselftest bailed out: %s" % line[:120])
+
+    plan = None
+    passed = failed = skipped = broken = xfail = 0
+    seen = 0
+    failures = []
+    for line in lines:
+        match = TAP_PLAN_RE.match(line)
+        if match:
+            plan = int(match.group(1))
+            continue
+        match = TAP_RESULT_RE.match(line)
+        if not match:
+            continue
+        code, number, rest = match.group(1), match.group(2), (match.group(3) or "").strip()
+        seen += 1
+        directive = TAP_DIRECTIVE_RE.search(rest)
+        name = rest[: directive.start()].strip() if directive else rest
+        kind = directive.group(1).upper() if directive else ""
+        label = name or ("test_%s" % number)
+        if code == "ok" and kind in ("SKIP", "XFAIL"):
+            skipped += 1
+            if kind == "XFAIL":
+                xfail += 1
+            continue
+        if code == "ok":
+            # plain ok, and ok # XPASS / # TODO (an expected failure that
+            # passed): upstream counts these as passing and so do we.
+            passed += 1
+            continue
+        if kind in ("TODO", "SKIP"):
+            skipped += 1
+            continue
+        failed += 1
+        if kind == "ERROR":
+            broken += 1
+        failures.append(
+            Failure(
+                label,
+                "fail",
+                1,
+                1 if kind == "ERROR" else 0,
+                "",
+                "tap=%s directive=%s" % (line.strip()[:120], kind or "none"),
+            )
+        )
+
+    if plan is None:
+        raise ReportError("kselftest console has no TAP plan line (1..N)")
+    if seen == 0:
+        raise ReportError("kselftest console has no TAP result lines")
+    if plan != seen:
+        raise ReportError(
+            "kselftest plan/result mismatch: planned %d, reported %d (killed or truncated run)"
+            % (plan, seen)
+        )
+    if expected and plan != expected:
+        raise ReportError(
+            "kselftest plan %d does not match the group manifest count %d" % (plan, expected)
+        )
+
+    return {
+        "passed": passed,
+        "failed": failed,
+        "skipped": skipped,
+        "broken": broken,
+        "xfail": xfail,
+        "total": plan,
+        "duration": 0,
+        "failures": failures,
+    }
 
 
 def parse_ltp(path, expected):
@@ -325,6 +429,10 @@ def format_human(args, result, known, new, kernel, version):
             result["broken"],
         )
     )
+    if result.get("xfail"):
+        # TAP XFAIL results are counted as skips (nothing executed and nothing
+        # broken); the separate line keeps that visible in the human block.
+        lines.append("expected-fail %d (counted in skip)" % result["xfail"])
     lines.append("known-fail %s" % (",".join(known) if known else "none"))
     lines.append("new-fail  %s" % (",".join(new) if new else "none"))
     if getattr(args, "all_skipped", False):
@@ -336,7 +444,7 @@ def format_human(args, result, known, new, kernel, version):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="summarize an upstream test run")
-    parser.add_argument("--tool", required=True, choices=("ltp", "blktests"))
+    parser.add_argument("--tool", required=True, choices=("ltp", "blktests", "kselftest"))
     parser.add_argument("--group", required=True)
     parser.add_argument("--baseline", required=True)
     parser.add_argument("--kernel", default="")
@@ -345,6 +453,7 @@ def main(argv=None):
     parser.add_argument("--results", help="blktests output directory (blktests)")
     parser.add_argument("--expected", type=int, help="expected LTP test count")
     parser.add_argument("--expected-dir", help="blktests tests/<group> directory")
+    parser.add_argument("--duration", type=int, default=0, help="wall clock seconds measured by the case")
     parser.add_argument("--console", help="upstream console log, first 3 lines only")
     parser.add_argument("--evidence-lines", type=int, default=40)
     args = parser.parse_args(argv)
@@ -356,6 +465,11 @@ def main(argv=None):
             if not args.report:
                 raise ReportError("--report is required for tool=ltp")
             result = parse_ltp(args.report, args.expected)
+        elif args.tool == "kselftest":
+            if not args.console:
+                raise ReportError("--console is required for tool=kselftest")
+            result = parse_kselftest(args.console, args.expected)
+            result["duration"] = args.duration
         else:
             if not args.results:
                 raise ReportError("--results is required for tool=blktests")

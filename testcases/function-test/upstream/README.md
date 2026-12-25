@@ -1,7 +1,8 @@
-# upstream —— 已打包上游套件（LTP / blktests）接入
+# upstream —— 上游套件接入（LTP / blktests / kselftest）
 
-一条用例 = 一个上游测试组。用例只做三件事：装仓库里的包、跑上游入口、按基线判红。
-上游源码不进仓库、测试时不下载。
+一条用例 = 一个上游测试组。用例只做三件事：准备上游入口、跑它、按基线判红。
+测试时**不下载、不编译**：LTP/blktests 装仓库里的包，kselftest 跑随本仓入库的
+构建产物（`kselftest/`，来源是仓库自己的 `linux` src.rpm）。
 
 ## 1 包可用性（2026-12-24 实测）
 
@@ -19,7 +20,12 @@ blktests  riscv64  0+git20260122.7c3ad92-4.22.or
 ```
 
 `filelists` 确认 `/opt/ltp/runtest/*`、`/opt/ltp/kirk`、`/usr/lib/blktests/check`、
-`/usr/lib/blktests/tests/*` 都在包内；`xfstests`、`kselftest` 仍然未打包，本目录不引用。
+`/usr/lib/blktests/tests/*` 都在包内。
+
+`xfstests`、`kselftest`、`linux-source`、`kernel-source` 仍然未打包（38,020 个包里
+0 命中），`linux-devel` 也只有内核头文件，不含 `tools/testing/selftests`。因此
+kselftest 改为**从仓库的 linux 源码包离线构建**并把产物入库：见 `kselftest/README.md`。
+xfstests 的源码不在仓内，未接入（依赖集可满足，见交付报告）。
 
 ### runltp 已被上游删除
 

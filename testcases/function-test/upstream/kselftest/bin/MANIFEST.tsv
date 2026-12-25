@@ -1,0 +1,15 @@
+# Build products shipped with the kselftest cases.
+#
+# Exactly five tab separated fields per row, header lines start with '#'.
+#
+#   path          relative to this directory; the file is committed in this repo
+#   sha256        checksum of the committed file; the case refuses to run on a mismatch
+#   size          bytes
+#   source_rpm    source RPM inside the openRuyi repository the product was built from
+#   source_sha256 sha256 of that source RPM (repodata primary pkgid, verified after download)
+#
+# Build recipe for a row is fixed and documented in README.md; rebuilt products
+# must be reviewed with the new checksum, never silently replaced.
+#
+# path	sha256	size	source_rpm	source_sha256
+bin/mm/mremap_test	fa86d315d9134ac7e6581743b00994255771ed5435355b34e8ea76cd28f175ef	53712	linux-7.3.8-3.0_577.5.or.src.rpm	746efdf8b344568b4951a034f0c5636be6a76e4cd18c115466356ea7127cab2b
