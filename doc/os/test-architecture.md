@@ -2,7 +2,7 @@
 
 本文件是 `os` 分支自动化测试的总纲：分层、目录、规模、执行集、门禁、成本与判据。
 配套文件：`test-standards.md`（用例标准），以及八份方案——
-功能（含冒烟 / 包级 / 行为 / 矩阵 / 上游五个子层，五份文件）、安全、性能、可靠性、硬件。
+冒烟、功能（含包级 / 行为 / 矩阵 / 上游四个子层，四份文件）、安全、性能、可靠性、兼容性。
 
 ## 1 定位
 
@@ -23,16 +23,16 @@
 同一主题出现在两层不算重复，判据是**失败时指向的责任方是否相同**：
 `F3 cgroup 限额` 红 = 我们配错了；`LTP cgroup` 红 = 内核实现有问题。
 
-## 3 顶层目录（5 类测试 / 6 个目录）
+## 3 顶层目录（6 类测试 / 6 个目录）
 
 ```
 testcases/
-├── smoke-test/            L0 冒烟（业务上属功能测试，目录独立以便整体先跑）
+├── smoke-test/            L0 冒烟（发布门槛，目录独立以便整体先跑）
 ├── function-test/         L1 + L2 + L3
 ├── security-test/         安全
 ├── perf-test/             性能基线（未实现）
 ├── reliability-test/      长稳 / 压力 / 故障注入 / RAS（未建）
-└── hardware-test/         硬件特性与平台（未建）
+└── compatibility-test/    应用栈 / ABI / 跨版本 / 平台（未建）
 ```
 
 `function-test/` 内部按层次分四个二级目录：
@@ -78,7 +78,7 @@ testcases/
 │
 ├── perf-test/                        未实现（规划 13 套，见性能测试方案）
 ├── reliability-test/                 未建（见可靠性测试方案）
-├── hardware-test/                    未建（见硬件测试方案）
+├── compatibility-test/               未建（见兼容性测试方案）
 │
 └── lib/                                        跨类共用 helper
     └── assert.sh  fixture.sh  restore.sh  matrix_tools.sh  pkgcheck.sh
@@ -106,7 +106,7 @@ suite2cases/                    与 testcases/ 一一对应、路径同名
 |---|---|---|
 | perf-test | 13 套 | 讨论稿 |
 | reliability-test | 18 套（5 域） | 规划稿 |
-| hardware-test | 15 套（6 域） | 规划稿 |
+| compatibility-test | 15 套（4 域） | 规划稿 |
 
 ## 6 执行集
 
@@ -160,5 +160,5 @@ runner 侧（已合并入 mugen-generator dev）：套收尾校验 `声明例数
 ```
 已落地  smoke-test 10/100 ｜ function-test 1028/3648（behavior 14/334、matrix 11/283、
         packages 1000/3000、upstream 3/31 试点）｜ security-test 32/370
-未实现  perf-test 13 套 ｜ reliability-test 18 套（待开工）｜ hardware-test 15 套（待开工）
+未实现  perf-test 13 套 ｜ reliability-test 18 套（待开工）｜ compatibility-test 15 套（待开工）
 ```
