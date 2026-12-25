@@ -13,6 +13,9 @@
             "name": "test_smoke_fs_find_after_mkdir"
         },
         {
+            "name": "test_smoke_fs_fstab_mount_match"
+        },
+        {
             "name": "test_smoke_fs_fstab_readable"
         },
         {
@@ -22,7 +25,13 @@
             "name": "test_smoke_fs_mount_root_present"
         },
         {
+            "name": "test_smoke_fs_no_disk_full"
+        },
+        {
             "name": "test_smoke_fs_root_writable"
+        },
+        {
+            "name": "test_smoke_fs_tmp_sticky"
         },
         {
             "name": "test_smoke_fs_tmp_writable"

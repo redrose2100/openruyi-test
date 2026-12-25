@@ -14,14 +14,14 @@
 # @Contact   :   openruyi@osssc.ac.cn
 # @Date      :   2026-12-18
 # @License   :   Mulan PSL v2
-# @Desc      :   Smoke test: timedatectl reports clock, timezone and sync status
-# @TC        :   TC-SMOKE-LOG-07
+# @Desc      :   Smoke test: /etc/hosts is readable, well formed and maps localhost
+# @TC        :   TC-SMOKE-LOG-09
 # #############################################
 
 source "${OET_PATH}/libs/locallibs/common_lib.sh"
 
 EXECUTE_T=60
-TEST_DIR="/tmp/smoke_log_timedatectl"
+TEST_DIR="/tmp/smoke_net_etc_hosts_readable"
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
@@ -33,14 +33,16 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start to run test."
 
-    timedatectl >"${TEST_DIR}/timedatectl.log" 2>"${TEST_DIR}/timedatectl.err"
-    timedatectl_rc=$?
-    local_time=$(grep -c 'Local time:' "${TEST_DIR}/timedatectl.log")
-    time_zone=$(grep -c 'Time zone:' "${TEST_DIR}/timedatectl.log")
-    synchronized=$(grep -c 'System clock synchronized:' "${TEST_DIR}/timedatectl.log")
+    test -r /etc/hosts
+    readable=$?
+    cp /etc/hosts "${TEST_DIR}/hosts.snapshot" 2>"${TEST_DIR}/copy.err"
+    copy_rc=$?
+    entries=$(grep -vcE '^[[:space:]]*(#|$)' /etc/hosts 2>/dev/null)
+    malformed=$(awk '!/^[[:space:]]*#/ && NF > 0 && NF < 2 {print}' /etc/hosts 2>/dev/null | wc -l)
+    loopback=$(grep -cE '^127\.0\.0\.1[[:space:]]' /etc/hosts 2>/dev/null)
 
-    test "${timedatectl_rc}" -eq 0 && test "${local_time}" -eq 1 && test "${time_zone}" -eq 1 && test "${synchronized}" -eq 1
-    CHECK_RESULT $? 0 0 "timedatectl 应输出本地时间/时区/同步状态三行, 实际: rc=${timedatectl_rc} local=${local_time} zone=${time_zone} synced=${synchronized} output='$(tr '\n' '|' <"${TEST_DIR}/timedatectl.log")' stderr='$(cat "${TEST_DIR}/timedatectl.err")'"
+    test "${readable}" -eq 0 && test "${copy_rc}" -eq 0 && test "${entries}" -ge 1 && test "${malformed}" -eq 0 && test "${loopback}" -ge 1
+    CHECK_RESULT $? 0 0 "/etc/hosts 应可读、每行至少两列且含 127.0.0.1 映射, 实际: readable=${readable} copy_rc=${copy_rc} entries=${entries} malformed=${malformed} loopback=${loopback} stderr='$(cat "${TEST_DIR}/copy.err")'"
 
     LOG_INFO "End to run test."
 }

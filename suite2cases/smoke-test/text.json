@@ -7,6 +7,12 @@
             "name": "test_smoke_text_awk"
         },
         {
+            "name": "test_smoke_text_base64"
+        },
+        {
+            "name": "test_smoke_text_bzip2"
+        },
+        {
             "name": "test_smoke_text_diff"
         },
         {
@@ -17,6 +23,9 @@
         },
         {
             "name": "test_smoke_text_head_tail"
+        },
+        {
+            "name": "test_smoke_text_iconv"
         },
         {
             "name": "test_smoke_text_md5sum_verify"
@@ -32,6 +41,9 @@
         },
         {
             "name": "test_smoke_text_wc"
+        },
+        {
+            "name": "test_smoke_text_xz"
         }
     ]
 }

@@ -7,6 +7,12 @@
             "name": "test_smoke_net_default_route"
         },
         {
+            "name": "test_smoke_net_dns_query"
+        },
+        {
+            "name": "test_smoke_net_etc_hosts_readable"
+        },
+        {
             "name": "test_smoke_net_ethtool"
         },
         {
@@ -28,7 +34,16 @@
             "name": "test_smoke_net_ip_route_parse"
         },
         {
+            "name": "test_smoke_net_ipv6_addr"
+        },
+        {
             "name": "test_smoke_net_loopback_ping"
+        },
+        {
+            "name": "test_smoke_net_mtu_readable"
+        },
+        {
+            "name": "test_smoke_net_nft_list"
         },
         {
             "name": "test_smoke_net_ss_listen"

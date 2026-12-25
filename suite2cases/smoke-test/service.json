@@ -4,7 +4,16 @@
     "machine num": 1,
     "cases": [
         {
+            "name": "test_smoke_service_analyze_verify"
+        },
+        {
+            "name": "test_smoke_service_daemon_reload"
+        },
+        {
             "name": "test_smoke_service_dbus_active"
+        },
+        {
+            "name": "test_smoke_service_enabled"
         },
         {
             "name": "test_smoke_service_getty_active"
@@ -32,6 +41,9 @@
         },
         {
             "name": "test_smoke_service_udev_active"
+        },
+        {
+            "name": "test_smoke_service_wants_link"
         }
     ]
 }

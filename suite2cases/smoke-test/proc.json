@@ -4,6 +4,9 @@
     "machine num": 1,
     "cases": [
         {
+            "name": "test_smoke_proc_cgroup_v2"
+        },
+        {
             "name": "test_smoke_proc_cpuinfo"
         },
         {
@@ -13,10 +16,16 @@
             "name": "test_smoke_proc_kill_self_check"
         },
         {
+            "name": "test_smoke_proc_loadavg"
+        },
+        {
             "name": "test_smoke_proc_meminfo"
         },
         {
             "name": "test_smoke_proc_nice_run"
+        },
+        {
+            "name": "test_smoke_proc_pgrep"
         },
         {
             "name": "test_smoke_proc_ps"

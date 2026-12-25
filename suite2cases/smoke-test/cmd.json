@@ -16,7 +16,10 @@
             "name": "test_smoke_cmd_cp"
         },
         {
-            "name": "test_smoke_cmd_df"
+            "name": "test_smoke_cmd_date_epoch"
+        },
+        {
+            "name": "test_smoke_cmd_id_whoami"
         },
         {
             "name": "test_smoke_cmd_ln"
@@ -32,6 +35,9 @@
         },
         {
             "name": "test_smoke_cmd_rm"
+        },
+        {
+            "name": "test_smoke_cmd_which_locate"
         }
     ]
 }

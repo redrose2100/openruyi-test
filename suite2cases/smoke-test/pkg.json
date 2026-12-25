@@ -10,10 +10,19 @@
             "name": "test_smoke_pkg_dnf_version"
         },
         {
+            "name": "test_smoke_pkg_gpg_keys"
+        },
+        {
             "name": "test_smoke_pkg_local_install"
         },
         {
             "name": "test_smoke_pkg_local_remove"
+        },
+        {
+            "name": "test_smoke_pkg_makecache"
+        },
+        {
+            "name": "test_smoke_pkg_repo_install_remove"
         },
         {
             "name": "test_smoke_pkg_repolist"
@@ -29,6 +38,9 @@
         },
         {
             "name": "test_smoke_pkg_rpm_query_core"
+        },
+        {
+            "name": "test_smoke_pkg_rpm_verify_clean"
         },
         {
             "name": "test_smoke_pkg_rpm_verify_core"

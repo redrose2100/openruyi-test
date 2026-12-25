@@ -12,16 +12,16 @@
 # #############################################
 # @Author    :   openruyi-autotest
 # @Contact   :   openruyi@osssc.ac.cn
-# @Date      :   2026-12-18
+# @Date      :   2026-12-26
 # @License   :   Mulan PSL v2
-# @Desc      :   Smoke test: /etc/hosts is readable, well formed and maps localhost
-# @TC        :   TC-SMOKE-LOG-09
+# @Desc      :   Smoke test: systemd-analyze verify accepts the shipped sshd unit
+# @TC        :   TC-SMOKE-SERVICE-14
 # #############################################
 
 source "${OET_PATH}/libs/locallibs/common_lib.sh"
 
 EXECUTE_T=60
-TEST_DIR="/tmp/smoke_log_etc_hosts_readable"
+TEST_DIR="/tmp/smoke_service_analyze_verify"
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
@@ -33,16 +33,16 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start to run test."
 
-    test -r /etc/hosts
-    readable=$?
-    cp /etc/hosts "${TEST_DIR}/hosts.snapshot" 2>"${TEST_DIR}/copy.err"
-    copy_rc=$?
-    entries=$(grep -vcE '^[[:space:]]*(#|$)' /etc/hosts 2>/dev/null)
-    malformed=$(awk '!/^[[:space:]]*#/ && NF > 0 && NF < 2 {print}' /etc/hosts 2>/dev/null | wc -l)
-    loopback=$(grep -cE '^127\.0\.0\.1[[:space:]]' /etc/hosts 2>/dev/null)
+    unit_path=$(systemctl show -p FragmentPath sshd 2>/dev/null | sed 's/^FragmentPath=//')
+    # FragmentPath 为空说明 unit 不存在；这属于安装缺失，判红而不是跳过。
+    verify_rc=1
+    if [ -n "${unit_path}" ] && [ -f "${unit_path}" ]; then
+        systemd-analyze verify "${unit_path}" >"${TEST_DIR}/verify.log" 2>&1
+        verify_rc=$?
+    fi
 
-    test "${readable}" -eq 0 && test "${copy_rc}" -eq 0 && test "${entries}" -ge 1 && test "${malformed}" -eq 0 && test "${loopback}" -ge 1
-    CHECK_RESULT $? 0 0 "/etc/hosts 应可读、每行至少两列且含 127.0.0.1 映射, 实际: readable=${readable} copy_rc=${copy_rc} entries=${entries} malformed=${malformed} loopback=${loopback} stderr='$(cat "${TEST_DIR}/copy.err")'"
+    test "${verify_rc}" -eq 0
+    CHECK_RESULT $? 0 0 "sshd unit 应通过 systemd-analyze verify, 实际: fragment_path='${unit_path}' verify_rc=${verify_rc} output='$(head -10 "${TEST_DIR}/verify.log" 2>/dev/null | tr '\n' '|')'"
 
     LOG_INFO "End to run test."
 }

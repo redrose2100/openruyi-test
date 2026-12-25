@@ -12,16 +12,16 @@
 # #############################################
 # @Author    :   openruyi-autotest
 # @Contact   :   openruyi@osssc.ac.cn
-# @Date      :   2026-12-18
+# @Date      :   2026-12-26
 # @License   :   Mulan PSL v2
-# @Desc      :   Smoke test: no mounted filesystem is completely out of space
-# @TC        :   TC-SMOKE-LOG-06
+# @Desc      :   Smoke test: bzip2 compresses and decompresses back to the original bytes
+# @TC        :   TC-SMOKE-TEXT-11
 # #############################################
 
 source "${OET_PATH}/libs/locallibs/common_lib.sh"
 
 EXECUTE_T=60
-TEST_DIR="/tmp/smoke_log_no_disk_full"
+TEST_DIR="/tmp/smoke_text_bzip2"
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
@@ -33,15 +33,15 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start to run test."
 
-    df -P >"${TEST_DIR}/df.log" 2>"${TEST_DIR}/df.err"
-    df_rc=$?
-    mount_count=$(awk 'NR > 1 && $5 ~ /^[0-9]+%$/ {count++} END {print count + 0}' "${TEST_DIR}/df.log")
-    # 计数与清单取自同一次 awk：$5 + 0 强制数值比较，"9%" 不会被当成 >= "100"。
-    { read -r full; IFS= read -r full_list; } < <(awk 'NR > 1 && $5 ~ /^[0-9]+%$/ {u = $5 + 0; if (u >= 100) {n++; list = list (list ? "|" : "") $6 "=" $5}} END {print n + 0; print (list ? list : "-")}' "${TEST_DIR}/df.log")
-    no_avail=$(awk 'NR > 1 && $5 ~ /^[0-9]+%$/ && $4 == 0 {print}' "${TEST_DIR}/df.log" | wc -l)
+    printf 'openruyi smoke bzip2 roundtrip %s\n' "$(date +%s)" >"${TEST_DIR}/orig.txt"
+    bzip2 -c "${TEST_DIR}/orig.txt" >"${TEST_DIR}/orig.bz2" 2>"${TEST_DIR}/bzip2.err"
+    comp_rc=$?
+    bzip2 -d -c "${TEST_DIR}/orig.bz2" >"${TEST_DIR}/back.txt" 2>>"${TEST_DIR}/bzip2.err"
+    decomp_rc=$?
 
-    test "${df_rc}" -eq 0 && test "${mount_count}" -ge 1 && test "${full}" -eq 0 && test "${no_avail}" -eq 0
-    CHECK_RESULT $? 0 0 "不应有挂载点使用率达 100% 或可用块为 0, 实际: rc=${df_rc} mounts=${mount_count} full=${full} zero_available=${no_avail} full_list='${full_list}' stderr='$(cat "${TEST_DIR}/df.err")'"
+    test "${comp_rc}" -eq 0 && test "${decomp_rc}" -eq 0 &&
+        cmp -s "${TEST_DIR}/orig.txt" "${TEST_DIR}/back.txt"
+    CHECK_RESULT $? 0 0 "bzip2 应能压缩并原样解压, 实际: compress_rc=${comp_rc} decompress_rc=${decomp_rc} orig='$(cat "${TEST_DIR}/orig.txt" 2>/dev/null)' back='$(cat "${TEST_DIR}/back.txt" 2>/dev/null)' stderr='$(tr '\n' '|' <"${TEST_DIR}/bzip2.err")'"
 
     LOG_INFO "End to run test."
 }

@@ -25,7 +25,13 @@
             "name": "test_smoke_boot_root_login"
         },
         {
+            "name": "test_smoke_boot_startup_finished"
+        },
+        {
             "name": "test_smoke_boot_systemd_analyze_boot"
+        },
+        {
+            "name": "test_smoke_boot_timedatectl"
         },
         {
             "name": "test_smoke_boot_timezone_valid"

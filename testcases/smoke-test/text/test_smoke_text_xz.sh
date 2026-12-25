@@ -12,16 +12,16 @@
 # #############################################
 # @Author    :   openruyi-autotest
 # @Contact   :   openruyi@osssc.ac.cn
-# @Date      :   2026-12-18
+# @Date      :   2026-12-26
 # @License   :   Mulan PSL v2
-# @Desc      :   Smoke test: df -P reports numeric usage fields for the root filesystem
-# @TC        :   TC-SMOKE-CMD-10
+# @Desc      :   Smoke test: xz compresses and decompresses back to the original bytes
+# @TC        :   TC-SMOKE-TEXT-12
 # #############################################
 
 source "${OET_PATH}/libs/locallibs/common_lib.sh"
 
 EXECUTE_T=60
-TEST_DIR="/tmp/smoke_cmd_df"
+TEST_DIR="/tmp/smoke_text_xz"
 
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
@@ -33,17 +33,15 @@ function pre_test() {
 function run_test() {
     LOG_INFO "Start to run test."
 
-    df -P / >"${TEST_DIR}/df.log" 2>&1
-    df_rc=$?
-    line=$(grep -v '^Filesystem' "${TEST_DIR}/df.log" | head -n 1)
-    blocks=$(printf '%s' "${line}" | awk '{print $2}')
-    available=$(printf '%s' "${line}" | awk '{print $4}')
-    use_percent=$(printf '%s' "${line}" | awk '{print $5}' | tr -d '%')
-    mount_point=$(printf '%s' "${line}" | awk '{print $6}')
+    printf 'openruyi smoke xz roundtrip %s\n' "$(date +%s)" >"${TEST_DIR}/orig.txt"
+    xz -c "${TEST_DIR}/orig.txt" >"${TEST_DIR}/orig.xz" 2>"${TEST_DIR}/xz.err"
+    comp_rc=$?
+    xz -d -c "${TEST_DIR}/orig.xz" >"${TEST_DIR}/back.txt" 2>>"${TEST_DIR}/xz.err"
+    decomp_rc=$?
 
-    test "${df_rc}" -eq 0 && test "${blocks:-0}" -gt 0 2>/dev/null && test "${available:-0}" -gt 0 2>/dev/null &&
-        test "${use_percent:-x}" -ge 0 2>/dev/null && test "${use_percent:-x}" -le 100 2>/dev/null && test "${mount_point}" = "/"
-    CHECK_RESULT $? 0 0 "df -P / 应给出 1K 块、可用块和 0-100 的使用率, 实际: rc=${df_rc} line='${line}' blocks='${blocks}' available='${available}' use='${use_percent}' mount='${mount_point}'"
+    test "${comp_rc}" -eq 0 && test "${decomp_rc}" -eq 0 &&
+        cmp -s "${TEST_DIR}/orig.txt" "${TEST_DIR}/back.txt"
+    CHECK_RESULT $? 0 0 "xz 应能压缩并原样解压, 实际: compress_rc=${comp_rc} decompress_rc=${decomp_rc} orig='$(cat "${TEST_DIR}/orig.txt" 2>/dev/null)' back='$(cat "${TEST_DIR}/back.txt" 2>/dev/null)' stderr='$(tr '\n' '|' <"${TEST_DIR}/xz.err")'"
 
     LOG_INFO "End to run test."
 }

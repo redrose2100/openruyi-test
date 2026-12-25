@@ -7,10 +7,19 @@
             "name": "test_smoke_runtime_bash"
         },
         {
+            "name": "test_smoke_runtime_glibc_libstdcpp"
+        },
+        {
+            "name": "test_smoke_runtime_gpg"
+        },
+        {
             "name": "test_smoke_runtime_ldconfig"
         },
         {
             "name": "test_smoke_runtime_ldd"
+        },
+        {
+            "name": "test_smoke_runtime_locale_list"
         },
         {
             "name": "test_smoke_runtime_make"
