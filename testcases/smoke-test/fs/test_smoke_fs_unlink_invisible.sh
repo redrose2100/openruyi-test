@@ -40,7 +40,7 @@ function run_test() {
     rm_rc=$?
     namespace_gone=1
     test -e "${TEST_DIR}/dir/target.txt" || namespace_gone=0
-    listed=$(ls -1 "${TEST_DIR}/dir" 2>/dev/null | grep -cx 'target.txt')
+    listed=$(ls -1 "${TEST_DIR}/dir" 2>/dev/null | grep -cxF 'target.txt')
     content=""
     if [ "${open_rc}" -eq 0 ]; then
         read -r content <&3

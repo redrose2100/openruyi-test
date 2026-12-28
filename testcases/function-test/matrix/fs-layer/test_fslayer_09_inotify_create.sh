@@ -36,7 +36,7 @@ function run_test() {
     w5_inotify_stop 1.5
     events=$(tr '\n' '|' <"${W5_INOTIFY_LOG}" 2>/dev/null)
     created="no"
-    grep -q 'CREATE created.txt' "${W5_INOTIFY_LOG}" 2>/dev/null && created="yes"
+    grep -qF 'CREATE created.txt' "${W5_INOTIFY_LOG}" 2>/dev/null && created="yes"
     LOG_INFO "events='${events}' file_present=$(test -f "${W5_FS_MNT}/created.txt" && echo yes || echo no)"
 
     assert_eq "create_event_reported=${created}" \

@@ -177,7 +177,7 @@ function init_case() {
         log=$(tr '\n' '|' <"${INIT_LOG}" 2>/dev/null)
         deps=$(systemctl show -p After --value "ftim${nn}main.service" 2>&1)
         INIT_EVIDENCE="start_rc=${rc} order_log='${log}' after='${deps}' real='${real}' op='$(tr '\n' '|' </tmp/ftim${nn}.op)'"
-        if [ "${rc}" -eq 0 ] && printf '%s' "${deps}" | grep -q "ftim${nn}dep.service" &&
+        if [ "${rc}" -eq 0 ] && printf '%s' "${deps}" | grep -qF "ftim${nn}dep.service" &&
             [ "$(head -n 1 "${INIT_LOG}" 2>/dev/null)" = dep ]; then
             INIT_VERDICT=ok
         fi

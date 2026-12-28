@@ -352,14 +352,28 @@ function check_bin() {
             --help) rc_help=${rc} ;;
             -h) rc_h=${rc} ;;
         esac
+        # 一旦出现"跑不起来"的返回码就判红，不允许被另一个探针的 0 掩盖：
+        # 124=超时挂死、126=不可执行、127=找不到、>=128=被信号终止（139=段错误）。
         case "${rc}" in
-            126 | 127 | 139)
-                LOG_ERROR "${path} ${probe} 返回码 ${rc}（126=不可执行 127=找不到 139=段错误），不再重试"
-                CHECK_RESULT "${rc}" 0 0 "${path} ${probe} 返回码 ${rc}（126=不可执行 127=找不到 139=段错误）"
+            124)
+                LOG_ERROR "${path} ${probe} 超时 10s 未返回（124），判定为挂死，不再重试"
+                CHECK_RESULT "${rc}" 0 0 "${path} ${probe} 超时 10s 未返回（124），判定为挂死"
+                return 1
+                ;;
+            126 | 127)
+                LOG_ERROR "${path} ${probe} 返回码 ${rc}（126=不可执行 127=找不到），不再重试"
+                CHECK_RESULT "${rc}" 0 0 "${path} ${probe} 返回码 ${rc}（126=不可执行 127=找不到）"
                 return 1
                 ;;
             0)
                 ok=1
+                ;;
+            *)
+                if [ "${rc}" -ge 128 ]; then
+                    LOG_ERROR "${path} ${probe} 被信号终止（rc=${rc}，139=段错误），不再重试"
+                    CHECK_RESULT "${rc}" 0 0 "${path} ${probe} 被信号终止（rc=${rc}，139=段错误）"
+                    return 1
+                fi
                 ;;
         esac
     done

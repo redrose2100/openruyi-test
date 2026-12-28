@@ -39,7 +39,7 @@ function run_test() {
     from_reported="no"
     grep -q 'MOVED_FROM old-name.txt' "${W5_INOTIFY_LOG}" 2>/dev/null && from_reported="yes"
     to_reported="no"
-    grep -q 'MOVED_TO new-name.txt' "${W5_INOTIFY_LOG}" 2>/dev/null && to_reported="yes"
+    grep -qF 'MOVED_TO new-name.txt' "${W5_INOTIFY_LOG}" 2>/dev/null && to_reported="yes"
     LOG_INFO "events='${events}'"
 
     assert_eq "moved_from=${from_reported} moved_to=${to_reported}" \

@@ -37,7 +37,7 @@ function run_test() {
     w5_inotify_stop 1.5
     events=$(tr '\n' '|' <"${W5_INOTIFY_LOG}" 2>/dev/null)
     reported="no"
-    grep -q 'DELETE deleted.txt' "${W5_INOTIFY_LOG}" 2>/dev/null && reported="yes"
+    grep -qF 'DELETE deleted.txt' "${W5_INOTIFY_LOG}" 2>/dev/null && reported="yes"
     still_there="no"
     [ -e "${W5_FS_MNT}/deleted.txt" ] && still_there="yes"
     LOG_INFO "events='${events}' file_still_there=${still_there}"

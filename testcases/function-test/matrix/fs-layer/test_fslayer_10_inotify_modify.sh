@@ -38,7 +38,7 @@ function run_test() {
     w5_inotify_stop 1.5
     events=$(tr '\n' '|' <"${W5_INOTIFY_LOG}" 2>/dev/null)
     reported="no"
-    grep -q 'MODIFY modified.txt' "${W5_INOTIFY_LOG}" 2>/dev/null && reported="yes"
+    grep -qF 'MODIFY modified.txt' "${W5_INOTIFY_LOG}" 2>/dev/null && reported="yes"
     content=$(cat "${W5_FS_MNT}/modified.txt" 2>/dev/null | tr '\n' ',')
     LOG_INFO "events='${events}' content='${content}'"
 
