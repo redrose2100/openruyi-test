@@ -307,7 +307,7 @@ function run_test() {
         LOG_ERROR "node2 answered ssh but ip -o addr returned nothing after the reboot"
         return 1
     fi
-    bp node1.result "returned_after_${first_up_epoch}s"
+    bp node1.result "returned_after_$((first_up_epoch - wait_start))s"
     LOG_INFO "bootprobe finished: returned, emitted=${BP_N} BOOTPROBE lines"
     return 0
 }

@@ -416,6 +416,9 @@ function post_test() {
         if [ -n "${orig_default_id}" ]; then
             default_ver="${orig_default_id#"${ENTRY_PREFIX}"}"
         fi
+        if ! printf '%s' "${default_ver}" | grep -qE '^[0-9]+\.[0-9]'; then
+            default_ver=""
+        fi
         if [ -z "${default_ver}" ]; then
             node_cmd "ls -1 /lib/modules" >"${TEST_DIR}/modules-post.log" 2>/dev/null
             default_ver=$(grep . "${TEST_DIR}/modules-post.log" 2>/dev/null | sort -V | tail -n 1)
