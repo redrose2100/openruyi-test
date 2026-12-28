@@ -46,6 +46,15 @@ function node_kernel_pkg_set() {
     node_cmd "rpm -qa --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' | grep -E '^linux(-core|-modules|-modules-extra|-dtbs|-headers)?-[0-9]' | sort"
 }
 
+# Kernel images are NOT always /boot/vmlinuz-<ver>. openRuyi keeps the image inside the
+# module tree (/usr/lib/modules/<ver>/vmlinuz) and has no /boot/vmlinuz-* at all, so a
+# probe that only reads /boot reports "0 bootable kernels" on a machine that has two.
+# Both layouts are listed, versions only, one per line, sorted and de-duplicated.
+function node_bootable_kernel_versions() {
+    node_cmd "ls -1 /boot/vmlinuz-* 2>/dev/null | sed 's#^/boot/vmlinuz-##'; ls -1 /usr/lib/modules/*/vmlinuz /lib/modules/*/vmlinuz 2>/dev/null | sed -E 's#^/usr/lib/modules/([^/]+)/vmlinuz\$#\1#; s#^/lib/modules/([^/]+)/vmlinuz\$#\1#'" |
+        grep . | sort -u
+}
+
 # Drops the NEVRAs that belong to one kernel version (its argument). A NEVRA is
 # spelled NAME-VERSION-RELEASE.ARCH and uname -r carries VERSION-RELEASE.ARCH, so the
 # version is either the suffix or is followed by the arch suffix.
@@ -138,7 +147,7 @@ function pre_test() {
     fi
     node_cmd "ls -1 /usr/lib/modules" >"${TEST_DIR}/modules-before.log" 2>"${TEST_DIR}/modules-before.err"
     modules_before_rc=$?
-    node_cmd "ls -1 /boot/vmlinuz-* 2>/dev/null | sed 's#^/boot/vmlinuz-##'" >"${TEST_DIR}/vmlinuz-before.log" 2>"${TEST_DIR}/vmlinuz-before.err"
+    node_bootable_kernel_versions >"${TEST_DIR}/vmlinuz-before.log" 2>"${TEST_DIR}/vmlinuz-before.err"
     vmlinuz_before_rc=$?
     if [ "${modules_before_rc}" -ne 0 ] || [ "${vmlinuz_before_rc}" -ne 0 ]; then
         LOG_ERROR "cannot list the kernels installed on node2: modules_rc=${modules_before_rc} vmlinuz_rc=${vmlinuz_before_rc}；modules_err=[$(cat "${TEST_DIR}/modules-before.err")] vmlinuz_err=[$(cat "${TEST_DIR}/vmlinuz-before.err")]"
@@ -253,7 +262,7 @@ function pre_test() {
 
     node_cmd "ls -1 /usr/lib/modules" >"${TEST_DIR}/modules.log" 2>"${TEST_DIR}/modules.err"
     modules_rc=$?
-    node_cmd "ls -1 /boot/vmlinuz-* 2>/dev/null | sed 's#^/boot/vmlinuz-##'" >"${TEST_DIR}/vmlinuz.log" 2>"${TEST_DIR}/vmlinuz.err"
+    node_bootable_kernel_versions >"${TEST_DIR}/vmlinuz.log" 2>"${TEST_DIR}/vmlinuz.err"
     vmlinuz_rc=$?
     installed_count=$(grep -c . "${TEST_DIR}/modules.log")
     vmlinuz_count=$(grep -c . "${TEST_DIR}/vmlinuz.log")

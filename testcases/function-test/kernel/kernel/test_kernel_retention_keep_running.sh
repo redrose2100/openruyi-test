@@ -72,10 +72,14 @@ function pre_test() {
     kernel_pkg_set >"${TEST_DIR}/kernel-before-pkgs.log"
     current=$(uname -r)
     oldest=$(head -n 1 "${TEST_DIR}/versions-before.log")
-    # A single kernel is a missing precondition for retention pruning, and the repo index
-    # carries exactly one linux package, so the case cannot provision a second one.
+    # A single kernel is a missing precondition for retention pruning. Whether the repository
+    # could supply a second one is read here, not assumed in the message: a hard-coded version
+    # in that sentence would keep claiming "exactly one package" after the repository changed.
     if [ "${kernel_count}" -lt 2 ]; then
-        LOG_WARN "skip: need multiple kernels with the running one being the oldest (count=${kernel_count} current=${current} oldest=${oldest}); the repo index carries exactly one linux package (linux-7.3.8-3.0_577.5), so a second kernel cannot be provisioned"
+        timeout 300 dnf -q repoquery --available --latest-limit 1 --qf '%{version}-%{release}' \
+            linux >"${TEST_DIR}/repo-kernels.log" 2>"${TEST_DIR}/repo-kernels.err"
+        repo_kernel_rc=$?
+        LOG_WARN "skip: need multiple kernels with the running one being the oldest (count=${kernel_count} current=${current} oldest=${oldest}); repository-side available kernel versions (repoquery rc=${repo_kernel_rc})=[$(tr '\n' ' ' <"${TEST_DIR}/repo-kernels.log")] err=[$(tail -n 3 "${TEST_DIR}/repo-kernels.err" | tr '\n' '|')]"
         exit 255
     fi
     if [ "${oldest}" != "${current}" ]; then
