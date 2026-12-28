@@ -1,5 +1,4 @@
 # packages-sweep 用例计划（由 filelists.xml.gz 派生，勿手改；--check 会逐字节比对）
-# repo: file:///E:/code/openruyi-test-dev/_wt/.repocache/repodata/repomd.xml
 # repo-revision: 1797901984
 # filelists-sha256: 1eff7da0791d44b7057bc1382904c274a21ab9d2b9a3ef186e7efa25a6e4a357
 # candidates: 1025（带 /usr/bin 或 /usr/sbin 文件、且不在每包一套清单里）

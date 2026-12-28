@@ -323,7 +323,9 @@ def render_suite_json(suite_index, case_names):
 def render_plan(meta, suites, planned_pkgs, remaining):
     lines = [
         "# packages-sweep 用例计划（由 filelists.xml.gz 派生，勿手改；--check 会逐字节比对）",
-        "# repo: %s" % meta["repomd_url"],
+        # 不写 repomd 的具体路径：本机是 file:// 缓存、CI 上是 https，
+        # 同一份 repodata 会因路径不同而让 --check 报 outdated（内容其实一致）。
+        # revision + filelists 校验和才是这份清单的身份。
         "# repo-revision: %s" % meta["revision"],
         "# filelists-sha256: %s" % meta["filelists_checksum"],
         "# candidates: %d（带 /usr/bin 或 /usr/sbin 文件、且不在每包一套清单里）"
