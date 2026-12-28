@@ -165,30 +165,64 @@ function install_pkg() {
     return 0
 }
 
-# 元数据自洽：rpm -ql 非空 -> rpm -qR 的需求都有提供者 -> rpm -qf 反查归本包
-# -> dnf repoquery --requires 能解出依赖闭包。每包 1 例，失败消息逐项给期望与实测。
+# rpm 的 :octal 形如 0100644：按类型位掩码只认普通文件（0100000）与符号链接（0120000）。
+# 不能按 0100* 前缀直接比：带 setuid/setgid 的普通文件是 0104755/0102755，会漏掉。
+# 目录（040755）、socket、FIFO、设备文件一律不进清单。
+function pkgcheck_meta_is_file() {
+    local mode=$1
+    case "${mode}" in
+        "" | *[!0-7]*) return 1 ;;
+    esac
+    local type_bits
+    type_bits=$((0${mode} & 0170000))
+    [ "${type_bits}" -eq $((0100000)) ] || [ "${type_bits}" -eq $((0120000)) ]
+}
+
+# 元数据自洽：包已装 -> 普通文件/符号链接清单非空 -> rpm -qR 的需求都有提供者
+# -> rpm -qf 逐文件反查归本包 -> dnf repoquery --requires 能解出依赖闭包。
+# 每包 1 例，失败消息逐项给期望与实测。
 function check_meta() {
     local pkg=$1
     local ws rc count missing owner req
+    local one_file mode name qf_out qf_rc qf_err qf_done qf_failed
     ws=$(pkgcheck_workspace)
 
     pkgcheck_ensure_installed "${pkg}" || return 1
     mkdir -p "${ws}"
 
-    rpm -ql "${pkg}" >"${ws}/meta-files" 2>"${ws}/meta-files.err"
+    # 未安装时 rpm -ql 的 "package X is not installed" 打在 stdout，2> 挡不住；
+    # 先证包已装，避免把这句话或半截输出当成文件清单。
+    if ! rpm -q "${pkg}" >/dev/null 2>&1; then
+        LOG_ERROR "UNAVAILABLE reason=not-installed: rpm -q ${pkg} 返回非 0，包未安装"
+        pkgcheck_fail "UNAVAILABLE reason=not-installed: 包 ${pkg} 未安装，取不到文件清单"
+        return 1
+    fi
+
+    # 清单同时取 mode：目录必须按 mode 排除。rpm 列目录不带尾斜杠，grep -v '/$' 一行也删不掉。
+    rpm -q --qf '[%{FILENAMES}\t%{FILEMODES:octal}\n]' "${pkg}" >"${ws}/meta-all" 2>"${ws}/meta-files.err"
     rc=$?
     if [ "${rc}" -ne 0 ]; then
-        LOG_ERROR "rpm -ql ${pkg} 失败：期望 rc=0 实测 rc=${rc}，stderr: $(pkgcheck_oneline <"${ws}/meta-files.err")"
-        CHECK_RESULT "${rc}" 0 0 "rpm -ql ${pkg} 失败：期望 rc=0 实测 rc=${rc}"
+        LOG_ERROR "rpm -q --qf 取 ${pkg} 文件清单失败：期望 rc=0 实测 rc=${rc}，stderr: $(pkgcheck_oneline <"${ws}/meta-files.err")"
+        CHECK_RESULT "${rc}" 0 0 "rpm -q --qf 取 ${pkg} 文件清单失败：期望 rc=0 实测 rc=${rc}"
         return 1
     fi
-    count=$(grep -c . "${ws}/meta-files" || true)
+    : >"${ws}/meta-files"
+    while IFS=$'\t' read -r one_file mode; do
+        [ -n "${one_file}" ] || continue
+        if pkgcheck_meta_is_file "${mode}"; then
+            printf '%s\n' "${one_file}" >>"${ws}/meta-files"
+        fi
+    done <"${ws}/meta-all"
+    count=$(wc -l <"${ws}/meta-files")
     if [ "${count}" -eq 0 ]; then
-        LOG_ERROR "rpm -ql ${pkg} 文件清单为空：期望至少 1 个文件 实测 0 个"
-        pkgcheck_fail "rpm -ql ${pkg} 文件清单为空：期望至少 1 个文件 实测 0 个"
+        LOG_ERROR "rpm -q --qf ${pkg} 普通文件/符号链接清单为空：期望至少 1 个 实测 0 个"
+        pkgcheck_fail "rpm -q --qf ${pkg} 普通文件/符号链接清单为空：期望至少 1 个 实测 0 个"
         return 1
     fi
-    LOG_INFO "${pkg} 文件清单 ${count} 条"
+    LOG_INFO "${pkg} 文件清单 ${count} 条（普通文件/符号链接）"
+    if [ "${count}" -gt 5000 ]; then
+        LOG_WARN "${pkg} 文件数 ${count} 超过 5000，逐文件 rpm -qf 耗时较长，仍跑完不截断"
+    fi
 
     # rpmlib(...) 是 rpm 自身的内部能力，不参与 whatprovides 解析。
     rpm -qR "${pkg}" 2>"${ws}/meta-req.err" | grep -v '^rpmlib(' >"${ws}/meta-req"
@@ -204,18 +238,47 @@ function check_meta() {
         pkgcheck_fail "rpm -qR ${pkg} 有未满足需求：期望全部可解析 实测未满足 ${missing}"
     fi
 
-    # rpm -qf 反查归本包：整批查（一次 rpm 调用），按文件逐一比对归属。
-    grep -v '/$' "${ws}/meta-files" >"${ws}/meta-qf-files" || true
-    if [ -s "${ws}/meta-qf-files" ] &&
-        ! xargs -r -n 100 rpm -qf --qf '%{NAME}\n' <"${ws}/meta-qf-files" 2>"${ws}/meta-qf.err" >"${ws}/meta-qf"; then
-        LOG_ERROR "rpm -qf 反查 ${pkg} 的文件失败，stderr: $(pkgcheck_oneline <"${ws}/meta-qf.err")"
-        pkgcheck_fail "rpm -qf 反查 ${pkg} 的文件失败：期望 rc=0 实测 rc=1"
-    else
-        owner=$(grep -v "^${pkg}$" "${ws}/meta-qf" | head -n 3 | pkgcheck_oneline)
-        if [ -n "${owner}" ]; then
-            LOG_ERROR "rpm -qf 反查归属异常：期望全部归属 ${pkg} 实测出现 ${owner}"
-            pkgcheck_fail "rpm -qf 反查归属异常：期望全部归属 ${pkg} 实测出现 ${owner}"
+    # rpm -qf 逐文件反查，把 owner 绑到具体文件名：一次 rpm 调用只问一个路径并校验 rc。
+    # 共享目录（一个目录被 207 个包共同拥有）会让一次查询一行变 207 行，按行数/顺序比对必然
+    # 假红；目录已在上面按 mode 排除，这里只核对真正属于本包的文件与符号链接（含
+    # /usr/lib/.build-id/ 下属于本包的软链，不特殊处理）。
+    : >"${ws}/meta-owner-foreign"
+    : >"${ws}/meta-qf-failed"
+    qf_done=0
+    qf_failed=0
+    while IFS= read -r one_file; do
+        [ -n "${one_file}" ] || continue
+        qf_done=$((qf_done + 1))
+        if [ $((qf_done % 100)) -eq 0 ]; then
+            LOG_INFO "rpm -qf 进度 ${qf_done}/${count}（${pkg}）"
         fi
+        qf_out=$(rpm -qf --qf '%{NAME}\n' -- "${one_file}" 2>"${ws}/meta-qf.err")
+        qf_rc=$?
+        if [ "${qf_rc}" -ne 0 ]; then
+            qf_err=$(pkgcheck_oneline <"${ws}/meta-qf.err")
+            printf '%s\t%s\n' "${one_file}" "${qf_err}" >>"${ws}/meta-qf-failed"
+            LOG_ERROR "UNAVAILABLE reason=qf-failed:${qf_rc}:${qf_err:-<空>} file=${one_file}"
+            qf_failed=$((qf_failed + 1))
+            continue
+        fi
+        while IFS= read -r name; do
+            [ -n "${name}" ] || continue
+            if [ "${name}" != "${pkg}" ]; then
+                printf '%s\t%s\n' "${one_file}" "${name}" >>"${ws}/meta-owner-foreign"
+            fi
+        done <<<"${qf_out}"
+    done <"${ws}/meta-files"
+
+    if [ "${qf_failed}" -gt 0 ]; then
+        LOG_ERROR "rpm -qf 反查 ${pkg}：${qf_failed}/${count} 个文件归属不可解析，明细见 ${ws}/meta-qf-failed"
+        pkgcheck_fail "rpm -qf 反查 ${pkg}：${qf_failed}/${count} 个文件归属不可解析（UNAVAILABLE reason=qf-failed）"
+    fi
+    owner=$(cut -f2 "${ws}/meta-owner-foreign" | LC_ALL=C sort -u | pkgcheck_oneline)
+    if [ -n "${owner}" ]; then
+        LOG_ERROR "rpm -qf 反查归属异常：期望全部归属 ${pkg} 实测出现 owner=${owner}"
+        pkgcheck_fail "rpm -qf 反查归属异常：期望全部归属 ${pkg} 实测出现 owner=${owner}"
+    else
+        LOG_INFO "rpm -qf 逐文件反查 ${count} 个文件，owner 全部归属 ${pkg}（外来 owner 数 0）"
     fi
 
     dnf repoquery --requires "${pkg}" >"${ws}/meta-repoquery.log" 2>&1
