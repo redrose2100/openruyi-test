@@ -37,6 +37,13 @@ function node_cmd() {
     P_SSH_CMD --node "${NODE}" --cmd "$1"
 }
 
+# node_cmd 走 SSH 包装层，包装层自身的诊断行会混进同一条流；只从
+# "inet <addr>/<prefix>" 里取地址，避免把命令行碎片当成地址参与比较。
+function nic_addr_set() {
+    grep -oE 'inet [0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/[0-9]+' "$1" 2>/dev/null |
+        awk '{print $2}' | sort -u | tr '\n' ' '
+}
+
 function node_boot_id() {
     node_cmd "cat /proc/sys/kernel/random/boot_id"
 }
@@ -176,7 +183,7 @@ function pre_test() {
     # 拿不到原始地址集就不许 flush 网卡，否则 post 再也恢复不回去。
     node_cmd "ip -4 -o addr show dev ${NIC2}" >"${TEST_DIR}/nic2-orig.log" 2>&1
     nic2_orig_rc=$?
-    NIC2_ORIG=$(awk '{print $4}' "${TEST_DIR}/nic2-orig.log")
+    NIC2_ORIG=$(nic_addr_set "${TEST_DIR}/nic2-orig.log")
     node_cmd "test -e /sys/class/net/${NIC2}" >/dev/null 2>&1
     nic2_exists_rc=$?
     test "${nic2_orig_rc}" -eq 0 && test "${nic2_exists_rc}" -eq 0
@@ -277,8 +284,8 @@ function run_test() {
     restore_nic "${NIC2}" "${NODE}" "${NIC2_ORIG}"
     node_cmd "ip -4 -o addr show dev ${NIC2}" >"${TEST_DIR}/nic2-restored.log" 2>&1
     nic2_restore_rc=$?
-    restored_addrs=$(awk '{print $4}' "${TEST_DIR}/nic2-restored.log" | sort | tr '\n' ' ')
-    orig_addrs=$(printf '%s\n' "${NIC2_ORIG}" | sort | tr '\n' ' ')
+    restored_addrs=$(nic_addr_set "${TEST_DIR}/nic2-restored.log")
+    orig_addrs=$(printf '%s\n' "${NIC2_ORIG}" | tr ' ' '\n' | grep -v '^$' | sort -u | tr '\n' ' ')
     test "${nic2_restore_rc}" -eq 0 && test "${restored_addrs}" = "${orig_addrs}"
     CHECK_RESULT $? 0 0 "node2's ${NIC2} was not restored to its original addresses: rc=${nic2_restore_rc} now='${restored_addrs}' original='${orig_addrs}'"
     node_cmd "nmcli device set ${NIC2} managed yes" >/dev/null 2>&1

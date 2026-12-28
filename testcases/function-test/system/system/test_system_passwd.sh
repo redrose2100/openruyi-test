@@ -64,7 +64,10 @@ function pre_test() {
         LOG_ERROR "sshd did not restart with the drop-in (rc=${sshd_restart_rc})"
         exit 1
     fi
-    if ! sshd -T 2>/dev/null | grep -qx "passwordauthentication yes"; then
+    # sshd -T 的键名大小写随版本/编译配置而异（实测输出 PasswordAuthentication），
+    # 逐字区分大小写会把"配置已生效"判成"未生效"；这里归一化两侧再比。
+    sshd_t_pw=$(sshd -T 2>/dev/null | awk 'tolower($1) == "passwordauthentication" { print tolower($2) }')
+    if [ "${sshd_t_pw}" != "yes" ]; then
         # The drop-in was written and sshd restarted, so a config that still refuses password
         # authentication is a failure of this case's own precondition, not the environment's.
         # The four lines below are the evidence needed to tell a wrong sshd verdict from the

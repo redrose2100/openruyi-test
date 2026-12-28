@@ -94,14 +94,35 @@ function run_test() {
     CHECK_RESULT $? 0 0 "tmpfs no-space handling mismatch, rc=${tiny_rc} avail=${avail_bytes}: $(tail -n 5 "${TEST_DIR}/tiny.log")"
 
     # Expected result 4: all three truncated packages fail both test and decompression.
-    (cd "${TEST_DIR}/comp" && gzip -k "${TEST_DIR}/big.bin" && xz -k "${TEST_DIR}/big.bin" && zstd -k "${TEST_DIR}/big.bin") \
-        >"${TEST_DIR}/compress.log" 2>&1
+    # -k 会把产物写在输入文件旁边（${TEST_DIR}/），不是 cwd 里；这里显式 -c 重定向到
+    # comp/，避免取到不存在的路径后拿空值参与算术（那会变成 arithmetic syntax error）。
+    mkdir -p "${TEST_DIR}/comp"
     gz=${TEST_DIR}/comp/big.bin.gz
     xz=${TEST_DIR}/comp/big.bin.xz
     zst=${TEST_DIR}/comp/big.bin.zst
-    head -c $(( $(stat -c '%s' "${gz}") / 2 )) "${gz}" >"${TEST_DIR}/half.gz"
-    head -c $(( $(stat -c '%s' "${xz}") / 2 )) "${xz}" >"${TEST_DIR}/half.xz"
-    head -c $(( $(stat -c '%s' "${zst}") / 2 )) "${zst}" >"${TEST_DIR}/half.zst"
+    gzip -c "${TEST_DIR}/big.bin" >"${gz}" 2>"${TEST_DIR}/compress.log"
+    gz_c_rc=$?
+    xz -c "${TEST_DIR}/big.bin" >"${xz}" 2>>"${TEST_DIR}/compress.log"
+    xz_c_rc=$?
+    zstd -q -c "${TEST_DIR}/big.bin" >"${zst}" 2>>"${TEST_DIR}/compress.log"
+    zst_c_rc=$?
+    # 压缩产物拿不到就是压缩工具的问题（判红），不能让它退化成算术错误。
+    compress_bad=""
+    for one in "${gz}" "${xz}" "${zst}"; do
+        if [ ! -s "${one}" ]; then
+            compress_bad="${compress_bad} ${one}"
+        fi
+    done
+    if [ -n "${compress_bad}" ]; then
+        LOG_ERROR "compression produced no usable output (gz_rc=${gz_c_rc} xz_rc=${xz_c_rc} zst_rc=${zst_c_rc}) missing:${compress_bad}: $(tail -n 5 "${TEST_DIR}/compress.log")"
+        exit 1
+    fi
+    gz_size=$(stat -c '%s' "${gz}")
+    xz_size=$(stat -c '%s' "${xz}")
+    zst_size=$(stat -c '%s' "${zst}")
+    head -c $(( gz_size / 2 )) "${gz}" >"${TEST_DIR}/half.gz"
+    head -c $(( xz_size / 2 )) "${xz}" >"${TEST_DIR}/half.xz"
+    head -c $(( zst_size / 2 )) "${zst}" >"${TEST_DIR}/half.zst"
     gzip -t "${TEST_DIR}/half.gz" >"${TEST_DIR}/gz-t.log" 2>&1; gz_t_rc=$?
     xz -t "${TEST_DIR}/half.xz" >"${TEST_DIR}/xz-t.log" 2>&1; xz_t_rc=$?
     zstd -t "${TEST_DIR}/half.zst" >"${TEST_DIR}/zst-t.log" 2>&1; zst_t_rc=$?

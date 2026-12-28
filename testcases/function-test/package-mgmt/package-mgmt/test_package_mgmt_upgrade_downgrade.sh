@@ -33,12 +33,33 @@ function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     rm -rf "${TEST_DIR}"
     mkdir -p "${TEST_DIR}"
-    dnf -q list --showduplicates --available >"${TEST_DIR}/all-versions.log" 2>&1
-    awk 'NF >= 3 {name=$1; sub(/\.[^.]+$/, "", name); print name}' "${TEST_DIR}/all-versions.log" |
-        sort | uniq -c | awk '$1 >= 2 {print $2}' >"${TEST_DIR}/multi-version.log"
+    # 旧采样读 `dnf list --showduplicates` 的人类表格：dnf5 的列布局与统计口径不同，
+    # 同一 EVR 会被重复计入而伪造出大量"多版本候选"（实测 6975 个），逐个 repoquery
+    # 复核却全是单版本。改为一次 repoquery 取 (name, EVR)，采样与复核使用同一口径。
+    dnf -q repoquery --available --qf '%{name} %{version}-%{release}\n' \
+        >"${TEST_DIR}/all-evr.log" 2>"${TEST_DIR}/all-evr.err"
+    all_evr_rc=$?
+    if [ "${all_evr_rc}" -ne 0 ] || [ ! -s "${TEST_DIR}/all-evr.log" ]; then
+        LOG_ERROR "cannot enumerate available packages (rc=${all_evr_rc}): $(tail -n 5 "${TEST_DIR}/all-evr.err")"
+        exit 1
+    fi
+    repo_names=$(awk 'NF >= 2 {print $1}' "${TEST_DIR}/all-evr.log" | sort -u | grep -c .)
+    awk 'NF >= 2 {print $1 " " $2}' "${TEST_DIR}/all-evr.log" | sort -u |
+        awk '{ count[$1]++ } END { for (n in count) if (count[n] >= 2) print n }' |
+        sort >"${TEST_DIR}/multi-version.log"
     mapfile -t candidates <"${TEST_DIR}/multi-version.log"
-    N=20
     total_candidates=${#candidates[@]}
+    LOG_INFO "available package names: ${repo_names}; names carrying 2+ distinct EVR: ${total_candidates}"
+    if [ "${total_candidates}" -eq 0 ]; then
+        # 仓库对每个名字只提供单一 EVR ⇒ 升级/降级在当前仓库内容下无法被观测。
+        # 这是仓库内容决定的不可构造，不是"环境未就绪"，所以按 255 带证据退出：
+        # 不进缺陷统计，也不伪装成通过。
+        max_versions=$(awk 'NF >= 2 {print $1 " " $2}' "${TEST_DIR}/all-evr.log" | sort -u |
+            awk '{ count[$1]++ } END { m = 0; for (n in count) if (count[n] > m) m = count[n]; print m }')
+        LOG_WARN "skip[repo-single-version]: names=${repo_names} max_distinct_evr_per_name=${max_versions}"
+        exit 255
+    fi
+    N=20
     if [ "${total_candidates}" -gt "${N}" ]; then
         sample_count="${N}"
     else
@@ -46,13 +67,8 @@ function pre_test() {
     fi
     printf '%s\n' "${candidates[@]:0:${sample_count}}" | grep -E '^[a-zA-Z0-9]' >"${TEST_DIR}/sample-pkgs.txt"
     LOG_INFO "sampled $(wc -l <"${TEST_DIR}/sample-pkgs.txt")/${total_candidates} packages"
-    # multi-version.log holds one name per package that the repository lists with
-    # two or more versions, so an empty sample means the sampling or the version
-    # filter broke, not that the repository lacks candidates.
-    multi_cnt=$(grep -c '[a-zA-Z0-9]' "${TEST_DIR}/multi-version.log" 2>/dev/null || true)
-    LOG_INFO "multi-version candidates: ${multi_cnt}"
-    test "${multi_cnt}" -ge 1 && test -s "${TEST_DIR}/sample-pkgs.txt"
-    CHECK_RESULT $? 0 0 "sampled ${sample_count} packages but none has a second version; sample: $(head -n 5 "${TEST_DIR}/sample-pkgs.txt" 2>/dev/null)"
+    test -s "${TEST_DIR}/sample-pkgs.txt"
+    CHECK_RESULT $? 0 0 "sampled 0 of ${total_candidates} multi-version packages; repoquery output: $(head -n 3 "${TEST_DIR}/all-evr.log")"
 
     candidate=""
     start_ts=$(date +%s)

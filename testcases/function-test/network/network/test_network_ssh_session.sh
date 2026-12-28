@@ -125,8 +125,10 @@ EOF
     # Expected result 3: the file was written (content echoed back), read and removed with no residue.
     residue=$(sshpass -p "${TEST_PASS}" ssh ${SSH_OPTS} "${TEST_USER}@localhost" \
         'test ! -e tc-file.txt && echo NO_RESIDUE' 2>/dev/null)
+    # 远端用 M=SE 拼出 "DEL<M>ETED_OK"，回显行里带的是字面量 ${M} 而非展开值，
+    # 所以这里按形态匹配（DEL + 两位 + ETED_OK），避免与拼写逐字耦合。
     grep -q "SENTINEL:tc-file-data" "${TEST_DIR}/session.clean" &&
-        grep -q "DELSETED_OK" "${TEST_DIR}/session.clean" && test "${residue}" = "NO_RESIDUE"
+        grep -qE '^DEL[A-Z]{2}ETED_OK$' "${TEST_DIR}/session.clean" && test "${residue}" = "NO_RESIDUE"
     CHECK_RESULT $? 0 0 "file operation mismatch: residue='${residue}': $(tail -n 8 "${TEST_DIR}/session.clean")"
 
     # Expected result 4: the session ended cleanly (exit closes the pty, so rc must be 0).

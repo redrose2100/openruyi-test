@@ -63,6 +63,13 @@ function restore_nic() {
 
 # 恢复是否成功：比对节点当前 IPv4 地址集与 pre_test 记下的原始集。post_test 里判不出
 # 结论（CASE_RESULT 已固定退出码），所以恢复动作与判据都放 run_test 末尾。
+# node_cmd 走 SSH 包装层，包装层自身的诊断行会混进同一条流；只从
+# "inet <addr>/<prefix>" 里取地址，避免把命令行碎片当成地址参与比较。
+function nic_addr_set() {
+    grep -oE 'inet [0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/[0-9]+' "$1" 2>/dev/null |
+        awk '{print $2}' | sort -u | tr '\n' ' '
+}
+
 function assert_nic_restored() {
     local nic=$1 node=$2 orig=$3 log=$4
     local rc now want
@@ -74,8 +81,8 @@ function assert_nic_restored() {
         node_cmd "ip -4 -o addr show dev ${nic}" >"${log}" 2>&1
         rc=$?
     fi
-    now=$(awk '{print $4}' "${log}" | sort | tr '\n' ' ')
-    want=$(printf '%s\n' "${orig}" | sort | tr '\n' ' ')
+    now=$(nic_addr_set "${log}")
+    want=$(printf '%s\n' "${orig}" | tr ' ' '\n' | grep -v '^$' | sort -u | tr '\n' ' ')
     test "${rc}" -eq 0 && test "${now}" = "${want}"
     CHECK_RESULT $? 0 0 "node${node} ${nic} was not restored to its original addresses: rc=${rc} now='${now}' original='${want}'"
 }
@@ -108,7 +115,7 @@ function pre_test() {
     # 原始状态：rc 单独判（`node_cmd ... | awk` 的 rc 是 awk 的，会把 ssh/远端失败吞掉）。
     node_cmd "ip -4 -o addr show dev ${NIC2}" >"${TEST_DIR}/nic2-orig.log" 2>&1
     nic2_orig_rc=$?
-    NIC2_ORIG=$(awk '{print $4}' "${TEST_DIR}/nic2-orig.log")
+    NIC2_ORIG=$(nic_addr_set "${TEST_DIR}/nic2-orig.log")
     node_cmd "test -e /sys/class/net/${NIC2}" >/dev/null 2>&1
     nic2_exists_rc=$?
     test "${nic2_orig_rc}" -eq 0 && test "${nic2_exists_rc}" -eq 0

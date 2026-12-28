@@ -51,7 +51,9 @@ function pre_test() {
     # Attributes that must survive archive/ extract: type, mode, owner, symlink
     # target and mtime. The inode is excluded on purpose (it cannot be preserved
     # across extraction; hard-link identity is asserted separately by inode equality).
-    (cd "${SRC_DIR}" && find . \( -type d -o -type f -o -type l \) -printf '%p|%y|%m|%u|%l|%T@\n' | sort) \
+    # 用 %Ts（整秒）而不是 %T@（带亚秒）：tar 只恢复整秒 mtime，解包后亚秒位归零，
+    # 逐字比较会把"亚秒精度丢失"误判成"属性未保留"。
+    (cd "${SRC_DIR}" && find . \( -type d -o -type f -o -type l \) -printf '%p|%y|%m|%u|%l|%Ts\n' | sort) \
         >"${TEST_DIR}/baseline.attr"
     LOG_INFO "End to prepare the test environment."
 }
@@ -104,7 +106,7 @@ function run_test() {
     # Expected result 5b: the attribute baseline taken in pre_test is reproduced by
     # the extracted tree (type mode owner symlink-target mtime), so the "attributes
     # are preserved" claim is actually compared instead of only counted.
-    (cd "${DEST_DIR}/src" && find . \( -type d -o -type f -o -type l \) -printf '%p|%y|%m|%u|%l|%T@\n' | sort) \
+    (cd "${DEST_DIR}/src" && find . \( -type d -o -type f -o -type l \) -printf '%p|%y|%m|%u|%l|%Ts\n' | sort) \
         >"${TEST_DIR}/after.attr"
     diff -u "${TEST_DIR}/baseline.attr" "${TEST_DIR}/after.attr" >"${TEST_DIR}/attr.diff" 2>&1
     attr_diff_rc=$?

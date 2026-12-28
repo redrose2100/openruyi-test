@@ -125,6 +125,24 @@ function pre_test() {
     LOG_INFO "End to prepare the test environment."
 }
 
+# wheel 成员集归一化：本用例会把自己的测试账号加进 wheel（其中 WHEEL_USER 在
+# run_test 结束时仍然存在），直接逐字 diff 必然因"自己加的成员"而红。
+# 判据本体不变：既有成员的增删必须为空。
+function normalized_wheel() {
+    local file=$1
+    local drop="$2"
+    awk -F: -v drop="${drop}" '
+        BEGIN { n = split(drop, d, ","); for (i = 1; i <= n; i++) skip[d[i]] = 1 }
+        {
+            out = ""
+            k = split($4, a, ",")
+            for (i = 1; i <= k; i++) {
+                if (a[i] != "" && !(a[i] in skip)) out = out (out == "" ? "" : ",") a[i]
+            }
+            print $1 ":" $2 ":" $3 ":" out
+        }' "${file}"
+}
+
 function run_test() {
     LOG_INFO "Start to run test."
 
@@ -273,7 +291,9 @@ function run_test() {
     diff -q "${TEST_DIR}/sudoers.bak" /etc/sudoers >/dev/null
     sudoers_rc=$?
     getent group wheel >"${TEST_DIR}/wheel.after"
-    diff -q "${TEST_DIR}/wheel.bak" "${TEST_DIR}/wheel.after" >/dev/null
+    normalized_wheel "${TEST_DIR}/wheel.after" "${SUDO_USER},${WHEEL_USER}" >"${TEST_DIR}/wheel.after.norm"
+    normalized_wheel "${TEST_DIR}/wheel.bak" "${SUDO_USER},${WHEEL_USER}" >"${TEST_DIR}/wheel.bak.norm"
+    diff -q "${TEST_DIR}/wheel.bak.norm" "${TEST_DIR}/wheel.after.norm" >/dev/null
     wheel_rc=$?
     if [ "${created_sudo_state}" -eq 1 ]; then
         id -u "${SUDO_USER}" >/dev/null 2>&1 && final_user_ok=0 || final_user_ok=1
