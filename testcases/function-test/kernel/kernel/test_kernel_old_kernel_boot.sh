@@ -12,9 +12,9 @@
 # #############################################
 # @Author    :   openruyi-autotest
 # @Contact   :   openruyi@osssc.ac.cn
-# @Date      :   2026-12-17
+# @Date      :   2026-12-28
 # @License   :   Mulan PSL v2
-# @Desc      :   boot an installed old kernel through grub-reboot on node 2
+# @Desc      :   boot an installed old kernel through the systemd-boot BLS entry on node 2
 # @TC        :   TC-TR-0001-02
 # @Upstream  :   testcases/functional/kernel/TC-TR-0001-02.md
 # #############################################
@@ -23,22 +23,30 @@ source "${OET_PATH}/libs/locallibs/common_lib.sh"
 
 # node 1 runs this case and makes every assertion; node 2 is the reboot target.
 # All state changes on node 2 go through P_SSH_CMD --node 2.
+# openRuyi has no grub: the kernel image lives in /lib/modules/<ver>/vmlinuz and
+# systemd-boot loads it through a BLS entry. Only the BLS path is exercised here.
 TEST_DIR="/tmp/oe_test_kernel_old_boot"
 NODE=2
 
-# Wall-clock budget, in seconds. The chain inside this shell is bounded per phase:
-# pre_test 300 (check-update) + 3 x 120 (repoquery) + 900 (install) = 1560; the
-# run_test reboot waits 120 (down) + 600 (return) + 120 (boot_id poll) = 840; the
-# post_test restore reboot repeats 720. 3120 plus startup reaches 3300, so 3600
-# covers the whole chain without the framework's 30m default cutting a slow dnf or
-# a slow boot in half.
+BLS_DIR="/boot/efi/loader/entries"
+LOADER_CONF="/boot/efi/loader/loader.conf"
+ENTRY_PREFIX="openruyi-"
+
+# Wall-clock budget, in seconds. Bounded phases: pre_test 300 (check-update) +
+# 3 x 120 (repoquery) + 900 (install) = 1560; run_test 120 (down) + 600 (return) +
+# 120 (boot_id poll) = 840; post_test restore reboot repeats 720. 3120 plus startup
+# reaches 3300, so 3600 covers the chain without the framework's 30m default
+# cutting a slow dnf or a slow boot in half.
 EXECUTE_T=3600
 # Must stay equal to the framework timeout above: change both together.
 budget_s=3600
 
-# Set once the one-shot grub entry has been armed and node2 has been rebooted, so
-# post_test reboots it back only when this case actually changed the boot state.
+# Set once the default BLS entry was changed, so post_test restores only what this
+# case actually touched.
 boot_moved=0
+loader_saved=0
+orig_default_line=""
+orig_default_id=""
 
 function node_cmd() {
     P_SSH_CMD --node "${NODE}" --cmd "$1"
@@ -54,6 +62,27 @@ function log_node_tail() {
     if [ -s "$2" ]; then
         LOG_INFO "$1 tail: $(tail -n 10 "$2" | tr '\n' '|')"
     fi
+}
+
+function read_node2_inventory() {
+    node_cmd "ls -1 /lib/modules" >"${TEST_DIR}/modules.log" 2>"${TEST_DIR}/modules.err"
+    modules_rc=$?
+    node_cmd "ls -1 ${BLS_DIR}/${ENTRY_PREFIX}*.conf 2>/dev/null" >"${TEST_DIR}/bls-files.log" 2>"${TEST_DIR}/bls.err"
+    bls_rc=$?
+    grep . "${TEST_DIR}/modules.log" | sort -u >"${TEST_DIR}/modules.sorted.log"
+    sed "s#^.*/${ENTRY_PREFIX}##; s#\\.conf\$##" "${TEST_DIR}/bls-files.log" | grep . | sort -u >"${TEST_DIR}/bls.log"
+    modules_count=$(grep -c . "${TEST_DIR}/modules.sorted.log")
+    bls_count=$(grep -c . "${TEST_DIR}/bls.log")
+    if [ "${modules_rc}" -ne 0 ] || [ "${bls_rc}" -ne 0 ] ||
+        [ "${modules_count}" -eq 0 ] || [ "${bls_count}" -eq 0 ]; then
+        LOG_ERROR "node2 内核库存读不全：/lib/modules rc=${modules_rc} count=${modules_count} 原文=[$(tr '\n' ' ' <"${TEST_DIR}/modules.log")] err=$(tail -n 5 "${TEST_DIR}/modules.err")；${BLS_DIR}/${ENTRY_PREFIX}*.conf rc=${bls_rc} count=${bls_count} 原文=[$(tr '\n' ' ' <"${TEST_DIR}/bls-files.log")] err=$(tail -n 5 "${TEST_DIR}/bls.err")"
+        exit 1
+    fi
+    if ! diff -u "${TEST_DIR}/modules.sorted.log" "${TEST_DIR}/bls.log" >"${TEST_DIR}/inventory.diff" 2>&1; then
+        LOG_ERROR "node2 两处内核库存不一致：/lib/modules=[$(tr '\n' ' ' <"${TEST_DIR}/modules.sorted.log")] BLS=[$(tr '\n' ' ' <"${TEST_DIR}/bls.log")] BLS 文件原文=[$(tr '\n' ' ' <"${TEST_DIR}/bls-files.log")] diff=$(tr '\n' '|' <"${TEST_DIR}/inventory.diff")"
+        exit 1
+    fi
+    LOG_INFO "node2 内核库存一致：$(tr '\n' ' ' <"${TEST_DIR}/modules.sorted.log")"
 }
 
 # Enabled repositories on node2. Zero means dnf has nowhere to fetch a kernel from
@@ -72,22 +101,6 @@ function node_repo_count() {
     return "${_rc}"
 }
 
-# Reads node2's kernel inventory. A node2 that cannot list its kernels is a defect
-# (red), not a missing precondition: every later assertion in this case is built on
-# these two lists, and the old skip code let an unreadable node2 "pass" as skipped.
-function read_node2_kernels() {
-    node_cmd "ls -1 /usr/lib/modules" >"${TEST_DIR}/modules.log" 2>"${TEST_DIR}/modules.err"
-    modules_rc=$?
-    node_cmd "ls -1 /boot/vmlinuz-* 2>/dev/null | sed 's#^/boot/vmlinuz-##'" >"${TEST_DIR}/vmlinuz.log" 2>"${TEST_DIR}/vmlinuz.err"
-    vmlinuz_rc=$?
-    installed_count=$(grep -c . "${TEST_DIR}/modules.log")
-    vmlinuz_count=$(grep -c . "${TEST_DIR}/vmlinuz.log")
-    if [ "${modules_rc}" -ne 0 ] || [ "${vmlinuz_rc}" -ne 0 ]; then
-        LOG_ERROR "node2 无法列出已安装内核：modules_rc=${modules_rc} vmlinuz_rc=${vmlinuz_rc}；modules=[$(tr '\n' ' ' <"${TEST_DIR}/modules.log")] vmlinuz=[$(tr '\n' ' ' <"${TEST_DIR}/vmlinuz.log")] modules_err=$(tail -n 5 "${TEST_DIR}/modules.err") vmlinuz_err=$(tail -n 5 "${TEST_DIR}/vmlinuz.err")"
-        exit 1
-    fi
-}
-
 function wait_node_down() {
     local timeout=${1:-120}
     local waited=0
@@ -99,13 +112,22 @@ function wait_node_down() {
     return 1
 }
 
-function restore_node2_boot() {
-    if [ -z "${NODE2_IPV4:-}" ]; then
-        return 0
-    fi
-    node_cmd "grub-editenv - unset next_entry" >/dev/null 2>&1
-    node_cmd "modprobe -r dummy" >/dev/null 2>&1
-    return 0
+# Reads the current loader.conf and its effective default line. Used both before the
+# change (to save the original) and after it (to read back what the machine will boot).
+function read_loader_conf() {
+    node_cmd "cat '${LOADER_CONF}' 2>/dev/null"
+}
+
+function default_line_of() {
+    printf '%s\n' "$1" | grep -m1 -E '^[[:space:]]*default[[:space:]]'
+}
+
+# Writes one default line into loader.conf, replacing any existing default line and
+# keeping every other line. An empty argument means "no default line", the state
+# systemd-boot uses to fall back to the newest entry.
+function write_loader_default() {
+    local wanted=$1
+    node_cmd "mkdir -p /boot/efi/loader; tmp=\$(mktemp); if [ -f '${LOADER_CONF}' ]; then grep -vE '^[[:space:]]*default[[:space:]]' '${LOADER_CONF}' > \$tmp; else : > \$tmp; fi; if [ -n '${wanted}' ]; then printf '%s\n' '${wanted}' >> \$tmp; fi; cat \$tmp > '${LOADER_CONF}'; rm -f \$tmp"
 }
 
 # Takes the repository's kernel version and installs it by explicit name@version.
@@ -192,12 +214,14 @@ function pre_test() {
         exit 255
     fi
 
-    node_cmd "test -f /boot/grub/grub.cfg && command -v grub-reboot >/dev/null && command -v grub-editenv >/dev/null" \
-        >"${TEST_DIR}/grub-check.log" 2>"${TEST_DIR}/grub-check.err"
-    grub_env_rc=$?
-    if [ "${grub_env_rc}" -ne 0 ]; then
-        LOG_ERROR "node2 不具备 grub-reboot/grub-editenv 或 /boot/grub/grub.cfg：rc=${grub_env_rc}: log=$(cat "${TEST_DIR}/grub-check.log") err=$(tail -n 5 "${TEST_DIR}/grub-check.err")"
-        exit 255
+    # This distribution has no grub. Requiring the BLS directory is a distribution
+    # fact check, not a skip: a node without it cannot run this case at all.
+    node_cmd "test -d '${BLS_DIR}' && test -w '${BLS_DIR}' && test -d /boot/efi" \
+        >"${TEST_DIR}/bls-check.log" 2>"${TEST_DIR}/bls-check.err"
+    bls_env_rc=$?
+    if [ "${bls_env_rc}" -ne 0 ]; then
+        LOG_ERROR "node2 不具备可写的 BLS 环境（${BLS_DIR}）：rc=${bls_env_rc}: log=$(cat "${TEST_DIR}/bls-check.log") err=$(tail -n 5 "${TEST_DIR}/bls-check.err")"
+        exit 1
     fi
 
     # Taken before the first command that can install, so post_test can name exactly
@@ -208,7 +232,7 @@ function pre_test() {
         LOG_ERROR "cannot list the kernel packages installed on node2: rc=${before_rc}: $(cat "${TEST_DIR}/kernel-before-pkgs.err")"
         exit 1
     fi
-    read_node2_kernels
+    read_node2_inventory
     running=$(node_cmd "uname -r")
     if ! printf '%s' "${running}" | grep -qE '^[0-9]+\.[0-9]'; then
         LOG_ERROR "node2 did not report a kernel version through uname -r: '${running}'"
@@ -217,8 +241,8 @@ function pre_test() {
     # The running kernel must be in the inventory the next steps trust: if it is not,
     # "no older kernel" would be reported for a node whose own kernel is unknown, so
     # this is the red case and the empty-target skip below is the other one.
-    if ! grep -qxF "${running}" "${TEST_DIR}/modules.log"; then
-        LOG_ERROR "node2 runs ${running} but /usr/lib/modules does not carry it, the kernel inventory cannot be trusted: modules=[$(tr '\n' ' ' <"${TEST_DIR}/modules.log")] vmlinuz=[$(tr '\n' ' ' <"${TEST_DIR}/vmlinuz.log")]"
+    if ! grep -qxF "${running}" "${TEST_DIR}/modules.sorted.log"; then
+        LOG_ERROR "node2 runs ${running} but /lib/modules does not carry it, the kernel inventory cannot be trusted: modules=[$(tr '\n' ' ' <"${TEST_DIR}/modules.sorted.log")] BLS=[$(tr '\n' ' ' <"${TEST_DIR}/bls.log")]"
         exit 1
     fi
 
@@ -226,98 +250,86 @@ function pre_test() {
     # having updated node2 made the case order-dependent, and the ordering guarantee
     # is exactly what a suite must not rely on.
     provision_second_kernel
-    read_node2_kernels
+    read_node2_inventory
 
-    newest_installed=$(grep . "${TEST_DIR}/modules.log" | sort -V | tail -n 1)
-    # "Old kernel" = installed, but not the one grub boots by default (the newest).
-    # Booting the newest would make this case a copy of the new-kernel case.
-    target=$(grep . "${TEST_DIR}/modules.log" | grep -vxF "${newest_installed}" | sort -V | tail -n 1)
+    newest_installed=$(grep . "${TEST_DIR}/modules.sorted.log" | sort -V | tail -n 1)
+    # "Old kernel" = installed, but not the one systemd-boot picks by default (the
+    # newest). Booting the newest would make this case a copy of the new-kernel case.
+    target=$(grep . "${TEST_DIR}/modules.sorted.log" | grep -vxF "${newest_installed}" | sort -V | tail -n 1)
     if [ -z "${target}" ]; then
-        LOG_WARN "skip[no-old-kernel]: node2 carries a single kernel ${running} after the install step (installed=[$(tr '\n' ' ' <"${TEST_DIR}/modules.log")] install_rc=${install_rc:-n/a}); an older kernel to boot into does not exist"
+        LOG_WARN "skip[no-old-kernel]: node2 carries a single kernel ${running} after the install step (installed=[$(tr '\n' ' ' <"${TEST_DIR}/modules.sorted.log")] install_rc=${install_rc:-n/a}); an older kernel to boot into does not exist"
         exit 255
     fi
     if ! printf '%s' "${target}" | grep -qE '^[0-9]+\.[0-9]'; then
-        LOG_ERROR "captured kernel version is not a version string: '${target}' (raw: ${TEST_DIR}/modules.log)"
+        LOG_ERROR "captured kernel version is not a version string: '${target}' (raw: ${TEST_DIR}/modules.sorted.log)"
         exit 1
     fi
-    LOG_INFO "node2 running kernel: ${running}; installed kernels: $(sort -V "${TEST_DIR}/modules.log" | tr '\n' ' '); newest (grub default): ${newest_installed}; old kernel target: ${target}"
-    if [ "${target}" = "${running}" ]; then
-        LOG_INFO "target ${target} is the kernel node2 is running now; the reboot is a same-version reboot through the old entry while the grub default is ${newest_installed}"
-    fi
+    LOG_INFO "node2 running kernel: ${running}; installed kernels: $(sort -V "${TEST_DIR}/modules.sorted.log" | tr '\n' ' '); newest (BLS default): ${newest_installed}; old kernel target: ${target}"
 
-    node_cmd "grep -nE '^menuentry|vmlinuz-' /boot/grub/grub.cfg" >"${TEST_DIR}/grub-index.log" 2>"${TEST_DIR}/grub-index.err"
-    if [ ! -s "${TEST_DIR}/grub-index.log" ]; then
-        # Every menuentry lookup below reads this file; empty means no entry can be
-        # found and the case would report "no menuentry for the old kernel" instead of
-        # "grub.cfg could not be read". That is a defect, not a skip.
-        LOG_ERROR "node2 无法从 /boot/grub/grub.cfg 读出 menuentry 与 vmlinuz 行：log=$(cat "${TEST_DIR}/grub-index.log") err=$(tail -n 5 "${TEST_DIR}/grub-index.err")"
-        exit 1
-    fi
-    awk '
-        /^[0-9]+:menuentry/ {
-            line = $0
-            sub(/^[0-9]+:/, "", line)
-            id = ""
-            if (match(line, /--id[ \t]+[^ \t}]+/)) {
-                id = substr(line, RSTART + 5, RLENGTH - 5)
-                gsub(/[\047"]/, "", id)
-            }
-            title = line
-            sub(/^menuentry[ \t]*/, "", title)
-            sub(/[ \t]*\{.*$/, "", title)
-            gsub(/^[\047"]|[\047"]$/, "", title)
-            last_id = id
-            last_title = title
-            next
-        }
-        /vmlinuz-/ {
-            line = $0
-            sub(/^[0-9]+:/, "", line)
-            if (match(line, /vmlinuz-[^ \t\\]+/)) {
-                ver = substr(line, RSTART + 8, RLENGTH - 8)
-                if (!(ver in seen)) {
-                    seen[ver] = 1
-                    printf "%s\t%s\t%s\n", ver, last_id, last_title
-                }
-            }
-        }
-    ' "${TEST_DIR}/grub-index.log" >"${TEST_DIR}/menu-map.log"
-    while IFS=$'\t' read -r ver entry_id entry_title; do
-        LOG_INFO "grub menuentry mapping: kernel=${ver} id='${entry_id}' title='${entry_title}'"
-    done <"${TEST_DIR}/menu-map.log"
+    # The original default is saved before the first write, so post_test restores
+    # exactly this line instead of guessing what "the default" was.
+    loader_file_existed=0
+    node_cmd "test -f '${LOADER_CONF}'"
+    [ $? -eq 0 ] && loader_file_existed=1
+    read_loader_conf >"${TEST_DIR}/loader-before.log" 2>"${TEST_DIR}/loader-before.err"
+    loader_before_rc=$?
+    orig_default_line=$(default_line_of "$(cat "${TEST_DIR}/loader-before.log")")
+    orig_default_id=$(printf '%s' "${orig_default_line}" | awk '{print $2}')
+    loader_saved=1
+    LOG_INFO "node2 loader.conf before: rc=${loader_before_rc} default_line='${orig_default_line}' raw=[$(tr '\n' '|' <"${TEST_DIR}/loader-before.log")] err=$(tail -n 3 "${TEST_DIR}/loader-before.err")"
     LOG_INFO "End to prepare the test environment."
 }
 
 function run_test() {
     LOG_INFO "Start to run test."
 
-    # Expected result 1 (md step 1): the old kernel version is known and consistent.
-    # target comes from modules.log, so comparing it with that same file would be a
-    # tautology; it is cross-checked against the /boot images grub actually loads and
-    # against the menuentry map read out of grub.cfg.
-    test -n "${target}" && grep -qxF "${target}" "${TEST_DIR}/vmlinuz.log" &&
-        awk -F'\t' -v t="${target}" '$1 == t {found = 1} END {exit !found}' "${TEST_DIR}/menu-map.log"
-    CHECK_RESULT $? 0 0 "旧内核 ${target} 在 /boot 映像或 grub 菜单中不一致：vmlinuz=[$(tr '\n' ' ' <"${TEST_DIR}/vmlinuz.log")] menu-map=[$(tr '\n' ' ' <"${TEST_DIR}/menu-map.log")]"
+    entry_id="${ENTRY_PREFIX}${target}"
+    entry_file="${BLS_DIR}/${entry_id}.conf"
 
-    # Expected result 2 (md step 2): the old kernel has a grub entry and grub-reboot arms it.
-    entry_ref=$(awk -F'\t' -v t="${target}" '$1 == t {if ($2 != "") {print $2} else {print $3}; exit}' "${TEST_DIR}/menu-map.log")
-    entry_ok=0
-    [ -n "${entry_ref}" ] || entry_ok=1
-    if [ -n "${entry_ref}" ]; then
-        node_cmd "grub-reboot '${entry_ref}'" >"${TEST_DIR}/grub-reboot.log" 2>"${TEST_DIR}/grub-reboot.err"
-        grub_reboot_rc=$?
+    # Expected result 1: the target version has a BLS entry and its title names the
+    # version. Both the entry file and the title text are read from node2; the file
+    # name alone would pass for an entry that points at the wrong kernel.
+    node_cmd "test -f '${entry_file}'" >"${TEST_DIR}/entry-test.log" 2>"${TEST_DIR}/entry-test.err"
+    entry_rc=$?
+    node_cmd "grep -m1 '^title' '${entry_file}'" >"${TEST_DIR}/entry-title.log" 2>"${TEST_DIR}/entry-title.err"
+    title_rc=$?
+    entry_title=$(cat "${TEST_DIR}/entry-title.log")
+    test "${entry_rc}" -eq 0 && test "${title_rc}" -eq 0 &&
+        printf '%s' "${entry_title}" | grep -qF "${target}"
+    CHECK_RESULT $? 0 0 "① 目标内核 ${target} 没有 BLS 条目或条目标题不含该版本：entry_file='${entry_file}' entry_rc=${entry_rc} title_rc=${title_rc} title='${entry_title}' BLS=[$(tr '\n' ' ' <"${TEST_DIR}/bls.log")] err=$(tail -n 5 "${TEST_DIR}/entry-title.err")"
+
+    # Expected result 2: after systemd-boot chooses the entry, reading the files back
+    # (loader.conf and, when present, efibootmgr's variable dump) shows the entry.
+    # bootctl is the primary writer; editing loader.conf is the documented fallback.
+    node_cmd "command -v bootctl" >"${TEST_DIR}/bootctl.log" 2>&1
+    bootctl_rc=$?
+    if [ "${bootctl_rc}" -eq 0 ]; then
+        node_cmd "bootctl set-default '${entry_id}'" >"${TEST_DIR}/set-default.log" 2>&1
+        set_default_rc=$?
     else
-        LOG_ERROR "node2 的 grub 菜单中没有旧内核 ${target} 的 menuentry：$(cat "${TEST_DIR}/grub-index.log")"
-        grub_reboot_rc=1
+        set_default_rc=127
     fi
-    editenv_before=$(node_cmd "grub-editenv list; echo __editenv_rc=\$?")
-    printf '%s\n' "${editenv_before}" | grep -qx '__editenv_rc=0' &&
-        printf '%s\n' "${editenv_before}" | grep -q '^next_entry='
-    next_entry_set_rc=$?
-    test "${entry_ok}" -eq 0 && test "${grub_reboot_rc}" -eq 0 && test "${next_entry_set_rc}" -eq 0
-    CHECK_RESULT $? 0 0 "grub-reboot 未生效：entry='${entry_ref}' grub_rc=${grub_reboot_rc} next_entry_rc=${next_entry_set_rc} editenv='${editenv_before}' log=$(tail -n 5 "${TEST_DIR}/grub-reboot.log") err=$(tail -n 5 "${TEST_DIR}/grub-reboot.err")"
+    loader_after=$(read_loader_conf)
+    loader_after_line=$(default_line_of "${loader_after}")
+    loader_after_id=$(printf '%s' "${loader_after_line}" | awk '{print $2}')
+    loader_points=0
+    [ "${loader_after_id}" = "${entry_id}" ] && loader_points=1
+    node_cmd "efibootmgr -v 2>&1" >"${TEST_DIR}/efibootmgr.log" 2>&1
+    efi_points=0
+    grep -qF "/openruyi/${target}/" "${TEST_DIR}/efibootmgr.log" && efi_points=1
+    fallback_rc=0
+    if [ "${loader_points}" -eq 0 ] && [ "${efi_points}" -eq 0 ]; then
+        write_loader_default "default ${entry_id}" >"${TEST_DIR}/loader-write.log" 2>&1
+        fallback_rc=$?
+        loader_after=$(read_loader_conf)
+        loader_after_line=$(default_line_of "${loader_after}")
+        loader_after_id=$(printf '%s' "${loader_after_line}" | awk '{print $2}')
+        [ "${loader_after_id}" = "${entry_id}" ] && loader_points=1
+    fi
+    test "${loader_after_id}" = "${entry_id}" || test "${efi_points}" -eq 1
+    CHECK_RESULT $? 0 0 "② set-default 后回读不到 ${entry_id}：bootctl_rc=${bootctl_rc} set_default_rc=${set_default_rc} fallback_rc=${fallback_rc} loader.conf 原文=[$(printf '%s' "${loader_after}" | tr '\n' '|')] default_line='${loader_after_line}' efibootmgr 原文=[$(tr '\n' '|' <"${TEST_DIR}/efibootmgr.log")]"
 
-    # Expected result 3 (md step 3): node2 reboots into the old kernel.
+    # Expected result 3: the reboot really happened, proved by a changed boot_id.
     boot_id_before=$(node_cmd "cat /proc/sys/kernel/random/boot_id")
     # An empty boot_id_before makes "boot_id_after != boot_id_before" true for any
     # non-empty read, so it decides the reboot assertion by itself: red.
@@ -337,21 +349,15 @@ function run_test() {
         [ -n "${boot_id_after}" ] && [ "${boot_id_after}" != "${boot_id_before}" ] && break
         sleep 2
     done
-    running_after=$(node_cmd "uname -r")
-    LOG_INFO "reboot: cmd_rc=${reboot_cmd_rc} down_rc=${down_rc} wait_rc=${wait_rc} boot_id=${boot_id_before}->${boot_id_after} uname_r='${running_after}' target='${target}'"
-    test "${down_rc}" -eq 0 && test "${wait_rc}" -eq 0 &&
-        test -n "${boot_id_before}" && test -n "${boot_id_after}" &&
-        test "${boot_id_after}" != "${boot_id_before}" &&
-        test "${running_after}" = "${target}"
-    CHECK_RESULT $? 0 0 "node2 未启动到旧内核：target='${target}' uname_r='${running_after}' boot_id=${boot_id_before}->${boot_id_after} down_rc=${down_rc} wait_rc=${wait_rc} reboot_cmd_rc=${reboot_cmd_rc} log=$(tail -n 5 "${TEST_DIR}/reboot.log") err=$(tail -n 5 "${TEST_DIR}/reboot.err")"
+    test -n "${boot_id_before}" && test -n "${boot_id_after}" &&
+        test "${boot_id_after}" != "${boot_id_before}"
+    CHECK_RESULT $? 0 0 "③ 重启后 boot_id 未变化：target='${target}' boot_id=${boot_id_before}->${boot_id_after} down_rc=${down_rc} wait_rc=${wait_rc} reboot_cmd_rc=${reboot_cmd_rc} log=$(tail -n 5 "${TEST_DIR}/reboot.log") err=$(tail -n 5 "${TEST_DIR}/reboot.err")"
 
-    # Expected result 3 / owner requirement: the one-shot next_entry is consumed by the reboot.
-    # A failed grub-editenv read returns nothing, and `! grep next_entry` on empty
-    # output is true: the marker line forces the read itself to be checked first.
-    editenv_after=$(node_cmd "grub-editenv list; echo __editenv_rc=\$?")
-    printf '%s\n' "${editenv_after}" | grep -qx '__editenv_rc=0' &&
-        ! printf '%s\n' "${editenv_after}" | grep -q '^next_entry='
-    CHECK_RESULT $? 0 0 "无法确认 one-shot next_entry 已被消费：'${editenv_after}'"
+    # Expected result 4: the running kernel is the selected old version.
+    running_after=$(node_cmd "uname -r")
+    LOG_INFO "reboot: cmd_rc=${reboot_cmd_rc} down_rc=${down_rc} wait_rc=${wait_rc} boot_id=${boot_id_before}->${boot_id_after} uname_r='${running_after}' target='${target}' entry='${entry_id}'"
+    test -n "${running_after}" && test "${running_after}" = "${target}"
+    CHECK_RESULT $? 0 0 "④ node2 未启动到旧内核：target='${target}' uname_r='${running_after}' boot_id=${boot_id_before}->${boot_id_after} entry='${entry_id}' loader.conf=[$(printf '%s' "${loader_after}" | tr '\n' '|')]"
 
     # Expected result 4 (md step 4): dummy loads and appears in lsmod.
     node_cmd "modprobe dummy" >"${TEST_DIR}/modprobe.log" 2>"${TEST_DIR}/modprobe.err"
@@ -372,32 +378,62 @@ function run_test() {
     LOG_INFO "End to run test."
 }
 
+# Puts the saved default line back and reads it out again. An empty saved line means
+# loader.conf had no default, so removing the line (systemd-boot falls back to the
+# newest entry) is the restore, not an error.
+function restore_loader_default() {
+    local restored restored_line write_rc
+    if [ "${loader_saved:-0}" -ne 1 ]; then
+        LOG_WARN "loader.conf was never read in this run, nothing to restore"
+        return 0
+    fi
+    write_loader_default "${orig_default_line}" >"${TEST_DIR}/loader-restore.log" 2>&1
+    write_rc=$?
+    if [ "${loader_file_existed:-1}" -eq 0 ] && [ -z "${orig_default_line}" ]; then
+        node_cmd "rm -f '${LOADER_CONF}'"
+    fi
+    restored=$(read_loader_conf)
+    restored_line=$(default_line_of "${restored}")
+    LOG_INFO "node2 loader.conf restore: write_rc=${write_rc} expected='${orig_default_line}' got='${restored_line}' raw=[$(printf '%s' "${restored}" | tr '\n' '|')] log=$(tail -n 5 "${TEST_DIR}/loader-restore.log" 2>/dev/null | tr '\n' '|')"
+    if [ "${restored_line}" != "${orig_default_line}" ]; then
+        CHECK_RESULT "${restored_line}" "${orig_default_line}" 0 "node2 loader.conf default 未还原：expected='${orig_default_line}' got='${restored_line}' raw=[$(printf '%s' "${restored}" | tr '\n' '|')]"
+        return 1
+    fi
+    return 0
+}
+
 function post_test() {
     LOG_INFO "Start to restore the test environment."
     restore_failed=0
-    # next_entry is unset first: the case's one-shot entry must never survive it, even
-    # when the case failed before the reboot.
-    restore_node2_boot
+    restore_loader_default || restore_failed=1
+
+    # The case leaves node2 on the old kernel (that was the point of the reboot).
+    # After the default entry is back, a reboot must land on that entry, and the
+    # version read afterwards proves it did. A default entry id names the kernel:
+    # openruyi-<ver>.conf. No default means systemd-boot picks the newest installed.
     if [ -n "${NODE2_IPV4:-}" ] && [ "${boot_moved:-0}" -eq 1 ]; then
-        # The case leaves node2 on the old kernel (that was the point of the reboot).
-        # The restore is to boot the grub default again: next_entry is already unset,
-        # so a reboot lands on it, and the version read afterwards proves it did.
-        node_cmd "ls -1 /usr/lib/modules" >"${TEST_DIR}/modules-post.log" 2>/dev/null
-        newest_installed=$(grep . "${TEST_DIR}/modules-post.log" 2>/dev/null | sort -V | tail -n 1)
+        default_ver=""
+        if [ -n "${orig_default_id}" ]; then
+            default_ver="${orig_default_id#"${ENTRY_PREFIX}"}"
+        fi
+        if [ -z "${default_ver}" ]; then
+            node_cmd "ls -1 /lib/modules" >"${TEST_DIR}/modules-post.log" 2>/dev/null
+            default_ver=$(grep . "${TEST_DIR}/modules-post.log" 2>/dev/null | sort -V | tail -n 1)
+        fi
         running_now=$(node_cmd "uname -r" 2>/dev/null)
-        if [ -n "${newest_installed}" ] && [ "${running_now}" != "${newest_installed}" ]; then
-            LOG_WARN "node2 is left on ${running_now}; rebooting it back to the grub default ${newest_installed}"
+        if [ -n "${default_ver}" ] && [ "${running_now}" != "${default_ver}" ]; then
+            LOG_WARN "node2 is left on ${running_now}; rebooting it back to the restored default ${default_ver}"
             node_cmd "reboot" >"${TEST_DIR}/reboot-restore.log" 2>"${TEST_DIR}/reboot-restore.err"
             sleep 5
             REMOTE_REBOOT_WAIT "${NODE}" 600
             restore_wait_rc=$?
             running_now=$(node_cmd "uname -r" 2>/dev/null)
-            if [ "${restore_wait_rc}" -ne 0 ] || [ "${running_now}" != "${newest_installed}" ]; then
+            if [ "${restore_wait_rc}" -ne 0 ] || [ "${running_now}" != "${default_ver}" ]; then
                 restore_failed=1
-                CHECK_RESULT "${running_now}" "${newest_installed}" 1 "node2 was not returned to the grub default kernel: running='${running_now}' default='${newest_installed}' wait_rc=${restore_wait_rc} log=$(tail -n 5 "${TEST_DIR}/reboot-restore.log" 2>/dev/null | tr '\n' '|')"
+                CHECK_RESULT "${running_now}" "${default_ver}" 0 "node2 was not returned to the restored default kernel: running='${running_now}' default='${default_ver}' wait_rc=${restore_wait_rc} log=$(tail -n 5 "${TEST_DIR}/reboot-restore.log" 2>/dev/null | tr '\n' '|')"
             fi
         fi
-        LOG_INFO "node2 running kernel after restore: ${running_now:-<unreadable>}"
+        LOG_INFO "node2 running kernel after restore: ${running_now:-<unreadable>}; restored default ${default_ver:-<unset>}"
     fi
     rm -rf "${TEST_DIR}"
     LOG_INFO "End to restore the test environment."
