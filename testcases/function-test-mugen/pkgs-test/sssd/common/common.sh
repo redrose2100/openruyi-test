@@ -543,6 +543,18 @@ if ! systemctl is-active slapd >/dev/null 2>&1; then
 fi
 
 # 2.7 的模板没有 TLS / ldap:// 监听，用 ldapi 补进 cn=config（replace 可重复执行）。
+# openldap 2.7 把监听属性改名为 olcListenURL；2.6 及更早仍是 olcListenURI。
+# 版本先取 slapd 自己的 banner，取不到再退回 rpm 版本；两者都写进失败消息。
+slapd_banner=\$(slapd -VV 2>&1 | head -n 1)
+slapd_ver=\$(printf '%s' "\$slapd_banner" | sed -n 's/.*slapd \([0-9][0-9]*\.[0-9][0-9]*\).*/\1/p')
+if [ -z "\$slapd_ver" ]; then
+    slapd_ver=\$(rpm -q --qf '%{VERSION}' openldap 2>/dev/null | cut -d. -f1-2)
+fi
+case "\$slapd_ver" in
+    2.7) listen_attr=olcListenURL ;;
+    *) listen_attr=olcListenURI ;;
+esac
+LOG_INFO "slapd: \${slapd_banner:-unknown} version=\${slapd_ver:-unknown} listen_attr=\$listen_attr"
 if ! ldapmodify -Y EXTERNAL -H ldapi:/// >>"\$modlog" 2>&1 <<EOF
 dn: cn=config
 changetype: modify
@@ -555,17 +567,17 @@ olcTLSCertificateFile: /etc/openldap/certs/ldapserver.csr
 replace: olcTLSCertificateKeyFile
 olcTLSCertificateKeyFile: /etc/openldap/certs/ldapserver.key
 -
-replace: olcListenURI
-olcListenURI: ldapi:///
-olcListenURI: ldap:///
+replace: \$listen_attr
+\$listen_attr: ldapi:///
+\$listen_attr: ldap:///
 EOF
 then
-    LOG_ERROR "ldapmodify cn=config (TLS + listenURI) failed: \$(cat "\$modlog")"
+    LOG_ERROR "ldapmodify cn=config (TLS + listenURI) failed: slapd=\${slapd_banner:-unknown} version=\${slapd_ver:-unknown} attr=\$listen_attr original_attr=olcListenURI error=\$(cat "\$modlog")"
     exit 1
 fi
-out=\$(ldapsearch -Y EXTERNAL -H ldapi:/// -b cn=config -s base '(objectClass=*)' olcListenURI olcTLSCertificateFile 2>&1)
+out=\$(ldapsearch -Y EXTERNAL -H ldapi:/// -b cn=config -s base '(objectClass=*)' "\$listen_attr" olcTLSCertificateFile 2>&1)
 if ! printf '%s\n' "\$out" | grep -q 'ldap:///'; then
-    LOG_ERROR "olcListenURI has no ldap:/// after ldapmodify; cn=config is now: \$out"
+    LOG_ERROR "\$listen_attr has no ldap:/// after ldapmodify (slapd=\${slapd_banner:-unknown} version=\${slapd_ver:-unknown}, attr=\$listen_attr); cn=config is now: \$out"
     exit 1
 fi
 if ! printf '%s\n' "\$out" | grep -q 'olcTLSCertificateFile: /etc/openldap/certs/ldapserver.csr'; then
@@ -611,7 +623,7 @@ if ! printf '%s\n' "\$out" | grep -q "olcDbDirectory: ${SLAPD_DB_DIR}"; then
     exit 1
 fi
 
-# olcListenURI 要重启才生效，重启后同时验 ldap:// 与 olcRootPW（ldapwhoami 走 ldap://）。
+# 监听属性要重启才生效，重启后同时验 ldap:// 与 olcRootPW（ldapwhoami 走 ldap://）。
 if ! out=\$(systemctl restart slapd 2>&1); then
     LOG_ERROR "systemctl restart slapd failed: \$out"
     LOG_ERROR "\$(journalctl -u slapd -n 20 --no-pager 2>&1)"

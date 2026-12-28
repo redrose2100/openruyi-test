@@ -18,6 +18,7 @@
 # ############################################
 
 source "${OET_PATH}"/libs/locallibs/common_lib.sh
+source ./common/valgrind_out_lib.sh
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL "valgrind glibc-devel glibc-debuginfo gcc-c++"
@@ -34,7 +35,8 @@ function run_test() {
     LOG_INFO "Start to run test."
     ### prepare cachegrind.out for testcase ###
     valgrind --tool=cachegrind ./valgrind_test
-    CHECK_RESULT $? 0 0 "prepare cachegrind.out file fail"
+    valgrind_rc=$?
+    require_valgrind_out "cachegrind.out.*" "${valgrind_rc}" "cachegrind"
     cg_diff -h > valgrind_test.log 2>&1
     grep "usage: cg_diff" valgrind_test.log
     CHECK_RESULT $? 0 0 "execute cg_diff -h error"

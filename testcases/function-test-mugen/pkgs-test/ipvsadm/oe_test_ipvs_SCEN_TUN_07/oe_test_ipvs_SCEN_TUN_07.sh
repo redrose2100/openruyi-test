@@ -29,6 +29,8 @@ function pre_test() {
     assert_node_reachable 3
     assert_node_reachable 4
     build_env
+    # RS 侧脚本在 pre_test 就下发并回读，run_test 不再依赖 cwd 下的 ./../common。
+    rs_config_stage LVS_TUN_RIP_config.sh 2 3
     # VIP 必须绑成 /32：VIP 取自 node1 管理网段，绑 /24 到 tunl0 会给管理网段
     # 再插一条 connected 路由，node2/3/4 的 SSH 立刻全部超时（227 实测）。
     if ! add_vip_on_tunl0; then

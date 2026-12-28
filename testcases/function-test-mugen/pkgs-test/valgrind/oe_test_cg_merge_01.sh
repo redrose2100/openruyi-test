@@ -16,18 +16,12 @@
 # @License   :   Mulan PSL v2
 # @Desc      :   Command test cg_merge
 # ############################################
-# TODO(developer): cg_merge 自 valgrind 3.21 起被上游标记为废弃（由 cg_annotate
-# 取代），openRuyi 的 valgrind 3.27.0 仍保留该命令；用例保留但跳过，待 developer
-# 判是否该删。
 
 source "${OET_PATH}"/libs/locallibs/common_lib.sh
+source ./common/valgrind_out_lib.sh
 function pre_test() {
     LOG_INFO "Start environmental preparation."
     DNF_INSTALL "valgrind glibc-devel glibc-debuginfo gcc-c++"
-    if cg_merge --help | grep Deprecated;then
-        LOG_WARN "cg_merge is deprecated in valgrind 3.27.0, skipped"
-        exit 255
-    fi
     g++ -g -o valgrind_test ./common/valgrind_test_01.cpp
     LOG_INFO "End of environmental preparation!"
 }
@@ -41,7 +35,8 @@ function run_test() {
     LOG_INFO "Start to run test."
     ### prepare cachegrind.out for testcase ###
     valgrind --tool=cachegrind ./valgrind_test
-    CHECK_RESULT $? 0 0 "prepare cachegrind.out file fail"
+    valgrind_rc=$?
+    require_valgrind_out "cachegrind.out.*" "${valgrind_rc}" "cachegrind"
     cg_merge -o result.txt cachegrind.out.*
     grep "valgrind_test" result.txt
     CHECK_RESULT $? 0 0 "execute cg_merge -o error" 

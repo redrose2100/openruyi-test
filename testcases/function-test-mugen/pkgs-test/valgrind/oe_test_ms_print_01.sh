@@ -19,6 +19,7 @@
 # #############################################
 
 source "${OET_PATH}"/libs/locallibs/common_lib.sh
+source ./common/valgrind_out_lib.sh
 function pre_test() {
     LOG_INFO "Start to prepare the test environment."
     DNF_INSTALL "valgrind glibc-devel glibc-debuginfo gcc-c++"
@@ -35,7 +36,8 @@ function run_test() {
     LOG_INFO "Start to run test."
     ### prepare massif.out for testcases ###
     valgrind --tool=massif ./valgrind_test
-    CHECK_RESULT $? 0 0 "prepare massif.out file fail"
+    valgrind_rc=$?
+    require_valgrind_out "massif.out*" "${valgrind_rc}" "massif"
     ms_print -h > valgrind_test.log 2>&1
     grep "usage: ms_print" valgrind_test.log
     CHECK_RESULT $? 0 0 "execute usage: ms_print -h error"

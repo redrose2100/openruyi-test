@@ -17,6 +17,11 @@
 #####################################
 source "${OET_PATH}"/libs/locallibs/common_lib.sh
 
+# 本文件所在目录（.../ipvsadm/common），用于把 RS 侧脚本下发给 node2/node3。
+# 不能用 ./../common：它取决于调用者的 cwd，pre_test 与 run_test 的 cwd 一旦不同
+# 就会得到 "No such file or directory"。
+IPVS_COMMON_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 function RANDOM_IP() {
     while true; do
         if [ "$(systemd-detect-virt)" = "qemu" ]; then
@@ -96,8 +101,11 @@ function add_vip_on_tunl0() {
         LOG_ERROR "failed to add VIP ${ipvs_vip}/32 on tunl0"
         return 1
     }
-    if ! ip route get "${ipvs_vip}" | grep -q "dev tunl0"; then
-        LOG_ERROR "VIP ${ipvs_vip} is not routed via tunl0: $(ip route get "${ipvs_vip}" 2>&1)"
+    # /32 是本机地址，内核 local 表会把它解析成 `local ... dev lo`，与地址挂在
+    # 哪个设备无关；用 `ip route get` 要求 dev tunl0 是伪命题（247 八例全红在
+    # 这一步）。改为直接查地址表，同时保留下面"管理网段路由不能走 tunl0"的反证。
+    if ! ip -4 -o addr show dev tunl0 | tr ' ' '\n' | grep -qxF "${ipvs_vip}/32"; then
+        LOG_ERROR "VIP ${ipvs_vip}/32 is not assigned to tunl0: $(ip -4 -o addr show dev tunl0 2>&1)"
         return 1
     fi
     # 反证：管理网段的路由必须仍然走管理网卡，不能被 tunl0 抢走。
@@ -138,23 +146,64 @@ function fetch_curl_result() {
     LOG_INFO "fetched ${remote} from node ${node} ($(wc -l <"${local_file}") lines)"
 }
 
+# 把 RS 侧脚本先落盘到节点 /tmp，并在失败时打印本地与两个节点的 ls -l。
+# 用 IPVS_COMMON_DIR 而不是 ./../common；pre_test 就调用它，避免 run_test 才拷贝
+# 时 SFTP 失败被后续 grep/curl 噪声盖住（247 的 8 个 TUN 用例就是这样只剩
+# "bash: /tmp/LVS_TUN_RIP_config.sh: No such file or directory"）。
+function rs_config_stage() {
+    local script=$1
+    shift
+    local nodes="$*" node out rc
+    if [ ! -f "${IPVS_COMMON_DIR}/${script}" ]; then
+        LOG_ERROR "local ${IPVS_COMMON_DIR}/${script} is missing"
+        ls -l "${IPVS_COMMON_DIR}/${script}" 2>&1
+        P_SSH_CMD --node 2 --cmd "ls -l /tmp/${script} 2>&1"
+        P_SSH_CMD --node 3 --cmd "ls -l /tmp/${script} 2>&1"
+        rc=1
+        CHECK_RESULT "${rc}" 0 0 "local ${script} missing under ${IPVS_COMMON_DIR}"
+        exit 1
+    fi
+    for node in ${nodes}; do
+        if ! SFTP put --localdir "${IPVS_COMMON_DIR}" --localfile "${script}" --remotedir /tmp --node "${node}"; then
+            LOG_ERROR "SFTP put ${script} to node ${node} failed"
+            ls -l "${IPVS_COMMON_DIR}/${script}" 2>&1
+            P_SSH_CMD --node 2 --cmd "ls -l /tmp/${script} 2>&1"
+            P_SSH_CMD --node 3 --cmd "ls -l /tmp/${script} 2>&1"
+            rc=1
+            CHECK_RESULT "${rc}" 0 0 "SFTP put ${script} to node ${node} failed"
+            exit 1
+        fi
+        out=$(P_SSH_CMD --node "${node}" --cmd "ls -l /tmp/${script}" 2>&1)
+        rc=$?
+        if [ "${rc}" -ne 0 ]; then
+            LOG_ERROR "node ${node}: /tmp/${script} is missing after SFTP put (rc=${rc})"
+            ls -l "${IPVS_COMMON_DIR}/${script}" 2>&1
+            P_SSH_CMD --node 2 --cmd "ls -l /tmp/${script} 2>&1"
+            P_SSH_CMD --node 3 --cmd "ls -l /tmp/${script} 2>&1"
+            CHECK_RESULT "${rc}" 0 0 "node ${node}: /tmp/${script} missing after SFTP put"
+            exit 1
+        fi
+        LOG_INFO "node ${node}: $(printf '%s' "$out" | tail -n 1)"
+    done
+    return 0
+}
+
 # 下发并执行 RS 侧配置脚本（LVS_DR_RIP_config.sh / LVS_TUN_RIP_config.sh）。
 # 227 的 8 个 TUN 用例里 SFTP/P_SSH_CMD 的返回码全被丢掉：node2/3/4 全部超时后，
 # 现场只剩一条 `grep: ./result_curl.txt: No such file or directory`。
 function rs_config_start() {
     local script=$1 node=$2 rs_ip=$3 nic
     eval "nic=\${NODE${node}_NIC-}"
-    if ! SFTP put --localdir ./../common --localfile "${script}" --remotedir /tmp --node "${node}"; then
-        LOG_ERROR "SFTP put ${script} to node ${node} failed"
-        CHECK_RESULT 1 0 0 "SFTP put ${script} to node ${node} failed"
-        exit 1
-    fi
+    rs_config_stage "${script}" "${node}"
     if ! P_SSH_CMD --node "${node}" --cmd "
     sed -i 's/ipvs_vip/${ipvs_vip}/g' /tmp/${script};
     sed -i 's/ipvs_eth/${nic}/g' /tmp/${script};
     sed -i 's/serveripvs_ip/${rs_ip}/g' /tmp/${script};
     bash -x /tmp/${script} start;"; then
         LOG_ERROR "node ${node}: ${script} start failed"
+        ls -l "${IPVS_COMMON_DIR}/${script}" 2>&1
+        P_SSH_CMD --node 2 --cmd "ls -l /tmp/${script} 2>&1"
+        P_SSH_CMD --node 3 --cmd "ls -l /tmp/${script} 2>&1"
         CHECK_RESULT 1 0 0 "node ${node}: ${script} start failed"
         exit 1
     fi
@@ -165,7 +214,7 @@ function rs_config_start() {
 # 远端先 mv 成该名字（on_firewalld/off_httpd 的 result_curl1.txt 用法）。
 function curl_vip_6() {
     local save_as=${1-result_curl.txt} remote_cmd
-    if ! SFTP put --localdir ./../common --localfile GET_CURL_RESULT.sh --remotedir /tmp --node 4; then
+    if ! SFTP put --localdir "${IPVS_COMMON_DIR}" --localfile GET_CURL_RESULT.sh --remotedir /tmp --node 4; then
         LOG_ERROR "SFTP put GET_CURL_RESULT.sh to node 4 failed"
         CHECK_RESULT 1 0 0 "SFTP put GET_CURL_RESULT.sh to node 4 failed"
         exit 1
