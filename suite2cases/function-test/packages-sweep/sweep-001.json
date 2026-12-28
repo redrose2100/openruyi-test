@@ -1,0 +1,67 @@
+{
+    "path": "$OET_PATH/testcases/function-test/packages-sweep/sweep-001",
+    "machine type": "kvm",
+    "machine num": 1,
+    "cases": [
+        {
+            "name": "test_sweep_s001_c01"
+        },
+        {
+            "name": "test_sweep_s001_c02"
+        },
+        {
+            "name": "test_sweep_s001_c03"
+        },
+        {
+            "name": "test_sweep_s001_c04"
+        },
+        {
+            "name": "test_sweep_s001_c05"
+        },
+        {
+            "name": "test_sweep_s001_c06"
+        },
+        {
+            "name": "test_sweep_s001_c07"
+        },
+        {
+            "name": "test_sweep_s001_c08"
+        },
+        {
+            "name": "test_sweep_s001_c09"
+        },
+        {
+            "name": "test_sweep_s001_c10"
+        },
+        {
+            "name": "test_sweep_s001_c11"
+        },
+        {
+            "name": "test_sweep_s001_c12"
+        },
+        {
+            "name": "test_sweep_s001_c13"
+        },
+        {
+            "name": "test_sweep_s001_c14"
+        },
+        {
+            "name": "test_sweep_s001_c15"
+        },
+        {
+            "name": "test_sweep_s001_c16"
+        },
+        {
+            "name": "test_sweep_s001_c17"
+        },
+        {
+            "name": "test_sweep_s001_c18"
+        },
+        {
+            "name": "test_sweep_s001_c19"
+        },
+        {
+            "name": "test_sweep_s001_c20"
+        }
+    ]
+}

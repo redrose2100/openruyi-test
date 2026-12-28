@@ -1,0 +1,72 @@
+# packages-sweep 用例计划（由 filelists.xml.gz 派生，勿手改；--check 会逐字节比对）
+# repo: file:///E:/code/openruyi-test-dev/_wt/.repocache/repodata/repomd.xml
+# repo-revision: 1797901984
+# filelists-sha256: 1eff7da0791d44b7057bc1382904c274a21ab9d2b9a3ef186e7efa25a6e4a357
+# candidates: 1025（带 /usr/bin 或 /usr/sbin 文件、且不在每包一套清单里）
+# dropped-by-pattern: 117（debuginfo/-devel/-doc/字体等无可测行为的包）
+# dropped-by-pkglist: 433（已由 packages/ 每包一套覆盖，扇扫不重复安排）
+# dropped-by-physical: 1（ipmitool / /dev/ipmi* / sriov 这类会触发「machine type=physical」门禁的包）
+# suites: 3（20 例/套），cases: 60
+# packages-planned: 915，remaining-for-next-batch: 110
+# budget: 单包 = 14 + size/8MiB + 0.2*bin + 25*unit + 2 秒；单例到 300s 换例，<= 480s 且 <= 20 包（EXECUTE_T=600 是硬上限）
+# format: <suite>\t<case>\t<class-counts A/B/C>\t<pkgs>\t<est-sec>\t<package>...
+sweep-001	test_sweep_s001_c01	A=8 B=0 C=0	8	384	ModemManager acpid autofs autossh bluez-mesh bolt btrbk clamav
+sweep-001	test_sweep_s001_c02	A=4 B=0 C=0	4	320	clevis cloud-init colord conntrack-tools
+sweep-001	test_sweep_s001_c03	A=6 B=0 C=0	6	302	dkms dropbear fcoe-utils gpm gpsd greetd
+sweep-001	test_sweep_s001_c04	A=7 B=0 C=0	7	340	gssproxy haveged ibacm iio-sensor-proxy iprutils irqbalance iscsiuio
+sweep-001	test_sweep_s001_c05	A=6 B=0 C=0	6	320	iwd iwpmd kubernetes linux-tools lldpad lm_sensors
+sweep-001	test_sweep_s001_c06	A=3 B=0 C=0	3	356	lm_sensors-sensord moby nfs-client
+sweep-001	test_sweep_s001_c07	A=6 B=0 C=0	6	337	nfs-kernel-server node-exporter nscd numad ollama open-iscsi
+sweep-001	test_sweep_s001_c08	A=5 B=0 C=0	5	313	open-isns pacemaker pesign phoronix-test-suite plasma-login-manager
+sweep-001	test_sweep_s001_c09	A=8 B=0 C=0	8	332	powertop python-rtslib-fb rbd-mirror rdma-ndd resource-agents-ldirectord rtkit samba-ad-dc sddm
+sweep-001	test_sweep_s001_c10	A=6 B=0 C=0	6	350	seatd speech-dispatcher srp_daemon sysrepo-notifd sysrepo-plugind sysstat
+sweep-001	test_sweep_s001_c11	A=5 B=0 C=0	5	383	system-config-printer systemd-boot systemd-container systemd-homed systemd-networkd
+sweep-001	test_sweep_s001_c12	A=7 B=0 C=0	7	365	systemd-resolved systemtap-exporter targetcli upower uuidd valkey-compat-redis wtmpdb
+sweep-001	test_sweep_s001_c13	A=2 B=10 C=0	12	306	xinetd ypserv Aflplusplus Aflplusplus-clang acpica agg aha aide alertmanager aom appstream-glib appstream-glib-builder
+sweep-001	test_sweep_s001_c14	A=0 B=19 C=0	19	316	argon2 asciinema asn1c aspell async-profiler atf audiofile augeas authselect autoconf avahi-autoipd baloo-widgets bat bcc-lua bdfresize bdftopcf beakerlib bison black-hole-solver
+sweep-001	test_sweep_s001_c15	A=0 B=18 C=0	18	313	blktrace bluedevil boost-build box64 box64-configurator bpftool bpftrace breeze-style bubblewrap buddy-mlir buildx busybox byacc cairo-tools calamares capnproto capstone cargo-buckal
+sweep-001	test_sweep_s001_c16	A=0 B=18 C=0	18	306	cargo-c cbc cbindgen cc-switch-cli ccache ccache-swig cdparanoia cfitsio cgctl chafa checkpolicy chkconfig chroma chrpath cifs-utils cifs-utils-info clang-analyzer clang-tools-extra
+sweep-001	test_sweep_s001_c17	A=0 B=17 C=0	17	314	clang22-analyzer clang22-tools-extra clang23-analyzer clang23-tools-extra clang24 clang24-analyzer clang24-tools-extra clinfo cloop cloud-hypervisor cloud-utils-cloud-localds cloud-utils-ec2metadata cloud-utils-growpart cloud-utils-mount-image-callback cloud-utils-resize-part-image cloud-utils-vcs-run cloud-utils-write-mime-multipart
+sweep-001	test_sweep_s001_c18	A=0 B=18 C=0	18	307	cloudpods-cli cloudpods-operator clzip colord-gtk composefs compsize config console-setup continuity convmv cpio-mt cpp cppunit cpuinfo cracklib-dicts crash createrepo_c csmith
+sweep-001	test_sweep_s001_c19	A=0 B=17 C=0	17	319	curl-impersonate-chrome dash db-utils dbus-broker dbus-glib dbus-tools dconf ddcutil debugedit diffstat direnv djvulibre dmidecode docbook2x dos2unix doxygen dpdk-tools
+sweep-001	test_sweep_s001_c20	A=0 B=18 C=0	18	315	dperf draco dracut-kiwi-verity dracut-tools dropwatch dust dwarfs dwarves dwz easybox ebook-tools eccodes ed editorconfig-core-c efibootmgr efitools emacs enchant
+sweep-002	test_sweep_s002_c01	A=0 B=18 C=0	18	305	enumer erofs-utils ethtool exempi expect eza f2fs-tools fakeroot falkon fastfetch fcitx5-chinese-addons fcitx5-configtool fcitx5-gtk fd fdupes fio firebird firecracker
+sweep-002	test_sweep_s002_c02	A=0 B=16 C=0	16	305	firefox flac flang22 flang23 flang24 flashrom flatbuffers flex fltk fltk-fluid fontforge foot freecell-solver freerdp-server fscryptctl fzf
+sweep-002	test_sweep_s002_c03	A=0 B=17 C=0	17	318	gcab gcc-fortran gcc-go gcc16-c++ gcc16-fortran gcc16-go gcc16-m2 gd gdal gdb gdb-gdbserver gegl-tools genext2fs genimage gettext-tools gflags ghostscript
+sweep-002	test_sweep_s002_c04	A=0 B=18 C=0	18	315	gi-docgen gimp glew glibc-extra glibc-utils glmark2 glow glslang gnulib gnupg-scdaemon gnutls go go-codecgen go-md2man go-toml gohai gojq gperf
+sweep-002	test_sweep_s002_c05	A=0 B=16 C=0	16	325	gpsd-clients gpsd-xclients graphite2 graphviz grim groff groff-base groff-perl gsasl gsl gsm gtkgreet gum hdf5 help2man hipcub-test
+sweep-002	test_sweep_s002_c06	A=0 B=18 C=0	18	303	hipfft-test hipify hiprand-test hipsparse-benchmark htop humanlog hwinfo i2c-tools i2c-tools-perl i3 ibus ibus-setup ima-evm-utils imagemagick indent inetutils intltool iotop
+sweep-002	test_sweep_s002_c07	A=0 B=17 C=0	17	303	iozone ipcalc iperf iptraf-ng iptstate isa-l-tools isomd5sum iw jasper java-17-openjdk java-17-openjdk-headless java-21-openjdk java-21-openjdk-headless java-25-openjdk java-latest-openjdk java-latest-openjdk-headless jbigkit
+sweep-002	test_sweep_s002_c08	A=0 B=18 C=0	18	307	jsonnet jxrlib kate kbd kde-cli-tools kdialog kernel-hardening-checker kes kexec-tools kf6-baloo-file kf6-baloo-tools kf6-kdbusaddons-tools kf6-kdoctools kinfocenter kiwi kmenuedit kmscube konqueror-plugins
+sweep-002	test_sweep_s002_c09	A=0 B=18 C=0	18	320	konsole kscreen ksystemstats kustomize kwin kyua labwc labwc-tweaks lame lazygit ldns libabigail libabw libaccounts-glib libatasmart libavif libbluray libbpf-tools
+sweep-002	test_sweep_s002_c10	A=0 B=18 C=0	18	302	libburn libbytesize libcaca libcanberra-gtk3 libcap-ng-utils libcap-progs libcdio libcdio-paranoia libcdr libcgroup-tools libcmis libcroco libdeflate libdwarf-tools libe-book libeconf-utils libeot libetonyek
+sweep-002	test_sweep_s002_c11	A=0 B=18 C=0	18	311	libexttextcat libfaketime libfreehand libfyaml libheif libiconv libimobiledevice libiscsi-utils libjpeg-turbo-utils libjwt libkcapi libkscreen-plugin liblc3 liblognorm libmspub libmtp libmwaw libndp
+sweep-002	test_sweep_s002_c12	A=0 B=18 C=0	18	310	libnfs libnl-cli libnotify libnumbertext libosinfo libotf libpagemaker libpaper libqaccessibilityclient libqb-doxygen2man libqmi libqxp libraw librsvg libsepol-utils libstaroffice libstoragemgmt-plugins libtar
+sweep-002	test_sweep_s002_c13	A=0 B=18 C=0	18	318	libtool libtracefs libtree libusbmuxd libva-utils libvisio libvpx libwacom-utils libwebp-tools libwpd libwpg libwps libxcvt libxkbcommon-utils libzip libzmf llama-cpp llama-cpp-rocm
+sweep-002	test_sweep_s002_c14	A=0 B=13 C=0	13	303	lld22 lld23 lld24 lldb22 lldb23 lldb24 llvm llvm-bolt llvm-bolt22 llvm-bolt23 llvm-bolt24 llvm22 llvm23
+sweep-002	test_sweep_s002_c15	A=0 B=17 C=0	17	317	llvm24 lmbench lmdb lpsolve lsb-release lshw lsscsi ltrace luksmeta lzip mailutils mandoc marisa md4c mdevd mergerfs mergerfs-tools
+sweep-002	test_sweep_s002_c16	A=0 B=14 C=0	14	303	mesa-demos minicom minio mkosi mkosi-addon mkosi-initrd mksh mlocate mokutil mold mpg123 mpv msmtp mstflint
+sweep-002	test_sweep_s002_c17	A=0 B=18 C=0	18	315	mtd-utils mtd-utils-ubi mtools mtr mujs muon musl-clang musl-gcc mythes nasm nats-server netperf nexttrace niri noctalia nss_wrapper obs-build open-vmdk
+sweep-002	test_sweep_s002_c18	A=0 B=18 C=0	18	312	opencc openconnect openldap-client openmpi openntpd openresolv opensc opensp openzl os-prober osinfo-db-tools otf2bdf p7zip parallel partclone partimage partimage-server passt
+sweep-002	test_sweep_s002_c19	A=0 B=19 C=0	19	309	patchelf pbzip2 perl-Archive-Tar perl-Archive-Zip perl-Date-Manip perl-Devel-CheckLib perl-Digest-SHA perl-Env-Path perl-File-Find-Object-Rule perl-File-Find-Rule perl-GD perl-Games-Solitaire-Verify perl-HTML-Tree perl-IO-Compress-Brotli perl-JSON-PP perl-Log-Log4perl perl-Module-Build perl-Module-CoreList perl-Module-ScanDeps
+sweep-002	test_sweep_s002_c20	A=0 B=19 C=0	19	309	perl-Module-Util perl-Package-Stash perl-Parse-Yapp perl-Perl-Critic perl-Perl-MinimumVersion perl-Perl-Tidy perl-Pod-Checker perl-Pod-Coverage perl-Pod-Markdown perl-Pod-Parser perl-Pod-Perldoc perl-Pod-Spell perl-Pod-Usage perl-SGMLSpm perl-Spreadsheet-WriteExcel perl-String-ShellQuote perl-Template-Toolkit perl-Text-BibTeX perl-WWW-Mechanize
+sweep-003	test_sweep_s003_c01	A=0 B=19 C=0	19	319	perl-XML-XPath perl-YAML-PP phonon picoclaw picocom pigz pinentry-emacs pinentry-tty pinfo pixz pkgconf pkgconf-pkg-config plasma-desktop-emojier plasma-sdk plasma-systemmonitor plzip pmix pngquant policycoreutils
+sweep-003	test_sweep_s003_c02	A=0 B=18 C=0	18	317	policycoreutils-gui policycoreutils-newrole poppler potrace ppp pprof procmail proj prometheus protobuf-c-compiler prrte psl psl-make-dafsa pv python-afdko python-apache-tvm-ffi python-apsw python-astropy
+sweep-003	test_sweep_s003_c03	A=0 B=18 C=0	18	303	python-av python-bokeh python-cbor2 python-cffsubr python-charset-normalizer python-compreffor python-coverage python-crc32c python-curl-cffi python-cython python-debugpy python-django python-ethtool python-fastavro python-faust-cchardet python-flask python-gdal python-google-auth-oauthlib
+sweep-003	test_sweep_s003_c04	A=0 B=18 C=0	18	312	python-gradio python-grpcio-tools python-imagecodecs python-imageio python-jupyter-server python-kernels python-markdown python-markdown-it-py python-maturin python-memray python-mypy python-nab python-numba python-optimum python-optimum-benchmark python-paddlepaddle python-pip python-pipdeptree
+sweep-003	test_sweep_s003_c05	A=0 B=17 C=0	17	308	python-pybase64 python-pybind11-stubgen python-pyiceberg python-pymupdf python-pyqt6 python-schedutils python-scikit-build-core python-setuptools-git-versioning python-sigstore python-sip python-spacy python-sudachipy python-tox python-uv-build python-vllm python-vllm-rocm python-watchfiles
+sweep-003	test_sweep_s003_c06	A=0 B=18 C=0	18	312	python-websockets python3-idle qalculate-qt qca qhull qmpbackup qrencode quickshell ragel raptor rasqal rccl rccl-test rdfind re2c recode recutils redland
+sweep-003	test_sweep_s003_c07	A=0 B=18 C=0	18	305	rhash ripgrep rocfft-test rocksdb rocm-bandwidth-test rocm-core rocm-smi rocminfo rpmautospec rpmdevtools rpminspect rubberband ruyi samurai sane-backends sassc sbsigntools sccache
+sweep-003	test_sweep_s003_c08	A=0 B=18 C=0	18	303	scdoc scons sddm-kcm seastar sequoia-chameleon-gnupg sequoia-git sequoia-policy-config sequoia-sop sequoia-sq sequoia-sqv serf setools-console setools-console-analyses sfwbar shaderc sharutils simdutf-tools slibtool
+sweep-003	test_sweep_s003_c09	A=0 B=18 C=0	18	303	slurp socat softhsm sonobuoy source-highlight sparse spdk spdk-tools speex spirv-cross spirv-llvm-translator sq-cryptoki sql-migrate sqlcipher squashfuse srt sscg sshpass
+sweep-003	test_sweep_s003_c10	A=0 B=19 C=0	19	313	stress-ng subid supertuxkart sway swaybg swayidle swaylock swig swtpm symlinks sysbench sysfsutils systemd-cryptsetup systemd-dissect systemd-repart systemd-ukify systemtap systemtap-client systemtap-sdt-dtrace
+sweep-003	test_sweep_s003_c11	A=0 B=17 C=0	17	308	systemtap-server tcsh tdb-tools texlive-binextra texlive-fontutils texlive-langjapanese tidy-html5 timeshift tini tinysparql tio tmux traceroute tre trinity ttfautohint tunctl
+sweep-003	test_sweep_s003_c12	A=0 B=18 C=0	18	307	twolame u-boot-tools uchardet udpcast ulogd unifont union universal-ctags unixODBC unrar unrar-free usermode uwsgi vala valgrind valgrind-gdb vapoursynth vdo
+sweep-003	test_sweep_s003_c13	A=0 B=18 C=0	18	305	vdo-support virglrenderer-test-server virt-what virtiofsd vkmark vkpeak vlc vmaf vorbis-tools vte-tools vulkan-tools wabt wavpack wayback waybar wayland-utils weston-demo whois
+sweep-003	test_sweep_s003_c14	A=0 B=18 C=0	18	301	wireplumber wl-clipboard wlogout woff2 wofi wolfssl xapian xauth xcursorgen xdg-user-dirs xdg-utils xdpyinfo xerces-c xevd xeve xmlstarlet xmlto xmltoman
+sweep-003	test_sweep_s003_c15	A=0 B=19 C=0	19	316	xorg-server-xephyr xorg-server-xnest xorg-server-xvfb xrdb yajl yarpgen yazi ydotool yunion-code-generator yunion-executor z3 zchunk zeromq zfp zip zopfli zoxide zsh zxcvbn-c
+sweep-003	test_sweep_s003_c16	A=0 B=2 C=14	16	303	zxing-cpp zziplib asciidoc bdf2psf bsdtar clonezilla cpp16 crontabs dblatex debuginfod-dummy-client dejagnu deltaiso dirmngr dms-cli drbl drpmsync
+sweep-003	test_sweep_s003_c17	A=0 B=0 C=18	18	305	ecbuild envsubst firewall-applet firewall-config flang gitk hipcc infiniband-diags integritysetup itstool kwalletd6 kwrite lemon libibverbs-utils librdmacm-utils lld lldb lynis
+sweep-003	test_sweep_s003_c18	A=0 B=0 C=18	18	304	man-pages mesa-vulkan-layers meson osc ostra-cg po4a psutils pyside6-tools python-alembic python-ansible-core python-antlr4-python3-runtime python-argcomplete python-argparse-manpage python-binaryornot python-bottle python-build python-cart python-cfgrib
+sweep-003	test_sweep_s003_c19	A=0 B=0 C=19	19	315	python-cheroot python-cherrypy python-codecarbon python-cookiecutter python-cram python-csvw python-dashscope python-dask python-deepdiff python-deepspeed python-diff-cover python-distributed python-docutils python-dunamai python-editorconfig python-email-validator python-fastapi python-fedora-distro-aliases python-filetype
+sweep-003	test_sweep_s003_c20	A=0 B=0 C=19	19	310	python-fmf python-fontmake python-freecell-solver python-ftfy python-gguf python-glad2 python-glyphslib python-griffecli python-gunicorn python-hatch-fancy-pypi-readme python-hatch-jupyter-builder python-hf-gradio python-hjson python-httpx2 python-icalendar python-identify python-inscriptis python-invoke python-ipdb
