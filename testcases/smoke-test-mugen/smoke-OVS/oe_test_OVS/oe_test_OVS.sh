@@ -109,7 +109,9 @@ function run_test() {
 function post_test() {
     LOG_INFO "Start to restore the test environment."
     systemctl stop openvswitch
-    if $result_flag -eq 1; then
+    # result_flag 只在需要恢复 SELinux 时被置 1；未置位时原写成 `if $result_flag -eq 1`，
+    # 空值会展开成 `if -eq 1` 并报 "-eq: command not found"（267 实测 line 112）。
+    if [ "${result_flag:-0}" -eq 1 ]; then
         setenforce 1
     fi
     DNF_REMOVE "$@"
