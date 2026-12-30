@@ -20,6 +20,7 @@
 # #############################################
 
 source "${OET_PATH}/libs/locallibs/common_lib.sh"
+source "${OET_PATH}/testcases/function-test/cloud-native/common/cn_fixture.sh"
 
 TEST_DIR="/tmp/oe_test_cloud_native_errors"
 # 本用例测的是 registry 的报错语义（401 / 仓库层缺 tag），地基是环境提供的 registry
@@ -71,9 +72,12 @@ function pre_test() {
         LOG_ERROR "podman 不可用：$(cat "${TEST_DIR}/version.log")"
         exit 1
     fi
-    if ! podman image exists "${CN_BASE_IMAGE}"; then
-        LOG_WARN "skip[no-local-image] CN_BASE_IMAGE=${CN_BASE_IMAGE} (预置方式: podman load/save 一个本地基础镜像，或设置 CN_BASE_IMAGE)"
-        exit 255
+    # 基础镜像由本用例从发行版自带 busybox 现场构建（不依赖任何外部 registry）；
+    # 环境已预置时直接复用。构建失败是夹具问题，判红并给出原因，不许 skip。
+    cn_ensure_base_image "${TEST_DIR}" "sh uname cat grep ls"
+    if [ $? -ne 0 ]; then
+        LOG_ERROR "fixture: 无法构建本地基础镜像 ${CN_BASE_IMAGE}"
+        exit 1
     fi
     if [ -z "${CN_REGISTRY}" ]; then
         LOG_WARN "skip[no-registry] CN_REGISTRY is empty; 401/manifest-unknown 语义需要一个测试用 registry（例如 CN_REGISTRY=registry.internal:5000 CN_REGISTRY_REPO=library/alpine）"
@@ -91,12 +95,12 @@ function pre_test() {
     probe_out=$(podman run --rm "${CASE_IMAGE}" /bin/sh -c 'for t in sh uname; do command -v "$t" >/dev/null 2>&1 || printf "%s " "$t"; done' 2>"${TEST_DIR}/probe.log")
     probe_rc=$?
     if [ "${probe_rc}" -ne 0 ]; then
-        LOG_WARN "skip[image-missing-tool] ${CN_BASE_IMAGE} 无法执行 /bin/sh：$(tail -n 3 "${TEST_DIR}/probe.log" | tr '\n' '|')"
-        exit 255
+        LOG_ERROR "fixture: 镜像内 /bin/sh 无法执行（rc=${probe_rc}）：$(tail -n 3 "${TEST_DIR}/probe.log" | tr '\n' '|')"
+        exit 1
     fi
     if [ -n "${probe_out}" ]; then
-        LOG_WARN "skip[image-missing-tool] ${CN_BASE_IMAGE} missing:${probe_out}"
-        exit 255
+        LOG_ERROR "fixture: 镜像内缺少命令:${probe_out}"
+        exit 1
     fi
 
     # 构造大于 1M 的真实镜像归档（md 前置条件 3），用于触发 tmpfs 空间不足。
@@ -209,6 +213,7 @@ function run_test() {
 function post_test() {
     LOG_INFO "Start to restore the test environment."
     cleanup_all
+    cn_release_base_image
     DNF_REMOVE 1
     LOG_INFO "End to restore the test environment."
 }
