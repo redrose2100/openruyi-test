@@ -542,19 +542,38 @@ if ! systemctl is-active slapd >/dev/null 2>&1; then
     exit 1
 fi
 
-# 2.7 的模板没有 TLS / ldap:// 监听，用 ldapi 补进 cn=config（replace 可重复执行）。
-# openldap 2.7 把监听属性改名为 olcListenURL；2.6 及更早仍是 olcListenURI。
-# 版本先取 slapd 自己的 banner，取不到再退回 rpm 版本；两者都写进失败消息。
+# 监听地址：本镜像 slapd 的 cn=config 里没有 listen 属性——267 实测 olcListenURI 与
+# olcListenURL 都回 "attribute type undefined"，而 unit 的 ExecStart 固定为 -h ldapi:///。
+# 因此不再猜属性名，改用 systemd drop-in 覆盖 ExecStart 直接加 ldap:///。
 slapd_banner=\$(slapd -VV 2>&1 | head -n 1)
 slapd_ver=\$(printf '%s' "\$slapd_banner" | sed -n 's/.*slapd \([0-9][0-9]*\.[0-9][0-9]*\).*/\1/p')
 if [ -z "\$slapd_ver" ]; then
     slapd_ver=\$(rpm -q --qf '%{VERSION}' openldap 2>/dev/null | cut -d. -f1-2)
 fi
-case "\$slapd_ver" in
-    2.7) listen_attr=olcListenURL ;;
-    *) listen_attr=olcListenURI ;;
-esac
-LOG_INFO "slapd: \${slapd_banner:-unknown} version=\${slapd_ver:-unknown} listen_attr=\$listen_attr"
+SLAPD_UNIT_DIR=/etc/systemd/system/slapd.service.d
+SLAPD_DROPIN=\$SLAPD_UNIT_DIR/10-mugen-listen.conf
+slapd_exec=\$(systemctl cat slapd 2>/dev/null | sed -n 's/^ExecStart=//p' | grep -v '^\$' | head -n 1)
+slapd_bin=\$(printf '%s' "\$slapd_exec" | awk '{print \$1}')
+if [ -z "\$slapd_bin" ] || [ ! -x "\$slapd_bin" ]; then
+    slapd_bin=/usr/libexec/slapd
+fi
+mkdir -p "\$SLAPD_UNIT_DIR"
+cat >"\$SLAPD_DROPIN" <<DROPIN
+[Service]
+ExecStart=
+ExecStart=\$slapd_bin -d 0 -F /etc/openldap/slapd.d -h ldapi:/// ldap:///
+DROPIN
+systemctl daemon-reload >/dev/null 2>&1
+if ! out=\$(systemctl restart slapd 2>&1); then
+    LOG_ERROR "restart slapd with listen drop-in failed: \$out dropin=\$(cat "\$SLAPD_DROPIN") status=\$(systemctl status slapd 2>&1 | head -n 15)"
+    exit 1
+fi
+listen_n=\$(ss -ltn 2>/dev/null | grep -c ':389 ')
+LOG_INFO "slapd: \${slapd_banner:-unknown} version=\${slapd_ver:-unknown} bin=\$slapd_bin tcp389_listeners=\$listen_n"
+if [ "\$listen_n" -lt 1 ]; then
+    LOG_ERROR "slapd not listening on 389 after drop-in (listeners=\$listen_n bin=\$slapd_bin dropin=\$(cat "\$SLAPD_DROPIN") status=\$(systemctl status slapd 2>&1 | head -n 15))"
+    exit 1
+fi
 if ! ldapmodify -Y EXTERNAL -H ldapi:/// >>"\$modlog" 2>&1 <<EOF
 dn: cn=config
 changetype: modify
@@ -566,20 +585,12 @@ olcTLSCertificateFile: /etc/openldap/certs/ldapserver.csr
 -
 replace: olcTLSCertificateKeyFile
 olcTLSCertificateKeyFile: /etc/openldap/certs/ldapserver.key
--
-replace: \$listen_attr
-\$listen_attr: ldapi:///
-\$listen_attr: ldap:///
 EOF
 then
-    LOG_ERROR "ldapmodify cn=config (TLS + listenURI) failed: slapd=\${slapd_banner:-unknown} version=\${slapd_ver:-unknown} attr=\$listen_attr original_attr=olcListenURI error=\$(cat "\$modlog")"
+    LOG_ERROR "ldapmodify cn=config (TLS) failed: slapd=\${slapd_banner:-unknown} version=\${slapd_ver:-unknown} error=\$(cat "\$modlog")"
     exit 1
 fi
-out=\$(ldapsearch -Y EXTERNAL -H ldapi:/// -b cn=config -s base '(objectClass=*)' "\$listen_attr" olcTLSCertificateFile 2>&1)
-if ! printf '%s\n' "\$out" | grep -q 'ldap:///'; then
-    LOG_ERROR "\$listen_attr has no ldap:/// after ldapmodify (slapd=\${slapd_banner:-unknown} version=\${slapd_ver:-unknown}, attr=\$listen_attr); cn=config is now: \$out"
-    exit 1
-fi
+out=\$(ldapsearch -Y EXTERNAL -H ldapi:/// -b cn=config -s base '(objectClass=*)' olcTLSCertificateFile 2>&1)
 if ! printf '%s\n' "\$out" | grep -q 'olcTLSCertificateFile: /etc/openldap/certs/ldapserver.csr'; then
     LOG_ERROR "olcTLSCertificateFile not stored; cn=config is now: \$out"
     exit 1

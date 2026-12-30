@@ -21,7 +21,7 @@ source "${OET_PATH}"/libs/locallibs/common_lib.sh
 
 # rsyslog 8.2510.0 拒绝 $StateFile / $imjournalRatelimitInterval 旧指令，
 # 且发行版未在 /etc/rsyslog.conf 载入 imjournal。用例自建 drop-in 载入模块，
-# 用现代 imjournal(File=...) 指定状态文件，收尾再删掉该 drop-in。
+# imjournal 是模块，状态文件用 module(load="imjournal" StateFile=...) 设；单独写 imjournal(...) 会被 rsyslogd -N1 判语法错。
 IMJOURNAL_DROPIN=/etc/rsyslog.d/99-mugen-imjournal.conf
 IMJOURNAL_STATE=/run/log/mugen-imjournal.state
 
@@ -112,8 +112,7 @@ function run_test() {
         LOG_WARN "${IMJOURNAL_DROPIN} already existed, backed up to ${IMJOURNAL_DROPIN}.mugen-bak"
     fi
     cat >"${IMJOURNAL_DROPIN}" <<EOF
-module(load="imjournal")
-imjournal(File="${IMJOURNAL_STATE}")
+module(load="imjournal" StateFile="${IMJOURNAL_STATE}")
 EOF
     LOG_INFO "Wrote ${IMJOURNAL_DROPIN}:"
     while IFS= read -r dropin_line; do
