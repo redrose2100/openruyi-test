@@ -178,13 +178,66 @@ function pkgcheck_meta_is_file() {
     [ "${type_bits}" -eq $((0100000)) ] || [ "${type_bits}" -eq $((0120000)) ]
 }
 
-# 元数据自洽：包已装 -> 普通文件/符号链接清单非空 -> rpm -qR 的需求都有提供者
-# -> rpm -qf 逐文件反查归本包 -> dnf repoquery --requires 能解出依赖闭包。
+# task 级 路径→owner 集合 map：放在 PKGCHECK_ROOT 下而非 per-pkg workspace，
+# pkgcheck_cleanup 只删 ${PKGCHECK_ROOT}/${PKG}，同任务多例/多包共享同一份缓存。
+# 缺失、空文件或上次中断（只留 .tmp.*）都会在 pkgcheck_owner_map 里重建；
+# 怀疑缓存陈旧时删掉该文件即可触发重建。
+PKGCHECK_OWNER_MAP=${PKGCHECK_ROOT}/.pkg-owner-map
+
+# 一次 rpm -qa 扫全库建 map：只收普通文件(0100000)与符号链接(0120000)，与
+# pkgcheck_meta_is_file 同一类型位口径（awk 按 :octal 串去掉末尾 4 位权限后的类型
+# 前缀判 10/12，含 setuid/setgid 的 104755/102755 也算普通文件；目录 40755 不收）。
+# 先写 .tmp.$$ 再 mv 原子替换；rc!=0 或 0 条记录时删临时文件返回 1，不留半截 map。
+function pkgcheck_owner_map() {
+    local map=${PKGCHECK_OWNER_MAP}
+    local tmp rc lines
+    if [ -s "${map}" ]; then
+        return 0
+    fi
+    mkdir -p "${PKGCHECK_ROOT}"
+    tmp="${map}.tmp.$$"
+    rpm -qa --qf '[%{NAME}\t%{FILEMODES:octal}\t%{FILENAMES}\n]' >"${tmp}.raw" 2>"${tmp}.err"
+    rc=$?
+    if [ "${rc}" -ne 0 ]; then
+        LOG_ERROR "rpm -qa 构建 owner map 失败：期望 rc=0 实测 rc=${rc}，stderr: $(pkgcheck_oneline <"${tmp}.err")"
+        rm -f "${tmp}" "${tmp}.raw" "${tmp}.err"
+        return 1
+    fi
+    awk -F'\t' '
+        function is_file(mode, m) {
+            if (mode == "") return 0
+            m = mode
+            sub(/^0+/, "", m)
+            return m ~ /^(10|12)[0-7][0-7][0-7][0-7]$/
+        }
+        $1 != "" && $3 != "" && is_file($2) {
+            if (($3 SUBSEP $1) in seen) next
+            seen[$3 SUBSEP $1] = 1
+            if ($3 in own) own[$3] = own[$3] "," $1
+            else own[$3] = $1
+        }
+        END { for (p in own) print p "\t" own[p] }
+    ' "${tmp}.raw" >"${tmp}"
+    lines=$(wc -l <"${tmp}")
+    rm -f "${tmp}.raw" "${tmp}.err"
+    if [ "${lines}" -eq 0 ]; then
+        LOG_ERROR "rpm -qa 构建 owner map 为空：期望至少 1 条普通文件/符号链接记录 实测 0 条"
+        rm -f "${tmp}"
+        return 1
+    fi
+    mv -f "${tmp}" "${map}"
+    LOG_INFO "owner map 已构建：${lines} 条路径（${map}）"
+    return 0
+}
+
+# 元数据自洽：包已装 -> 文件清单可取 -> 普通文件/符号链接清单（0 条按目录型/元包判过）
+# -> rpm -qR 的需求都有提供者 -> owner map 核对归属含本包 -> dnf repoquery --requires 可解。
 # 每包 1 例，失败消息逐项给期望与实测。
 function check_meta() {
     local pkg=$1
-    local ws rc count missing owner req
-    local one_file mode name qf_out qf_rc qf_err qf_done qf_failed
+    local ws rc all_count count missing owner req
+    local one_file mode owners owners_sorted owner_match qf_done qf_failed shared
+    local IFS_SAVED
     ws=$(pkgcheck_workspace)
 
     pkgcheck_ensure_installed "${pkg}" || return 1
@@ -206,6 +259,14 @@ function check_meta() {
         CHECK_RESULT "${rc}" 0 0 "rpm -q --qf 取 ${pkg} 文件清单失败：期望 rc=0 实测 rc=${rc}"
         return 1
     fi
+    # 两种空态分开：rc=0 但输出 0 行 = 取不到清单，判红；
+    # 输出有行但过滤后普通文件+符号链接 0 条 = 目录型/元包，判通过并记日志，不 skip。
+    all_count=$(wc -l <"${ws}/meta-all")
+    if [ "${all_count}" -eq 0 ]; then
+        LOG_ERROR "rpm -q --qf 取 ${pkg} 文件清单输出为空：期望至少 1 行 实测 0 行"
+        pkgcheck_fail "UNAVAILABLE reason=empty-query: rpm -q --qf 取 ${pkg} 文件清单输出 0 行"
+        return 1
+    fi
     : >"${ws}/meta-files"
     while IFS=$'\t' read -r one_file mode; do
         [ -n "${one_file}" ] || continue
@@ -215,14 +276,10 @@ function check_meta() {
     done <"${ws}/meta-all"
     count=$(wc -l <"${ws}/meta-files")
     if [ "${count}" -eq 0 ]; then
-        LOG_ERROR "rpm -q --qf ${pkg} 普通文件/符号链接清单为空：期望至少 1 个 实测 0 个"
-        pkgcheck_fail "rpm -q --qf ${pkg} 普通文件/符号链接清单为空：期望至少 1 个 实测 0 个"
-        return 1
+        LOG_INFO "包内无普通文件（目录型/元包）：${pkg} 清单 ${all_count} 行均为目录/特殊文件，判通过"
+        return 0
     fi
     LOG_INFO "${pkg} 文件清单 ${count} 条（普通文件/符号链接）"
-    if [ "${count}" -gt 5000 ]; then
-        LOG_WARN "${pkg} 文件数 ${count} 超过 5000，逐文件 rpm -qf 耗时较长，仍跑完不截断"
-    fi
 
     # rpmlib(...) 是 rpm 自身的内部能力，不参与 whatprovides 解析。
     rpm -qR "${pkg}" 2>"${ws}/meta-req.err" | grep -v '^rpmlib(' >"${ws}/meta-req"
@@ -238,47 +295,73 @@ function check_meta() {
         pkgcheck_fail "rpm -qR ${pkg} 有未满足需求：期望全部可解析 实测未满足 ${missing}"
     fi
 
-    # rpm -qf 逐文件反查，把 owner 绑到具体文件名：一次 rpm 调用只问一个路径并校验 rc。
-    # 共享目录（一个目录被 207 个包共同拥有）会让一次查询一行变 207 行，按行数/顺序比对必然
-    # 假红；目录已在上面按 mode 排除，这里只核对真正属于本包的文件与符号链接（含
-    # /usr/lib/.build-id/ 下属于本包的软链，不特殊处理）。
+    # 归属核对改为查 task 级 owner map（一次 rpm -qa 建的 路径→owner 集合），不再逐文件
+    # rpm -qf。共享归属（如 iptables-legacy 的 /usr/bin/iptables 同属 iptables-nft）：
+    # pkg ∈ owner 集合即通过，多 owner 记「共享归属 owners=a,b」；集合不含 pkg 才红。
+    # qf-failed 口径：%post 删除的文件、%ghost 文件在 rpmdb 有清单记录但不在 owner map 的
+    # 普通文件/符号链接里，这不是归属缺陷，但也不静默通过：统一按 UNAVAILABLE
+    # reason=qf-failed 记红上报；map 缺失/为空时由 pkgcheck_owner_map 重新构建。
+    if ! pkgcheck_owner_map; then
+        LOG_ERROR "UNAVAILABLE reason=qf-failed:owner-map-unavailable file=*（${pkg}）"
+        pkgcheck_fail "rpm -qa owner map 构建失败，${pkg} 的 ${count} 个文件归属不可解析（UNAVAILABLE reason=qf-failed）"
+        return 1
+    fi
+    awk -F'\t' 'NR == FNR { own[$1] = $2; next }
+        { f = $1; if (f in own) print f "\t" own[f]; else print f "\t" }' \
+        "${PKGCHECK_OWNER_MAP}" "${ws}/meta-files" >"${ws}/meta-owner-lookup"
     : >"${ws}/meta-owner-foreign"
-    : >"${ws}/meta-qf-failed"
+    : >"${ws}/meta-owner-shared"
+    : >"${ws}/meta-owner-miss"
     qf_done=0
     qf_failed=0
-    while IFS= read -r one_file; do
+    while IFS=$'\t' read -r one_file owners; do
         [ -n "${one_file}" ] || continue
         qf_done=$((qf_done + 1))
-        if [ $((qf_done % 100)) -eq 0 ]; then
-            LOG_INFO "rpm -qf 进度 ${qf_done}/${count}（${pkg}）"
+        if [ $((qf_done % 200)) -eq 0 ]; then
+            LOG_INFO "owner 核对进度 ${qf_done}/${count}（${pkg}）"
         fi
-        qf_out=$(rpm -qf --qf '%{NAME}\n' -- "${one_file}" 2>"${ws}/meta-qf.err")
-        qf_rc=$?
-        if [ "${qf_rc}" -ne 0 ]; then
-            qf_err=$(pkgcheck_oneline <"${ws}/meta-qf.err")
-            printf '%s\t%s\n' "${one_file}" "${qf_err}" >>"${ws}/meta-qf-failed"
-            LOG_ERROR "UNAVAILABLE reason=qf-failed:${qf_rc}:${qf_err:-<空>} file=${one_file}"
+        if [ -z "${owners}" ]; then
+            printf '%s\n' "${one_file}" >>"${ws}/meta-owner-miss"
+            LOG_ERROR "UNAVAILABLE reason=qf-failed:not-in-owner-map file=${one_file}"
             qf_failed=$((qf_failed + 1))
             continue
         fi
-        while IFS= read -r name; do
-            [ -n "${name}" ] || continue
-            if [ "${name}" != "${pkg}" ]; then
-                printf '%s\t%s\n' "${one_file}" "${name}" >>"${ws}/meta-owner-foreign"
+        owner_match=0
+        IFS_SAVED=${IFS}
+        IFS=','
+        for owner in ${owners}; do
+            if [ "${owner}" = "${pkg}" ]; then
+                owner_match=1
+                break
             fi
-        done <<<"${qf_out}"
-    done <"${ws}/meta-files"
+        done
+        IFS=${IFS_SAVED}
+        if [ "${owner_match}" -eq 0 ]; then
+            printf '%s\t%s\n' "${one_file}" "${owners}" >>"${ws}/meta-owner-foreign"
+            continue
+        fi
+        case "${owners}" in
+            *,*)
+                owners_sorted=$(printf '%s\n' "${owners}" | tr ',' '\n' | LC_ALL=C sort -u | paste -sd, -)
+                printf '%s\t%s\n' "${one_file}" "${owners_sorted}" >>"${ws}/meta-owner-shared"
+                LOG_INFO "共享归属 owners=${owners_sorted} file=${one_file}"
+                ;;
+        esac
+    done <"${ws}/meta-owner-lookup"
 
     if [ "${qf_failed}" -gt 0 ]; then
-        LOG_ERROR "rpm -qf 反查 ${pkg}：${qf_failed}/${count} 个文件归属不可解析，明细见 ${ws}/meta-qf-failed"
-        pkgcheck_fail "rpm -qf 反查 ${pkg}：${qf_failed}/${count} 个文件归属不可解析（UNAVAILABLE reason=qf-failed）"
+        LOG_ERROR "owner 核对 ${pkg}：${qf_failed}/${count} 个文件不在 owner map 中（UNAVAILABLE reason=qf-failed），明细见 ${ws}/meta-owner-miss"
+        pkgcheck_fail "owner 核对 ${pkg}：${qf_failed}/${count} 个文件归属不可解析（UNAVAILABLE reason=qf-failed）"
+        return 1
     fi
-    owner=$(cut -f2 "${ws}/meta-owner-foreign" | LC_ALL=C sort -u | pkgcheck_oneline)
-    if [ -n "${owner}" ]; then
-        LOG_ERROR "rpm -qf 反查归属异常：期望全部归属 ${pkg} 实测出现 owner=${owner}"
-        pkgcheck_fail "rpm -qf 反查归属异常：期望全部归属 ${pkg} 实测出现 owner=${owner}"
+    if [ -s "${ws}/meta-owner-foreign" ]; then
+        owner=$(cut -f2 "${ws}/meta-owner-foreign" | LC_ALL=C sort -u | pkgcheck_oneline)
+        LOG_ERROR "owner 核对归属异常：期望 owner 集合含 ${pkg} 实测出现 owner=${owner}，明细见 ${ws}/meta-owner-foreign"
+        pkgcheck_fail "owner 核对归属异常：期望 owner 集合含 ${pkg} 实测出现 owner=${owner}"
+        return 1
     else
-        LOG_INFO "rpm -qf 逐文件反查 ${count} 个文件，owner 全部归属 ${pkg}（外来 owner 数 0）"
+        shared=$(wc -l <"${ws}/meta-owner-shared")
+        LOG_INFO "owner 核对 ${count} 个文件：owner 集合均含 ${pkg}（共享归属 ${shared} 个，外来 owner 0）"
     fi
 
     dnf repoquery --requires "${pkg}" >"${ws}/meta-repoquery.log" 2>&1
