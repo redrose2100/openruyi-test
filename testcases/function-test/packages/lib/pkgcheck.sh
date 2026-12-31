@@ -424,12 +424,25 @@ function check_meta() {
         CHECK_RESULT "${rc}" 0 0 "rpm -q --qf 取 ${pkg} 文件清单失败：期望 rc=0 实测 rc=${rc}"
         return 1
     fi
-    # 两种空态分开：rc=0 但输出 0 行 = 取不到清单，判红；
+    # 空清单两读数判（不依赖 rpm -ql 文案）：rc=0 输出 0 行时，
+    #   qf stderr 不含 error:/incorrect format 且标量探针 rpm -q --qf '%{NAME}' rc=0 非空
+    #   = 包内无文件（元包），判通过记日志；其余一律 UNAVAILABLE 红，不 skip。
     # 输出有行但过滤后普通文件+符号链接 0 条 = 目录型/元包，判通过并记日志，不 skip。
     all_count=$(wc -l <"${ws}/meta-all")
     if [ "${all_count}" -eq 0 ]; then
-        LOG_ERROR "rpm -q --qf 取 ${pkg} 文件清单输出为空：期望至少 1 行 实测 0 行"
-        pkgcheck_fail "UNAVAILABLE reason=empty-query: rpm -q --qf 取 ${pkg} 文件清单输出 0 行"
+        local qf_err scalar_rc scalar_out ql_rc ql_out
+        qf_err=$(pkgcheck_oneline <"${ws}/meta-files.err")
+        scalar_out=$(rpm -q --qf '%{NAME}\n' "${pkg}" 2>&1)
+        scalar_rc=$?
+        ql_out=$(rpm -ql "${pkg}" 2>&1)
+        ql_rc=$?
+        if [[ "${qf_err}" != *"error:"* && "${qf_err}" != *"incorrect format"* ]] \
+            && [ "${scalar_rc}" -eq 0 ] && [ -n "${scalar_out//[[:space:]]/}" ]; then
+            LOG_INFO "包内无文件（元包）：${pkg} rpm -qf 0 行、标量探针=${scalar_out}、rpm -ql=${ql_rc}/${ql_out}"
+            return 0
+        fi
+        LOG_ERROR "rpm -q --qf 取 ${pkg} 文件清单输出为空：期望至少 1 行 实测 0 行；stderr: ${qf_err:-<空>}；标量探针 rc=${scalar_rc} out=${scalar_out:-<空>}；rpm -ql rc=${ql_rc} out=$(printf '%s' "${ql_out}" | head -n 3 | pkgcheck_oneline)"
+        pkgcheck_fail "UNAVAILABLE reason=empty-query: rpm -q --qf 取 ${pkg} 文件清单输出 0 行（stderr=${qf_err:-<空>}；标量探针 rc=${scalar_rc}；rpm -ql rc=${ql_rc}）"
         return 1
     fi
     : >"${ws}/meta-files"
