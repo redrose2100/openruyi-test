@@ -183,24 +183,43 @@ function pkgcheck_meta_is_file() {
 # 缺失、空文件或上次中断（只留 .tmp.*）都会在 pkgcheck_owner_map 里重建；
 # 怀疑缓存陈旧时删掉该文件即可触发重建。
 PKGCHECK_OWNER_MAP=${PKGCHECK_ROOT}/.pkg-owner-map
+PKGCHECK_OWNER_MAP_PKGS=0
+PKGCHECK_OWNER_MAP_PATHS=0
+PKGCHECK_OWNER_MAP_RAW_LINES=0
+PKGCHECK_OWNER_MAP_MIN_PKGS=100
+PKGCHECK_OWNER_MAP_MIN_PATHS=1000
 
-# 一次 rpm -qa 扫全库建 map：只收普通文件(0100000)与符号链接(0120000)，与
-# pkgcheck_meta_is_file 同一类型位口径（awk 按 :octal 串去掉末尾 4 位权限后的类型
-# 前缀判 10/12，含 setuid/setgid 的 104755/102755 也算普通文件；目录 40755 不收）。
-# 先写 .tmp.$$ 再 mv 原子替换；rc!=0 或 0 条记录时删临时文件返回 1，不留半截 map。
+# 一次 rpm -qa 扫全库建 map。真机 rpm 6.0.1 实测：标量 NAME 与数组 FILEMODES/FILENAMES
+# 同进一个 [...] 会报 "array iterator used with different sized arrays"，rc 仍为 0 但 stdout
+# 只吐 9 行（仅单文件包），owner map 退化成 6–9 条。唯一可用格式 Q2 把 NAME 放在数组外：
+#   包名单独一行（无 tab），随后该包若干 `路径<TAB>mode` 行。
+# 只收普通文件(0100000)与符号链接(0120000)，与 pkgcheck_meta_is_file 同一类型位口径
+# （awk 按 :octal 串去掉前导 0 后的类型前缀判 10/12，含 setuid/setgid 的 104755/102755
+# 也算普通文件；目录 40755 不收）。
+# 原始输出保留在 ${map}.raw（下次构建覆盖，不删），stderr 落 ${map}.raw.err；
+# 先写 .tmp.$$ 再 mv 原子替换。rc!=0、0 条记录、或包数<100/路径数<1000 时删临时 map
+# 返回 1，不留半截/退化的 map 缓存。
 function pkgcheck_owner_map() {
     local map=${PKGCHECK_OWNER_MAP}
-    local tmp rc lines
+    local raw="${map}.raw"
+    local raw_err="${map}.raw.err"
+    local tmp rc lines raw_lines pkg_count path_count start end elapsed
+    PKGCHECK_OWNER_MAP_PKGS=0
+    PKGCHECK_OWNER_MAP_PATHS=0
+    PKGCHECK_OWNER_MAP_RAW_LINES=0
     if [ -s "${map}" ]; then
         return 0
     fi
     mkdir -p "${PKGCHECK_ROOT}"
     tmp="${map}.tmp.$$"
-    rpm -qa --qf '[%{NAME}\t%{FILEMODES:octal}\t%{FILENAMES}\n]' >"${tmp}.raw" 2>"${tmp}.err"
+    start=${SECONDS}
+    rpm -qa --qf '%{NAME}\n[%{FILENAMES}\t%{FILEMODES:octal}\n]' >"${raw}" 2>"${raw_err}"
     rc=$?
+    raw_lines=$(wc -l <"${raw}")
+    PKGCHECK_OWNER_MAP_RAW_LINES=${raw_lines}
     if [ "${rc}" -ne 0 ]; then
-        LOG_ERROR "rpm -qa 构建 owner map 失败：期望 rc=0 实测 rc=${rc}，stderr: $(pkgcheck_oneline <"${tmp}.err")"
-        rm -f "${tmp}" "${tmp}.raw" "${tmp}.err"
+        LOG_ERROR "rpm -qa 构建 owner map 失败：期望 rc=0 实测 rc=${rc}，原始行数=${raw_lines}，stderr 尾: $(tail -n 5 "${raw_err}" | pkgcheck_oneline)"
+        rm -f "${tmp}"
         return 1
     fi
     awk -F'\t' '
@@ -210,23 +229,44 @@ function pkgcheck_owner_map() {
             sub(/^0+/, "", m)
             return m ~ /^(10|12)[0-7][0-7][0-7][0-7]$/
         }
-        $1 != "" && $3 != "" && is_file($2) {
-            if (($3 SUBSEP $1) in seen) next
-            seen[$3 SUBSEP $1] = 1
-            if ($3 in own) own[$3] = own[$3] "," $1
-            else own[$3] = $1
+        NF < 2 {
+            if ($0 != "") cur = $0
+            next
+        }
+        {
+            path = $1
+            mode = $2
+            if (cur == "" || path == "" || !is_file(mode)) next
+            key = path SUBSEP cur
+            if (key in seen) next
+            seen[key] = 1
+            if (path in own) own[path] = own[path] "," cur
+            else own[path] = cur
         }
         END { for (p in own) print p "\t" own[p] }
-    ' "${tmp}.raw" >"${tmp}"
+    ' "${raw}" >"${tmp}"
     lines=$(wc -l <"${tmp}")
-    rm -f "${tmp}.raw" "${tmp}.err"
+    path_count=${lines}
+    pkg_count=$(awk -F'\t' '
+        { n = split($2, a, ","); for (i = 1; i <= n; i++) if (a[i] != "") seen[a[i]] = 1 }
+        END { print length(seen) }
+    ' "${tmp}")
+    PKGCHECK_OWNER_MAP_PKGS=${pkg_count}
+    PKGCHECK_OWNER_MAP_PATHS=${path_count}
     if [ "${lines}" -eq 0 ]; then
-        LOG_ERROR "rpm -qa 构建 owner map 为空：期望至少 1 条普通文件/符号链接记录 实测 0 条"
+        LOG_ERROR "rpm -qa 构建 owner map 为空：期望至少 1 条普通文件/符号链接记录 实测 0 条（原始行数=${raw_lines}，包数=${pkg_count}，路径数=${path_count}）"
+        rm -f "${tmp}"
+        return 1
+    fi
+    if [ "${pkg_count}" -lt "${PKGCHECK_OWNER_MAP_MIN_PKGS}" ] || [ "${path_count}" -lt "${PKGCHECK_OWNER_MAP_MIN_PATHS}" ]; then
+        LOG_ERROR "owner map 过小：包数=${pkg_count}（下限 ${PKGCHECK_OWNER_MAP_MIN_PKGS}）路径数=${path_count}（下限 ${PKGCHECK_OWNER_MAP_MIN_PATHS}），疑似 rpm queryformat 退化（原始行数=${raw_lines}）"
         rm -f "${tmp}"
         return 1
     fi
     mv -f "${tmp}" "${map}"
-    LOG_INFO "owner map 已构建：${lines} 条路径（${map}）"
+    end=${SECONDS}
+    elapsed=$((end - start))
+    LOG_INFO "owner map 已构建：原始行数=${raw_lines} 包数=${pkg_count} 路径数=${path_count} 耗时=${elapsed}s 前3行=$(head -n 3 "${map}" | pkgcheck_oneline)（${map}）"
     return 0
 }
 
@@ -323,8 +363,8 @@ function check_meta() {
     # 普通文件/符号链接里，这不是归属缺陷，但也不静默通过：统一按 UNAVAILABLE
     # reason=qf-failed 记红上报；map 缺失/为空时由 pkgcheck_owner_map 重新构建。
     if ! pkgcheck_owner_map; then
-        LOG_ERROR "UNAVAILABLE reason=qf-failed:owner-map-unavailable file=*（${pkg}）"
-        pkgcheck_fail "rpm -qa owner map 构建失败，${pkg} 的 ${count} 个文件归属不可解析（UNAVAILABLE reason=qf-failed）"
+        LOG_ERROR "UNAVAILABLE reason=qf-failed:owner-map-unavailable file=*（${pkg}）包数=${PKGCHECK_OWNER_MAP_PKGS} 路径数=${PKGCHECK_OWNER_MAP_PATHS} 原始行数=${PKGCHECK_OWNER_MAP_RAW_LINES}"
+        pkgcheck_fail "rpm -qa owner map 构建失败，${pkg} 的 ${count} 个文件归属不可解析（UNAVAILABLE reason=qf-failed；包数=${PKGCHECK_OWNER_MAP_PKGS} 路径数=${PKGCHECK_OWNER_MAP_PATHS} 原始行数=${PKGCHECK_OWNER_MAP_RAW_LINES}）"
         return 1
     fi
     awk -F'\t' 'NR == FNR { own[$1] = $2; next }
