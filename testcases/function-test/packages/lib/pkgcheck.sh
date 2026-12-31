@@ -276,7 +276,7 @@ function pkgcheck_owner_map() {
 function check_meta() {
     local pkg=$1
     local ws rc all_count count missing owner req
-    local one_file mode owners owners_sorted owner_match qf_done qf_failed shared
+    local one_file mode owners owners_sorted owner_match qf_done miss_count foreign_count shared
     local req_rc req_err
     local IFS_SAVED
     ws=$(pkgcheck_workspace)
@@ -374,7 +374,8 @@ function check_meta() {
     : >"${ws}/meta-owner-shared"
     : >"${ws}/meta-owner-miss"
     qf_done=0
-    qf_failed=0
+    miss_count=0
+    foreign_count=0
     while IFS=$'\t' read -r one_file owners; do
         [ -n "${one_file}" ] || continue
         qf_done=$((qf_done + 1))
@@ -383,8 +384,10 @@ function check_meta() {
         fi
         if [ -z "${owners}" ]; then
             printf '%s\n' "${one_file}" >>"${ws}/meta-owner-miss"
-            LOG_ERROR "UNAVAILABLE reason=qf-failed:not-in-owner-map file=${one_file}"
-            qf_failed=$((qf_failed + 1))
+            miss_count=$((miss_count + 1))
+            if [ "${miss_count}" -le 10 ]; then
+                LOG_ERROR "UNAVAILABLE reason=qf-failed:not-in-owner-map file=${one_file}"
+            fi
             continue
         fi
         owner_match=0
@@ -399,6 +402,10 @@ function check_meta() {
         IFS=${IFS_SAVED}
         if [ "${owner_match}" -eq 0 ]; then
             printf '%s\t%s\n' "${one_file}" "${owners}" >>"${ws}/meta-owner-foreign"
+            foreign_count=$((foreign_count + 1))
+            if [ "${foreign_count}" -le 10 ]; then
+                LOG_ERROR "owner 核对归属异常样例：file=${one_file} owners=${owners}"
+            fi
             continue
         fi
         case "${owners}" in
@@ -410,20 +417,23 @@ function check_meta() {
         esac
     done <"${ws}/meta-owner-lookup"
 
-    if [ "${qf_failed}" -gt 0 ]; then
-        LOG_ERROR "owner 核对 ${pkg}：${qf_failed}/${count} 个文件不在 owner map 中（UNAVAILABLE reason=qf-failed），明细见 ${ws}/meta-owner-miss"
-        pkgcheck_fail "owner 核对 ${pkg}：${qf_failed}/${count} 个文件归属不可解析（UNAVAILABLE reason=qf-failed）"
+    if [ "${miss_count}" -gt 0 ]; then
+        LOG_ERROR "owner 核对 ${pkg}：${miss_count}/${count} 个文件不在 owner map 中（UNAVAILABLE reason=qf-failed），明细见 ${ws}/meta-owner-miss（日志仅列前 10 条样例）"
+    fi
+    if [ "${foreign_count}" -gt 0 ]; then
+        owner=$(cut -f2 "${ws}/meta-owner-foreign" | LC_ALL=C sort -u | pkgcheck_oneline)
+        LOG_ERROR "owner 核对归属异常：期望 owner 集合含 ${pkg} 实测出现 owner=${owner}，明细见 ${ws}/meta-owner-foreign（${foreign_count} 个文件，日志仅列前 10 条样例）"
+    fi
+    if [ "${miss_count}" -gt 0 ]; then
+        pkgcheck_fail "owner 核对 ${pkg}：${miss_count}/${count} 个文件归属不可解析（UNAVAILABLE reason=qf-failed）"
         return 1
     fi
-    if [ -s "${ws}/meta-owner-foreign" ]; then
-        owner=$(cut -f2 "${ws}/meta-owner-foreign" | LC_ALL=C sort -u | pkgcheck_oneline)
-        LOG_ERROR "owner 核对归属异常：期望 owner 集合含 ${pkg} 实测出现 owner=${owner}，明细见 ${ws}/meta-owner-foreign"
+    if [ "${foreign_count}" -gt 0 ]; then
         pkgcheck_fail "owner 核对归属异常：期望 owner 集合含 ${pkg} 实测出现 owner=${owner}"
         return 1
-    else
-        shared=$(wc -l <"${ws}/meta-owner-shared")
-        LOG_INFO "owner 核对 ${count} 个文件：owner 集合均含 ${pkg}（共享归属 ${shared} 个，外来 owner 0）"
     fi
+    shared=$(wc -l <"${ws}/meta-owner-shared")
+    LOG_INFO "owner 核对 ${count} 个文件：owner 集合均含 ${pkg}（共享归属 ${shared} 个，外来 owner 0）"
 
     dnf repoquery --requires "${pkg}" >"${ws}/meta-repoquery.log" 2>&1
     rc=$?
