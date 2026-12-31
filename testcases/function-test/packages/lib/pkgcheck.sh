@@ -237,6 +237,7 @@ function check_meta() {
     local pkg=$1
     local ws rc all_count count missing owner req
     local one_file mode owners owners_sorted owner_match qf_done qf_failed shared
+    local req_rc req_err
     local IFS_SAVED
     ws=$(pkgcheck_workspace)
 
@@ -286,6 +287,26 @@ function check_meta() {
     missing=""
     while IFS= read -r req; do
         [ -n "${req}" ] || continue
+        # 带版本需求（name op EVR）不能把完整串原样喂给 rpm -q --whatprovides：rpm 6.0.1
+        # 的 --whatprovides 只按 capability 名匹配，带 =/>=/</>/<= 的查询 100% 返回空。
+        # 交给 dnf repoquery --installed（libsolv，与 dnf install 同一解析语义），覆盖：
+        #   name = EVR 精确匹配、python(abi) = 3.15 这类有 version 无 release 的 provide、
+        #   以及无版本 Provides 满足带版本 Requires（如 iptables 满足 iptables = 1.8.13-8.5.or）。
+        # 无版本需求保持 rpm -q --whatprovides（含文件路径 /bin/sh、soname 能力）。
+        if [[ "${req}" =~ ^[^[:space:]]+[[:space:]](<=|>=|=|<|>)[[:space:]][^[:space:]]+$ ]]; then
+            dnf repoquery --installed --whatprovides "${req}" >"${ws}/meta-req-provider.out" 2>"${ws}/meta-req-provider.err"
+            req_rc=$?
+            if [ "${req_rc}" -ne 0 ]; then
+                req_err=$(pkgcheck_oneline <"${ws}/meta-req-provider.err")
+                LOG_ERROR "dnf repoquery --installed --whatprovides ${req} 失败：期望 rc=0 实测 rc=${req_rc}，stderr: ${req_err:-<空>}"
+                missing="${missing}${missing:+ | }${req}"
+                continue
+            fi
+            if [ ! -s "${ws}/meta-req-provider.out" ]; then
+                missing="${missing}${missing:+ | }${req}"
+            fi
+            continue
+        fi
         if ! rpm -q --whatprovides "${req}" >/dev/null 2>&1; then
             missing="${missing}${missing:+ | }${req}"
         fi
