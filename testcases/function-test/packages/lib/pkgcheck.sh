@@ -270,12 +270,136 @@ function pkgcheck_owner_map() {
     return 0
 }
 
+# ---------- A6 依赖判定辅助：EVR 比较（lua 优先，awk 回退） ----------
+# 真机证据（任务 274 pkgownerprobe）：extras capability（name[extras] >= evr）不能用
+# dnf repoquery --whatprovides（rc=0 输出空），也不许把带版本串喂 rpm -q --whatprovides。
+# 可判路径：rpm -q --whatprovides "<去版本约束的 cap 名>" 找 provider，再 rpm -q --provides
+# 取该 cap 的 `= <evr>` 与需求约束比较。版本比较优先用镜像 rpm 自带 lua `rpm.vercmp`，
+# 不可用时用下方 awk 实现的 RPM EVR 比较；两者都判不了就 UNAVAILABLE 红，不静默通过。
+PKGCHECK_EVR_MODE=${PKGCHECK_EVR_MODE:-}
+PKGCHECK_EVR_SELFTEST_DONE=${PKGCHECK_EVR_SELFTEST_DONE:-0}
+
+function pkgcheck_evr_probe() {
+    [ -z "${PKGCHECK_EVR_MODE}" ] || return 0
+    local lua_out
+    lua_out=$(rpm --eval '%{lua:print(rpm.vercmp("4.62.1","4.61.1"))}' 2>/dev/null | tr -d '[:space:]')
+    case "${lua_out}" in
+        -1 | 0 | 1) PKGCHECK_EVR_MODE=lua ;;
+        *) PKGCHECK_EVR_MODE=awk ;;
+    esac
+}
+
+function pkgcheck_evr_awk() {
+    awk -v a="$1" -v b="$2" '
+    function segcmp(x, y,   i, j, lx, ly, cx, cy, nx, ny) {
+        lx = length(x); ly = length(y); i = 1; j = 1
+        while (i <= lx || j <= ly) {
+            cx = (i <= lx) ? substr(x, i, 1) : ""
+            cy = (j <= ly) ? substr(y, j, 1) : ""
+            if (cx == "~" || cy == "~") {
+                if (cx == cy) { i++; j++; continue }
+                return (cx == "~") ? -1 : 1
+            }
+            if (cx == "^" || cy == "^") {
+                if (cx == "") return -1
+                if (cy == "") return 1
+                if (cx != "^") return 1
+                if (cy != "^") return -1
+                i++; j++; continue
+            }
+            if (cx ~ /[0-9]/ && cy ~ /[0-9]/) {
+                nx = ""; while (i <= lx && substr(x, i, 1) ~ /[0-9]/) { nx = nx substr(x, i, 1); i++ }
+                ny = ""; while (j <= ly && substr(y, j, 1) ~ /[0-9]/) { ny = ny substr(y, j, 1); j++ }
+                sub(/^0+/, "", nx); sub(/^0+/, "", ny)
+                if (length(nx) != length(ny)) return (length(nx) < length(ny)) ? -1 : 1
+                if (nx != ny) return (nx < ny) ? -1 : 1
+                continue
+            }
+            if (cx ~ /[A-Za-z]/ && cy ~ /[A-Za-z]/) {
+                nx = ""; while (i <= lx && substr(x, i, 1) ~ /[A-Za-z]/) { nx = nx substr(x, i, 1); i++ }
+                ny = ""; while (j <= ly && substr(y, j, 1) ~ /[A-Za-z]/) { ny = ny substr(y, j, 1); j++ }
+                if (nx != ny) return (nx < ny) ? -1 : 1
+                continue
+            }
+            if (cx == "") return (cy == "~" || cy == "^") ? 1 : -1
+            if (cy == "") return (cx == "~" || cx == "^") ? -1 : 1
+            if (cx !~ /[0-9A-Za-z~^]/) { i++; continue }
+            if (cy !~ /[0-9A-Za-z~^]/) { j++; continue }
+            return (cx < cy) ? -1 : 1
+        }
+        return 0
+    }
+    function evrsplit(s, arr) {
+        # arr["epoch"], arr["ver"], arr["rel"]
+        if (match(s, /^[0-9]+:/)) { arr["epoch"] = substr(s, 1, RLENGTH - 1); s = substr(s, RLENGTH + 1) }
+        else arr["epoch"] = "0"
+        if (match(s, /-[^-]+$/)) { arr["ver"] = substr(s, 1, RSTART - 1); arr["rel"] = substr(s, RSTART + 1) }
+        else { arr["ver"] = s; arr["rel"] = "" }
+    }
+    BEGIN {
+        evrsplit(a, A); evrsplit(b, B)
+        ea = A["epoch"] + 0; eb = B["epoch"] + 0
+        if (ea != eb) { print (ea < eb) ? -1 : 1; exit }
+        r = segcmp(A["ver"], B["ver"])
+        if (r == 0 && A["rel"] != "" && B["rel"] != "") r = segcmp(A["rel"], B["rel"])
+        else if (r == 0 && A["rel"] != "" && B["rel"] == "") r = 1
+        else if (r == 0 && A["rel"] == "" && B["rel"] != "") r = -1
+        print r
+    }' 2>/dev/null
+    local rc=$?
+    [ "${rc}" -eq 0 ]
+}
+
+function pkgcheck_evr_cmp() {
+    local a=$1 b=$2 out
+    case "${a}" in "" | *[!0-9A-Za-z:.~^_+=-]*) return 1 ;; esac
+    case "${b}" in "" | *[!0-9A-Za-z:.~^_+=-]*) return 1 ;; esac
+    pkgcheck_evr_probe
+    if [ "${PKGCHECK_EVR_MODE}" = "lua" ]; then
+        out=$(rpm --eval "%{lua:print(rpm.vercmp(\"${a}\",\"${b}\"))}" 2>/dev/null | tr -d '[:space:]')
+        case "${out}" in
+            -1 | 0 | 1) ;;
+            *) PKGCHECK_EVR_MODE=awk ;;
+        esac
+    fi
+    if [ "${PKGCHECK_EVR_MODE}" = "lua" ]; then
+        printf '%s\n' "${out}"
+        return 0
+    fi
+    out=$(pkgcheck_evr_awk "${a}" "${b}") || return 1
+    case "${out}" in
+        -1 | 0 | 1) printf '%s\n' "${out}"; return 0 ;;
+    esac
+    return 1
+}
+
+function pkgcheck_evr_constraint_ok() {
+    local provided=$1 op=$2 required=$3 cmp
+    pkgcheck_evr_probe
+    if [ "${PKGCHECK_EVR_SELFTEST_DONE}" -eq 0 ]; then
+        PKGCHECK_EVR_SELFTEST_DONE=1
+        local r1 r2 s1="FAIL" s2="FAIL"
+        r1=$(pkgcheck_evr_cmp 4.62.1 4.61.1) && { [ "${r1}" = "1" ] && s1="OK"; }
+        r2=$(pkgcheck_evr_cmp 4.61.0 4.61.1) && { [ "${r2}" = "-1" ] && s2="OK"; }
+        LOG_INFO "EVR 比较器自检 来源=${PKGCHECK_EVR_MODE} 4.62.1 vs 4.61.1=${r1:-ERR}(${s1}) 4.61.0 vs 4.61.1=${r2:-ERR}(${s2})"
+    fi
+    cmp=$(pkgcheck_evr_cmp "${provided}" "${required}") || return 2
+    case "${op}" in
+        "=") [ "${cmp}" -eq 0 ] && return 0 || return 1 ;;
+        ">=") [ "${cmp}" -ge 0 ] && return 0 || return 1 ;;
+        "<=") [ "${cmp}" -le 0 ] && return 0 || return 1 ;;
+        ">") [ "${cmp}" -gt 0 ] && return 0 || return 1 ;;
+        "<") [ "${cmp}" -lt 0 ] && return 0 || return 1 ;;
+        *) return 2 ;;
+    esac
+}
+
 # 元数据自洽：包已装 -> 文件清单可取 -> 普通文件/符号链接清单（0 条按目录型/元包判过）
 # -> rpm -qR 的需求都有提供者 -> owner map 核对归属含本包 -> dnf repoquery --requires 可解。
 # 每包 1 例，失败消息逐项给期望与实测。
 function check_meta() {
     local pkg=$1
-    local ws rc all_count count missing owner req
+    local ws rc all_count count missing owner req unresolvable req_cap req_op req_evr req_providers req_provider req_provides req_prov_evr req_sat req_cmp_false req_unjudged rstat
     local one_file mode owners owners_sorted owner_match qf_done miss_count foreign_count shared
     local req_rc req_err
     local IFS_SAVED
@@ -325,21 +449,65 @@ function check_meta() {
     # rpmlib(...) 是 rpm 自身的内部能力，不参与 whatprovides 解析。
     rpm -qR "${pkg}" 2>"${ws}/meta-req.err" | grep -v '^rpmlib(' >"${ws}/meta-req"
     missing=""
+    unresolvable=""
     while IFS= read -r req; do
         [ -n "${req}" ] || continue
-        # 带版本需求（name op EVR）不能把完整串原样喂给 rpm -q --whatprovides：rpm 6.0.1
-        # 的 --whatprovides 只按 capability 名匹配，带 =/>=/</>/<= 的查询 100% 返回空。
-        # 交给 dnf repoquery --installed（libsolv，与 dnf install 同一解析语义），覆盖：
-        #   name = EVR 精确匹配、python(abi) = 3.15 这类有 version 无 release 的 provide、
-        #   以及无版本 Provides 满足带版本 Requires（如 iptables 满足 iptables = 1.8.13-8.5.or）。
-        # 无版本需求保持 rpm -q --whatprovides（含文件路径 /bin/sh、soname 能力）。
-        if [[ "${req}" =~ ^[^[:space:]]+[[:space:]](<=|>=|=|<|>)[[:space:]][^[:space:]]+$ ]]; then
+        # 1) extras capability（cap 名含 [...]）+ 版本约束：274 实测 dnf repoquery --whatprovides
+        #    对 [ufo] 类 capability rc=0 输出空（不可判），也不许把带版本串喂 rpm --whatprovides。
+        #    走 rpm -q --whatprovides "<去版本约束 cap 名>" 找 provider，再 rpm -q --provides
+        #    取该 cap 的提供版本与需求 EVR 比较；无版本 provide 视为满足（rpm/libsolv 语义）。
+        if [[ "${req}" =~ ^[^[:space:]]+\[[^]]+\][^[:space:]]*[[:space:]](<=|>=|=|<|>)[[:space:]].+$ ]]; then
+            req_cap=${req%%[[:space:]]*}
+            req_op=$(printf '%s' "${req}" | sed -E 's/^[^[:space:]]+[[:space:]]+(<=|>=|=|<|>)[[:space:]].*/\1/')
+            req_evr=${req#"${req_cap} ${req_op} "}
+            req_providers=$(rpm -q --whatprovides "${req_cap}" 2>/dev/null)
+            if [ -z "${req_providers}" ]; then
+                missing="${missing}${missing:+ | }${req}"
+                continue
+            fi
+            req_sat=0
+            req_cmp_false=0
+            req_unjudged=0
+            while IFS= read -r req_provider; do
+                [ -n "${req_provider}" ] || continue
+                req_provides=$(rpm -q --provides "${req_provider}" 2>/dev/null) || { req_unjudged=1; continue; }
+                if printf '%s\n' "${req_provides}" | awk -v c="${req_cap}" '$0 == c { found = 1 } END { exit(found ? 0 : 1) }'; then
+                    req_sat=1
+                    break
+                fi
+                req_prov_evr=$(printf '%s\n' "${req_provides}" | awk -v c="${req_cap}" '$1 == c && $2 == "=" { print $3; exit }')
+                [ -n "${req_prov_evr}" ] || { req_unjudged=1; continue; }
+                pkgcheck_evr_constraint_ok "${req_prov_evr}" "${req_op}" "${req_evr}"
+                rstat=$?
+                if [ "${rstat}" -eq 0 ]; then
+                    req_sat=1
+                    break
+                elif [ "${rstat}" -eq 1 ]; then
+                    req_cmp_false=1
+                else
+                    req_unjudged=1
+                fi
+            done <<< "${req_providers}"
+            if [ "${req_sat}" -eq 1 ]; then
+                continue
+            fi
+            if [ "${req_cmp_false}" -eq 1 ]; then
+                missing="${missing}${missing:+ | }${req}"
+            else
+                unresolvable="${unresolvable}${unresolvable:+ | }${req}（provider=${req_providers//$'\n'/,} 取不到可比较的提供版本）"
+            fi
+            continue
+        fi
+        # 2) 其它含空白的需求（带版本 name op EVR、rich 依赖含 " with "）：整串交
+        #    dnf repoquery --installed --whatprovides（274 实测 rich 串 rc=0 可判；libsolv 语义）。
+        #    无空白 capability（soname 如 libc.so.6()(64bit)、裸 extras）不因含 '(' 误入此分支。
+        if [[ "${req}" == *[[:space:]]* ]]; then
             dnf repoquery --installed --whatprovides "${req}" >"${ws}/meta-req-provider.out" 2>"${ws}/meta-req-provider.err"
             req_rc=$?
             if [ "${req_rc}" -ne 0 ]; then
                 req_err=$(pkgcheck_oneline <"${ws}/meta-req-provider.err")
                 LOG_ERROR "dnf repoquery --installed --whatprovides ${req} 失败：期望 rc=0 实测 rc=${req_rc}，stderr: ${req_err:-<空>}"
-                missing="${missing}${missing:+ | }${req}"
+                unresolvable="${unresolvable}${unresolvable:+ | }${req}（dnf repoquery rc=${req_rc}）"
                 continue
             fi
             if [ ! -s "${ws}/meta-req-provider.out" ]; then
@@ -347,6 +515,7 @@ function check_meta() {
             fi
             continue
         fi
+        # 3) 无空白普通 capability（soname / 文件路径 / 无版本名）：保持 rpm --whatprovides。
         if ! rpm -q --whatprovides "${req}" >/dev/null 2>&1; then
             missing="${missing}${missing:+ | }${req}"
         fi
@@ -354,6 +523,12 @@ function check_meta() {
     if [ -n "${missing}" ]; then
         LOG_ERROR "rpm -qR ${pkg} 有未满足需求：${missing}"
         pkgcheck_fail "rpm -qR ${pkg} 有未满足需求：期望全部可解析 实测未满足 ${missing}"
+        return 1
+    fi
+    if [ -n "${unresolvable}" ]; then
+        LOG_ERROR "UNAVAILABLE reason=unmet-unresolvable:${pkg} 依赖判定不可解析：${unresolvable}"
+        pkgcheck_fail "UNAVAILABLE reason=unmet-unresolvable: rpm -qR ${pkg} 有依赖无法判定是否满足（期望可解析）实测不可判定：${unresolvable}"
+        return 1
     fi
 
     # 归属核对改为查 task 级 owner map（一次 rpm -qa 建的 路径→owner 集合），不再逐文件
